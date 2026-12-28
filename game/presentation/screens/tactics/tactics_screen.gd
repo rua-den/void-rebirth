@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Detached menu draft. Only Apply crosses the scoped session boundary.
+## Detached menu draft. Only Apply crosses the character checkpoint.
 const Rules = preload("res://game/controllers/idle/tactics_rules.gd")
 const Evaluator = preload("res://game/controllers/idle/tactics_evaluator.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
@@ -82,7 +82,7 @@ func _refresh() -> void:
 		child.queue_free()
 	var top := _line()
 	_label(top, "TACTICS   /   " + _profession.to_upper(), &"HeadingLabel")
-	_label(top, "Session draft   ·   Until restart", &"MutedLabel").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(top, "Character rules   ·   Saved on Apply", &"MutedLabel").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var toggle := _button(top, "AUTO ON" if _draft.auto else "AUTO OFF", _toggle_auto, _draft.auto)
 	toggle.grab_focus()
 	for preset: String in Rules.PRESETS:
@@ -118,7 +118,7 @@ func _refresh() -> void:
 		_button(footer, "Reset to class default", _reset)
 		_label(footer, " ").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_button(footer, "Cancel", queue_free)
-		_button(footer, "Apply until restart", _commit, true)
+		_button(footer, "Apply and save", _commit, true)
 
 
 func _row(i: int) -> void:

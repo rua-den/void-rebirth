@@ -48,7 +48,7 @@ static func restore(catalog: Dictionary, items: Dictionary, locations: Dictionar
 			return null
 		var template := out._template(item.template_id())
 		var copy := V101ItemInstance.create(id, template, item.quality_id(), item.roll_schema_version(),
-			item.main_stats(), item.affixes(), diag, true)  # out._catalog is detach_catalog output: validated
+			item.main_stats(), item.affixes(), diag, true, item.enhancement, item.spent_cogs, item.locked)
 		if copy == null:
 			return null
 		out._items[id] = copy
@@ -129,7 +129,7 @@ func item(id: StringName) -> V101ItemInstance:
 	var stored: V101ItemInstance = _items[id]
 	return V101ItemInstance.create(id, _template(stored.template_id()), stored.quality_id(),
 		stored.roll_schema_version(), stored.main_stats(), stored.affixes(), ValidationResult.new(),
-		true)  # _catalog templates were validated when detached and never change
+		true, stored.enhancement, stored.spent_cogs, stored.locked)
 
 
 func character_ids() -> Array[StringName]:
@@ -287,10 +287,53 @@ func stage_salvage_pack(character: StringName, id: StringName, safe_boundary: bo
 	if index < 0 or not _items.has(id):
 		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "salvage", "Item is not in the selected character's Pack.")
 		return null
+	if _items[id].locked:
+		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "salvage", "Unlock the item before salvaging.")
+		return null
 	var staged := _stage()
 	pack.remove_at(index)
 	staged._locations[character]["inventory"] = pack
 	staged._items.erase(id)
+	return staged
+
+
+## Run-only admission alternative. No Pack slot is borrowed, even at capacity.
+func stage_filtered(character: StringName, template_id: StringName, main: Array[ItemRolledValue],
+		affixes: Array[ItemRolledValue]) -> V101ProfileItems:
+	if _next_item_counter >= MAX_SAFE_COUNTER:
+		return null
+	var template := _template(template_id)
+	if template == null:
+		return null
+	var equipped: V101ItemInstance = _items.get(equipment(character).get(template.slot_id, &""))
+	if equipped == null or _template(equipped.template_id()).weapon_family_id != template.weapon_family_id:
+		return null
+	var candidate := V101ItemInstance.create(StringName("item_%d" % _next_item_counter), template,
+		&"bronze", template.roll_schema_version, main, affixes, ValidationResult.new())
+	if candidate == null or candidate.score() >= equipped.score():
+		return null
+	var staged := _stage()
+	staged._next_item_counter += 1
+	return staged
+
+
+func stage_gear(character: StringName, id: StringName, operation: StringName,
+		diag: ValidationResult) -> V101ProfileItems:
+	if not diag.is_valid() or not _check_boundary(character, true, diag):
+		return null
+	var copy := item(id)
+	if copy == null or not (inventory(character).has(id) or equipment(character).values().has(id)
+			or shared_stash().has(id)):
+		return null
+	if operation == &"lock":
+		copy.locked = not copy.locked
+	elif operation == &"enhance" and copy.enhancement < copy.cap() and not shared_stash().has(id):
+		copy.enhancement += 1
+		copy.spent_cogs += V101ItemInstance.price(_template(copy.template_id()).tier, copy.enhancement).y
+	else:
+		return null
+	var staged := _stage()
+	staged._items[id] = copy
 	return staged
 
 

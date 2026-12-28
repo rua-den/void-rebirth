@@ -435,9 +435,9 @@ class Run:
                 raise ValueError("first-boot save copies disagree")
             row = profile["characters"]["char_1"]
             items = profile["item_instances"]
-            # W13–W14 writes v6; compatibility with older reads is tested separately.
-            if type(profile["save_version"]) is not int or profile["save_version"] != 6:
-                raise ValueError("first-boot Base profile must be written as save version 6")
+            # W16 writes v7; compatibility with older reads is tested separately.
+            if type(profile["save_version"]) is not int or profile["save_version"] != 7:
+                raise ValueError("first-boot Base profile must be written as save version 7")
             if (profile["last_character_id"], profile["next_character_counter"],
                     set(profile["characters"]), row["class_id"], row["rank_id"], row["level"], row["exp"],
                     row["exp_reserve"], row["attempt_counter"], row["equipment"], row["first_loot_state"]) != (
@@ -451,13 +451,19 @@ class Run:
             if (row["inventory"] != inventory or set(items) != set(inventory)
                     or profile["next_item_counter"] != len(inventory) + 1):
                 raise ValueError("expected exactly five unequipped Base starter instances")
+            discovered = {}
             for item, family in zip(inventory, W2_STARTER_FAMILIES, strict=True):
                 attack_stat = "magic_atk" if family == "wand" else "physical_atk"
+                discovered[f"w2_trial_v2_{family}"] = {f"bronze/{attack_stat}/flat": [20, 20]}
                 if items[item] != {"instance_id": item, "template_id": f"w2_trial_v2_{family}",
                                    "quality_id": "bronze", "roll_schema_version": 2,
+                                   "enhancement": 0, "spent_cogs": 0, "locked": False,
                                    "main_stats": [{"stat_id": attack_stat, "kind": "flat", "value": 20}],
                                    "affixes": []}:
                     raise ValueError(f"starter {item} is not the canonical +20 Bronze {family} row")
+            if row["economy"] != {"merchant": {"serial": 0, "cycles": 0, "tokens": 0, "offers": []},
+                                  "filter": False, "kills": {}, "gear": discovered, "pin": "", "title": ""}:
+                raise ValueError("unexpected first-boot economy or starter discovery")
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise CheckFailure("missing_v101_profile", f"W2 product entry did not persist its Base: {error}") from error
         record["v101_initial_profile"] = {"primary_sha256": active["profile.json"],

@@ -46,6 +46,7 @@ static func _build(family: StringName) -> Dictionary:
 	var diag := ValidationResult.new()
 	var normal := V101W2BaseWeaponContent.normal_action(family, diag)
 	if normal != null and diag.is_valid():
+		out["normal"]["channel"] = normal.damage_channel
 		out["normal"]["number"] = percent_text(normal.coefficient_bps)
 		out["normal"]["tip"] = "%s normal attack · %s damage" % [name, percent_text(normal.coefficient_bps)]
 		if normal.splash_limit > 0:

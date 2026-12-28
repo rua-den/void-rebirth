@@ -42,6 +42,12 @@ func test_old_three_area_v4_loads_without_rewriting_primary_and_round_trips() ->
 	var profile := _populated()
 	var expected := profile.duplicate(true)
 	profile["save_version"] = 4
+
+	for owner_row: Dictionary in profile.characters.values():
+		owner_row.erase("economy")
+	for record: Dictionary in profile["item_instances"].values():
+		for key: String in V101ItemWireCodec.GEAR_FIELDS:
+			record.erase(key)
 	for row: Dictionary in profile["characters"].values():
 		row["world_progress"]["areas"].erase("area_04")
 		row["world_progress"]["areas"].erase("area_05")

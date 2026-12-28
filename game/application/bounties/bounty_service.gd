@@ -4,7 +4,7 @@ extends RefCounted
 ## detached row (and returns a staged item owner for a chest); V101ProfileRuntime publishes.
 
 
-static func facts(row: Dictionary, held_family: StringName) -> Dictionary:
+static func facts(row: Dictionary, held_family: StringName, refinable: bool = false) -> Dictionary:
 	var world: Dictionary = row["world_progress"]
 	var catalog := AreaCatalog.shared()
 	var areas: Array[Dictionary] = []
@@ -20,7 +20,7 @@ static func facts(row: Dictionary, held_family: StringName) -> Dictionary:
 			"newest": String(area.new_archetype_id), "highest": false})
 	if not areas.is_empty():
 		areas.back()["highest"] = true
-	return {"run_seed": int(row["run_seed"]), "level": int(row["level"]),
+	return {"refinable": refinable, "run_seed": int(row["run_seed"]), "level": int(row["level"]),
 		"rank_id": String(row.get("rank_id", "base")),
 		"held_family": String(held_family), "mastery": row.get("mastery_by_family", {}), "areas": areas}
 
@@ -53,14 +53,14 @@ static func rewards(row: Dictionary, before: Dictionary, claims: Array[Dictionar
 
 ## Claims a finished bounty into `row`: wallet, replacement card, chest and claim milestones.
 ## Returns the loop events, or empty without mutation when it cannot be claimed.
-static func claim(row: Dictionary, bounty_id: String, held_family: StringName) -> Array[Dictionary]:
+static func claim(row: Dictionary, bounty_id: String, held_family: StringName, refinable: bool = false) -> Array[Dictionary]:
 	var block: Dictionary = row["loop"]["bounties"]
 	var total := int(block["claimed_total"])
 	var label := ""
 	for entry: Dictionary in block["active"]:
 		if entry["bounty_id"] == bounty_id:
 			label = description(entry)
-	var claimed := BountyBoard.claim(block, bounty_id, facts(row, held_family), draws_cards(row))
+	var claimed := BountyBoard.claim(block, bounty_id, facts(row, held_family, refinable), draws_cards(row))
 	var events: Array[Dictionary] = []
 	if claimed.is_empty():
 		return events
@@ -80,9 +80,9 @@ static func draws_cards(row: Dictionary) -> bool:
 ## Fills an empty board, redraws the spent places a read-only Rank I left behind and, for free, the
 ## unfinished cards a Rank I character can never finish (V101-D59). Every other card, claimable ones
 ## and chests stay as they are. The redraw is not a reroll: no price and no `last_rerolled_id`.
-static func refill(row: Dictionary, held_family: StringName) -> bool:
+static func refill(row: Dictionary, held_family: StringName, refinable: bool = false) -> bool:
 	var block: Dictionary = row["loop"]["bounties"]
-	var known := facts(row, held_family)
+	var known := facts(row, held_family, refinable)
 	var rank1: bool = row.get("rank_id") == String(AttributeAllocation.RANK_1)
 	var profession := StringName(row.get("class_id", ""))
 	if rank1 and not V101ItemTemplate.is_weapon_family_eligible(held_family, profession, AttributeAllocation.RANK_1):
@@ -205,6 +205,8 @@ static func description(entry: Dictionary) -> String:
 			return "Finish a Farm cycle in %s within %d seconds" % [place, params["seconds"]]
 		"farm_cycles":
 			return "Complete %d Farm cycles in %s" % [target, place]
+		"refiner":
+			return "Enhance gear %d times" % target
 		"salvager":
 			return "Salvage %d items" % target
 		"mastery_drill":
@@ -250,6 +252,8 @@ static func chip_text(entry: Dictionary) -> String:
 			return "Farm cycle in %ds · %s" % [params["seconds"], place]
 		"farm_cycles":
 			return "%d Farm cycles · %s" % [target, place]
+		"refiner":
+			return "Enhance gear %d times" % target
 		"salvager":
 			return "Salvage %d items" % target
 		"mastery_drill":

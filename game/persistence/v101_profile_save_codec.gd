@@ -2,10 +2,13 @@ class_name V101ProfileSaveCodec
 extends RefCounted
 ## C11 closed envelope. Ownership/roll validation delegates to
 ## V101ItemWireCodec, loop/collection blocks to V101LoopSaveBlocks. No repairs, file
-## I/O, gameplay mutation or derived stats. Decode upgrades v2, v4 and v5 in memory
-## without writing a file. Only v6 is validated for writing.
+## I/O, gameplay mutation or derived stats. Decode upgrades v2, v4, v5 and v6 in memory
+## without writing a file. Only v7 is validated for writing.
 
-const SAVE_VERSION: int = 6
+const Codex = preload("res://game/application/composition/v101_codex.gd")
+const TacticsRules = preload("res://game/controllers/idle/tactics_rules.gd")
+const SAVE_VERSION: int = 7
+const FRONTIER_VERSION: int = 6
 const KNOWLEDGE_VERSION: int = 5
 const LOOP_SAVE_VERSION: int = 4
 ## The older pre-loop version. v3 was never shipped.
@@ -23,7 +26,7 @@ const WALLET_SCHEMA: String = "gold_cogs_u53_v1"
 const CODE_WALLET_WIRE: StringName = &"v101_wallet_wire_incompatible"
 const WALLET_FIELDS: Array[String] = ["gold", "cogs"]
 
-enum KeyScope { OTHER, ROOT, SETTINGS, CHARACTERS, CHARACTER, WALLET, LEARNED_SKILLS }
+enum KeyScope { OTHER, ROOT, SETTINGS, CHARACTERS, CHARACTER, WALLET, LEARNED_SKILLS, ECONOMY }
 const ROOT_FIELDS: Array[String] = ["save_version", "profile_id", "next_character_counter",
 	"next_item_counter", "last_character_id", "characters", "item_instances", "shared_stash", "settings"]
 const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", "level", "exp",
@@ -56,7 +59,7 @@ static func new_character(id: String, seed: int) -> Dictionary:
 		"tactical_rules": {"preference": "balanced", "custom_rules": []},
 		"attempt_counter": 0, "run_seed": seed, "reward_claim_ids": [],
 		"first_loot_state": FIRST_LOOT_ELIGIBLE, "wallet": _zero_wallet(),
-		"loop": V101LoopSaveBlocks.default_loop(), "collection": V101LoopSaveBlocks.default_collection()}
+		"economy": Codex.initial(), "loop": V101LoopSaveBlocks.default_loop(), "collection": V101LoopSaveBlocks.default_collection()}
 
 
 ## Trusted authored projection: skill ID -> {class_id:String, active:bool}.
@@ -68,7 +71,7 @@ static func validate(profile: Dictionary, catalog: Dictionary,
 		skill_catalog: Dictionary = {}, check_items: bool = true) -> ValidationResult:
 	var diag := ValidationResult.new()
 	var normalized: Dictionary = SaveWireNumbers.normalize(profile)
-	_validate_envelope(normalized, skill_catalog, diag, SAVE_VERSION)
+	_validate_envelope(normalized, skill_catalog, diag, SAVE_VERSION, catalog)
 	if diag.is_valid() and check_items:
 		V101ItemWireCodec.decode(normalized, catalog, diag)
 	return diag
@@ -83,18 +86,18 @@ static func decode(json_text: String, catalog: Dictionary,
 		return {"data": {}, "diagnostics": diag}
 	var normalized: Dictionary = SaveWireNumbers.normalize(parser.data)
 	var version: Variant = normalized.get("save_version")
-	var duplicate := _duplicate_protected_key(json_text, version in [KNOWLEDGE_VERSION, SAVE_VERSION])
+	var duplicate := _duplicate_protected_key(json_text, version in [KNOWLEDGE_VERSION, FRONTIER_VERSION, SAVE_VERSION])
 	if duplicate.has("wallet"):
 		_wallet_problem(diag, "wallet." + duplicate["wallet"], "Repeated wallet key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
-	if duplicate.has("skills"):
-		_problem(diag, duplicate["skills"], "Repeated skill key; the original save is preserved.")
+	if duplicate.has("protected"):
+		_problem(diag, duplicate["protected"], "Repeated protected key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
-	if not _nonnegative(version) or int(version) not in [PREVIOUS_SAVE_VERSION, LOOP_SAVE_VERSION, KNOWLEDGE_VERSION, SAVE_VERSION]:
+	if not _nonnegative(version) or int(version) not in [PREVIOUS_SAVE_VERSION, LOOP_SAVE_VERSION, KNOWLEDGE_VERSION, FRONTIER_VERSION, SAVE_VERSION]:
 		_problem(diag, "save_version", "Unsupported profile version.")
 		return {"data": {}, "diagnostics": diag}
 	var previous := int(version) == PREVIOUS_SAVE_VERSION
-	_validate_envelope(normalized, skill_catalog, diag, int(version))
+	_validate_envelope(normalized, skill_catalog, diag, int(version), catalog)
 	var items: V101ProfileItems
 	if diag.is_valid():
 		items = V101ItemWireCodec.decode(normalized, catalog, diag)
@@ -117,6 +120,11 @@ static func decode(json_text: String, catalog: Dictionary,
 		if diag.is_valid() and int(version) < KNOWLEDGE_VERSION:
 			_upgrade_to_v5(normalized)
 		if diag.is_valid():
+			if int(version) < SAVE_VERSION:
+				normalized.merge(V101ItemWireCodec.encode_item_fields(items, diag), true)
+				for row: Dictionary in normalized.characters.values():
+					row.economy = Codex.initial()
+					Codex.recover(row, items)
 			normalized["save_version"] = SAVE_VERSION
 	var accepted := diag.is_valid() and items != null
 	return {"data": normalized if accepted else {}, "diagnostics": diag, "items": items if accepted else null}
@@ -159,7 +167,7 @@ static func _expand_v4_area_rows(p: Dictionary) -> void:
 
 
 static func _validate_envelope(p: Dictionary, skills: Dictionary,
-		diag: ValidationResult, version: int) -> void:
+		diag: ValidationResult, version: int, catalog: Dictionary) -> void:
 	var allow_known_legacy := version == PREVIOUS_SAVE_VERSION
 	if not _exact_keys(p, ROOT_FIELDS) or not _nonnegative(p.get("save_version")) \
 			or int(p["save_version"]) != version or not _valid_id(p.get("profile_id")):
@@ -194,6 +202,9 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary,
 		if not id is String or not _counter_id(id, int(p["next_character_counter"])) \
 				or not chars[id] is Dictionary:
 			_problem(diag, "characters", "Invalid character identity or counter.")
+			return
+		if version >= SAVE_VERSION and not Codex.valid(chars[id].get("economy"), catalog):
+			_problem(diag, id + ".economy", "Invalid economy history.")
 			return
 		_validate_character(id, chars[id], skills, diag, has_first_loot, has_wallet, version)
 		if not diag.is_valid():
@@ -285,7 +296,7 @@ static func _wallet_problem(diag: ValidationResult, path: String, message: Strin
 
 
 ## Godot verifies the JSON grammar above, but its Dictionary discards earlier
-## duplicate keys. Check the wallet and v5 skill paths, including ancestors
+## duplicate keys. Check wallet, skill and economy paths, including ancestors
 ## that could otherwise replace the entire character record or collection.
 static func _duplicate_protected_key(raw: String, check_skills: bool) -> Dictionary:
 	var scopes: Array[int] = []
@@ -293,7 +304,7 @@ static func _duplicate_protected_key(raw: String, check_skills: bool) -> Diction
 	var child_scope := KeyScope.OTHER
 	var wallet_seen := false
 	var wallet_duplicate := ""
-	var skill_duplicate := ""
+	var protected_duplicate := ""
 	var at := 0
 	while at < raw.length():
 		match raw.unicode_at(at):
@@ -310,40 +321,52 @@ static func _duplicate_protected_key(raw: String, check_skills: bool) -> Diction
 				var key: String = JSON.parse_string(raw.substr(start, at - start))
 				child_scope = KeyScope.OTHER
 				var wallet_key := true
-				var skill_key := false
+				var protected_key := false
 				match scopes.back():
 					KeyScope.ROOT:
 						wallet_key = key == "settings" or key == "characters"
-						skill_key = check_skills and key in ["characters", "save_version"]
-						if wallet_key:
+						protected_key = check_skills and key in ["characters", "save_version", "item_instances"]
+						if key == "item_instances":
+							protected_key = true
+							child_scope = KeyScope.ECONOMY
+						elif wallet_key:
 							child_scope = KeyScope.SETTINGS if key == "settings" else KeyScope.CHARACTERS
 					KeyScope.SETTINGS:
 						wallet_key = key == "wallet_schema"
 						wallet_seen = wallet_seen or wallet_key
 					KeyScope.CHARACTERS:
 						child_scope = KeyScope.CHARACTER
-						skill_key = check_skills
+						protected_key = check_skills
 					KeyScope.CHARACTER:
 						wallet_key = key == "wallet"
-						skill_key = check_skills and key in [CAPSTONE_FIELD, "learned_skills"]
+						protected_key = check_skills and key in [CAPSTONE_FIELD, "learned_skills"]
 						if wallet_key:
 							child_scope = KeyScope.WALLET
 							wallet_seen = true
-						elif skill_key and key == "learned_skills":
+						elif key in ["economy", "tactical_rules"]:
+							protected_key = true
+							child_scope = KeyScope.ECONOMY
+						elif protected_key and key == "learned_skills":
 							child_scope = KeyScope.LEARNED_SKILLS
+					KeyScope.ECONOMY:
+						wallet_key = false
+						protected_key = true
+						child_scope = KeyScope.ECONOMY
 					KeyScope.LEARNED_SKILLS:
 						wallet_key = false
-						skill_key = true
-				if wallet_key or skill_key:
+						protected_key = true
+				if wallet_key or protected_key:
 					var members := keys.back() as Dictionary
 					if members.has(key):
 						if wallet_key and wallet_duplicate.is_empty():
 							wallet_duplicate = key
-						if skill_key and skill_duplicate.is_empty():
-							skill_duplicate = key
+						if protected_key and protected_duplicate.is_empty():
+							protected_duplicate = key
 					members[key] = true
 			123, 91: # Object or array; only object members have a wallet path.
-				if raw.unicode_at(at) == 91:
+				if not scopes.is_empty() and scopes.back() == KeyScope.ECONOMY:
+					scopes.append(KeyScope.ECONOMY)
+				elif raw.unicode_at(at) == 91:
 					scopes.append(KeyScope.OTHER)
 				else:
 					scopes.append(KeyScope.ROOT if scopes.is_empty() else child_scope)
@@ -359,7 +382,7 @@ static func _duplicate_protected_key(raw: String, check_skills: bool) -> Diction
 				at += 1
 		if wallet_seen and not wallet_duplicate.is_empty():
 			return {"wallet": wallet_duplicate}
-	return {"skills": skill_duplicate} if not skill_duplicate.is_empty() else {}
+	return {"protected": protected_duplicate} if not protected_duplicate.is_empty() else {}
 
 
 static func _json_quote_end(raw: String, start: int) -> int:
@@ -414,6 +437,8 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 		fields.append_array(V4_CHARACTER_FIELDS)
 	if version >= KNOWLEDGE_VERSION:
 		fields.append(CAPSTONE_FIELD)
+	if version >= SAVE_VERSION:
+		fields.append("economy")
 	var expected_size := fields.size() + int(has_first_loot) + int(has_wallet)
 	if (r.size() != expected_size or not fields.all(func(field: String) -> bool: return r.has(field))
 			or not r.get("character_id") is String or r["character_id"] != id
@@ -457,8 +482,8 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 		match version:
 			LOOP_SAVE_VERSION: world_ok = count >= 3 and count <= 6
 			KNOWLEDGE_VERSION: world_ok = count == 6
-			SAVE_VERSION: world_ok = count >= 7 and count <= AreaCatalog.populated_area_count()
-	if not world_ok or not _validate_tactics(r.get("tactical_rules")):
+			FRONTIER_VERSION, SAVE_VERSION: world_ok = count >= 7 and count <= AreaCatalog.populated_area_count()
+	if not world_ok or not _validate_tactics(r.get("tactical_rules"), version, rank == "rank_1"):
 		_problem(diag, id, "Invalid world or tactical record.")
 		return
 	if not _validate_skills(r, profession, rank, skills): # Needs the validated world.
@@ -596,9 +621,10 @@ static func _validate_areas(value: Variant, level: int, rank_id: StringName) -> 
 	return state != null and state.rank_gates_met(catalog, level, rank_id)
 
 
-static func _validate_tactics(value: Variant) -> bool:
-	# W1 has no authored custom-condition grammar; reject rather than persist
-	# an unvalidated rule. Preference IDs are already locked by C08/D26.
+static func _validate_tactics(value: Variant, version: int, ranked: bool) -> bool:
+	if version >= SAVE_VERSION and value is Dictionary and value.has("auto"):
+		return TacticsRules.valid(value, ranked)
+	# An untouched character keeps the original controller and saved preset.
 	return value is Dictionary and _exact_keys(value, ["preference", "custom_rules"]) \
 		and value.get("preference") is String and value["preference"] in ["aggressive", "balanced", "defensive"] \
 		and value.get("custom_rules") is Array and value["custom_rules"].is_empty()

@@ -71,6 +71,7 @@ func test_draws_are_deterministic_by_serial_and_never_repeat_on_the_board() -> v
 		_area("area_02", {"cleared": true, "highest": false, "newest": "spitter"}),
 		_area("area_03", {"newest": "shieldbearer"})]
 	var facts := _facts(areas, 20, "sword", {"sword": V101WeaponMasteryRules.threshold_x100(9)})
+	facts["refinable"] = true
 	BountyBoard.ensure(first, facts)
 	BountyBoard.ensure(second, facts)
 	assert_eq(JSON.stringify(first), JSON.stringify(second))
@@ -84,7 +85,9 @@ func test_draws_are_deterministic_by_serial_and_never_repeat_on_the_board() -> v
 		assert_eq(names.size(), 3, "no duplicate template")
 		assert_true(_valid(first), JSON.stringify(first["active"]))
 	assert_eq(seen.size(), BountyCatalog.TEMPLATES.size(), "every live template can be drawn: " + str(seen.keys()))
-	for absent: String in ["elite_hunter", "class_rhythm", "refiner", "riftwalker"]:
+	assert_true(seen.has("refiner"))
+	for absent: String in ["elite_hunter", "class_rhythm", "riftwalker"]:
+		# Only future templates remain excluded.
 		assert_false(seen.has(absent))
 
 
@@ -116,6 +119,7 @@ func test_xp_and_gold_targets_scale_by_area_and_counts_do_not() -> void:
 		assert_eq(BountyCatalog.offer("prospector", area, _facts(), rng), {"target": row[2], "params": {}}, row[0])
 	var third := _area("area_03", {"cleared": true})
 	assert_eq(BountyCatalog.offer("boss_slayer", third, _facts(), rng)["target"], 1)
+	assert_true(BountyCatalog.offer("refiner", third, _facts(), rng).is_empty())
 	assert_eq(BountyCatalog.offer("farm_cycles", third, _facts(), rng)["target"], 5)
 	assert_eq(BountyCatalog.offer("unbroken", third, _facts(), rng)["target"], 5)
 

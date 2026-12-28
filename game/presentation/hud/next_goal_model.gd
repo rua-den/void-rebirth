@@ -18,7 +18,7 @@ const MIN_SPAN_TICKS: int = 300
 const RECOMPUTE_MSEC: int = 1000
 const TICKS_PER_SECOND: float = 60.0
 const _FIXED_ORDER: Array[String] = ["promotion", "claim", "chest", "area", "points",
-	"bounty", "mastery", "level", "gate"]
+	"pin", "bounty", "mastery", "level", "gate"]
 
 var _samples: Dictionary = {} # metric -> Array of Vector2i-like [tick, value]
 var _scope: Array = []
@@ -125,6 +125,12 @@ func goals(model: Dictionary) -> Array[Dictionary]:
 	var gate: Dictionary = facts["area_gate"]
 	if not gate.is_empty():
 		out.append(_gate_goal(gate, speed))
+	var pin := String(facts.get("pin", ""))
+	if not pin.is_empty():
+		var label := pin.capitalize()
+		if StringName(pin) in AreaCatalog.AREA_IDS:
+			label = AreaCatalog.shared().find(StringName(pin)).display_name
+		out.append(_goal("pin", "pin." + pin, Class.IMMINENT, 0.0, "PINNED", label, "play"))
 	out.sort_custom(_before)
 	return out
 
@@ -162,7 +168,7 @@ func _view_key(model: Dictionary) -> Array:
 		board.get("best_bounty", {}).get("id"), board.get("unopened_chests"),
 		model.get("goal_facts", {}).get("attribute_points"), model.get("goal_facts", {}).get("new_area"),
 		model.get("area_id"),
-		model.get("goal_facts", {}).get("promotion_ready"), model.get("rank1_gate_met"),
+		model.get("goal_facts", {}).get("pin"), model.get("goal_facts", {}).get("promotion_ready"), model.get("rank1_gate_met"),
 		model.get("profile_revision") if menu else null]
 
 

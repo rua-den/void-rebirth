@@ -3,6 +3,7 @@ extends Control
 ## and sends the facade's scoped commands; rewards, progress and eligibility are never computed here.
 
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Pack = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const Theme_ = preload("res://assets/ui/theme/void_theme.tres")
 const LAYER_NAME: String = "BountyLayer"
 
@@ -16,6 +17,7 @@ var _status: Label
 var _tabs: Dictionary = {}
 var _shown: Array = []
 var _notice: String = ""
+var _confirm_revision := -1
 var _sending: bool = false
 
 
@@ -37,7 +39,7 @@ static func add_entry(column: Control, widgets: Widgets, model: Dictionary, prof
 	button.name = "OpenBounties"
 	button.icon = Widgets.icon("chest")
 	button.add_theme_constant_override("icon_max_width", 26)
-	button.tooltip_text = "Bounty Board and Milestones"
+	button.tooltip_text = "Bounty Board, Milestones and Void Merchant"
 	Widgets.set_disabled(button, not profile_ready)
 	column.add_child(button)
 
@@ -151,10 +153,10 @@ func _build() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 14)
 	root.add_child(header)
-	for tab: StringName in [&"bounties", &"milestones"]:
-		var button := _widgets._button(String(tab).to_upper(), _select.bind(tab))
+	for tab: StringName in [&"bounties", &"milestones", &"merchant"]:
+		var button := _widgets._button("VOID MERCHANT" if tab == &"merchant" else String(tab).to_upper(), _select.bind(tab))
 		button.name = "Tab_%s" % tab
-		button.custom_minimum_size = Vector2(230.0, 52.0)
+		button.custom_minimum_size = Vector2(185.0, 52.0)
 		_tabs[tab] = button
 		header.add_child(button)
 	var spacer := Control.new()
@@ -188,6 +190,7 @@ func _build() -> void:
 func _select(tab: StringName) -> void:
 	if tab != _tab:
 		_notice = ""
+	_confirm_revision = -1
 	_tab = tab
 	_render(_game.get_read_model())
 
@@ -197,7 +200,7 @@ func _render(model: Dictionary) -> void:
 	var board: Dictionary = model.get("bounty_board", {})
 	var milestones: Array = model.get("milestones", [])
 	_status.text = String(model.get("save_notice", "")) if _notice.is_empty() else _notice
-	var shown: Array = [_tab, board, milestones, model.get("profile_revision")]
+	var shown: Array = [_tab, _confirm_revision, board, milestones, model.get("profile_revision")]
 	if shown == _shown or board.is_empty():
 		return
 	_shown = shown.duplicate(true)
@@ -211,6 +214,8 @@ func _render(model: Dictionary) -> void:
 		child.queue_free()
 	if _tab == &"bounties":
 		_render_bounties(model, board)
+	elif _tab == &"merchant":
+		_render_merchant(model, board)
 	else:
 		_render_milestones(milestones)
 	if focused != "":
@@ -254,9 +259,11 @@ func _render_bounties(model: Dictionary, board: Dictionary) -> void:
 		if card["complete"] or card["spent"] or not board["can_reroll"]:
 			row.add_child(_empty_place())
 		else:
-			var reroll := _command("Reroll_%d" % index, "REROLL  ·  %d GOLD" % board["reroll_cost"],
+			var token := int(model.get("merchant", {}).get("tokens", 0)) > 0
+			var caption := "REROLL  ·  1 TOKEN" if token else "REROLL  ·  %d GOLD" % board["reroll_cost"]
+			var reroll := _command("Reroll_%d" % index, caption,
 				_send.bind(&"reroll", String(card["id"]), character, revision),
-				int(board["gold"]) < int(board["reroll_cost"]))
+				not token and int(board["gold"]) < int(board["reroll_cost"]))
 			reroll.gui_input.connect(_swallow_double_click.bind(reroll))
 			row.add_child(reroll)
 	var claimed := int(board["claimed_total"])
@@ -358,11 +365,15 @@ func _command(node_name: String, caption: String, action: Callable, disabled: bo
 ## One scoped command. The status line always speaks for the latest one.
 func _send(operation: StringName, id: String, character: StringName, revision: int) -> void:
 	_notice = ""
+	_confirm_revision = -1
 	_sending = true
 	var result := _game.bounty_command(operation, id, character, revision)
 	_sending = false
 	if not result.accepted:
 		_notice = _game.last_message if result.reason == &"rejected" else "Not available right now. Try again."
+	elif operation == &"merchant":
+		_notice = "Stock refreshed." if id.ends_with(":-1") else (
+			"Reroll token added." if id.ends_with(":2") else "Item added to your Pack.")
 	elif operation == &"open_chest":
 		_notice = "Chest opened. Its %s item is in your Pack." % ("Gold" if id == "first_clear_area_08" else "Silver")
 	if not is_inside_tree():
@@ -392,3 +403,69 @@ func _rematch(area: StringName) -> void:
 	close()
 	if game.select_area(area).accepted:
 		game.start_boss_rematch(int(game.get_read_model().get("profile_revision", -1)))
+
+
+func _preview_refresh(revision: int) -> void:
+	if not is_inside_tree():
+		return
+	_confirm_revision = revision
+	_render(_game.get_read_model())
+	_grab.call_deferred(_body.find_child("CancelRefresh" if revision >= 0 else "Refresh", true, false))
+
+
+func _render_merchant(model: Dictionary, board: Dictionary) -> void:
+	var shop: Dictionary = model.get("merchant", {})
+	if shop.get("serial", 0) == 0:
+		_body.add_child(_widgets.styled_label("Clear Area 02 to unlock the Void Merchant.", &"BodyLabel"))
+		return
+	var character := StringName(model.selected_character_id)
+	var revision := int(model.profile_revision)
+	var refresh := _card_row("Rotation")
+	var confirming := _confirm_revision == revision
+	var line := "Free refresh in %d Farm cycles  ·  Replaces unsold stock" % shop.remaining
+	if confirming:
+		line = "Replace all unsold stock and restart the 10-cycle timer?"
+	var label := _widgets.styled_label(line, &"BodyLabel")
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	refresh.add_child(label)
+	if confirming:
+		refresh.add_child(_command("ConfirmRefresh", "PAY %d GOLD" % shop.refresh,
+			_send.bind(&"merchant", "%d:-1" % shop.serial, character, revision), false))
+		refresh.add_child(_command("CancelRefresh", "CANCEL", _preview_refresh.bind(-1), false))
+		return
+	refresh.add_child(_command("Refresh", "REFRESH  ·  %d GOLD" % shop.refresh,
+		_preview_refresh.bind(revision), board.gold < shop.refresh))
+	for slot: int in shop.offers.size():
+		var offer: Dictionary = shop.offers[slot]
+		var row := _card_row("Stock_%d" % slot)
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(text)
+		if not offer.has("price"):
+			text.add_child(_widgets.styled_label(offer.reason, &"MutedLabel"))
+			continue
+		var title := "Bounty reroll token  ·  %d / 3" % shop.tokens
+		var detail := "Your next reroll uses one token in place of gold."
+		if slot != 2:
+			title = "%s  ·  %s  ·  Tier %d" % [Widgets.humanize(offer.name), offer.quality.capitalize(), offer.tier]
+			var stats: PackedStringArray = []
+			for roll: Dictionary in offer.main + offer.affixes:
+				stats.append("%s%s %s" % ["Affix  " if roll.has("affix_id") else "",
+					Pack.View._stat_name(roll.stat_id), Pack.View._stat_amount(roll.stat_id, roll.kind, roll.value)])
+			detail = "     ".join(stats)
+		var heading := _widgets.styled_label(title, &"HeadingLabel")
+		heading.add_theme_font_size_override("font_size", 22)
+		text.add_child(heading)
+		var values := _widgets.styled_label(detail, &"BodyLabel")
+		values.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_child(values)
+		var caption := "BUY  ·  %d GOLD" % offer.price
+		if offer.reason != "":
+			caption = offer.reason.to_upper()
+			if not offer.sold:
+				values.text += "    ·    %d gold" % offer.price
+		var buy := _command("Buy_%d" % slot, caption,
+			_send.bind(&"merchant", "%d:%d" % [shop.serial, slot], character, revision), offer.reason != "")
+		buy.gui_input.connect(_swallow_double_click.bind(buy))
+		row.add_child(buy)

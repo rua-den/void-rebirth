@@ -104,10 +104,20 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	columns.add_child(class_panel)
 	widgets.section_header(class_panel, "CHOOSE PROFESSION" if show_picker else "CHARACTER")
 	var char_body := _scrolling_body(class_panel)
-	if profile_ready and not inventory_open and actions.has("open_tactics") and model.has("tactics"):
-		var tactics := widgets._button("TACTICS", actions.open_tactics)
-		tactics.name = "OpenTactics"
-		char_body.add_child(tactics)
+	var has_tactics := actions.has("open_tactics") and model.has("tactics")
+	if profile_ready and not inventory_open and (has_tactics or actions.has("open_codex")):
+		var tools := HBoxContainer.new()
+		char_body.add_child(tools)
+		if has_tactics:
+			var tactics := widgets._button("TACTICS", actions.open_tactics)
+			tactics.name = "OpenTactics"
+			tactics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tools.add_child(tactics)
+		if actions.has("open_codex"):
+			var codex := widgets._button("CODEX", actions.open_codex)
+			codex.name = "OpenCodex"
+			codex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tools.add_child(codex)
 	if show_picker:
 		char_body.add_child(rank_panel)
 	else:

@@ -1,5 +1,5 @@
 extends RefCounted
-## Session only. The same finite vocabulary drives the editor and validation.
+## The same finite vocabulary drives the editor and validation.
 ## Each clause has a type and the exact named arguments below.
 
 const PRESETS := ["aggressive", "balanced", "defensive"]

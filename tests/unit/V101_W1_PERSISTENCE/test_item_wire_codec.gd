@@ -48,6 +48,7 @@ func test_json_roundtrip_and_stash_transfer_preserve_exact_rolls() -> void:
 	assert_not_null(received)
 	var fields := V101ItemWireCodec.encode_item_fields(received, diag)
 	profile.merge(fields, true)
+	profile["save_version"] = V101ProfileSaveCodec.SAVE_VERSION
 	profile["characters"]["char_2"].merge(V101ItemWireCodec.encode_location(received, &"char_2"), true)
 	var parser := JSON.new()
 	assert_eq(parser.parse(JSON.stringify(profile)), OK)
@@ -74,6 +75,7 @@ func test_full_stash_wire_roundtrip_and_detached_output() -> void:
 		owner = owner.stage_transfer(&"char_1", id, true, true, diag)
 	var fields := V101ItemWireCodec.encode_item_fields(owner, diag)
 	profile.merge(fields, true)
+	profile["save_version"] = V101ProfileSaveCodec.SAVE_VERSION
 	var restored := _decode(profile, diag)
 	assert_true(diag.is_valid(), diag.summary())
 	assert_eq(restored.shared_stash().size(), 24)

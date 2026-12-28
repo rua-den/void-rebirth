@@ -29,6 +29,7 @@ func _profile(last: String, level: int) -> Dictionary:
 	p["shared_stash"] = ["item_1"]
 	p["item_instances"] = {"item_1": {"instance_id": "item_1", "template_id": "fixture_sword",
 		"quality_id": "bronze", "roll_schema_version": 1,
+		"enhancement": 0, "spent_cogs": 0, "locked": false,
 		"main_stats": [{"stat_id": "physical_atk", "kind": "flat", "value": 23}],
 		"affixes": [{"affix_id": "fixture_hp", "stat_id": "max_hp", "kind": "flat", "value": 4}]}}
 	return p

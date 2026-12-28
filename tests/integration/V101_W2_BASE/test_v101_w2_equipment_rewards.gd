@@ -493,3 +493,49 @@ func test_durable_schema2_rolls_reopen_and_replay_does_not_write_more_items() ->
 	for file: String in DirAccess.get_files_at(DIRECTORY):
 		DirAccess.remove_absolute(DIRECTORY + file)
 	DirAccess.remove_absolute(DIRECTORY)
+
+
+func test_opt_in_filter_reserves_one_id_and_pays_once_even_at_capacity() -> void:
+	var diag := ValidationResult.new()
+	var catalog := _fixture_catalog()
+	var source := _full(_profile(1, V101ProfileSaveCodec.FIRST_LOOT_CONSUMED), catalog)
+	var items := V101ItemWireCodec.decode(source, catalog, diag)
+	var character := &"char_1"
+	items = items.stage_equip(character, &"item_1", &"base", &"base", 1, true, diag)
+	var template := V101W2TrialWeaponDefinitions.schema2_template_id(&"dagger")
+	var rolls: Array[ItemRolledValue] = [ItemRolledValue.create(&"", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 56),
+		ItemRolledValue.create(&"", StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, -2)]
+	items = items.stage_admit(character, template, &"bronze", rolls, [], diag)
+	var id := items.inventory(character).back() as StringName
+	items = items.stage_equip(character, id, &"base", &"base", 1, true, diag)
+	assert_null(items.stage_filtered(character, template, rolls, []), "protect a tie")
+	var hero: Dictionary = source.characters.char_1
+	hero.merge(V101ItemWireCodec.encode_location(items, character), true)
+	source.merge(V101ItemWireCodec.encode_item_fields(items, diag), true)
+	assert_eq(hero.inventory.size(), V101ProfileItems.PACK_CAPACITY)
+	hero.economy.filter = true
+	var claim := _batch()[0]
+	for seed: int in 300:
+		hero.run_seed = seed
+		var control := _stage(source, catalog, [claim], _rng(), diag)
+		assert_true(diag.is_valid(), diag.summary())
+		if control.is_empty():
+			return
+		var event: Dictionary = control.events[0]
+		if event.loot_template_id != String(template) or event.loot_quality_id != "bronze":
+			continue
+		assert_eq(event.loot_status, LootDelivery.STATUS_REJECTED, "protect unknown templates")
+		V101ProfileSaveCodec.Codex.observe(hero.economy, items.item(id))
+		var filtered := _stage(source, catalog, [claim], _rng(), diag)
+		if filtered.events[0].loot_status != &"filtered":
+			hero.economy.gear.clear()
+			continue
+		assert_eq(filtered.profile.next_item_counter, source.next_item_counter + 1)
+		assert_eq(filtered.profile.item_instances, source.item_instances)
+		assert_eq(filtered.profile.characters.char_1.inventory, hero.inventory)
+		for coin: String in ["gold", "cogs"]:
+			assert_eq(int(filtered.profile.characters.char_1.wallet[coin]),
+				int(control.profile.characters.char_1.wallet[coin]) + 1)
+		assert_eq(_stage(source, catalog, [claim], _rng(), diag).profile, filtered.profile)
+		return
+	fail_test("No eligible Bronze found")

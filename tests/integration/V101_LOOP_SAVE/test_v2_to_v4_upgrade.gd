@@ -41,6 +41,8 @@ func test_every_v2_fixture_upgrades_with_old_values_intact_and_without_writing()
 		assert_eq(_read("profile.json"), bytes, name + ": load must not write")
 		assert_eq(Array(DirAccess.get_files_at(DIRECTORY)), ["profile.json"], name)
 		assert_eq(now["save_version"], V101ProfileSaveCodec.SAVE_VERSION, name)
+		for rec: Dictionary in old.item_instances.values():
+			rec.merge({"enhancement": 0, "spent_cogs": 0, "locked": false})
 		for key: String in old:
 			if key not in ["save_version", "settings", "characters"]:
 				assert_eq(now[key], old[key], name + "." + key)
@@ -54,7 +56,7 @@ func test_every_v2_fixture_upgrades_with_old_values_intact_and_without_writing()
 			for key: String in before:
 				if key != "world_progress":
 					assert_eq(after[key], before[key], "%s.%s.%s" % [name, id, key])
-			assert_eq(after.size(), before.size() + 3, name)
+			assert_eq(after.size(), before.size() + 4, name)
 			assert_eq(after["known_capstones"], [], name)
 			var was: Dictionary = before["world_progress"]
 			var world: Dictionary = after["world_progress"]
@@ -140,6 +142,12 @@ func test_frontier_profile_prefixes_keep_inventory_and_reject_future_rows() -> v
 	for version: int in [5, 6]:
 		var prior := current.duplicate(true)
 		prior["save_version"] = version
+
+		for owner_row: Dictionary in prior.characters.values():
+			owner_row.erase("economy")
+		for rec: Dictionary in prior.item_instances.values():
+			for field: String in V101ItemWireCodec.GEAR_FIELDS:
+				rec.erase(field)
 		for row: Dictionary in prior["characters"].values():
 			var areas: Dictionary = row["world_progress"]["areas"]
 			areas.erase("area_08")
@@ -154,6 +162,12 @@ func test_frontier_profile_prefixes_keep_inventory_and_reject_future_rows() -> v
 		edited.erase("area_05")
 		assert_false(V101ProfileSaveCodec.decode(JSON.stringify(prior), _catalog())["diagnostics"].is_valid())
 	current["save_version"] = 5
+
+	for owner_row: Dictionary in current.characters.values():
+		owner_row.erase("economy")
+	for record: Dictionary in current["item_instances"].values():
+		for key: String in V101ItemWireCodec.GEAR_FIELDS:
+			record.erase(key)
 	assert_false(V101ProfileSaveCodec.decode(JSON.stringify(current), _catalog())["diagnostics"].is_valid())
 
 
@@ -161,6 +175,12 @@ func test_future_first_clear_cannot_suppress_or_duplicate_an_item() -> void:
 	for version: int in [5, 6]:
 		var profile := _populated()
 		profile["save_version"] = version
+
+		for owner_row: Dictionary in profile.characters.values():
+			owner_row.erase("economy")
+		for rec: Dictionary in profile.item_instances.values():
+			for field: String in V101ItemWireCodec.GEAR_FIELDS:
+				rec.erase(field)
 		var row: Dictionary = profile["characters"]["char_1"]
 		if version == 5:
 			for character: Dictionary in profile["characters"].values():

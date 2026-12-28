@@ -289,6 +289,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			# loses it. Marker, XP, item and receipt share one candidate.
 			row["first_loot_state"] = V101ProfileSaveCodec.FIRST_LOOT_CONSUMED
 		var status := LootDelivery.STATUS_NO_DROP
+		var filtered_id := ""
 		var admitted_id := ""
 		var rejection := ""
 		if equipment_offer != null and equipment_offer.error != &"":
@@ -297,7 +298,18 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			status = LootDelivery.STATUS_INVALID
 		elif dropped:
 			status = LootDelivery.STATUS_REJECTED
-			if items.inventory(selected).size() >= V101ProfileItems.PACK_CAPACITY:
+			var filtered: V101ProfileItems
+			if equipment_offer != null and not first and equipment_offer.quality_id == &"bronze" \
+					and row.economy.filter and row.economy.gear.has(String(template_id)) \
+					and int(row.wallet.gold) < SaveWireNumbers.MAX_SAFE_INTEGER and int(row.wallet.cogs) < SaveWireNumbers.MAX_SAFE_INTEGER:
+				filtered = items.stage_filtered(selected, template_id, equipment_offer.main, equipment_offer.affixes)
+			if filtered != null:
+				filtered_id = "item_%d" % items.next_item_counter()
+				items = filtered
+				status = &"filtered"
+				row.wallet.gold = str(int(row.wallet.gold) + 1)
+				row.wallet.cogs = str(int(row.wallet.cogs) + 1)
+			elif items.inventory(selected).size() >= V101ProfileItems.PACK_CAPACITY:
 				rejection = String(V101ProfileItems.CODE_FULL)
 				if equipment_offer != null:
 					var offer := W2LostOffer.new()
@@ -327,6 +339,8 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		var receipt := {"spawn_id": String(key.spawn_id), "exp": amount,
 			"origin_family": String(origin), "loot_status": status,
 			"loot_template_id": String(template_id)}
+		if not filtered_id.is_empty():
+			receipt["filtered_id"] = filtered_id
 		if not admitted_id.is_empty():
 			receipt["loot_item_instance_id"] = admitted_id
 		if equipment_offer != null:

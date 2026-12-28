@@ -6,6 +6,7 @@ const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd")
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 const PlaytestTrace = preload("res://game/presentation/telemetry/playtest_trace.gd")
+const Codex = preload("res://game/presentation/screens/menu/codex_screen.gd")
 const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
@@ -69,6 +70,7 @@ var _backdrop: Control
 var _inventory_panel: VBoxContainer
 ## Typed (V2) Pack and Shared Stash: one centred modal mounted over the whole screen.
 var _pack_popup: Control
+var _codex: Codex
 var _skill_tip_key: String = ""
 var _skill_tip_text: String = ""
 var _inventory_scroll: ScrollContainer
@@ -462,6 +464,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_loop_panel.close_settings()
 		get_viewport().set_input_as_handled()
 		return
+	if PackPopup.cancel_preview(_pack_popup):
+		get_viewport().set_input_as_handled()
+		return
 	if not _salvage_prompt.is_empty():
 		_cancel_pack_salvage(int(_salvage_prompt["action_id"]))
 		get_viewport().set_input_as_handled()
@@ -783,6 +788,9 @@ func _build_presentation(model: Dictionary) -> void:
 	if _pack_popup != null:
 		add_child(_pack_popup)
 		PackPopup.set_focus_anchor(_pack_popup, pack_focus)
+		if is_instance_valid(_codex):
+			# GUI hit testing follows tree order, even when the Codex draws above Pack.
+			move_child(_codex, -1)
 		_show_pack_hint(PackPopup.selection(_pack_popup))
 	var tail := HBoxContainer.new()
 	tail.add_theme_constant_override("separation", 14)
@@ -1018,6 +1026,10 @@ func _on_state_changed(model: Dictionary) -> void:
 	var run_boundary: bool = profile_boundary or identity_boundary or menu_boundary
 	var terminal_transition: bool = current_state == "FAILED" and previous_state in ["RUNNING", "PAUSED"]
 	if run_boundary:
+		if is_instance_valid(_codex):
+			focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+			_codex.queue_free()
+			_codex = null
 		_camera.reset()
 		_camera_animate_next = false
 	if terminal_transition and _arena_view != null:
@@ -1520,6 +1532,10 @@ func _fallback_menu_model() -> Dictionary:
 func _on_gui_focus_changed(control: Control) -> void:
 	if control is BaseButton and _audio != null:
 		_audio.play_ui(&"focus")
+	if is_instance_valid(_codex):
+		if control != null and not _codex.is_ancestor_of(control):
+			call_deferred("_restore_focus", "CloseCodex")
+		return
 	# Keyboard focus cannot leave the modal Pack for the screen behind its scrim.
 	if is_instance_valid(_pack_popup) and _skill_screen() == null and control != null \
 			and not PackPopup.allows_focus(_pack_popup, control):
@@ -1564,6 +1580,8 @@ func _can_focus(target: Control) -> bool:
 	if (not target.is_visible_in_tree() or target.focus_mode == Control.FOCUS_NONE
 			or (target is BaseButton and (target as BaseButton).disabled)):
 		return false
+	if is_instance_valid(_codex):
+		return _codex.is_ancestor_of(target)
 	if is_instance_valid(_pack_popup) and not PackPopup.allows_focus(_pack_popup, target):
 		return false
 	if _audio_panel != null and _audio_panel.is_open() and not _audio_panel.is_ancestor_of(target):
@@ -1750,12 +1768,40 @@ func _cancel_discard_command() -> void:
 	_refresh(_current_read_model())
 
 
+func _open_codex(template := "") -> void:
+	if is_instance_valid(_codex) or not _rank_picker_scope.is_empty() or not _salvage_prompt.is_empty():
+		return
+	var model := _current_read_model()
+	if model.get("app_state") != "MENU" or not model.has("codex"):
+		return
+	var character := StringName(model.selected_character_id)
+	var scope := {"revision": model.profile_revision}
+	var submit := func(operation: StringName, value: String) -> Dictionary:
+		if not _game.codex_command(operation, value, character, scope.revision):
+			return {}
+		var fresh := _current_read_model()
+		scope.revision = fresh.profile_revision
+		_refresh(fresh)
+		return fresh.get("codex", {})
+	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	_codex = Codex.new()
+	_codex.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_ENABLED
+	add_child(_codex)
+	_codex.dismissed.connect(func() -> void:
+		focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+		_codex = null
+		call_deferred("_restore_focus", "OpenCodex" if template.is_empty() else "GearSource"))
+	_codex.setup(model.codex, _widgets, submit, template)
+
+
 func _show_menu(model: Dictionary) -> void:
 	var rank_panel: V101RankProgressionMenu
 	var rank_scope: Dictionary = model.get("w2_rank1_scope", {})
 	var rank_read_only := bool(model.get("w2_rank1_read_only", false))
 	var picker := RankMenu.matches_scope(_rank_picker_scope, rank_scope) and not rank_read_only
 	var actions := _screen_actions()
+	if _profile_ready and not picker and model.has("codex"):
+		actions["open_codex"] = _open_codex
 	if _profile_ready and model.has("attribute_allocations"):
 		var character := StringName(model["selected_character_id"])
 		var revision := int(model["profile_revision"])
@@ -2020,6 +2066,10 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 			inventory_model["stash"] = v101_profile_runtime.stash_projection()
 	var actions := _screen_actions()
 	if can_salvage:
+		if state == "MENU":
+			actions["commit_gear"] = _commit_gear
+			if model.has("codex"):
+				actions["open_codex"] = _open_codex
 		actions["request_pack_salvage"] = _request_pack_salvage
 		actions["confirm_pack_salvage"] = _confirm_pack_salvage
 		actions["cancel_pack_salvage"] = _cancel_pack_salvage
@@ -2062,11 +2112,26 @@ func _inspect_inventory_item(id: String, character: StringName) -> void:
 	var detail := v101_profile_runtime.inspect_item(StringName(id), character, in_menu)
 	_inspected_item = id if not detail.is_empty() else ""
 	if not detail.is_empty():
+		detail["gear_quote"] = _game.gear_quote(StringName(id))
 		detail["salvage_quote"] = _game.quote_pack_salvage(StringName(id), character,
 			int(_last_model.get("profile_revision", -1)))
 	_inventory_inspection.call(detail)
 	if changed_selection:
 		_refresh(_current_read_model())
+
+
+func _commit_gear(quote: Dictionary, operation: StringName) -> void:
+	if not _menu_inventory_open or _inspected_item != String(quote["id"]) or not _salvage_prompt.is_empty():
+		return
+	var accepted := _game.commit_gear(quote, operation)
+	_refresh(_current_read_model(), true)
+	if accepted:
+		_set_feedback("Enhanced to +%d" % (int(quote["level"]) + 1) if operation == &"enhance"
+			else ("Item unlocked" if quote["locked"] else "Item locked"))
+	else:
+		_set_feedback("Gear unchanged. Review the item and try again.")
+	_show_pack_feedback(accepted)
+	call_deferred("_restore_focus", "OpenEnhance" if operation == &"enhance" else "ToggleGearLock")
 
 
 func _request_pack_salvage(quote: Dictionary, opener_rect: Rect2) -> void:

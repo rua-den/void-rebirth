@@ -4,6 +4,11 @@ extends RefCounted
 ## No current-entry activation, simulation loop or alternate save store.
 ## The existing actor is the only live HP authority.
 
+const Codex = preload("res://game/application/composition/v101_codex.gd")
+var _codex_revision := -1
+var _codex_model := {}
+var _filter_summary := ""
+const Merchant := preload("res://game/application/composition/v101_merchant.gd")
 const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
 const _SALVAGE_WALLET_LIMIT: int = SaveWireNumbers.MAX_SAFE_INTEGER
 const CODE_LAST_PLAYABLE_WEAPON: StringName = &"salvage_last_playable_weapon"
@@ -455,6 +460,118 @@ func protects_last_weapon(id: StringName) -> bool:
 
 
 ## Never publish a removed item or credited wallet before the durable checkpoint.
+func codex_model() -> Dictionary:
+	if not has_selected_playable():
+		return {}
+	if _codex_revision != revision():
+		_codex_model = Codex.project(_stored_row(), _items, _catalog, _filter_summary)
+		_codex_revision = revision()
+	return _codex_model.duplicate(true)
+
+
+func codex_command(operation: StringName, value: String, character: StringName, expected_revision: int,
+		diag: ValidationResult) -> bool:
+	_settle()
+	if not _check_menu(expected_revision, true, diag) or not has_selected_playable() or character != selected_id():
+		return false
+	var candidate := _profile.duplicate(true)
+	var data: Dictionary = candidate.characters[String(character)].economy
+	match operation:
+		&"pin":
+			if not value.is_empty() and not codex_model().pages.any(func(page: Dictionary) -> bool:
+					return page.pinnable and page.id == value):
+				return false
+			data.pin = value
+		&"title":
+			if not Codex.earned(data, value):
+				return false
+			data.title = value
+		&"filter":
+			if value not in ["on", "off"]:
+				return false
+			data.filter = value == "on"
+		_:
+			return false
+	return _commit_menu_update(candidate, _items, expected_revision, diag)
+
+
+func commit_tactics(draft: Dictionary, expected_revision: int, diag: ValidationResult) -> bool:
+	_settle()
+	if not _check_menu(expected_revision, true, diag) or not has_selected_playable():
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate.characters[String(selected_id())].tactical_rules = draft.duplicate(true)
+	return _commit_menu_update(candidate, _items, expected_revision, diag)
+
+
+func gear_quote(id: StringName) -> Dictionary:
+	if not has_selected_playable():
+		return {}
+	var location := "pack" if inventory_ids().has(id) else "equipped" if equipped_items().values().has(id) else "stash"
+	if location == "stash" and not stash_ids().has(id):
+		return {}
+	var owned := item(id)
+	if owned == null:
+		return {}
+	var template: V101ItemTemplate = _catalog[owned.template_id()]
+	var worn := item(equipped_items().get(template.slot_id, &""))
+	var wallet: Dictionary = selected_row()["wallet"]
+	var level := owned.enhancement
+	var cost := V101ItemInstance.price(template.tier, level + 1) if level < owned.cap() else Vector2i.ZERO
+	var reason := ""
+	if location == "stash":
+		reason = "Move this item to the Pack first."
+	elif level >= owned.cap():
+		reason = "Maximum enhancement reached."
+	elif int(wallet.gold) < cost.x or int(wallet.cogs) < cost.y:
+		reason = "Not enough gold or cogs."
+	var comparison: Array[Dictionary] = []
+	var rolls := owned.effective_main()
+	var next := owned.effective_main(mini(owned.cap(), level + 1))
+	for i: int in rolls.size():
+		var roll := rolls[i]
+		var equipped := 0
+		if worn != null:
+			for other: ItemRolledValue in worn.effective_main():
+				if other.stat_id == roll.stat_id and other.kind == roll.kind:
+					equipped += other.value
+		var first := 0
+		for n: int in range(level + 1, owned.cap() + 1):
+			if owned.effective_main(n)[i].value != roll.value:
+				first = n
+				break
+		comparison.append({"stat_id": roll.stat_id, "kind": roll.kind, "current": roll.value,
+			"equipped": equipped, "next": next[i].value, "first_change": first})
+	return {"id": id, "character": selected_id(), "revision": revision(), "location": location,
+		"level": level, "cap": owned.cap(), "locked": owned.locked, "policy": 1,
+		"gold": cost.x, "cogs": cost.y, "wallet_gold": int(wallet.gold), "wallet_cogs": int(wallet.cogs),
+		"score": owned.score(), "equipped_score": worn.score() if worn != null else 0,
+		"comparison": comparison, "reason": reason}
+
+
+func commit_gear(quote: Dictionary, operation: StringName, diag: ValidationResult) -> bool:
+	_settle()
+	if not quote.get("id") is StringName or not quote.get("revision") is int \
+			or not _check_menu(quote.revision, true, diag):
+		return false
+	var current := gear_quote(quote.id)
+	if current.is_empty() or current != quote or (operation == &"enhance" and current.reason != ""):
+		return false
+	var staged := _items.stage_gear(current.character, current.id, operation, diag)
+	if staged == null or not diag.is_valid():
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate.merge(V101ItemWireCodec.encode_item_fields(staged, diag), true)
+	if not diag.is_valid():
+		return false
+	if operation == &"enhance":
+		var row: Dictionary = candidate.characters[String(current.character)]
+		row.wallet.gold = str(int(row.wallet.gold) - int(current.gold))
+		row.wallet.cogs = str(int(row.wallet.cogs) - int(current.cogs))
+		_note_board(row, {"type": "enhance"})
+	return _commit_menu_update(candidate, staged, current.revision, diag)
+
+
 func menu_salvage_pack(id: StringName, expected_character: StringName, expected_revision: int,
 		safe_boundary: bool, diag: ValidationResult) -> bool:
 	_settle()
@@ -532,6 +649,8 @@ func _stage_salvage(id: StringName, expected_character: StringName, safe_boundar
 
 func _commit_menu_update(candidate: Dictionary, staged: V101ProfileItems,
 		expected_revision: int, diag: ValidationResult) -> bool:
+	if staged.next_item_counter() > _items.next_item_counter() and candidate.characters.has(String(selected_id())):
+		Codex.recover(candidate.characters[String(selected_id())], staged)
 	_menu_write_pending = true
 	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
 	_menu_write_pending = false
@@ -633,6 +752,7 @@ func pick_up_floor_loot(floor_ids: Array[int], diag: ValidationResult) -> Dictio
 	var row: Dictionary = candidate["characters"][String(character)]
 	candidate.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
 	row.merge(V101ItemWireCodec.encode_location(owner, character), true)
+	Codex.recover(row, owner)
 	var loop_base := _loop_fields(row)
 	var reached: Array[String] = []
 	for quality: String in qualities:
@@ -1014,7 +1134,7 @@ func _inspection_row(id: StringName) -> Dictionary:
 	var character := _stored_row()
 	row["equip_eligible"] = not character.is_empty() and template.is_eligible(
 		StringName(character["class_id"]), StringName(character["rank_id"]), int(character["level"]))
-	row["main_rolls"] = _inspection_roll_rows(stored.main_stats())
+	row["main_rolls"] = _inspection_roll_rows(stored.effective_main())
 	row["affixes"] = _inspection_roll_rows(stored.affixes())
 	return row
 
@@ -1357,6 +1477,13 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		# Loop writes come after the delta check, so the finished candidate is validated again.
 		# A refused loop write is dropped; the kill rewards are published without it.
 		var accepted := _loop_fields(next_row)
+		for kill: Dictionary in fresh:
+			var key := String(kill["profile_id"])
+			var counters: Dictionary = next_row.economy.kills
+			counters[key] = mini(SaveWireNumbers.MAX_SAFE_INTEGER, int(counters.get(key, 0)) + 1)
+		for receipt: Dictionary in events:
+			if receipt.has("loot_item_instance_id"):
+				Codex.observe(next_row.economy, owner.item(StringName(receipt.loot_item_instance_id)))
 		unlocked = _grant_milestones(next_row, reached + MilestoneRules.transitions(current_row, next_row))
 		BountyService.rewards(next_row, current_row, fresh, events,
 			_lethal_proofs(session, step, player, fresh), step.tick)
@@ -1371,6 +1498,9 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 			diag.merge(changed.diagnostics)
 			return none
 		assert(changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
+	var filtered := events.filter(func(e: Dictionary) -> bool: return e.loot_status == &"filtered").size()
+	if filtered > 0:
+		_filter_summary = "Auto-salvaged %d · +%d gold · +%d cogs" % [filtered, filtered, filtered]
 	_publish(candidate, owner, _revision + 1)
 	rng.state = draws.state
 	_drop_to_floor(staged.lost_offers, step, events)
@@ -1391,7 +1521,7 @@ func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
 		"cogs": int(committed_wallet["cogs"]) - int(original_wallet["cogs"])}
 	for draft: Dictionary in receipts:
 		var status := _public_reward_id(draft.get("loot_status"))
-		if status not in [LootDelivery.STATUS_ADMITTED, LootDelivery.STATUS_REJECTED,
+		if status not in [LootDelivery.STATUS_ADMITTED, LootDelivery.STATUS_REJECTED, &"filtered",
 				LootDelivery.STATUS_NO_DROP, LootDelivery.STATUS_INVALID]:
 			status = LootDelivery.STATUS_INVALID
 		var item_id := _public_reward_id(draft.get("loot_item_instance_id"))
@@ -1401,7 +1531,7 @@ func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
 		var template_id := &""
 		if status == LootDelivery.STATUS_ADMITTED:
 			template_id = _public_reward_id(wire_item.get("template_id"))
-		elif status == LootDelivery.STATUS_REJECTED:
+		elif status in [LootDelivery.STATUS_REJECTED, &"filtered"]:
 			template_id = _public_reward_id(draft.get("loot_template_id"))
 		var template: V101ItemTemplate = _catalog.get(template_id)
 		if template == null:
@@ -1537,6 +1667,7 @@ func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previou
 
 	var old_counter := int(_profile.next_item_counter)
 	var issued: Array[String] = []
+	var filtered := 0
 	var old_items: Dictionary = _profile.item_instances
 	var new_items: Dictionary = candidate.item_instances
 	for id: String in old_items:
@@ -1550,9 +1681,17 @@ func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previou
 				or not event.get("loot_item_instance_id", "") is String):
 			return _w2_reward_problem(diag, "receipt", "Receipt identity, origin or award data did not match its source.")
 		var admitted := String(event.get("loot_item_instance_id", ""))
+		if event.get("loot_status") == &"filtered":
+			var expected_id := "item_%d" % (old_counter + issued.size() + filtered)
+			if not previous.economy.filter or not previous.economy.gear.has(event.get("loot_template_id")) \
+					or event.get("filtered_id") != expected_id or not admitted.is_empty() \
+					or event.get("loot_quality_id") != "bronze" or event.get("loot_first_ordinary_offer", true):
+				return _w2_reward_problem(diag, "items", "Invalid automatic salvage receipt.")
+			filtered += 1
+			continue
 		if admitted.is_empty():
 			continue
-		if old_items.has(admitted) or admitted != "item_%d" % (old_counter + issued.size()) or not new_items.has(admitted):
+		if old_items.has(admitted) or admitted != "item_%d" % (old_counter + issued.size() + filtered) or not new_items.has(admitted):
 			return _w2_reward_problem(diag, "items", "A new Pack admission must own the next unique stable ID.")
 		if (event.get("loot_status") != LootDelivery.STATUS_ADMITTED
 				or event.get("loot_template_id") != new_items[admitted].get("template_id")):
@@ -1561,7 +1700,9 @@ func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previou
 	var expected_inventory: Array = previous["inventory"].duplicate()
 	expected_inventory.append_array(issued)
 	if (row["inventory"] != expected_inventory or new_items.size() != old_items.size() + issued.size()
-			or int(candidate.next_item_counter) != old_counter + issued.size()):
+			or int(candidate.next_item_counter) != old_counter + issued.size() + filtered
+			or int(row.wallet.gold) - int(previous.wallet.gold) < filtered
+			or int(row.wallet.cogs) - int(previous.wallet.cogs) < filtered):
 		return _w2_reward_problem(diag, "items", "Only witnessed Pack admissions may advance ownership and IDs.")
 	return true
 
@@ -1688,6 +1829,8 @@ func note_conquest_completion(attempt_id: int, wave: int,
 	state = WorldProgressionState.from_wire_snapshot(world, catalog)
 	if state == null or not state.rank_gates_met(catalog, level, rank):
 		return Vector2i.ZERO
+	if uses_w2_reward_playtest() and area_id == &"area_02" and area.cleared:
+		Merchant.ensure(next_row, selected_id(), _catalog)
 	_sync_skill_points(next_row) # A first bonus-area clear earns its point (V101-D50).
 	var accepted := _loop_fields(next_row)
 	var unlocked := _grant_milestones(next_row, MilestoneRules.transitions(_stored_row(), next_row))
@@ -1749,7 +1892,11 @@ func _note_live(events: Array) -> void:
 		return
 	var candidate := _profile.duplicate(true)
 	for event: Dictionary in events:
-		_note_board(candidate["characters"][String(selected_id())], event)
+		var row: Dictionary = candidate["characters"][String(selected_id())]
+		if event.type == "farm_cycle":
+			Merchant.ensure(row, selected_id(), _catalog)
+			Merchant.cycle(row, selected_id(), _catalog)
+		_note_board(row, event)
 	_publish_loop(candidate)
 
 
@@ -1778,12 +1925,20 @@ func _publish_loop(candidate: Dictionary) -> bool:
 
 
 ## Fills an empty board before a run, so progress counts from the first kill.
+func _refinable() -> bool:
+	for id: Variant in inventory_ids() + equipped_items().values():
+		var gear := item(StringName(id))
+		if gear != null and gear.enhancement < gear.cap():
+			return true
+	return false
+
+
 func draw_bounties() -> void:
 	if not _loop_writable() or not has_selected_playable():
 		return
 	var candidate := _profile.duplicate(true)
 	var row: Dictionary = candidate["characters"][String(selected_id())]
-	if BountyService.refill(row, weapon_family()):
+	if BountyService.refill(row, weapon_family(), _refinable()):
 		_publish_loop(candidate)
 
 
@@ -1811,7 +1966,7 @@ func auto_claim_bounties() -> void:
 		return
 	for bounty_id: String in BountyService.claimable(_stored_row()):
 		var candidate := _profile.duplicate(true)
-		var events := BountyService.claim(candidate["characters"][String(selected_id())], bounty_id, weapon_family())
+		var events := BountyService.claim(candidate["characters"][String(selected_id())], bounty_id, weapon_family(), _refinable())
 		if not events.is_empty() and _publish_loop(candidate):
 			_announce_loop(events)
 	queue_first_clear_chests()
@@ -1834,19 +1989,34 @@ func menu_bounty(operation: StringName, id: String, expected_character: StringNa
 	_queue_first_clears(row) # An owed item the board listed is queued by this same write.
 	match operation:
 		&"draw":
-			if not BountyService.draws_cards(row) or not BountyService.refill(row, weapon_family()):
+			# An older profile can already qualify. Seed once in the same durable board command.
+			var serial := int(row.economy.merchant.serial)
+			Merchant.ensure(row, expected_character, _catalog)
+			var drew := BountyService.draws_cards(row) and BountyService.refill(row, weapon_family(), _refinable())
+			if not drew and serial == row.economy.merchant.serial:
 				return true
 		&"claim":
-			events = BountyService.claim(row, id, weapon_family())
+			events = BountyService.claim(row, id, weapon_family(), _refinable())
 			if events.is_empty():
 				return _bounty_issue(diag, "That bounty cannot be claimed.")
 		&"reroll":
 			var gold := int(row["wallet"]["gold"])
-			if gold < BountyBoard.REROLL_GOLD:
+			var stock: Dictionary = row.economy.merchant
+			if stock.tokens == 0 and gold < BountyBoard.REROLL_GOLD:
 				return _bounty_issue(diag, "A reroll costs %d gold." % BountyBoard.REROLL_GOLD)
-			if not BountyService.draws_cards(row) or not BountyBoard.reroll(block, id, BountyService.facts(row, weapon_family())):
+			if not BountyService.draws_cards(row) or not BountyBoard.reroll(block, id, BountyService.facts(row, weapon_family(), _refinable())):
 				return _bounty_issue(diag, "Only an unfinished bounty can be rerolled.")
-			row["wallet"]["gold"] = str(gold - BountyBoard.REROLL_GOLD)
+			if stock.tokens > 0:
+				stock.tokens -= 1
+			else:
+				row["wallet"]["gold"] = str(gold - BountyBoard.REROLL_GOLD)
+		&"merchant":
+			owner = Merchant.transact(row, expected_character, _catalog, _items, id, diag)
+			if owner == null:
+				return _bounty_issue(diag, "Offer unavailable. Check stock, gold and Pack space.")
+			if owner != _items:
+				candidate.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
+				row.merge(V101ItemWireCodec.encode_location(owner, expected_character), true)
 		&"open_chest":
 			var opened := BountyService.open_chest(row, _items, expected_character, _catalog, id, diag)
 			if opened.is_empty():
@@ -1893,6 +2063,7 @@ func loop_reward_model(lists: bool) -> Dictionary:
 		_loop_model = {"loop_goals": BountyService.goals(row)}
 		if lists:
 			_loop_model["bounty_board"] = BountyService.board(row, inventory_ids().size())
+			_loop_model["merchant"] = Merchant.board(row, _catalog, inventory_ids().size() >= V101ProfileItems.PACK_CAPACITY)
 			_loop_model["milestones"] = MilestoneRules.board(row)
 	return _loop_model.duplicate(true)
 
@@ -2087,6 +2258,7 @@ func _publish(profile: Dictionary, items: V101ProfileItems, next_revision: int, 
 	if StringName(profile.get("last_character_id", "")) != selected_id():
 		_closed_receipt_prefix = 0
 		_floor.clear()
+		_filter_summary = ""
 	_profile = profile
 	_items = items
 	_revision = next_revision

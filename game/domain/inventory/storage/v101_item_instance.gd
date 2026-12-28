@@ -10,12 +10,16 @@ var _template_id: StringName = &""
 var _quality_id: StringName = &""
 var _roll_schema_version: int = ROLL_SCHEMA_VERSION
 var _main_stats: Array[ItemRolledValue] = []
+var enhancement: int = 0
+var spent_cogs: int = 0
+var locked: bool = false
 var _affixes: Array[ItemRolledValue] = []
 
 
 static func create(id: StringName, template: V101ItemTemplate, quality: StringName,
 		schema_version: int, main: Array[ItemRolledValue], affixes: Array[ItemRolledValue],
-		diagnostics: ValidationResult, template_validated: bool = false) -> V101ItemInstance:
+		diagnostics: ValidationResult, template_validated: bool = false,
+		level: int = 0, historical_cogs: int = 0, protective_lock: bool = false) -> V101ItemInstance:
 	if template == null or not V101ItemTemplate.valid_id(id) or schema_version != template.roll_schema_version:
 		diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, String(id), "instance", "Invalid ID, template or roll schema.")
 		return null
@@ -43,6 +47,12 @@ static func create(id: StringName, template: V101ItemTemplate, quality: StringNa
 	item._template_id = template.template_id
 	item._quality_id = quality
 	item._roll_schema_version = schema_version
+	if level < 0 or level > item.cap() or historical_cogs != cumulative_cogs(template.tier, level):
+		diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, String(id), "enhancement", "Invalid upgrade history.")
+		return null
+	item.enhancement = level
+	item.spent_cogs = historical_cogs
+	item.locked = protective_lock
 	item._main_stats = _copy_rows(main)
 	item._affixes = _copy_rows(affixes)
 	return item
@@ -100,11 +110,47 @@ func affixes() -> Array[ItemRolledValue]:
 	return _copy_rows(_affixes)
 
 
+func cap() -> int:
+	return {&"bronze": 5, &"silver": 8, &"gold": 10}.get(_quality_id, 0)
+
+
+static func price(tier: int, level: int) -> Vector2i:
+	if tier < 1 or tier > 3 or level < 1 or level > 10:
+		return Vector2i.ZERO
+	return Vector2i([0, 20, 50, 60][tier] * level * level, [0, 12, 36, 84][tier] * level)
+
+
+@warning_ignore("integer_division")
+static func cumulative_cogs(tier: int, level: int) -> int:
+	return price(tier, level).y * (level + 1) / 2
+
+
+## Always start from the validated base roll, even after a cold reopen.
+func effective_main(at_level: int = enhancement) -> Array[ItemRolledValue]:
+	var rows := main_stats()
+	for row: ItemRolledValue in rows:
+		row.value = floori(row.value * (100 + 4 * at_level) / 100.0)
+	return rows
+
+
+func score() -> int:
+	var points := 0
+	var hp := 0
+	for row: TypedStatContribution in contributions():
+		if row.modifier_kind != StatRegistry.FLAT:
+			continue
+		match row.stat_id:
+			StatRegistry.MAX_HP: hp += row.value
+			StatRegistry.PHYSICAL_ATK, StatRegistry.MAGIC_ATK, StatRegistry.PHYSICAL_DEF, StatRegistry.MAGIC_DEF:
+				points += row.value
+	return points + floori(hp / 10.0)
+
+
 ## Profile/equipment caller supplies only eligible equipped items once, in slot order.
 ## Returned rows detached; same calculator as passive/attribute modifiers.
 func contributions() -> Array[TypedStatContribution]:
 	var rows: Array[TypedStatContribution] = []
-	for row: ItemRolledValue in _main_stats:
+	for row: ItemRolledValue in effective_main():
 		rows.append(row.contribution(_instance_id))
 	for row: ItemRolledValue in _affixes:
 		rows.append(row.contribution(_instance_id))
