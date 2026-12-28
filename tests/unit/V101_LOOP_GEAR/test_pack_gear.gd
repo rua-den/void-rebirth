@@ -1,0 +1,94 @@
+extends GutTest
+
+const Pack = preload("res://game/presentation/screens/inventory/pack_popup.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+var _commands: Array = []
+
+
+func _record(quote: Dictionary, operation: StringName) -> void:
+	_commands.append([quote, operation])
+
+
+func test_quote_selection_cancel_confirm_and_protection() -> void:
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		await _exercise(size)
+
+
+func _exercise(size: Vector2i) -> void:
+	_commands.clear()
+	var viewport := SubViewport.new()
+	viewport.size = size
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	var item := {"item_instance_id": "item_3", "slot_id": "weapon", "template_id": "w1_starter_wand",
+		"quality_id": "silver", "weapon_family": "wand", "tier": 2,
+		"main_rolls": [{"stat_id": "magic_atk", "value": 39, "kind": "flat", "affix_id": ""}]}
+	var equipped := {"item_instance_id": "item_2", "slot_id": "weapon", "template_id": "w1_starter_sword",
+		"quality_id": "bronze", "weapon_family": "sword", "tier": 1,
+		"main_rolls": [{"stat_id": "physical_atk", "value": 20, "kind": "flat", "affix_id": ""}]}
+	var model := {"app_state": "MENU", "inventory": [item], "equipment": {"weapon": equipped}, "equipment_slots": ["weapon"]}
+	var actions := {"equip": func(_id: String): pass, "unequip": func(_slot: StringName): pass,
+		"transfer_stash": func(_id: String, _deposit: bool): pass,
+		"request_pack_salvage": func(_q: Dictionary, _rect: Rect2): pass, "commit_gear": _record}
+	var build := Pack.build(model, true, Widgets.new(), actions)
+	var root: Control = build["root"]
+	root.theme = load("res://assets/ui/theme/void_theme.tres")
+	viewport.add_child(root)
+	var quote := {"id": "item_3", "level": 2, "cap": 8, "locked": false, "reason": "",
+		"score": 39, "equipped_score": 20, "wallet_gold": 500, "wallet_cogs": 120, "gold": 450, "cogs": 108,
+		"comparison": [{"stat_id": "magic_atk", "kind": "flat", "affix_id": "", "current": 39, "next": 41},
+			{"stat_id": "magic_def", "kind": "flat", "affix_id": "", "current": 8, "next": 8, "first_change": 4}]}
+	var detail := {"selected": item, "equipped": equipped, "gear_quote": quote, "salvage_quote": {"item_id": "item_3"}}
+	build["inspect"].call(detail)
+	await wait_process_frames(4)
+	var bounds := Rect2(Vector2.ZERO, Vector2(size))
+	var opener := root.find_child("OpenEnhance", true, false) as Button
+	var lock := root.find_child("ToggleGearLock", true, false) as Button
+	var summary := root.find_child("GearSummary", true, false) as Label
+	assert_string_contains(summary.text, "+19")
+	assert_string_contains(root.find_child("PackWeaponFamilyChange", true, false).text, "Physical → Magic")
+	assert_true(bounds.encloses((build["panel"] as Control).get_global_rect()))
+	assert_true(bounds.encloses(opener.get_global_rect()))
+	var scroll := root.find_child("ItemComparisonScroll", true, false) as ScrollContainer
+	scroll.scroll_vertical = 24
+	var prior := scroll.scroll_vertical
+	opener.pressed.emit()
+	await wait_process_frames(2)
+	assert_eq(viewport.gui_get_focus_owner().name, &"CancelEnhance")
+	assert_string_contains(root.find_child("GearContributions", true, false).text, "+39 → +41")
+	assert_string_contains(root.find_child("GearContributions", true, false).text, "Changes at +4")
+	assert_string_contains(root.find_child("GearCost_gold", true, false).text, "50 left")
+	assert_string_contains(root.find_child("GearCost_cogs", true, false).text, "12 left")
+	assert_true(Pack.cancel_preview(root))
+	assert_same(viewport.gui_get_focus_owner(), opener)
+	assert_eq(scroll.scroll_vertical, prior)
+	assert_eq(_commands.size(), 0)
+	await wait_process_frames(1)
+	opener.pressed.emit()
+	var confirm := root.find_child("ConfirmEnhance", true, false) as Button
+	confirm.pressed.emit()
+	confirm.pressed.emit()
+	assert_eq(_commands, [[quote, &"enhance"]])
+	await wait_process_frames(1)
+	quote.merge({"locked": true, "score": 10, "reason": "Need 16 more cogs", "wallet_cogs": 92}, true)
+	build["inspect"].call(detail)
+	assert_string_contains(summary.text, "-10")
+	assert_string_contains(summary.text, "Need 16 more cogs")
+	assert_false(root.find_child("OpenPackSalvage", true, false).visible)
+	opener.pressed.emit()
+	await wait_process_frames(2)
+	assert_true(root.find_child("ConfirmEnhance", true, false).disabled)
+	assert_true(Pack.cancel_preview(root))
+	lock.pressed.emit()
+	assert_eq(_commands.back(), [quote, &"lock"])
+	await wait_process_frames(1)
+	quote.merge({"id": "item_2", "level": 8, "reason": "Max +8", "score": 20}, true)
+	build["inspect"].call({"selected": equipped, "equipped": equipped, "gear_quote": quote})
+	opener.pressed.emit()
+	await wait_process_frames(2)
+	assert_string_contains(summary.text, "Max +8")
+	assert_true(root.find_child("ConfirmEnhance", true, false).disabled)
+	assert_null(root.find_child("GearCost_gold", true, false))
+	assert_true(Pack.cancel_preview(root))
+	assert_same(viewport.gui_get_focus_owner(), opener)
+	assert_eq(_commands.size(), 2)

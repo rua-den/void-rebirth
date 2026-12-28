@@ -462,6 +462,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_loop_panel.close_settings()
 		get_viewport().set_input_as_handled()
 		return
+	if PackPopup.cancel_preview(_pack_popup):
+		get_viewport().set_input_as_handled()
+		return
 	if not _salvage_prompt.is_empty():
 		_cancel_pack_salvage(int(_salvage_prompt["action_id"]))
 		get_viewport().set_input_as_handled()
@@ -2020,6 +2023,8 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 			inventory_model["stash"] = v101_profile_runtime.stash_projection()
 	var actions := _screen_actions()
 	if can_salvage:
+		if state == "MENU":
+			actions["commit_gear"] = _commit_gear
 		actions["request_pack_salvage"] = _request_pack_salvage
 		actions["confirm_pack_salvage"] = _confirm_pack_salvage
 		actions["cancel_pack_salvage"] = _cancel_pack_salvage
@@ -2062,11 +2067,26 @@ func _inspect_inventory_item(id: String, character: StringName) -> void:
 	var detail := v101_profile_runtime.inspect_item(StringName(id), character, in_menu)
 	_inspected_item = id if not detail.is_empty() else ""
 	if not detail.is_empty():
+		detail["gear_quote"] = _game.gear_quote(StringName(id))
 		detail["salvage_quote"] = _game.quote_pack_salvage(StringName(id), character,
 			int(_last_model.get("profile_revision", -1)))
 	_inventory_inspection.call(detail)
 	if changed_selection:
 		_refresh(_current_read_model())
+
+
+func _commit_gear(quote: Dictionary, operation: StringName) -> void:
+	if not _menu_inventory_open or _inspected_item != String(quote["id"]) or not _salvage_prompt.is_empty():
+		return
+	var accepted := _game.commit_gear(quote, operation)
+	_refresh(_current_read_model(), true)
+	if accepted:
+		_set_feedback("Enhanced to +%d" % (int(quote["level"]) + 1) if operation == &"enhance"
+			else ("Item unlocked" if quote["locked"] else "Item locked"))
+	else:
+		_set_feedback("Gear unchanged. Review the item and try again.")
+	_show_pack_feedback(accepted)
+	call_deferred("_restore_focus", "OpenEnhance" if operation == &"enhance" else "ToggleGearLock")
 
 
 func _request_pack_salvage(quote: Dictionary, opener_rect: Rect2) -> void:

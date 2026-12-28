@@ -13,6 +13,7 @@ extends RefCounted
 ## Cost rules: widgets are built once; selection restyles two cells in place and rebuilds only the
 ## one or two action buttons; styleboxes, label settings and icon textures are shared; nothing
 ## runs per frame (layout reacts to the root's `resized` only).
+const GearPreview = preload("res://game/presentation/screens/inventory/gear_preview.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Chrome = preload("res://game/presentation/ui/inventory/pack_chrome.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
@@ -551,6 +552,12 @@ class View extends RefCounted:
 	var action_hint: Label
 	var action_row: HBoxContainer
 	var action_box: HBoxContainer
+	var popup: Control
+	var gear_row: HBoxContainer
+	var gear_summary: Label
+	var gear_quote: Dictionary
+	var preview: Button
+	var protect: Button
 	var salvage_button: Button
 	var salvage_quote: Dictionary = {}
 	var close_button: Button
@@ -578,8 +585,11 @@ class View extends RefCounted:
 
 	## Detached read-only detail from the composition root; empty clears the selection.
 	func present(detail: Dictionary) -> void:
+		gear_quote = detail.get("gear_quote", {}).duplicate(true)
 		if salvage_button != null:
 			salvage_quote = detail.get("salvage_quote", {})
+			if gear_quote.get("locked", false) or salvage_quote.get("locked", false):
+				salvage_quote = {}
 			var guarded := bool(salvage_quote.get("keep_weapon", false))
 			salvage_button.visible = not salvage_quote.is_empty()
 			salvage_button.text = "KEEP LAST WEAPON" if guarded else "SALVAGE"
@@ -589,6 +599,23 @@ class View extends RefCounted:
 					else "Break down now for %d Gold and %d Cogs.") % [salvage_quote["gold"], salvage_quote["cogs"]]
 			salvage_button.tooltip_text = "Keep a weapon that a Base character can equip." if guarded else offer
 			Widgets.set_disabled(salvage_button, guarded)
+		gear_row.visible = not gear_quote.is_empty() and actions.has("commit_gear") and can_act
+		gear_summary.visible = not gear_quote.is_empty()
+		if gear_quote.is_empty() and detail.get("salvage_quote", {}).get("locked", false):
+			gear_summary.visible = true
+			gear_summary.text = "Locked · Protected from salvage"
+			gear_summary.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
+		if not gear_quote.is_empty():
+			var delta := int(gear_quote["score"]) - int(gear_quote["equipped_score"])
+			var state := "Locked" if gear_quote["locked"] else "Unlocked"
+			gear_summary.text = "+%d / +%d   ·   %s   ·   Score %d (%+d)" % [
+				gear_quote["level"], gear_quote["cap"], state, gear_quote["score"], delta]
+			gear_summary.add_theme_color_override("font_color", GOOD if delta > 0 else (BAD if delta < 0 else VoidTokens.INK))
+			protect.text = "UNLOCK" if gear_quote["locked"] else "LOCK"
+			preview.tooltip_text = gear_quote["reason"]
+			preview.text = "ENHANCE…" if preview.tooltip_text.is_empty() else "DETAILS…"
+			if gear_row.visible and not preview.tooltip_text.is_empty():
+				gear_summary.text += "\n" + preview.tooltip_text
 		prompt.visible = detail.is_empty()
 		columns.visible = not detail.is_empty()
 		current_selection = {}
@@ -629,6 +656,10 @@ class View extends RefCounted:
 		if comparable and slot == "weapon" and incoming_family != worn_family:
 			family_hint.text = "%s → %s · Weapon skills change" % [
 				SkillFacts.family_name(worn_family), SkillFacts.family_name(incoming_family)]
+			var before := String(SkillFacts.for_family(worn_family)["normal"].get("channel", ""))
+			var after := String(SkillFacts.for_family(incoming_family)["normal"].get("channel", ""))
+			if before != after and not before.is_empty() and not after.is_empty():
+				family_hint.text += "\nDamage · %s → %s" % [before.capitalize(), after.capitalize()]
 		family_hint.visible = not family_hint.text.is_empty()
 		_show_passive(incoming_family, worn_family if slot == "weapon" else &"")
 		_set_changes(comparable)
@@ -868,6 +899,7 @@ class View extends RefCounted:
 		var candidates := action_box.get_children()
 		if salvage_button != null:
 			candidates.append(salvage_button)
+		candidates.append_array([preview, protect])
 		for child: Node in candidates:
 			var button := child as Button
 			if button.is_visible_in_tree() and button.focus_mode != Control.FOCUS_NONE:
@@ -886,7 +918,7 @@ class View extends RefCounted:
 	## Tab stops once per grid, then visits each comparison, item and equipment control.
 	func zone_input(event: InputEvent, source: Control) -> void:
 		if source == compare_scroll:
-			if _scroll_input(event):
+			if _scroll_input(event, compare_scroll):
 				return
 		elif nav_input(event, source):
 			return
@@ -917,8 +949,8 @@ class View extends RefCounted:
 			order[posmod(index + (1 if forward else -1), order.size())].grab_focus()
 			source.accept_event()
 
-	func _scroll_input(event: InputEvent) -> bool:
-		var range_bar := compare_scroll.get_v_scroll_bar()
+	func _scroll_input(event: InputEvent, scroll: ScrollContainer) -> bool:
+		var range_bar := scroll.get_v_scroll_bar()
 		var step := 0.0
 		if event.is_action_pressed(&"ui_up", true):
 			step = -32.0
@@ -931,8 +963,49 @@ class View extends RefCounted:
 		if step == 0.0:
 			return false
 		range_bar.value += step
-		compare_scroll.accept_event()
+		scroll.accept_event()
 		return true
+
+	func _open_preview() -> void:
+		if confirmation != null or gear_quote.is_empty() or not gear_row.is_visible_in_tree():
+			return
+		var lines := PackedStringArray()
+		for entry: Dictionary in gear_quote["comparison"]:
+			var stat := StringName(entry["stat_id"])
+			var kind := StringName(entry["kind"])
+			var line := "%s   %s" % [_stat_name(stat), _stat_amount(stat, kind, entry["current"])]
+			if gear_quote["level"] < gear_quote["cap"]:
+				line += " → " + _stat_amount(stat, kind, entry["next"])
+				if entry["current"] == entry["next"] and int(entry.get("first_change", 0)) > 0:
+					line += "   ·   Changes at +%d" % entry["first_change"]
+			lines.append(line)
+		var title := "%s #%s" % [_typed_name(current_selection["selected"]["template_id"]), selected_id.trim_prefix("item_")]
+		panel.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+		confirmation = GearPreview.open(popup, widgets, title, gear_quote, lines,
+			_commit_gear.bind(&"enhance", gear_quote), cancel_preview)
+		var scroll := confirmation.find_child("GearStatsScroll", true, false) as ScrollContainer
+		scroll.gui_input.connect(_scroll_input.bind(scroll))
+		confirmation.find_child("CancelEnhance", true, false).grab_focus()
+
+	func cancel_preview() -> bool:
+		if confirmation == null or confirmation.name != &"GearPreview":
+			return false
+		confirmation.hide()
+		confirmation.queue_free()
+		confirmation = null
+		panel.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+		preview.grab_focus()
+		return true
+
+	func _commit_gear(operation: StringName, quote: Dictionary) -> void:
+		if not panel.is_inside_tree() or quote != gear_quote or gear_quote.is_empty():
+			return
+		if operation == &"enhance" and (not quote["reason"].is_empty() or quote["level"] >= quote["cap"]
+				or not cancel_preview()):
+			return
+		if confirmation == null:
+			gear_quote = {}
+			actions["commit_gear"].call(quote, operation)
 
 	func _on_salvage_pressed() -> void:
 		var request: Callable = actions.get("request_pack_salvage", Callable())
@@ -1218,6 +1291,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 
 	var root := Control.new()
 	root.name = "PackPopup"
+	view.popup = root
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.z_index = POPUP_Z_INDEX
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1436,6 +1510,13 @@ static func set_focus_anchor(root: Control, anchor: Dictionary) -> void:
 			view.compare_scroll.set_deferred(&"scroll_vertical", int(anchor["scroll"]))
 
 
+static func cancel_preview(root: Control) -> bool:
+	if not is_instance_valid(root):
+		return false
+	var view: View = root.get_meta("pack_view", null)
+	return view != null and view.cancel_preview()
+
+
 static func allows_focus(root: Control, target: Control) -> bool:
 	if not is_instance_valid(root):
 		return true
@@ -1449,7 +1530,7 @@ static func default_focus(root: Control) -> Control:
 	var view: View = root.get_meta("pack_view", null)
 	if view != null:
 		if view.confirmation != null:
-			return view.confirmation.find_child("CancelPackSalvage", true, false) as Control
+			return view.confirmation.find_child("Cancel*", true, false) as Control
 		var id := view.selected_id
 		if id.is_empty():
 			id = String(view.focus_fallback.get("id", ""))
@@ -1714,6 +1795,8 @@ static func _salvage_confirmation_panel(widgets: Widgets, actions: Dictionary, q
 	var label := widgets.styled_label("Permanently salvage %s #%s (%s)?\nReceive +%d Gold and +%d Cogs." % [
 		title, copy_id, String(quote["quality_id"]).capitalize(), quote["gold"], quote["cogs"]], &"BodyLabel")
 	label.name = "PackSalvageQuote"
+	if int(quote.get("level", 0)) > 0:
+		label.text += "\nLose all +%d upgrades. No upgrade refund." % quote["level"]
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(label)
 	var buttons := HBoxContainer.new()
@@ -1784,9 +1867,21 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 		view.salvage_button.name = "OpenPackSalvage"
 		view.salvage_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 		View._compact(view.salvage_button, "discard")
-		view.salvage_button.gui_input.connect(view.nav_input.bind(view.salvage_button))
+		view.salvage_button.gui_input.connect(view.zone_input.bind(view.salvage_button))
 		view.action_row.add_child(view.salvage_button)
 		view.salvage_button.hide()
+	view.gear_row = HBoxContainer.new()
+	root.add_child(view.gear_row)
+	view.preview = widgets._button("ENHANCE…", view._open_preview)
+	view.preview.name = "OpenEnhance"
+	view.protect = widgets._button("LOCK", func(): view._commit_gear(&"lock", view.gear_quote))
+	view.protect.name = "ToggleGearLock"
+	view.protect.tooltip_text = "Protect from salvage. Locked items can still be equipped."
+	for button: Button in [view.preview, view.protect]:
+		View._compact(button)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.gui_input.connect(view.zone_input.bind(button))
+		view.gear_row.add_child(button)
 	view.action_row.hide()
 	return box
 
@@ -1832,6 +1927,9 @@ static func _build_comparison(view: View, widgets: Widgets) -> void:
 	content.add_theme_constant_override("separation", 8)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+	view.gear_summary = View._detail_label("")
+	view.gear_summary.name = "GearSummary"
+	content.add_child(view.gear_summary)
 	view.changes = VBoxContainer.new()
 	view.changes.name = "ItemChangeRows"
 	view.changes.add_theme_constant_override("separation", 8)
