@@ -159,16 +159,18 @@ func test_profession_credit_only_uses_committed_career_and_preserves_older_lines
 	var before := banks.duplicate(true)
 	var promoted := _scope(30, RANK_1, &"wand")
 	var diag := ValidationResult.new()
-	for blocked: StringName in [&"sword", &"dagger", &"rod"]:
+	for blocked: StringName in [&"sword", &"dagger", &"bow"]:
 		var plan := _credit(promoted, banks, blocked, _award(1000), diag)
 		assert_eq(plan.status, Rules.CreditStatus.FROZEN)
 		assert_eq(plan.credit_x100, 0)
 		assert_eq(banks, before)
-	var ready := _credit(promoted, banks, &"wand", _award(1000), diag)
-	assert_true(diag.is_valid(), diag.summary())
-	assert_eq(ready.family_id, &"wand")
-	assert_eq(ready.bank_after_x100, 29000)
-	assert_eq(banks, before)
+	for family: StringName in [&"wand", &"rod", &"spellbook"]:
+		var ready := _credit(promoted, banks, family, _award(1000), diag)
+		assert_true(diag.is_valid(), diag.summary())
+		assert_eq(ready.status, Rules.CreditStatus.CREDITED)
+		assert_eq(ready.family_id, family)
+		assert_eq(ready.bank_after_x100, int(before.get(family, 0)) + 1000)
+		assert_eq(banks, before)
 	for broken_scope: Rules.Scope in [_scope(25, RANK_1, &"wand"), _scope(30, RANK_1, &""),
 			_scope(5, BASE, &"wand"), _scope(31, RANK_1, &"nonexistent")]:
 		var refused := ValidationResult.new()

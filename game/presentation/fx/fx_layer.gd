@@ -42,10 +42,10 @@ const KICK_GAP: float = 0.4
 const KICK_TIME: float = 0.2
 const INCOMING_HIT_SCALE: float = 0.7
 ## Charge colour of an active skill, by weapon family.
-const _SKILL_COLORS: Dictionary = {&"sword": VoidTokens.GOLD_BRIGHT, &"rod": VoidTokens.MAGE_GLOW, &"wand": VoidTokens.MAGE_GLOW,
+const _SKILL_COLORS: Dictionary = {&"sword": VoidTokens.GOLD_BRIGHT, &"rod": VoidTokens.MAGE_GLOW, &"spellbook": VoidTokens.MAGE_GLOW, &"wand": VoidTokens.MAGE_GLOW,
 	&"slingshot": VoidTokens.LANTERN_AMBER, &"gloves": VoidTokens.LANTERN_AMBER, &"dagger": VoidTokens.ENEMY_EYE}
 
-const _SHOT_COLORS: Dictionary = {&"bow": Color("e5db95"), &"crossbow": Color("a4e2ef"), &"slingshot": VoidTokens.LANTERN_AMBER, &"rod": VoidTokens.MAGE_GLOW, &"wand": VoidTokens.MAGE_GLOW}
+const _SHOT_COLORS: Dictionary = {&"bow": Color("e5db95"), &"crossbow": Color("a4e2ef"), &"slingshot": VoidTokens.LANTERN_AMBER, &"rod": VoidTokens.MAGE_GLOW, &"spellbook": VoidTokens.MAGE_GLOW, &"wand": VoidTokens.MAGE_GLOW}
 
 const NO_ANCHOR: Vector2 = Vector2(INF, INF)
 const POOL_SIZE: int = 96
@@ -433,8 +433,9 @@ func sample_typed_flights(tick: int, interpolation: float = 0.0,
 		if effect.flight_guided:
 			# Only authoritative terminal rows clear a guided flight. Its early
 			# straight ETA cannot cut off the live guided trajectory.
-			if guided_segments.has(effect.flight_action_id):
-				_observe_guided_segment(effect, tick, guided_segments[effect.flight_action_id])
+			var key := ActionInstance.guided_key(effect.flight_action_id, effect.flight_impact_index)
+			if guided_segments.has(key):
+				_observe_guided_segment(effect, tick, guided_segments[key])
 			var blend := clampf(interpolation, 0.0, 1.0)
 			effect.pos = effect.flight_previous
 			effect.to = effect.flight_previous.lerp(effect.flight_current, blend)

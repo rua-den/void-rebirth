@@ -335,3 +335,26 @@ func _ground_gain(layer: SkillFx) -> float:
 		if part.quad != null and part.spec.get("back", false):
 			total += float(part.quad.fx.get_shader_parameter(&"gain"))
 	return total
+
+
+func test_sigil_border_stays_at_placement_until_last_pulse() -> void:
+	for reduced: bool in [false, true]:
+		_fx.clear()
+		_fx.bind_player(HERO, &"wizard")
+		_fx.set_reduced_effects(reduced)
+		var start := _weapon_start(&"spellbook", 10, 1)
+		start["area_shape"] = start["area_shape"].duplicate()
+		start["area_shape"]["center"] = Vector2(190, 40)
+		start["area_zone_duration_ticks"] = 240
+		start["area_zone_pulse_interval_ticks"] = 30
+		_send(start)
+		_fx.sample_area_cues(58)
+		var layer := _fx.skill_fx()
+		assert_eq(layer.live_parts(), 1)
+		for part: RefCounted in layer._parts:
+			assert_eq(part.spec["k"], &"sigil")
+			assert_eq(part.ground, Vector2(190, 40))
+			assert_eq(part.pulse_ticks, 30)
+			assert_eq(part.end, 268.0)
+		_fx.sample_area_cues(269)
+		assert_eq(layer.live_parts(), 0)

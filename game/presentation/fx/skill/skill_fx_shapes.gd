@@ -7,7 +7,7 @@ const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd
 const Part := preload("res://game/presentation/fx/skill/skill_fx_part.gd")
 const NAMES: Array[StringName] = [
 	&"dragon", &"fist", &"rocks", &"embers", &"bolt", &"page", &"arrow",
-	&"lane", &"blades", &"rain", &"rune", &"jaws",
+	&"lane", &"blades", &"rain", &"rune", &"sigil", &"jaws",
 ]
 const _GRAVITY: float = 760.0
 const _DRAGON_JOINTS: int = 26
@@ -56,7 +56,7 @@ func _paint(canvas: Node2D, glow: bool) -> void:
 				_flight(canvas, part, glow)
 			&"lane", &"blades", &"rain":
 				_barrage(canvas, part, glow)
-			&"rune", &"jaws":
+			&"rune", &"sigil", &"jaws":
 				_zone(canvas, part, glow)
 
 
@@ -129,7 +129,18 @@ func _zone(canvas: Node2D, part: Part, glow: bool) -> void:
 		tint.a *= 0.24
 	var width := 7.0 if glow else 2.5
 	var outline := PackedVector2Array()
-	if part.spec["k"] == &"rune":
+	if part.spec["k"] == &"sigil":
+		var half := Vector2(0.62, 0.76) * radius
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			outline.append(part.ground + corner * half)
+		Batch.stroke(canvas, outline, true, width, tint)
+		var count := maxi(1, roundi((part.end - part.start) / part.pulse_ticks))
+		for i: int in count:
+			var direction := Vector2.from_angle(i * TAU / count - PI * 0.5)
+			var mark := Color(tint, tint.a * (0.25 if elapsed >= (i + 1) * part.pulse_ticks else 1.0))
+			Batch.stroke(canvas, PackedVector2Array([part.ground + direction * radius * 0.85,
+				part.ground + direction * radius]), false, width, mark)
+	elif part.spec["k"] == &"rune":
 		for i: int in 28:
 			outline.append(part.ground + Vector2.from_angle(i * TAU / 28.0) * radius)
 		Batch.stroke(canvas, outline, true, width, tint)

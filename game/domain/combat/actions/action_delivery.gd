@@ -143,6 +143,8 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 				if release.area_zone != null:
 					_zones[release.delivery_key()] = {"zone": release.area_zone.duplicate_zone(), "action": release.duplicate_instance(),
 						"source_team": int(source.team)}
+				if release.definition.coefficient_bps == 0:
+					continue # Placement admits the zone without a strike or combat credit.
 				for area_index: int in area_targets.size():
 					var target: ActorRef = area_targets[area_index]
 					var area_hit := ActionImpact.create(release, tick)
@@ -631,7 +633,7 @@ func guided_segments() -> Dictionary[int, PackedVector2Array]:
 	for key: Variant in _flights:
 		var flight: ActionFlight = _flights[key]
 		if flight.is_guided():
-			segments[flight.action.presentation_sequence()] = flight.guided_segment()
+			segments[ActionInstance.guided_key(flight.action.presentation_sequence(), flight.action.impact_index)] = flight.guided_segment()
 	segments.make_read_only()
 	return segments
 
@@ -744,7 +746,7 @@ static func _damage_request(action: ActionInstance, victim: ActorRef, target: Co
 	var coefficient := action.definition.coefficient_bps
 	if action.is_chain_hop():
 		coefficient = action.definition.chain_coefficients[action.impact_index - 1]
-	if action.impact_index > 0 and action.area_zone_coefficient_bps > 0:
+	if (action.impact_index > 0 or coefficient == 0) and action.area_zone_coefficient_bps > 0:
 		coefficient = action.area_zone_coefficient_bps
 	var request := DamageRequest.create_v101(
 		action.source, victim, action.source_stats,

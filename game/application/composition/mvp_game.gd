@@ -963,7 +963,7 @@ func _prepare_live_playtest_binding(paired: V101W2PlaytestPolicy.BoundLoadout,
 	if paired != null and paired.actions.size() == 2 and source != null and source.actor().equals(_player):
 		var normal := paired.actions[0]
 		var token := host.prepare_weapon_rebind(_player, paired.actions + paired.class_actions, normal.action_id,
-			paired.family == previous, paired.primary, paired.final_stats, paired.mastery)
+			paired.family == previous, paired.primary, paired.final_stats, paired.mastery, paired.resource_rule())
 		if token != null:
 			return _finish_live_playtest_binding.bind(host, _player.duplicate_ref(), token, source,
 				normal.delivery_kind == ActionDef.PROJECTILE)

@@ -49,6 +49,8 @@ var projectile_speed_units_s: float = 0.0
 var projectile_hit_radius: float = 0.0
 ## One release can pierce a bounded number of distinct bodies along the same ray.
 var projectile_contact_limit: int = 1
+## A two-release guided pair may re-aim the second at another legal hostile.
+var prefer_other_target: bool = false
 ## Unset uses the shared straight-projectile sweep default.
 var projectile_collision: StringName = &""
 ## Unset flies straight; only an explicitly locked action steers.
@@ -156,6 +158,10 @@ func validate() -> ValidationResult:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "damage_channel", "Unknown damage channel.")
 	if delivery_kind == SELF:
 		_validate_self(result, source)
+	elif coefficient_bps == 0 and area_zone_coefficient_bps > 0:
+		if (delivery_kind != INSTANT or area_zone_duration_ticks <= 0 or not statuses.is_empty()
+				or area_signal_only or supplemental_attribute_id != &""):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "placement", "Expected a pulse-only area.")
 	elif coefficient_bps <= 0 or coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "coefficient_bps", "Coefficient outside pilot bounds.")
 	if supplemental_attribute_id == &"":
@@ -317,9 +323,9 @@ func validate() -> ValidationResult:
 				or not projectile_fan_degrees.is_empty()):
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "splash", "Expected a bounded single impact splash.")
 	if mastery_splash_primary and (category != NORMAL or area_zone_duration_ticks != 0
-			or (area_shape == null and (delivery_kind != MELEE or impact_offsets.size() < 2))):
+			or (area_shape == null and not prefer_other_target and (delivery_kind != MELEE or impact_offsets.size() < 2))):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "mastery_splash_primary",
-			"Expected a non-zone area normal or a multi-impact melee normal.")
+			"Expected a non-zone area normal or a melee or guided sequence.")
 	if not statuses.is_empty():
 		result.merge(StatusDef.validate_list(statuses, source, "statuses"))
 	if echo_bps != 0 and (echo_bps < 1 or echo_bps > StatRegistry.BPS or area_shape == null
@@ -356,6 +362,9 @@ func _validate_self(result: ValidationResult, source: String) -> void:
 
 
 func _validate_impact_plan(result: ValidationResult, source: String) -> void:
+	if prefer_other_target and (impact_offsets.size() != 2 or not sweeps_selected_target()
+			or projectile_guidance != TRACK_LOCKED_TARGET or projectile_warning_radius != 0.0):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "prefer_other_target", "Expected two guided releases.")
 	if freeze_projectile_heading and (impact_offsets.is_empty() or not first_eligible_contact()):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "freeze_projectile_heading",
 			"Frozen heading requires a multi-impact first-contact projectile.")
@@ -370,7 +379,8 @@ func _validate_impact_plan(result: ValidationResult, source: String) -> void:
 	# V101-D52: an area plan strikes its frozen shape repeatedly and cannot also leave a zone.
 	var area_plan := delivery_kind == INSTANT and area_shape != null and area_zone_duration_ticks == 0
 	if (impact_offsets.size() < 2 or impact_offsets.size() > MAX_IMPACTS
-			or (delivery_kind not in [MELEE, PROJECTILE] and not area_plan and chain_coefficients.is_empty()) or projectile_guidance != &""
+			or (delivery_kind not in [MELEE, PROJECTILE] and not area_plan and chain_coefficients.is_empty())
+			or (projectile_guidance != &"" and not prefer_other_target)
 			or (stop_on_lost_target and delivery_kind != MELEE)):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Invalid bounded straight/contact/area plan.")
 		return
@@ -439,6 +449,7 @@ func duplicate_def() -> ActionDef:
 	copy.projectile_hit_radius = projectile_hit_radius
 	copy.projectile_collision = projectile_collision
 	copy.projectile_contact_limit = projectile_contact_limit
+	copy.prefer_other_target = prefer_other_target
 	copy.projectile_guidance = projectile_guidance
 	copy.projectile_guidance_ticks = projectile_guidance_ticks
 	copy.projectile_fan_degrees = projectile_fan_degrees.duplicate()

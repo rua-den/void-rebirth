@@ -86,6 +86,11 @@ func class_slots(source: ActorRef) -> Array[StringName]:
 	return out
 
 
+func accepts_regen(source: ActorRef, rule: ClassResourceRule) -> bool:
+	var pool: ClassActionState = _class_actions.get(source.actor_id)
+	return pool != null and pool.accepts_regen(rule)
+
+
 func resource_amount(source: ActorRef) -> int:
 	if source == null or source.generation != _generation:
 		return -1
@@ -870,6 +875,12 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 			reason = IntentRejection.INVALID_PAYLOAD
 	else:
 		target = _find(action.target, combatants)
+		if release.definition.prefer_other_target and release.impact_index == 1 and source != null:
+			var other := _nearest_hostile(source, combatants, release.definition.range_units,
+				source.position, [action.target.actor_id])
+			if other != null:
+				target = other
+				release.target = other.actor()
 		if release.is_chain_hop() and source != null:
 			target = _nearest_hostile(source, combatants, release.definition.chain_radius,
 				action.release_target, action.visited_targets)
@@ -925,9 +936,12 @@ func can_rebind_weapon(source: ActorRef, tick: int) -> bool:
 ## intents have paid nothing. A queued class request survives and takes its
 ## definition from `incoming` (V101-D64). Do not touch committed actions,
 ## accepted cancel fences, cooldowns or the delivery's admitted flight copies.
-func discard_unstarted_weapon_for_rebind(source: ActorRef, tick: int, incoming: Dictionary = {}) -> bool:
-	if not can_rebind_weapon(source, tick):
+func discard_unstarted_weapon_for_rebind(source: ActorRef, tick: int, incoming: Dictionary = {},
+		regen: ClassResourceRule = null) -> bool:
+	if not can_rebind_weapon(source, tick) or (regen != null and not accepts_regen(source, regen)):
 		return false
+	if regen != null:
+		(_class_actions[source.actor_id] as ClassActionState).replace_regen(regen)
 	var pending: ActionInstance = _pending.get(source.actor_id)
 	if pending != null and pending.definition.category in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE]:
 		_pending.erase(source.actor_id)

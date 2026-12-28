@@ -109,6 +109,11 @@ func matches_planned_release() -> bool:
 		and ActionTiming.duration_ticks(definition.impact_offsets[impact_index], speed_bps) == release_tick - start_tick)
 
 
+## A guided pair shares its cast identity. The second flight needs its own sampled segment.
+static func guided_key(sequence_id: int, index: int) -> int:
+	return -sequence_id if index == 1 else sequence_id
+
+
 func is_chain_hop() -> bool:
 	return impact_index > 0 and definition.chain_radius > 0.0
 

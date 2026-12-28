@@ -73,7 +73,10 @@ class BoundLoadout extends RefCounted:
 		var rule := ClassResourceRule.from_row(V101ClassCatalog.resource_row(class_id))
 		if rule == null or timed_regen_bps < 0 or timed_regen_bps > StatRegistry.MAX_PERCENT_BPS:
 			return null
-		rule.regen_x100 = rule.regen_x100 * (StatRegistry.BPS + timed_regen_bps) / StatRegistry.BPS
+		var bonus := timed_regen_bps + V101W2BaseWeaponContent.timed_regen_bps(family)
+		if bonus > StatRegistry.MAX_PERCENT_BPS:
+			return null
+		rule.regen_x100 = rule.regen_x100 * (StatRegistry.BPS + bonus) / StatRegistry.BPS
 		return rule if rule.is_valid() else null
 
 	## The class resource pool and slots of the spawned actor, before its first tick. A class

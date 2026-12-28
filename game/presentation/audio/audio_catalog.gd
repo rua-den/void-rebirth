@@ -108,7 +108,7 @@ const FAMILY_CUES: Dictionary = {&"saber": &"sword_slash", &"hammer": &"punch", 
 	&"dual_blades": &"dagger_stab",
 	&"curved_sword": &"sword_slash",
 	&"knuckle_dusters": &"punch", &"crossbow": &"slingshot", &"bow": &"slingshot",
-	&"sword": &"sword_slash", &"wand": &"mage_bolt", &"rod": &"mage_bolt", &"gloves": &"punch",
+	&"sword": &"sword_slash", &"wand": &"mage_bolt", &"spellbook": &"mage_bolt", &"rod": &"mage_bolt", &"gloves": &"punch",
 	&"dagger": &"dagger_stab", &"slingshot": &"slingshot"}
 ## Areas past the third reuse the three combat tracks.
 const AREA_MUSIC: Dictionary = {&"area_01": &"area_01", &"area_02": &"area_02", &"area_03": &"area_03",

@@ -59,11 +59,14 @@ static func _build(family: StringName) -> Dictionary:
 		out["active"]["number"] = seconds_text(cooldown)
 		var label: String = {&"saber": "Crescent Slash", &"hammer": "Ground Slam", &"claws": "Pounce",
 			&"knuckle_dusters": "Shockwave Punch", &"crossbow": "Bolt Burst", &"bow": "Piercing Arrow",
-			&"dual_blades": "Flurry", &"rod": "Chain Lightning", &"curved_sword": "Spinning Dash"}.get(family, name + " active skill")
+			&"dual_blades": "Flurry", &"spellbook": "Arcane Sigil", &"rod": "Chain Lightning", &"curved_sword": "Spinning Dash"}.get(family, name + " active skill")
 		out["active"]["tip"] = "%s · %s · %s cooldown" % [label, _active_damage_text(active), seconds_text(cooldown)]
 	var passive := V101W2BaseWeaponContent.equipped_passive(family, ValidationResult.new())
 	if passive != null:
 		var parts := _passive_parts(passive)
+		var regen := V101W2BaseWeaponContent.timed_regen_bps(family)
+		if regen > 0:
+			parts.append("+%s timed Mana regen" % percent_text(regen))
 		if not passive.primary_rows().is_empty():
 			var bound := V101W2BaseWeaponContent.resolve_equipped_passive(family, AttributeAllocation.new(), ValidationResult.new())
 			if bound != null:
@@ -105,6 +108,8 @@ static func seconds_text(ticks: int) -> String:
 
 
 static func _active_damage_text(spec: V101W2BaseWeaponContent.ActiveSpec) -> String:
+	if spec.zone_pulses > 0:
+		return "%s damage ×%d pulses" % [percent_text(spec.zone_coefficient_bps), spec.zone_pulses]
 	var text := percent_text(spec.basis_points)
 	if not spec.chain_coefficients.is_empty():
 		for coefficient: int in spec.chain_coefficients:

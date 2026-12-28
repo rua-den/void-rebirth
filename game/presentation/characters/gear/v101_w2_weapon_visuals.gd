@@ -265,7 +265,7 @@ static func _tier_registration(look: Look) -> Dictionary:
 		&"gloves", &"claws", &"knuckle_dusters", &"dual_blades", &"slingshot": result["parts"] = parts
 		_:
 			# Single-hand blades and hammers share the authored grip, never the texture.
-			result["loadout"] = {&"wand": "staff", &"rod": "staff", &"hammer": "sword", &"saber": "sword", &"curved_sword": "sword", &"crossbow": "slingshot", &"bow": "slingshot"}.get(
+			result["loadout"] = {&"wand": "staff", &"spellbook": "staff", &"rod": "staff", &"hammer": "sword", &"saber": "sword", &"curved_sword": "sword", &"crossbow": "slingshot", &"bow": "slingshot"}.get(
 				look.family_id, String(look.family_id))
 			result["region"] = first["region"]
 			result["pivot"] = first["pivot"]
