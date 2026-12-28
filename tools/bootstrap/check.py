@@ -426,18 +426,32 @@ class Run:
         if "profile.json" not in active or active.keys() - {"profile.json", "profile.json.bak"}:
             raise CheckFailure("missing_v101_profile", "W2 product entry did not leave a clean rewarded profile")
         try:
+            if set(active) != {"profile.json", "profile.json.bak"}:
+                raise ValueError("first boot must preserve the initial backup")
             profiles = []
-            for name in active:
+            for name in ("profile.json", "profile.json.bak"):
                 path = root / W2_PRODUCT_SAVE_DIR / name
                 profiles.append(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys))
+            # Only the clock changes when the fresh Base closes cleanly.
+            for initial, candidate in zip((False, True), profiles, strict=True):
+                clock = candidate.pop("offline_clock")
+                stamp = clock["last_seen_utc"]
+                if (type(stamp) is not int or type(clock["max_seen_utc"]) is not int
+                        or clock["active"] is not initial or (stamp != 0 if initial else stamp <= 0)
+                        or clock != {"last_seen_utc": stamp, "max_seen_utc": stamp, "active": initial,
+                                     "last_grant_id": "", "recipient": ""}):
+                    raise ValueError("unexpected initial or closed clock")
             profile = profiles[0]
             if any(candidate != profile for candidate in profiles[1:]):
                 raise ValueError("first-boot save copies disagree")
             row = profile["characters"]["char_1"]
             items = profile["item_instances"]
-            # W16 writes v7; compatibility with older reads is tested separately.
-            if type(profile["save_version"]) is not int or profile["save_version"] != 7:
-                raise ValueError("first-boot Base profile must be written as save version 7")
+            # W17 writes v8; compatibility with older reads is tested separately.
+            if type(profile["save_version"]) is not int or profile["save_version"] != 8:
+                raise ValueError("first-boot Base profile must be written as save version 8")
+            if (row["offline"] != {"version": 1, "windows": {}, "source": ""}
+                    or row["rift"] != {"runs": 0, "best_floor": 0, "start": 0, "last_floor": 0, "pending": {}}):
+                raise ValueError("unexpected first-boot Farm or Rift history")
             if (profile["last_character_id"], profile["next_character_counter"],
                     set(profile["characters"]), row["class_id"], row["rank_id"], row["level"], row["exp"],
                     row["exp_reserve"], row["attempt_counter"], row["equipment"], row["first_loot_state"]) != (
