@@ -80,7 +80,7 @@ static func compile_definition(node: SkillNodeDef, definition: Dictionary, class
 	if not delivery is StringName:
 		return _rejected(INVALID_DEFINITION)
 	if delivery == ActionDef.SELF:
-		return _self_action(node, definition, rank, equipped_family)
+		return _self_action(node, definition, rank, equipped_family, learned)
 	if delivery == ActionDef.MELEE and definition.has("lunge_ticks"):
 		return _lunge_action(node, definition, rank, equipped_family)
 	if delivery != ActionDef.INSTANT:
@@ -233,13 +233,15 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 
 ## V101-D62: one release on the caster, no damage. V101-D65: synergy raises the magnitude.
 static func _self_action(node: SkillNodeDef, definition: Dictionary, rank: int,
-		equipped_family: StringName) -> Compiled:
+		equipped_family: StringName, learned: Dictionary) -> Compiled:
 	if not _is_self_row(definition, node.max_rank):
 		return _rejected(INVALID_DEFINITION)
 	var action := _class_action(node, definition, ActionDef.SELF, equipped_family)
 	action.coefficient_bps = 0
 	action.statuses = _statuses(definition["statuses"], rank)
+	var upgrade := V101SkillCombatCatalog.learned_upgrade(node.skill_id, learned)
 	for status: StatusDef in action.statuses:
+		status.haste_effect = upgrade.get("haste_effect", &"")
 		status.magnitude_bps = synergy_value(node, [status.magnitude_bps], 1, equipped_family)
 	return _accepted(action)
 

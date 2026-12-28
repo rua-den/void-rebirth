@@ -235,6 +235,10 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 		var upgrade := V101SkillCombatCatalog.upgrade_for_skill(cap.capstone_target_skill_id)
 		if upgrade.get("id") != skill_id:
 			return ""
+		if upgrade.get("haste_effect") == StatusDef.ENDLESS:
+			return "Kills extend Rampage by 1s each, up to 4s"
+		if upgrade.get("haste_effect") == StatusDef.APEX:
+			return "Normal hits strike one extra foe in a 60° cone during Frenzy"
 		var parts := PackedStringArray(["%d hits" % upgrade["impacts"].size()])
 		if upgrade.has("radius"):
 			parts.append("%d radius" % int(upgrade["radius"]))

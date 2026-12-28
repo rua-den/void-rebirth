@@ -712,3 +712,60 @@ func test_spellbook_mana_flow_combines_before_floor_and_rebind_preserves_balance
 	for tick: int in range(31, 61):
 		state.advance_tick(tick)
 	assert_eq(state.amount(), 1000)
+
+
+func _cast_buff(host: SimulationHost, job: StringName, family: StringName, id: StringName,
+		upgrade: StringName) -> ActorRef:
+	var plain := ClassSkillCompiler.compile(job, id, 5, family).action
+	assert_eq(plain.statuses[0].haste_effect, &"")
+	var skill := ClassSkillCompiler.compile(job, id, 5, family, {String(upgrade): 1}).action
+	var hero := _hero(host, family, 0, null, skill)
+	var row := V101ClassCatalog.resource_row(job)
+	row[&"initial_x100"] = skill.resource_cost
+	row[&"regen_x100"] = 0
+	var rule := ClassResourceRule.from_row(row)
+	assert_true(host.register_class_actions(hero, &"rank_1", [id], rule.resource_id,
+		rule.capacity_x100, skill.resource_cost, 0, rule.regen_interval_ticks, rule))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, hero, id)), &"")
+	_step(host, 20)
+	return hero
+
+
+func test_apex_frenzy_only_forks_once_inside_the_cone_and_in_reach() -> void:
+	var host := _host()
+	var hero := _cast_buff(host, &"brawler", &"claws", &"brawler_feral_frenzy", &"brawler_apex_frenzy")
+	var target := _foe(host, Vector2(24, 0))
+	var other := _foe(host, Vector2(26, 9))
+	var outside := _foe(host, Vector2(14, -13))
+	var distant := _foe(host, Vector2(120, 0))
+	var spare := _foe(host, Vector2(30, 8))
+	assert_eq(host.submit_attack(AttackIntent.create(2, hero, target, &"w9_claws_normal")), &"")
+	var hits := _kind(_step(host, 40), SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 6)
+	if hits.size() == 6:
+		for i: int in [0, 2, 4]:
+			assert_true(hits[i + 1].frenzy_fork and hits[i + 1].mastery_secondary)
+			assert_true(hits[i + 1].other_actor.equals(other))
+			assert_eq(hits[i].applied_damage, hits[i + 1].applied_damage)
+	for untouched: ActorRef in [outside, distant, spare]:
+		assert_eq(host.actor_state(untouched).hp(), 10000)
+	host.stop()
+
+
+func test_endless_rampage_counts_kills_and_caps_the_original_window() -> void:
+	var host := _host()
+	var hero := _cast_buff(host, &"warrior", &"saber", &"warrior_rampage", &"warrior_endless_rampage")
+	var original := int(host.actor_statuses(hero)[StatusDef.HASTE].expires_tick)
+	for i: int in 5:
+		var victim := _foe(host, Vector2(24, 0), &"grunt", 1)
+		assert_eq(host.submit_attack(AttackIntent.create(i + 2, hero, victim, &"w9_saber_normal")), &"")
+		var hits := _kind(_step(host, 60), SimEvent.ATTACK_HIT)
+		assert_eq(hits.size(), 1)
+		if hits.size() == 1:
+			assert_eq(hits[0].rampage_extensions, i + 1 if i < 4 else 0)
+		assert_eq(host.actor_statuses(hero)[StatusDef.HASTE].expires_tick, original + mini(i + 1, 4) * 60)
+	_step(host, original + 241 - 320)
+	assert_true(host.actor_statuses(hero).has(StatusDef.HASTE))
+	_step(host, 1)
+	assert_false(host.actor_statuses(hero).has(StatusDef.HASTE))
+	host.stop()

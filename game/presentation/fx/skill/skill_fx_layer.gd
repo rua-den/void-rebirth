@@ -282,6 +282,43 @@ func cancel(sequence: int) -> void:
 			part.end = minf(part.end, _now + _TAIL_TICKS)
 
 
+func extend_rampage(count: int) -> void:
+	var source: Part
+	var marks: Part
+	for part: Part in _parts:
+		if part.aura and part.action_id == &"warrior_rampage":
+			part.end += 60.0
+			if part.spec["k"] == &"horns":
+				marks = part
+			else:
+				source = part
+	if source == null:
+		return
+	if marks == null:
+		marks = Part.new()
+		marks.spec = {"k": &"horns", "lite": true}
+		marks.aura = true
+		marks.follows = true
+		marks.ground = source.ground
+		marks.body = source.body
+		marks.action_id = source.action_id
+		marks.sequence = source.sequence
+		marks.start = _now
+		marks.end = source.end
+		_admit(marks)
+	marks.spec["count"] = clampi(count, 1, 4)
+
+
+func fang(at: Vector2, angle: float) -> void:
+	var part := Part.new()
+	part.spec = {"k": &"fang", "lite": true}
+	part.ground = at
+	part.angle = angle
+	part.start = _now
+	part.end = _now + 12.0
+	_admit(part)
+
+
 func follow(at: Vector2) -> void:
 	for part: Part in _parts:
 		if part.follows:

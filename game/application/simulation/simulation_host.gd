@@ -1353,6 +1353,11 @@ func _emit_hit_event(result: StepResult, outcome: ActionImpact,
 	event.killed = outcome.damage.killed
 	event.critical = outcome.critical
 	event.mastery_secondary = outcome.mastery_secondary
+	event.frenzy_fork = outcome.frenzy_fork
+	if event.killed and event.applied_damage > 0:
+		var effects: ActorStatuses = _statuses.get(outcome.action.source.actor_id)
+		if effects != null:
+			event.rampage_extensions = effects.extend_on_kill(_tick)
 	event.swept_target_center = outcome.swept_target_center
 	if outcome.contact_target != null:
 		event.other_actor = outcome.contact_target.duplicate_ref()

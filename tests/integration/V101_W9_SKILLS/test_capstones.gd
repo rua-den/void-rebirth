@@ -33,7 +33,7 @@ func test_live_capstones_change_only_the_learned_target() -> void:
 		assert_eq(node.books_required, 1)
 		assert_true(available.has(String(row[2])))
 		assert_eq(tree.filter(func(entry: SkillNodeDef) -> bool:
-			return entry.kind == SkillNodeDef.CAPSTONE and available.has(String(entry.skill_id))).size(), {&"wizard": 3, &"archer": 3, &"brawler": 2, &"warrior": 2}.get(row[0], 1))
+			return entry.kind == SkillNodeDef.CAPSTONE and available.has(String(entry.skill_id))).size(), {&"wizard": 3, &"archer": 3, &"brawler": 3, &"warrior": 3}.get(row[0], 1))
 		var standard := ClassSkillCompiler.compile(row[0], row[3], 5, row[1])
 		var learned := {String(row[3]): 5, String(row[2]): 1}
 		var diag := ValidationResult.new()
@@ -186,7 +186,7 @@ func test_codec_rejects_invalid_or_unearned_knowledge_and_duplicate_skill_keys()
 	assert_eq(_clear_gearwright(runtime), Vector2i(3000, 600))
 	var cleared := runtime.snapshot()
 	for known: Variant in [true, {}, [true], ["bad"], ["archer_storm_of_arrows"],
-			["warrior_endless_rampage"], [String(MAELSTROM), String(MAELSTROM)]]:
+			["warrior_rampage"], [String(MAELSTROM), String(MAELSTROM)]]:
 		var tampered := cleared.duplicate(true)
 		tampered["characters"]["char_1"]["known_capstones"] = known
 		assert_false(V101ProfileSaveCodec.validate(tampered, catalog, skills).is_valid(), str(known))

@@ -25,6 +25,8 @@ const SYNERGY_BPS: int = 11500
 
 ## Active skill ID -> one live capstone and its changes to that active.
 const UPGRADES: Dictionary = {
+	&"warrior_rampage": {"id": &"warrior_endless_rampage", "haste_effect": StatusDef.ENDLESS},
+	&"brawler_feral_frenzy": {"id": &"brawler_apex_frenzy", "haste_effect": StatusDef.APEX},
 	&"archer_heavy_bolt": {"id": &"archer_explosive_bolt", "splash_radius": 60.0, "splash_limit": 5, "splash_bps": 5000},
 	&"warrior_earthsplitter": {"id": &"warrior_fault_line", "after_zone": {
 		"duration": 180, "interval": 30, "coefficient_bps": [2000, 2000, 2000, 2000, 2000],
@@ -387,7 +389,7 @@ static func upgrade_for_skill(skill_id: StringName) -> Dictionary:
 	upgrade["impacts"] = base["impacts"] + upgrade.get("additional_impacts", [])
 	upgrade.erase("additional_impacts")
 	upgrade["end_tick"] = upgrade.get("end_tick", base["end_tick"])
-	if base["shape"]["kind"] == ImpactShape.Kind.CIRCLE:
+	if base.has("shape") and base["shape"]["kind"] == ImpactShape.Kind.CIRCLE:
 		upgrade["radius"] = upgrade.get("radius", base["shape"]["radius"])
 	return upgrade
 

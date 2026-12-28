@@ -467,3 +467,19 @@ func test_scatter_emits_one_visual_fan_per_cast_even_with_seven_contacts() -> vo
 	for target: int in range(2, 9):
 		_send(_hit(start, 130, 0, target))
 	assert_eq(parts.filter(func(p: Variant) -> bool: return p.spec["k"] == &"arrow").size(), 7)
+
+
+func test_rampage_extension_refreshes_one_counter_and_retires_with_the_aura() -> void:
+	var skill := _fx.skill_fx()
+	_send(_start(&"warrior_rampage", 100, 1, false))
+	_fx.sample_area_cues(200.0)
+	var normal := skill.aura_count()
+	for n: int in range(1, 5):
+		skill.extend_rampage(n)
+		assert_eq(skill.aura_count(), normal + 1)
+	_fx.sample_area_cues(709.0)
+	assert_eq(skill.aura_count(), normal + 1)
+	_fx.sample_area_cues(710.0)
+	assert_eq(skill.aura_count(), 0)
+	skill.extend_rampage(1)
+	assert_eq(skill.aura_count(), 0)
