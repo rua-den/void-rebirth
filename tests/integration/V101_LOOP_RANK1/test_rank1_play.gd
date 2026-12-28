@@ -53,6 +53,7 @@ func _open() -> MvpGame:
 	var game := MvpGame.new(null, AreaCatalog.live(), null, Callable(), runtime)
 	_games.append(game)
 	game.host_loop()
+	runtime.offline.utc_now = func(): return 1900000000
 	var loaded := game.initialize()
 	assert_true(loaded.has_profile(), loaded.diagnostics.summary())
 	game.clock().set_process(false)

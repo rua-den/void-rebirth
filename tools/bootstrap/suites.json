@@ -33,6 +33,7 @@
           "test_ten_floors",
           "test_launch_and_clear_are_durable_or_rejected",
           "test_death_in_transition_keeps_only_completed_rewards",
+          "test_offline_rank_one_level_preserves_skill_ledger_on_reopen",
           "test_full_pack_blocks_reentry_until_exact_reward_is_claimed"
         ]
       }

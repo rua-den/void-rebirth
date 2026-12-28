@@ -2122,6 +2122,8 @@ func settle_away(expected: int, diag: ValidationResult, live: ActorCombatState =
 		return true
 	var candidate := _profile.duplicate(true)
 	var report := offline.settle(candidate, diag)
+	if int(report.get("levels", 0)) > 0:
+		_sync_skill_points(candidate.characters[String(selected_id())])
 	if not diag.is_valid():
 		return false
 	if _profile.offline_clock.active:

@@ -150,3 +150,30 @@ func test_full_pack_blocks_reentry_until_exact_reward_is_claimed() -> void:
 	assert_eq(item.template_id, pending.template_id)
 	assert_eq(item.main_stats, pending.main)
 	assert_eq(item.affixes, pending.affixes)
+
+
+func test_offline_rank_one_level_preserves_skill_ledger_on_reopen() -> void:
+	if not _guard():
+		return
+	var game := _boot(30, func(row: Dictionary):
+		_herald(row)
+		for i: int in 5:
+			V101ProfileRuntime.Offline.record(row.offline, "area_08", [10000000, 92, 21], 2580))
+	var before := _row(game)
+	game._v101.offline.utc_now = func(): return 1900000000
+	assert_true(game.request_quit_checkpoint().succeeded())
+	_close(game)
+	var diag := ValidationResult.new()
+	var runtime := V101W2RewardComposer.create_rank1_candidate(diag)
+	game = MvpGame.new(null, AreaCatalog.live(), null, Callable(), runtime)
+	_games.append(game)
+	assert_true(game.host_loop())
+	runtime.offline.utc_now = func(): return 1900003600
+	assert_true(game.initialize().has_profile())
+	var after := _stored_row(game)
+	assert_gt(after.level, before.level)
+	assert_eq(after.skill_points - before.skill_points, after.level - before.level)
+	assert_eq(_row(game), after)
+	game = _reopen(game)
+	assert_eq(_stored_row(game), after)
+	assert_false(game.take_away_summary().has("xp"))
