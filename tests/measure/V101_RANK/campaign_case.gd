@@ -51,6 +51,9 @@ func _receipt(event: Dictionary) -> void:
 
 
 func _gear_set(area: int, level: int, variant: StringName) -> StringName:
+	# Hold equipment constant across both late areas using obtainable prior gear.
+	if area in [7, 8]:
+		return &"rust_t3"
 	# Preserve A03–A05 comparisons. Area 06 entry has attained Abbey T2.
 	# Tier III can only be worn from Lv55, via prior ordinary Wave10+ drops.
 	if area == 6:
