@@ -5,6 +5,7 @@ extends RefCounted
 ## I/O, gameplay mutation or derived stats. Decode upgrades v2, v4, v5 and v6 in memory
 ## without writing a file. Only v7 is validated for writing.
 
+const TacticsRules = preload("res://game/controllers/idle/tactics_rules.gd")
 const SAVE_VERSION: int = 7
 const FRONTIER_VERSION: int = 6
 const KNOWLEDGE_VERSION: int = 5
@@ -461,7 +462,7 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 			LOOP_SAVE_VERSION: world_ok = count >= 3 and count <= 6
 			KNOWLEDGE_VERSION: world_ok = count == 6
 			FRONTIER_VERSION, SAVE_VERSION: world_ok = count >= 7 and count <= AreaCatalog.populated_area_count()
-	if not world_ok or not _validate_tactics(r.get("tactical_rules")):
+	if not world_ok or not _validate_tactics(r.get("tactical_rules"), version, rank == "rank_1"):
 		_problem(diag, id, "Invalid world or tactical record.")
 		return
 	if not _validate_skills(r, profession, rank, skills): # Needs the validated world.
@@ -599,9 +600,10 @@ static func _validate_areas(value: Variant, level: int, rank_id: StringName) -> 
 	return state != null and state.rank_gates_met(catalog, level, rank_id)
 
 
-static func _validate_tactics(value: Variant) -> bool:
-	# W1 has no authored custom-condition grammar; reject rather than persist
-	# an unvalidated rule. Preference IDs are already locked by C08/D26.
+static func _validate_tactics(value: Variant, version: int, ranked: bool) -> bool:
+	if version >= SAVE_VERSION and value is Dictionary and value.has("auto"):
+		return TacticsRules.valid(value, ranked)
+	# An untouched character keeps the original controller and saved preset.
 	return value is Dictionary and _exact_keys(value, ["preference", "custom_rules"]) \
 		and value.get("preference") is String and value["preference"] in ["aggressive", "balanced", "defensive"] \
 		and value.get("custom_rules") is Array and value["custom_rules"].is_empty()

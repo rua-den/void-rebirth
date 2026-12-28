@@ -455,6 +455,15 @@ func protects_last_weapon(id: StringName) -> bool:
 
 
 ## Never publish a removed item or credited wallet before the durable checkpoint.
+func commit_tactics(draft: Dictionary, expected_revision: int, diag: ValidationResult) -> bool:
+	_settle()
+	if not _check_menu(expected_revision, true, diag) or not has_selected_playable():
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate.characters[String(selected_id())].tactical_rules = draft.duplicate(true)
+	return _commit_menu_update(candidate, _items, expected_revision, diag)
+
+
 func gear_quote(id: StringName) -> Dictionary:
 	if not has_selected_playable():
 		return {}

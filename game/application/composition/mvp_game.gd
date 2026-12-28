@@ -424,7 +424,7 @@ func get_read_model() -> Dictionary:
 		if app_state == AppState.MENU and _v101.uses_w2_playtest() and _v101.has_selected_playable():
 			var plan: Tactics = _tactics.get(_v101.selected_id())
 			var draft: Dictionary = row.tactical_rules.duplicate(true) if plan == null else plan.draft.duplicate(true)
-			if plan == null:
+			if not draft.has("auto"):
 				draft.auto = true
 			model["tactics"] = {"draft": draft, "counts": {} if plan == null else plan.counts.duplicate(),
 				"profession": row.class_id, "slots": row.skill_loadout.duplicate()}
@@ -871,6 +871,8 @@ func apply_tactics(character: StringName, revision: int, draft: Dictionary) -> b
 			or app_state != AppState.MENU or session.is_running() or _external_checkpoint_busy() \
 			or character != _v101.selected_id() or revision != _v101.revision() \
 			or not Rules.valid(draft, _v101.selected_row().class_id != "base"):
+		return false
+	if not _v101.commit_tactics(draft, revision, ValidationResult.new()):
 		return false
 	_tactics[character] = Tactics.new(draft)
 	return true
@@ -1577,9 +1579,10 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	if _v101 != null and _v101.uses_w2_playtest():
 		# Owner decision 2026-12-19: the equipped weapon active casts itself when ready. The decision
 		# lives in the host's phase-1 tail; this gate only reads the deterministic run phase.
-		var tactics: Tactics = _tactics.get(_run_character_id)
-		if tactics != null:
-			tactics = Tactics.new(tactics.draft)
+		var saved_rules: Dictionary = _v101.selected_row().tactical_rules
+		var tactics: Tactics
+		if saved_rules.has("auto"):
+			tactics = Tactics.new(saved_rules)
 			_tactics[_run_character_id] = tactics
 			if _v101_live_weapon_source != null:
 				_v101_live_weapon_source.tactics = tactics

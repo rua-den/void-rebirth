@@ -405,7 +405,7 @@ func test_tactics_retarget_hold_and_fallback_use_one_snapshot() -> void:
 	assert_false(Rules.valid(config, true))
 
 
-func test_tactics_draft_rejects_stale_commands_and_is_session_only() -> void:
+func test_tactics_rejects_stale_and_failed_commands_then_reopens() -> void:
 	if not _guard():
 		return
 	var game := _promote(&"warrior")
@@ -415,7 +415,12 @@ func test_tactics_draft_rejects_stale_commands_and_is_session_only() -> void:
 	var draft := {"auto": true, "preference": "aggressive", "custom_rules": Rules.defaults("warrior")}
 	assert_false(game.apply_tactics(id, revision - 1, draft))
 	assert_false(game.apply_tactics(&"char_99", revision, draft))
+	game.profile_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	assert_false(game.apply_tactics(id, revision, draft))
+	assert_eq(game._v101.snapshot(), saved)
+	game.profile_store.fault_hook = Callable()
 	assert_true(game.apply_tactics(id, revision, draft))
+	saved.characters[String(id)].tactical_rules = draft.duplicate(true)
 	draft.custom_rules.clear()
 	assert_false(game.get_read_model().tactics.draft.custom_rules.is_empty())
 	assert_eq(game._v101.snapshot(), saved)
@@ -425,4 +430,4 @@ func test_tactics_draft_rejects_stale_commands_and_is_session_only() -> void:
 	assert_true(_step_until(game, func() -> bool: return game._tactics[id].decision_tick >= 0, 600))
 	assert_eq(game._tactics[id].decision_tick % 6, game._player.actor_id % 6)
 	game = _reopen()
-	assert_true(game.get_read_model().tactics.draft.custom_rules.is_empty())
+	assert_eq(game.get_read_model().tactics.draft, saved.characters[String(id)].tactical_rules)
