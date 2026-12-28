@@ -42,7 +42,7 @@ func test_rust_two_tier_offense_pools_and_rank_gates() -> void:
 			assert_false(item.is_eligible(class_id, &"rank_1", 29 if tier == 2 else 54))
 			assert_true(item.is_eligible(class_id, &"rank_1", 30 if tier == 2 else 55))
 			assert_false(item.is_eligible(&"wizard" if class_id != &"wizard" else &"warrior", &"rank_1", 55))
-			var stat := StatRegistry.MAGIC_ATK if family == &"wand" else StatRegistry.PHYSICAL_ATK
+			var stat := StatRegistry.MAGIC_ATK if class_id == &"wizard" else StatRegistry.PHYSICAL_ATK
 			assert_eq(_span(item, Rewards.BRONZE, stat), Vector2i(44, 48) if tier == 2 else Vector2i(80, 88))
 		var ring: V101ItemTemplate = catalog[Rust.template_id(&"ring", true, tier)]
 		assert_eq(_span(ring, Rewards.BRONZE, StatRegistry.PHYSICAL_ATK), Vector2i(9, 11) if tier == 2 else Vector2i(16, 20))
