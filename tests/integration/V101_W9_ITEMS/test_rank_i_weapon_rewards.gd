@@ -1,6 +1,10 @@
 extends "res://tests/integration/V101_LOOP_BOUNTY/board_rig.gd"
 
 const AREA: StringName = &"area_06"
+const CLASS_BY_FAMILY := {&"saber": &"warrior", &"hammer": &"warrior", &"claws": &"brawler",
+	&"knuckle_dusters": &"brawler", &"crossbow": &"archer", &"bow": &"archer", &"dual_blades": &"assassin"}
+const STARTER_BY_CLASS := {&"warrior": [&"item_1", &"sword"], &"archer": [&"item_2", &"slingshot"],
+	&"brawler": [&"item_4", &"gloves"], &"assassin": [&"item_5", &"dagger"]}
 const CHEST: String = "first_clear_area_06"
 
 
@@ -11,8 +15,8 @@ func test_new_weapons_match_existing_tier_budget_and_register_their_art() -> voi
 	if kit == null:
 		return
 	var catalog := kit.catalog(diag)
-	for family: StringName in [&"saber", &"hammer", &"claws"]:
-		var profession := &"brawler" if family == &"claws" else &"warrior"
+	for family: StringName in CLASS_BY_FAMILY.keys():
+		var profession: StringName = CLASS_BY_FAMILY[family]
 		var variant_ids: Array[StringName] = [
 			V101CinderEquipmentContent.template_id(family),
 			V101AbbeyEquipmentContent.template_id(family),
@@ -39,11 +43,11 @@ func test_new_weapons_match_existing_tier_budget_and_register_their_art() -> voi
 			assert_eq(item.main_roll_rules[0].stat_id, StatRegistry.PHYSICAL_ATK)
 			assert_eq(item.main_roll_rules[0].minimum, 80 if tier == 3 else 44)
 			assert_eq(item.main_roll_rules[0].maximum, 88 if tier == 3 else 48)
-	assert_false(V101ItemTemplate.is_weapon_family_eligible(&"bow", &"archer", &"rank_1"))
+	assert_false(V101ItemTemplate.is_weapon_family_eligible(&"unknown_bow", &"archer", &"rank_1"))
 
 
 func test_first_clear_awards_new_weapon_then_swaps_stashes_and_cold_loads(
-		family: StringName = use_parameters([&"saber", &"hammer", &"claws"])) -> void:
+		family: StringName = use_parameters(CLASS_BY_FAMILY.keys())) -> void:
 	if not _guard():
 		return
 	var diag := ValidationResult.new()
@@ -59,8 +63,8 @@ func test_first_clear_awards_new_weapon_then_swaps_stashes_and_cold_loads(
 	assert_gte(seed, 0)
 	if seed < 0:
 		return
-	var starter := &"item_4" if family == &"claws" else &"item_1"
-	var starter_family := &"gloves" if family == &"claws" else &"sword"
+	var starter: StringName = STARTER_BY_CLASS[CLASS_BY_FAMILY[family]][0]
+	var starter_family: StringName = STARTER_BY_CLASS[CLASS_BY_FAMILY[family]][1]
 	var game := _ranked_fixture(seed, starter, family)
 	assert_true(game.select_area(AREA).accepted)
 	_start(game)
@@ -130,7 +134,7 @@ func _ranked_fixture(seed: int, starter: StringName, family: StringName) -> MvpG
 	_area_01_cleared(row)
 	row["level"] = 55
 	row["run_seed"] = seed
-	row["class_id"] = "brawler" if family == &"claws" else "warrior"
+	row["class_id"] = String(CLASS_BY_FAMILY[family])
 	row["rank_id"] = "rank_1"
 	row["attempt_counter"] = 32
 	row["first_loot_state"] = V101ProfileSaveCodec.FIRST_LOOT_CONSUMED

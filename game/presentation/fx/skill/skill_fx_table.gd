@@ -114,6 +114,18 @@ const LOOKS: Dictionary = {
 			"core": Color(1.0, 0.55, 0.30), "edge": Color(0.85, 0.06, 0.08), "gain": 0.5},
 		{"k": &"embers", "size": Vector2(90, 180), "p": Vector4(10, 2, 0, 0), "core": _ROSE, "edge": _CRIMSON},
 	]},
+	&"brawler_iron_rush": {"tint": _JADE_CORE, "kick": 2.0, "parts": [
+		{"k": &"beam", "on": &"cast", "life": 10, "size": Vector2(110, 28), "turn": true,
+			"p": Vector4(0.28, 1.4, 0.6, 0), "core": _JADE_CORE, "edge": _JADE, "lite": true},
+		{"k": &"fist", "on": &"strike", "life": 14, "size": Vector2(82, 34), "turn": true,
+			"p": Vector4(1, 0, 0, 0), "core": _WHITE_HOT, "edge": _JADE},
+	]},
+	&"brawler_meteor_fist": {"tint": _FIST, "kick": 5.0, "parts": [
+		{"k": &"ring", "on": &"area", "life": 24, "size": Vector2(160, 160), "back": true,
+			"p": Vector4(0.1, 0.6, 0.12, 0.08), "core": _WHITE_HOT, "edge": _FIST, "lite": true},
+		{"k": &"fist", "on": &"impact", "d": -5, "life": 18, "size": Vector2(136, 70), "tilt": 1.57,
+			"p": Vector4(1, 0, 0, 0), "core": _WHITE_HOT, "edge": _FIST, "lite": true},
+	]},
 	&"brawler_rising_dragon": {"tint": _JADE_CORE, "kick": 3.5, "parts": [
 		{"k": &"dragon", "on": &"impact", "d": -2, "life": 46, "size": Vector2(52, 250), "off": 26.0, "lite": true,
 			"core": _JADE_CORE, "edge": _JADE},
@@ -234,6 +246,23 @@ const LOOKS: Dictionary = {
 			"p": Vector4(0.13, 0.45, 0.0, 0.28), "core": _MOLTEN_CORE, "edge": _MOLTEN, "gain": 0.7},
 		{"k": &"rocks", "on": &"area", "life": 30, "fit": 1.0, "p": Vector4(9, 1, 0, 0),
 			"core": Color(0.48, 0.40, 0.34), "edge": _MOLTEN_CORE},
+	]},
+	&"w9_knuckle_dusters_active": {"tint": _BEAST_CORE, "parts": [
+		{"k": &"claw", "on": &"area", "life": 16, "size": Vector2(100, 40), "off": 45.0,
+			"turn": true, "lite": true, "p": Vector4(2, 1.2, 0.11, 0.0), "core": _BEAST_CORE, "edge": _FIST},
+	]},
+	&"w9_bow_active": {"tint": _ARROW, "parts": [
+		{"k": &"flare", "on": &"impact", "life": 12, "size": Vector2(144, 26), "up": 0.55, "turn": true,
+			"lite": true, "p": Vector4(3, 0.95, 0.1, 0.5)},
+	]},
+	&"w9_dual_blades_active": {"tint": _VIOLET, "parts": [
+		{"k": &"claw", "on": &"strike", "life": 9, "size": Vector2(78, 42), "off": 25.0, "up": 0.5,
+			"turn": true, "tilt": 0.48, "flip": true, "lite": true, "p": Vector4(1, 0.12, 0.18, 0.22),
+			"core": _WHITE_HOT, "edge": _VIOLET},
+	]},
+	&"w9_crossbow_active": {"tint": _ARROW, "parts": [
+		{"k": &"flare", "on": &"planned", "life": 10, "size": Vector2(74, 42), "up": 0.55, "turn": true,
+			"lite": true, "p": Vector4(4, 0.95, 0.1, 0.5)},
 	]},
 	&"w9_claws_active": {"tint": _JADE_CORE, "parts": [
 		{"k": &"claw", "on": &"strike", "life": 22, "size": Vector2(118, 96), "off": 32.0, "up": 0.50,

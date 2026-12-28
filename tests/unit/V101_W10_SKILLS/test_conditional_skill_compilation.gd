@@ -9,6 +9,8 @@ const CASES: Dictionary = {
 		ConditionalSkillEffect.Kind.TARGET_ANY_STATUS, 0, 0.0, [StatusDef.SLOW, StatusDef.BURN]],
 	&"brawler_predator": [&"claws", [500, 600, 700, 800, 1000],
 		ConditionalSkillEffect.Kind.TARGET_MAX_HP, 5000, 0.0, []],
+	&"assassin_backstab": [&"dagger", [1000, 1200, 1400, 1600, 2000],
+		ConditionalSkillEffect.Kind.TARGET_REAR, 0, 0.0, []],
 	&"assassin_reapers_edge": [&"dual_blades", [600, 700, 800, 900, 1000],
 		ConditionalSkillEffect.Kind.TARGET_MAX_HP, 3000, 0.0, []],
 }

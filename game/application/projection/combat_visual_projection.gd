@@ -184,6 +184,8 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 				row["target_position_source"] = &"resolved_swept_contact"
 			if event.projectile_contact_point.is_finite():
 				row["projectile_contact_point"] = event.projectile_contact_point
+				if event.projectile_continues:
+					row["projectile_continues"] = true
 			if event.area_facing != Vector2.ZERO:
 				row["area_facing"] = event.area_facing
 		SimEvent.ACTION_MISSED:

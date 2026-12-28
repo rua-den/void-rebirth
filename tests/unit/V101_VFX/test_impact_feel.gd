@@ -7,7 +7,8 @@ const Trail = preload("res://game/presentation/fx/weapon_trail.gd")
 const HEAVY := &"warrior_earthsplitter"
 const HERO := 1
 const WEAPON_CUES := {&"sword": &"sweep", &"wand": &"ring", &"slingshot": &"flare",
-	&"gloves": &"ring", &"dagger": &"claw", &"saber": &"sweep", &"hammer": &"crack", &"claws": &"claw"}
+	&"gloves": &"ring", &"dagger": &"claw", &"saber": &"sweep", &"hammer": &"crack", &"claws": &"claw",
+	&"knuckle_dusters": &"claw", &"crossbow": &"flare", &"bow": &"flare", &"dual_blades": &"claw"}
 
 var _fx: FxLayer
 var _event := 0
@@ -83,8 +84,8 @@ func test_all_weapon_actives_show_their_primary_cue_in_full_reduced_and_fast_mod
 			for part: RefCounted in layer._parts:
 				if part.quad != null:
 					assert_false(part.quad.visible, "No early primary cue. " + label)
-			if family == &"claws":
-				assert_eq(layer.live_parts(), 0, "Claws need a landed lunge. " + label)
+			if family in [&"claws", &"dual_blades"]:
+				assert_eq(layer.live_parts(), 0, "This cue needs a landed hit. " + label)
 				var hit := _hit(start, tick, 0, 2)
 				hit["actor_position"] = Vector2(10, 0)
 				_send(hit)

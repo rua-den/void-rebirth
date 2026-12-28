@@ -65,6 +65,8 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		return outcomes
 	_last_tick = tick
 	var reserved_this_tick: Dictionary = {}
+	# Retain the retiring flight only through this tick's ordered HP writes.
+	var piercing: Dictionary[int, ActionFlight] = {}
 	# Resolve existing flights before admitting new ones, one terminal each.
 	for key: Variant in _flights.keys():
 		var flight: ActionFlight = _flights[key]
@@ -74,6 +76,14 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		if flight.action.definition.projectile_ends_with_source and (owner == null or not owner.is_alive()):
 			impact = ActionImpact.create(flight.action, tick)
 			impact.miss_reason = SOURCE_RETIRED
+		elif flight.action.definition.projectile_contact_limit > 1:
+			piercing[flight.action.sequence] = flight
+			if not _advance_piercing(flight, tick, combatants, previous_centers, outcomes):
+				continue
+			_flights.erase(key)
+			_first_contact_flight_count -= 1
+			reserved_this_tick[key] = true
+			continue
 		else:
 			impact = (_resolve_first_contact(flight, tick, combatants, previous_centers) if first
 				else _resolve_flight(flight, tick, combatants))
@@ -191,6 +201,10 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		if impact.critical:
 			_apply_critical(request)
 		impact.damage = target.state.apply_damage(request)
+		if impact.damage.accepted and impact.damage.applied > 0 and piercing.has(action.sequence):
+			var flight := piercing[action.sequence]
+			impact.repeat_projectile_damage = flight.dealt_damage
+			flight.dealt_damage = true
 		request.coefficient_bps = base_coefficient
 		request.pre_defense_amount = base_amount
 		if not impact.damage.accepted:
@@ -439,6 +453,26 @@ func _admit_projectiles(release: ActionInstance, team: Combatant.Team) -> String
 		if release.definition.first_eligible_contact():
 			_first_contact_flight_count += 1
 	return &""
+
+
+## Reuse the same swept test and contact set for each remaining victim. This also
+## resolves collinear bodies in a single tick without incrementing the release index.
+## Returns true once the flight has reached its limit or its terminal tick.
+func _advance_piercing(flight: ActionFlight, tick: int, combatants: Dictionary,
+		previous_centers: Dictionary[int, Vector2], outcomes: Array[ActionImpact]) -> bool:
+	var limit := flight.action.definition.projectile_contact_limit
+	while flight.fan_contacts.size() < limit:
+		var hit := _resolve_first_contact(flight, tick, combatants, previous_centers)
+		if hit == null:
+			return false
+		if hit.miss_reason != &"":
+			if flight.fan_contacts.is_empty():
+				outcomes.append(hit)
+			return true
+		hit.area_target_order = flight.fan_contacts.size() - 1
+		hit.projectile_continues = flight.fan_contacts.size() < limit and tick < flight.due_tick()
+		outcomes.append(hit)
+	return true
 
 
 func _resolve_first_contact(flight: ActionFlight, tick: int, combatants: Dictionary,
@@ -741,10 +775,11 @@ static func _apply_conditional_damage(action: ActionInstance, request: DamageReq
 		return
 	if action.definition.category not in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE, ActionDef.CLASS_ACTIVE]:
 		return
+	var rear := ActorFacing.from_behind(request.victim_position, request.victim_facing, request.source_position)
 	var distance_squared := request.source_position.distance_squared_to(request.victim_position)
 	var bonus := 0
 	for effect: ConditionalSkillEffect in action.source_damage_effects:
-		bonus += effect.bonus_bps(null, target.state, distance_squared, statuses, tick)
+		bonus += effect.bonus_bps(null, target.state, distance_squared, statuses, tick, target.large_or_boss, rear)
 	if bonus == 0:
 		return
 	var multiplier := StatRegistry.BPS + mini(bonus, StatRegistry.MAX_PERCENT_BPS)

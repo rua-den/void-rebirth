@@ -25,7 +25,8 @@ var _values_q: Dictionary[StringName, int] = {}
 ## Only trusted composition supplies the committed family and its one passive
 ## group. A family may have no primary terms, but cannot borrow another's group.
 static func from_allocation(allocation: AttributeAllocation, committed_family_id: StringName,
-		passive_family_id: StringName, terms: Array[PassiveTerm], diagnostics: ValidationResult) -> EffectivePrimarySnapshot:
+		passive_family_id: StringName, terms: Array[PassiveTerm], diagnostics: ValidationResult,
+		core_terms: Array[PassiveTerm] = []) -> EffectivePrimarySnapshot:
 	if allocation == null or committed_family_id == &"" or passive_family_id != committed_family_id:
 		diagnostics.add(ValidationResult.CODE_UNKNOWN_KIND, "effective_primary", "inputs",
 			"Validated allocation and a matching committed-family passive group required.")
@@ -46,15 +47,9 @@ static func from_allocation(allocation: AttributeAllocation, committed_family_id
 		diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "effective_primary", "inputs", "Allocation or passive group outside bounds.")
 		return null
 	var passives: Dictionary[StringName, int] = {}
-	for term: PassiveTerm in terms:
-		if (term == null or not AttributeAllocation.IDS.has(term.attribute_id)
-				or term.percent_bps <= 0 or term.percent_bps > StatRegistry.MAX_PERCENT_BPS):
-			diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "effective_primary", "passive", "Invalid primary passive term.")
-			return null
-		if passives.has(term.attribute_id):
-			diagnostics.add(ValidationResult.CODE_DUPLICATE_ID, "effective_primary", "passive", "Repeated primary in one family group.")
-			return null
-		passives[term.attribute_id] = term.percent_bps
+	# Validate independently so the same attribute can occur once in each source.
+	if not _add_group(passives, terms, "family", diagnostics) or not _add_group(passives, core_terms, "core", diagnostics):
+		return null
 	var snapshot := EffectivePrimarySnapshot.new()
 	snapshot._family_id = committed_family_id
 	for id: StringName in AttributeAllocation.IDS:
@@ -65,6 +60,22 @@ static func from_allocation(allocation: AttributeAllocation, committed_family_id
 		diagnostics.merge(issues)
 		return null
 	return snapshot
+
+
+static func _add_group(totals: Dictionary[StringName, int], terms: Array[PassiveTerm],
+		source: String, diagnostics: ValidationResult) -> bool:
+	var seen := {}
+	for term: PassiveTerm in terms:
+		if term == null or not AttributeAllocation.IDS.has(term.attribute_id) or term.percent_bps <= 0 \
+				or term.percent_bps > StatRegistry.MAX_PERCENT_BPS - totals.get(term.attribute_id, 0):
+			diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "effective_primary", source, "Invalid primary passive term.")
+			return false
+		if seen.has(term.attribute_id):
+			diagnostics.add(ValidationResult.CODE_DUPLICATE_ID, "effective_primary", source, "Repeated primary in one group.")
+			return false
+		seen[term.attribute_id] = true
+		totals[term.attribute_id] = totals.get(term.attribute_id, 0) + term.percent_bps
+	return true
 
 
 func validate() -> ValidationResult:

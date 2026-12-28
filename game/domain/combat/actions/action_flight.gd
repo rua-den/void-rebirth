@@ -16,6 +16,7 @@ var _guided_heading: Vector2
 var fan_index: int = 0
 var _fan_angle: float = 0.0
 var fan_contacts: Dictionary = {}
+var dealt_damage: bool = false
 
 
 static func create(release: ActionInstance, shooter_team: Combatant.Team, ordinal: int = 0, contacts: Dictionary = {}) -> ActionFlight:

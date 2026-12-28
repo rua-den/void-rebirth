@@ -90,9 +90,9 @@ func test_core_passives_are_typed_rows() -> void:
 		assert_eq(rows, expected[class_id][1], String(class_id))
 
 
-func test_only_the_assassin_core_is_pending() -> void:
+func test_only_the_assassin_core_affects_allocated_primaries() -> void:
 	for class_id: StringName in CLASS_IDS:
-		var terms := V101ClassCatalog.pending_core_terms(class_id)
+		var terms := V101ClassCatalog.primary_core_terms(class_id)
 		if class_id != &"assassin":
 			assert_eq(terms.size(), 0, String(class_id))
 			continue
@@ -121,4 +121,25 @@ func test_unknown_class_yields_nothing() -> void:
 		assert_null(V101ClassCatalog.profile(class_id))
 		assert_eq(V101ClassCatalog.core_passive_id(class_id), &"")
 		assert_eq(V101ClassCatalog.core_contributions(class_id).size(), 0)
-		assert_eq(V101ClassCatalog.pending_core_terms(class_id).size(), 0)
+		assert_eq(V101ClassCatalog.primary_core_terms(class_id).size(), 0)
+
+
+func test_shadow_instinct_adds_to_dagger_before_scaling_once() -> void:
+	var diag := ValidationResult.new()
+	var policy := V101W2PlaytestPolicy.create_owner_kit(diag)
+	var allocation := AttributeAllocation.new()
+	assert_true(allocation.grant_levels(1, 30, &"base"))
+	var rules := AttributeScalingRule.family_rules(&"dagger")
+	var zero := policy.compile_loadout(&"dagger", 30, allocation, [], [], rules, diag, null, &"assassin")
+	assert_eq(zero.primary.value_q(&"agi"), 0)
+	assert_true(allocation.allocate(&"agi", 20))
+	var base := policy.compile_loadout(&"dagger", 30, allocation, [], [], rules, diag)
+	var assassin := policy.compile_loadout(&"dagger", 30, allocation, [], [], rules, diag, null, &"assassin")
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq(base.primary.value_q(&"agi"), 210000)
+	assert_eq(assassin.primary.value_q(&"agi"), 220000)
+	assert_gt(assassin.final_stats.physical_atk, base.final_stats.physical_atk)
+	assert_eq(allocation.points(&"agi"), 20)
+	var term := EffectivePrimarySnapshot.PassiveTerm.create(&"agi", 500)
+	assert_null(EffectivePrimarySnapshot.from_allocation(allocation, &"dagger", &"dagger", [], diag, [term, term]))
+	assert_false(diag.is_valid())

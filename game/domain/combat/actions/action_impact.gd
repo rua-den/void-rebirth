@@ -8,6 +8,9 @@ var miss_reason: StringName = &""
 var swept_target_center: Vector2 = Vector2.INF
 ## A first-body hit can resolve against someone other than its launch aim.
 var contact_target: ActorRef = null
+## A single release can damage many victims but grants hit resource only once.
+var repeat_projectile_damage: bool = false
+var projectile_continues: bool = false
 var projectile_contact_point: Vector2 = Vector2.INF
 var projectile_travel_direction: Vector2 = Vector2.ZERO
 ## Stable distance/actor-id order for shared area batches; -1 preserves legacy ordering.

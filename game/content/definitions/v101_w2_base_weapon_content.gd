@@ -104,7 +104,7 @@ class EquippedPassive extends RefCounted:
 	## Internal bridge for a validated group from the authored compiler. Verify
 	## the source before resolving the family tag, even when every value is zero.
 	func _bind(family: StringName, allocation: AttributeAllocation,
-			diag: ValidationResult) -> BoundEquippedPassive:
+			diag: ValidationResult, class_id: StringName = &"base") -> BoundEquippedPassive:
 		if diag == null or not diag.is_valid():
 			return null
 		var expected_source := V101W2BaseWeaponContent._expected_passive_source(family)
@@ -115,7 +115,8 @@ class EquippedPassive extends RefCounted:
 		var terms: Array[EffectivePrimarySnapshot.PassiveTerm] = []
 		for row: PrimaryPercent in _primary:
 			terms.append(EffectivePrimarySnapshot.PassiveTerm.create(row.attribute_id, row.basis_points))
-		var primary := EffectivePrimarySnapshot.from_allocation(allocation, family, family, terms, diag)
+		var primary := EffectivePrimarySnapshot.from_allocation(allocation, family, family, terms, diag,
+			V101ClassCatalog.primary_core_terms(class_id))
 		if primary == null or not diag.is_valid():
 			return null
 		var out := BoundEquippedPassive.new()
@@ -137,6 +138,22 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 			action.mastery_splash_primary = true
 		&"hammer":
 			action = _new_action(family, false, 40.0, 16000, 22, 48, 48)
+		&"dual_blades":
+			action = _new_action(family, false, 30.0, 3000, 5, 18, 18)
+			action.impact_offsets = [5, 10]
+			action.stop_on_invalid_original_target = true
+			action.mastery_splash_primary = true
+		&"bow":
+			action = _new_action(family, false, 360.0, 9500, 14, 40, 40)
+			_set_straight_flight(action, 520.0, 3.0, 84)
+		&"crossbow":
+			action = _new_action(family, false, 320.0, 15000, 20, 60, 60)
+			_set_straight_flight(action, 600.0, 4.0, 65)
+		&"knuckle_dusters":
+			action = _new_action(family, false, 28.0, 3600, 6, 22, 22)
+			action.impact_offsets = [6, 12]
+			action.stop_on_invalid_original_target = true
+			action.mastery_splash_primary = true
 		&"claws":
 			action = _new_action(family, false, 32.0, 3500, 6, 30, 30)
 			action.impact_offsets = [6, 12, 18]
@@ -146,7 +163,7 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 			action = _w1_action(family, 0)
 		&"slingshot":
 			action = _new_action(family, false, _SLING_RANGE, 9500, 12, 36, 36)
-			_set_sling_flight(action)
+			_set_straight_flight(action, _SLING_SPEED, _SLING_RADIUS, _SLING_TTL)
 		&"gloves":
 			action = _new_action(family, false, 30.0, 11000, 10, 33, 33)
 		&"dagger":
@@ -170,9 +187,12 @@ static func active_spec(family: StringName, diag: ValidationResult) -> ActiveSpe
 		spec.basis_points = action.coefficient_bps
 		spec.cooldown_ticks = action.cooldown_ticks
 		spec.impact_ticks = [action.windup_ticks]
+		if not action.impact_offsets.is_empty():
+			spec.impact_ticks.assign(action.impact_offsets)
+		spec.freeze_projectile_heading = action.freeze_projectile_heading
 		spec.end_tick = action.windup_ticks + action.recovery_ticks
 		spec.area_shape = action.area_shape
-		spec.max_targets = maxi(1, action.area_max_targets)
+		spec.max_targets = maxi(action.projectile_contact_limit, action.area_max_targets)
 		spec.lunge_ticks = action.lunge_ticks
 		spec.statuses = action.statuses
 		return spec
@@ -227,7 +247,7 @@ static func active_action(family: StringName, diag: ValidationResult) -> ActionD
 			spec.impact_ticks[0], spec.end_tick, spec.cooldown_ticks)
 		action.impact_offsets = spec.impact_ticks.duplicate()
 		action.freeze_projectile_heading = spec.freeze_projectile_heading
-		_set_sling_flight(action)
+		_set_straight_flight(action, _SLING_SPEED, _SLING_RADIUS, _SLING_TTL)
 	diag.merge(action.validate())
 	return action if diag.is_valid() else null
 
@@ -243,6 +263,22 @@ static func complete_action_bundle(family: StringName, diag: ValidationResult) -
 	return [normal, active]
 
 
+## Rebound with the normal lane. An in-flight projectile keeps its accepted copy.
+static func contact_passive(family: StringName) -> ConditionalSkillEffect:
+	var effect := ConditionalSkillEffect.new()
+	match family:
+		&"crossbow":
+			effect.kind = ConditionalSkillEffect.Kind.TARGET_LARGE_OR_BOSS
+			effect.value_bps = 1000
+		&"dual_blades":
+			effect.kind = ConditionalSkillEffect.Kind.TARGET_REAR
+			effect.value_bps = 500
+		_:
+			return null
+	effect.source_id = V101W2TrialWeaponDefinitions.passive_id(family)
+	return effect
+
+
 static func equipped_passive(family: StringName, diag: ValidationResult) -> EquippedPassive:
 	if not _known_family(family, diag):
 		return null
@@ -252,7 +288,7 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 	match family:
 		&"hammer":
 			combat = [TypedStatContribution.create(source, StatRegistry.PHYSICAL_DEF, StatRegistry.PERCENT_BPS, 800)]
-		&"saber", &"claws":
+		&"saber", &"claws", &"crossbow", &"dual_blades":
 			# These supported families can resolve a primary snapshot without a static contribution.
 			var out := EquippedPassive.new()
 			out._source_id = source
@@ -260,7 +296,12 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 		&"sword", &"wand":
 			combat.assign(V101W1BattleContent.family_passives()[family])
 			source = combat[0].source_id
-		&"slingshot":
+		&"bow":
+			combat = [
+				TypedStatContribution.create(source, StatRegistry.PROJECTILE_SPEED, StatRegistry.FLAT, 500),
+				TypedStatContribution.create(source, StatRegistry.PHYSICAL_ATK, StatRegistry.PERCENT_BPS, 300),
+			]
+		&"slingshot", &"knuckle_dusters":
 			combat = [TypedStatContribution.create(source, StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 500)]
 		&"gloves":
 			primary = [PrimaryPercent.make(AttributeAllocation.VIT, 500), PrimaryPercent.make(AttributeAllocation.STR, 300)]
@@ -272,11 +313,11 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 ## Select the active authored family internally, then resolve one trusted
 ## allocation against that same group's primary and direct combat effects.
 static func resolve_equipped_passive(family: StringName, allocation: AttributeAllocation,
-		diag: ValidationResult) -> BoundEquippedPassive:
+		diag: ValidationResult, class_id: StringName = &"base") -> BoundEquippedPassive:
 	if diag == null:
 		return null
 	var group := equipped_passive(family, diag)
-	return group._bind(family, allocation, diag) if group != null else null
+	return group._bind(family, allocation, diag, class_id) if group != null else null
 
 
 static func _expected_passive_source(family: StringName) -> StringName:
@@ -357,13 +398,13 @@ static func _new_action(family: StringName, active: bool, range_units: float,
 	return action
 
 
-static func _set_sling_flight(action: ActionDef) -> void:
+static func _set_straight_flight(action: ActionDef, speed: float, radius: float, ttl: int) -> void:
 	action.delivery_kind = ActionDef.PROJECTILE
 	action.projectile_collision = ActionDef.FIRST_ELIGIBLE_CONTACT
-	action.projectile_travel_limit_units = _SLING_RANGE
-	action.projectile_speed_units_s = _SLING_SPEED
-	action.projectile_hit_radius = _SLING_RADIUS
-	action.projectile_expiry_ticks = _SLING_TTL
+	action.projectile_travel_limit_units = action.range_units
+	action.projectile_speed_units_s = speed
+	action.projectile_hit_radius = radius
+	action.projectile_expiry_ticks = ttl
 
 
 static func _rank_i_active(family: StringName) -> ActionDef:
@@ -376,6 +417,22 @@ static func _rank_i_active(family: StringName) -> ActionDef:
 			action = _new_action(family, true, 70.0, 17000, 20, 44, 300)
 			_set_area(action, ImpactShape.circle(Vector2.ZERO, 70.0), 6)
 			action.statuses = [StatusDef.create(StatusDef.STUN, 0, 18)]
+		&"dual_blades":
+			action = _new_action(family, true, 30.0, 4000, 6, 36, 270)
+			action.impact_offsets = [6, 10, 14, 18, 22, 26]
+			action.stop_on_invalid_original_target = true
+		&"bow":
+			action = _new_action(family, true, 360.0, 20000, 24, 48, 300)
+			_set_straight_flight(action, 520.0, 3.0, 84)
+			action.projectile_contact_limit = 3
+		&"crossbow":
+			action = _new_action(family, true, 320.0, 9000, 12, 40, 240)
+			action.impact_offsets = [12, 18, 24]
+			action.freeze_projectile_heading = true
+			_set_straight_flight(action, 600.0, 4.0, 65)
+		&"knuckle_dusters":
+			action = _new_action(family, true, 90.0, 16000, 12, 32, 240)
+			_set_area(action, ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, 90.0, 24.0), 5)
 		&"claws":
 			action = _new_action(family, true, 120.0, 20000, 14, 34, 300)
 			action.lunge_ticks = 10

@@ -242,6 +242,8 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 			parts.append("%s of base damage" % percent(upgrade["coefficient_multiplier_bps"]))
 		if upgrade.has("final_stun_ticks"):
 			parts.append("Final stun %s" % seconds(upgrade["final_stun_ticks"]))
+		if not _pulse_text(upgrade).is_empty():
+			parts.append(_pulse_text(upgrade))
 		if cap.cooldown_delta_ticks:
 			parts.append("+%s cooldown" % seconds(cap.cooldown_delta_ticks))
 		return ", ".join(parts)
@@ -263,6 +265,8 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 	var text := "Rank %d: %s" % [shown, _effect_at(row, shown, resource)]
 	if applied.has("final_stun_ticks"):
 		text += ", final stun %s" % seconds(applied["final_stun_ticks"])
+	if not _pulse_text(applied).is_empty():
+		text += ", " + _pulse_text(applied)
 	var ranks := _rank_count(row)
 	if rank >= 1 and rank < ranks:
 		text += "\nNext rank: %s" % _ranked_value(row, rank + 1)
@@ -276,7 +280,7 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 		text += "\n%s is %s stronger with %s%s equipped." % [
 			"Damage" if row.has("coefficient_bps") else "Attack speed bonus",
 			percent(V101SkillCombatCatalog.SYNERGY_BPS - StatRegistry.BPS),
-			"" if family in [&"gloves", &"claws"] else "a ", SkillFacts.family_name(family)]
+			"" if family in V101W2WeaponVisuals.PAIRED_FAMILIES else "a ", SkillFacts.family_name(family)]
 	return text
 
 
@@ -293,6 +297,8 @@ static func _rank_count(row: Dictionary) -> int:
 
 ## The one number that grows with rank: passive value, damage coefficient or Haste.
 static func _ranked_value(row: Dictionary, rank: int) -> String:
+	if row.has("timed_regen"):
+		return "+%s timed %s regeneration" % [percent(row["values"][rank - 1]), String(row["timed_regen"]).capitalize()]
 	if row.has("condition"):
 		return _condition_text(row, rank)
 	if row.has("values"):
@@ -320,6 +326,16 @@ static func _stat_value(stat: Array, value: int) -> String:
 	return "+%s" % (percent(value) if in_bps else str(value))
 
 
+static func _pulse_text(upgrade: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for key: String in ["pulse_statuses", "first_pulse_statuses"]:
+		for effect: Dictionary in upgrade.get(key, []):
+			var magnitude := "" if effect["magnitude_bps"] == 0 else percent(effect["magnitude_bps"]) + " "
+			parts.append("%s%s for %s on %s" % [magnitude, _words(String(effect["id"])),
+				seconds(effect["duration_ticks"]), "first pulse" if key == "first_pulse_statuses" else "each pulse"])
+	return ", ".join(parts)
+
+
 static func _condition_text(row: Dictionary, rank: int) -> String:
 	var rule: Dictionary = row["condition"]
 	var bonus := percent(row["values"][rank - 1])
@@ -333,12 +349,16 @@ static func _condition_text(row: Dictionary, rank: int) -> String:
 			for status: StringName in rule["status_ids"]:
 				names.append(_words(String(status)))
 			return "+%s direct damage against targets with %s" % [bonus, " or ".join(names)]
+		ConditionalSkillEffect.Kind.TARGET_REAR:
+			return "+%s direct damage from behind" % bonus
 		ConditionalSkillEffect.Kind.TARGET_MAX_HP:
 			return "+%s direct damage against targets at %s HP or less" % [bonus, percent(rule["threshold_bps"])]
 	return ""
 
 
 static func _effect_at(row: Dictionary, rank: int, resource: String) -> String:
+	if row.has("timed_regen"):
+		return "+%s timed %s regeneration" % [percent(row["values"][rank - 1]), String(row["timed_regen"]).capitalize()]
 	if row.has("condition"):
 		return _condition_text(row, rank)
 	if row["type"] == V101SkillCombatCatalog.PASSIVE:
@@ -363,8 +383,9 @@ static func _effect_at(row: Dictionary, rank: int, resource: String) -> String:
 	var parts := PackedStringArray()
 	if row.has("coefficient_bps"):
 		var hits: int = (row["impacts"] as Array).size()
-		var targets: int = row["max_targets"]
-		var geometry := _shape_text(row["shape"], row["center_source"])
+		var targets: int = row.get("max_targets", 1)
+		var geometry := ("lunge, %d contact range" % int(row["contact_range"]) if row.has("lunge_ticks")
+			else _shape_text(row["shape"], row["center_source"]))
 		if row.has("cast_range"):
 			geometry += ", cast range %d" % int(row["cast_range"])
 		parts.append("%s %s ATK%s, %s, up to %d target%s" % [percent(row["coefficient_bps"][rank - 1]),

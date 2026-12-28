@@ -50,6 +50,7 @@ var miss_reason: StringName = &""
 ## Target center at the authoritative swept contact within this simulation tick.
 var swept_target_center: Vector2 = Vector2.INF
 ## Ground-space projectile center at a real first-body contact.
+var projectile_continues: bool = false
 var projectile_contact_point: Vector2 = Vector2.INF
 ## Detached values for an admitted flight only; its actual impact remains independent.
 var trajectory: Dictionary = {}

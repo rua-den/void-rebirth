@@ -306,6 +306,9 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	for effect: ConditionalSkillEffect in spawn.conditional_effects:
 		combatant.conditional_effects.append(effect.duplicate_effect())
 	combatant.definition_id = spawn.definition_id
+	if spawn.team == Combatant.Team.ENEMY:
+		combatant.large_or_boss = (AreaCatalog.is_boss_id(spawn.definition_id)
+			or EnemyArchetypeContent.is_large(spawn.definition_id))
 	combatant.character_id = spawn.character_id
 	combatant.elite_affix = spawn.elite_affix
 	combatant.lifesteal_bps = spawn.lifesteal_bps
@@ -333,6 +336,8 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		var normal: ActionDef = definitions.get(spawn.normal_action_id)
 		combatant.move_speed = state.final_stats().move_speed
 		combatant.attack_range = normal.range_units if normal != null else 0.0
+		if spawn.team == Combatant.Team.PLAYER and normal != null:
+			combatant.equipped_condition = V101W2BaseWeaponContent.contact_passive(normal.origin_family_id)
 	_combatants[_next_actor_id] = combatant
 	_sorted_ids_dirty = true
 	_next_actor_id += 1
@@ -942,7 +947,9 @@ func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 	var normal: ActionDef = detached[_weapon_boundary.normal_id]
 	_bound_actions[actor.actor_id] = detached
 	_normal_actions[actor.actor_id] = normal.action_id
-	_find(actor).attack_range = normal.range_units
+	var bound := _find(actor)
+	bound.attack_range = normal.range_units
+	bound.equipped_condition = V101W2BaseWeaponContent.contact_passive(normal.origin_family_id)
 	_weapon_boundary["token"] = null  # keep the slot spent until the callback exits
 	return true
 
@@ -1213,7 +1220,7 @@ func _queue_statuses(outcomes: Array[ActionImpact]) -> void:
 			continue
 		var action := outcome.action
 		var zone_pulse := action.area_zone != null and action.impact_index > 0
-		var list := action.definition.area_zone_statuses if zone_pulse else action.definition.statuses
+		var list := action.definition.pulse_statuses(action.impact_index) if zone_pulse else action.definition.statuses
 		if (not action.definition.final_impact_statuses.is_empty()
 				and action.impact_index == action.impact_ticks.size() - 1):
 			list = list + action.definition.final_impact_statuses
@@ -1310,6 +1317,7 @@ func _emit_hit_event(result: StepResult, outcome: ActionImpact,
 	if outcome.contact_target != null:
 		event.other_actor = outcome.contact_target.duplicate_ref()
 		event.projectile_contact_point = outcome.projectile_contact_point
+		event.projectile_continues = outcome.projectile_continues
 	if _w2_origin_player_id > 0 and _dispatch_depth == 1 and event.killed:
 		_capture_w2_lethal_impact(outcome, event.event_id, lethal)
 	return event

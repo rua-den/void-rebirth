@@ -94,6 +94,8 @@ const SKILL_CUES: Dictionary = {
 	&"warrior_rending_slash": &"rend",
 	&"warrior_earthsplitter": &"ground_slam",
 	&"warrior_seismic_ring": &"seismic_ring",
+	&"brawler_iron_rush": &"punch",
+	&"brawler_meteor_fist": &"ground_slam",
 	&"brawler_rising_dragon": &"rising_dragon",
 	&"brawler_hundred_fists": &"hundred_fists",
 	&"brawler_rend": &"rend",
@@ -103,6 +105,8 @@ const HEAVY_ACTIONS: Array[StringName] = [&"warrior_rending_slash", &"warrior_ea
 	&"wizard_fireball", &"wizard_arcane_nova", &"archer_piercing_shot", &"archer_heavy_bolt"]
 ## Player hit cue by the weapon family that committed the attack.
 const FAMILY_CUES: Dictionary = {&"saber": &"sword_slash", &"hammer": &"punch", &"claws": &"dagger_stab",
+	&"dual_blades": &"dagger_stab",
+	&"knuckle_dusters": &"punch", &"crossbow": &"slingshot", &"bow": &"slingshot",
 	&"sword": &"sword_slash", &"wand": &"mage_bolt", &"gloves": &"punch",
 	&"dagger": &"dagger_stab", &"slingshot": &"slingshot"}
 ## Areas past the third reuse the three combat tracks.

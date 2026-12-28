@@ -39,6 +39,7 @@ class Compiled extends RefCounted:
 	var rows: Array[TypedStatContribution] = []
 	## Contributions evaluated from live combat state.
 	var conditions: Array[ConditionalSkillEffect] = []
+	var timed_regen_bps: int = 0
 
 
 ## V101-D61: pure query for the learn and rank-up gate.
@@ -80,9 +81,29 @@ static func compile_definition(node: SkillNodeDef, definition: Dictionary, class
 		return _rejected(INVALID_DEFINITION)
 	if delivery == ActionDef.SELF:
 		return _self_action(node, definition, rank, equipped_family)
+	if delivery == ActionDef.MELEE and definition.has("lunge_ticks"):
+		return _lunge_action(node, definition, rank, equipped_family)
 	if delivery != ActionDef.INSTANT:
 		return _rejected(UNSUPPORTED_DELIVERY)
 	return _area_action(node, definition, rank, equipped_family, learned)
+
+
+static func _lunge_action(node: SkillNodeDef, row: Dictionary, rank: int, family: StringName) -> Compiled:
+	if not row.get("speed_channel") is StringName or not row.get("channel") is StringName \
+			or not _is_ranked(row.get("coefficient_bps"), node.max_rank) \
+			or not row.get("impacts") is Array or row["impacts"].size() != 1 or not row["impacts"][0] is int \
+			or not row.get("end_tick") is int or not row["lunge_ticks"] is int or row["lunge_ticks"] <= 0 \
+			or not _is_cast_range(row.get("cast_range")) or not _is_cast_range(row.get("contact_range")) \
+			or not row.get("statuses") is Array or not row["statuses"].all(_is_status.bind(node.max_rank)):
+		return _rejected(INVALID_DEFINITION)
+	var action := _class_action(node, row, ActionDef.MELEE, family)
+	action.damage_channel = row["channel"]
+	action.coefficient_bps = synergy_value(node, row["coefficient_bps"], rank, family)
+	action.range_units = row["cast_range"]
+	action.lunge_ticks = row["lunge_ticks"]
+	action.lunge_contact_units = row["contact_range"]
+	action.statuses = _statuses(row["statuses"], rank)
+	return _accepted(action)
 
 
 ## V101-D65: the rank's entry of `values`, raised while the branch family is equipped.
@@ -100,6 +121,14 @@ static func _passive(node: SkillNodeDef, definition: Dictionary, rank: int) -> C
 	var values: Variant = definition.get("values")
 	if not _is_ranked(values, node.max_rank):
 		return _rejected(INVALID_DEFINITION)
+	if definition.has("timed_regen"):
+		if definition.size() != 3 or not definition["timed_regen"] is StringName \
+				or definition["timed_regen"] != V101SkillCatalog.resource_id(node.class_id) \
+				or not values.all(func(value: int) -> bool: return value > 0 and value <= StatRegistry.BPS):
+			return _rejected(INVALID_DEFINITION)
+		var regen := Compiled.new()
+		regen.timed_regen_bps = values[rank - 1]
+		return regen
 	if definition.has("condition"):
 		if definition.has("stats"):
 			return _rejected(INVALID_DEFINITION)
@@ -177,6 +206,8 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 		action.area_zone_pulse_interval_ticks = zone["interval"]
 		action.area_zone_coefficient_bps = synergy_value(node, zone["coefficient_bps"], rank, equipped_family)
 		action.area_zone_statuses = _statuses(zone["statuses"], rank)
+		action.area_zone_statuses.append_array(_statuses(upgrade.get("pulse_statuses", []), rank))
+		action.first_pulse_statuses = _statuses(upgrade.get("first_pulse_statuses", []), rank)
 	return _accepted(action)
 
 

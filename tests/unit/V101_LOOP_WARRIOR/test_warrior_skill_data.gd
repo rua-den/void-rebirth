@@ -19,10 +19,10 @@ func test_exact_live_skills_have_a_definition() -> void:
 	var live := [
 		&"archer_volley", &"archer_piercing_shot", &"archer_heavy_bolt", &"archer_quick_draw",
 		&"archer_reload_drills", &"archer_trap", &"archer_rain_of_arrows", &"archer_scatter_bolts", &"archer_eagle_eye",
-		&"wizard_arcane_barrage", &"wizard_fireball", &"wizard_glyph_of_binding", &"wizard_studious", &"wizard_attunement",
+		&"wizard_arcane_barrage", &"wizard_fireball", &"wizard_glyph_of_binding", &"wizard_mana_flow", &"wizard_studious", &"wizard_attunement",
 		&"wizard_arcane_nova", &"wizard_frost_nova", &"wizard_tome_storm",
 		&"assassin_crescent_flurry", &"assassin_fan_of_knives", &"assassin_duelists_pace",
-		&"assassin_death_lotus", &"assassin_reapers_edge"]
+		&"assassin_death_lotus", &"assassin_backstab", &"assassin_reapers_edge"]
 	for class_id: StringName in [&"archer", &"wizard", &"assassin"]:
 		for node: SkillNodeDef in V101SkillCatalog.for_class(class_id):
 			assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), live.has(node.skill_id), String(node.skill_id))

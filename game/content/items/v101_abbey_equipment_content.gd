@@ -16,6 +16,10 @@ const _NAMES: Dictionary = {
 	&"wear_gloves": "Tideward Gauntlets", &"boots": "Tideward Boots",
 	&"necklace": "Drowned Rosary", &"ring": "Tideward Ring",
 	&"saber": "Tideward Saber", &"hammer": "Tideward Hammer", &"claws": "Tideward Claws",
+	&"knuckle_dusters": "Tideward Knuckle Dusters",
+	&"crossbow": "Tideward Crossbow",
+	&"dual_blades": "Tideward Dual Blades",
+	&"bow": "Tideward Bow",
 }
 
 

@@ -55,13 +55,22 @@ static func _build(family: StringName) -> Dictionary:
 		var cooldown := active.cooldown_ticks
 		out["active"]["cooldown_ticks"] = cooldown
 		out["active"]["number"] = seconds_text(cooldown)
-		var label: String = {&"saber": "Crescent Slash", &"hammer": "Ground Slam", &"claws": "Pounce"}.get(family, name + " active skill")
+		var label: String = {&"saber": "Crescent Slash", &"hammer": "Ground Slam", &"claws": "Pounce",
+			&"knuckle_dusters": "Shockwave Punch", &"crossbow": "Bolt Burst", &"bow": "Piercing Arrow",
+			&"dual_blades": "Flurry"}.get(family, name + " active skill")
 		out["active"]["tip"] = "%s · %s · %s cooldown" % [label, _active_damage_text(active), seconds_text(cooldown)]
 	var passive := V101W2BaseWeaponContent.equipped_passive(family, ValidationResult.new())
 	if passive != null:
 		var parts := _passive_parts(passive)
+		var condition := V101W2BaseWeaponContent.contact_passive(family)
+		if condition != null and condition.kind == ConditionalSkillEffect.Kind.TARGET_LARGE_OR_BOSS:
+			parts.append("+%s direct damage vs large enemies and bosses" % percent_text(condition.value_bps))
+		elif condition != null and condition.kind == ConditionalSkillEffect.Kind.TARGET_REAR:
+			parts.append("+%s direct damage from behind" % percent_text(condition.value_bps))
 		if not parts.is_empty():
-			out["passive"]["number"] = parts[0].replace("PHYSICAL DEF", "DEF")
+			var chip := parts[0].replace("PHYSICAL DEF", "DEF")
+			# Long effect descriptions belong in the tooltip. Keep the signed value on the tile.
+			out["passive"]["number"] = chip.get_slice(" ", 0) if chip.length() > 8 else chip
 			out["passive"]["tip"] = "%s passive · %s while equipped" % [name, ", ".join(parts)]
 	return out
 
@@ -97,6 +106,8 @@ static func _active_damage_text(spec: V101W2BaseWeaponContent.ActiveSpec) -> Str
 		text += " ×%d" % hits
 	if spec.source_attribute != &"" and spec.attribute_basis_points > 0:
 		text += " + %s %s" % [percent_text(spec.attribute_basis_points), _ATTRIBUTE_LABELS.get(spec.source_attribute, String(spec.source_attribute).to_upper())]
+	if spec.delivery == ActionDef.PROJECTILE and spec.max_targets > 1:
+		return text + " damage to up to %d enemies" % spec.max_targets
 	return text + " damage"
 
 

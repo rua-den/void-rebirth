@@ -11,8 +11,8 @@ const LiveRig := preload("res://game/presentation/characters/live/live_player_ri
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var user_root := ProjectSettings.globalize_path("user://")
-	if args.size() != 1 or DisplayServer.get_name() == "headless" or not user_root.contains("scratchpad"):
-		_fail("Requires a native renderer, one output directory and a scratchpad data home.")
+	if args.size() not in [1, 2] or DisplayServer.get_name() == "headless" or not user_root.contains("scratchpad"):
+		_fail("Requires a native renderer, an output directory, an optional family and a scratchpad data home.")
 		return
 	if DirAccess.dir_exists_absolute(V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY):
 		_fail("Use a new scratchpad profile.")
@@ -23,7 +23,14 @@ func _run() -> void:
 	if not _open():
 		_fail("Product entry failed.")
 		return
-	for family: StringName in [&"saber", &"hammer", &"claws"]:
+	var families := V101ItemTemplate.RANK_I_WEAPON_FAMILIES.duplicate()
+	if args.size() == 2:
+		var selected := StringName(args[1])
+		if not families.has(selected):
+			_fail("Unknown Rank I family.")
+			return
+		families.assign([selected])
+	for family: StringName in families:
 		for tier: int in [2, 3]:
 			if not _stage_build(family, tier):
 				_fail("Could not stage %s Tier %d through the item and save contracts." % [family, tier])
@@ -139,9 +146,9 @@ func _capture_weapon(family: StringName, tier: int) -> bool:
 				return false
 			var body := rig.body_renderer()
 			var sprites: Array[Sprite2D] = body.registered_glove_sprites()
-			if family != &"claws":
+			if family not in V101W2WeaponVisuals.PAIRED_FAMILIES:
 				sprites.assign([body.registered_weapon_sprite()])
-			if sprites.size() != (2 if family == &"claws" else 1) or sprites.any(
+			if sprites.size() != (2 if family in V101W2WeaponVisuals.PAIRED_FAMILIES else 1) or sprites.any(
 					func(sprite: Sprite2D) -> bool:
 						return sprite == null or sprite.texture == null or not sprite.is_visible_in_tree()):
 				push_error("The expected registered weapon mount is not visible.")

@@ -75,7 +75,21 @@ func test_real_farm_first_ordinary_offer_is_bronze_tier_two() -> void:
 func test_real_ember_khan_kill_and_rematch_credit_first_clear_only_once() -> void:
 	if not _guard():
 		return
-	var game := _cinder_frontier(23)
+	# Family tickets change with the live Rank I pool. Keep the Saber equip oracle.
+	var diag := ValidationResult.new()
+	var catalog := V101W2PlaytestPolicy.create_reward_kit(diag, true).catalog(diag)
+	var policy := Rewards.create_cinder_policy(catalog, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	var saber_seed := -1
+	for seed: int in 1000:
+		var offer := policy.offer_of_quality(Rewards.SILVER, "void_rebirth|chest|1|%d|%s" % [seed, CHEST])
+		if offer.family_id == &"saber":
+			saber_seed = seed
+			break
+	assert_gte(saber_seed, 0)
+	if saber_seed < 0:
+		return
+	var game := _cinder_frontier(saber_seed)
 	assert_true(game.select_area(AREA).accepted)
 	_start(game)
 	assert_true(_win_until(game, func() -> bool: return _boss_clears(game) == 1, 600))

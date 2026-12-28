@@ -204,7 +204,7 @@ func apply_looks(looks: Dictionary) -> void:
     var w2 := W2WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot)
     _exact_w2_weapon = w2 != null
     var registered := W2WeaponLooks.registered_trial(w2)
-    _apply_gloves(registered if w2 != null and w2.family_id in [&"gloves", &"claws"] else {})
+    _apply_gloves(registered if w2 != null and w2.family_id in V101W2WeaponVisuals.PAIRED_FAMILIES else {})
     _apply_slingshot(registered if w2 != null and w2.family_id == &"slingshot" else {})
     if _glove_pair_bound or _slingshot_bound:
         _apply_registered_weapon(&"", {})
@@ -262,6 +262,14 @@ func _apply_registered_weapon(template_id: StringName, look: Dictionary) -> void
         _registered_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
         _weapon.add_child(_registered_sprite)
         _weapon.move_child(_registered_sprite, 0) # Draw under the original front hand cap.
+    # A one-piece ranged weapon uses the same main-hand grip as the multipart sling.
+    var ranged := _registered_loadout == "slingshot"
+    var holder := mount_node("main_hand") if ranged else _weapon
+    if _registered_sprite.get_parent() != holder:
+        _registered_sprite.reparent(holder, false)
+        if not ranged:
+            _weapon.move_child(_registered_sprite, 0)
+    _registered_sprite.z_index = 5 if ranged else 0
     var pixels := AtlasTexture.new()
     pixels.atlas = look["atlas"]
     pixels.region = look["region"]
@@ -422,7 +430,8 @@ func _set_visibility() -> void:
         _far_bracer.visible = _worn[&"gloves"] and not _hidden and not show_gloves
     queue_redraw()
     if _registered_sprite != null:
-        var show_registered := _weapon.visible and _registered_sprite.texture != null and _loadout == _registered_loadout
+        var held := (_loadout == "slingshot" and not _hidden) or _weapon.visible
+        var show_registered := held and _registered_sprite.texture != null and _loadout == _registered_loadout
         _registered_sprite.visible = show_registered
         if _loadout == "sword" or dagger:
             for i: int in range(_sword_parts.size() - 1):

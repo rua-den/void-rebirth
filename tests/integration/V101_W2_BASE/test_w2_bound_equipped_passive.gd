@@ -92,7 +92,7 @@ func test_known_zero_and_legacy_combat_guard_are_distinct() -> void:
 
 func test_unknown_missing_and_preinvalid_inputs_do_not_publish_receipt() -> void:
 	var zero := _allocation()
-	for invalid: StringName in [&"", &"bow", &"w1_sword_passive", &"Gloves"]:
+	for invalid: StringName in [&"", &"unknown_bow", &"w1_sword_passive", &"Gloves"]:
 		var diag := ValidationResult.new()
 		assert_null(V101W2BaseWeaponContent.resolve_equipped_passive(invalid, zero, diag))
 		assert_true(diag.has_code(ValidationResult.CODE_UNKNOWN_KIND))

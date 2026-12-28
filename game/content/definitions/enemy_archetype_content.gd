@@ -108,6 +108,13 @@ static func has_archetype(archetype_id: StringName) -> bool:
 	return archetype_id == &"splitter_child" or _NEW_ROWS.has(archetype_id) or _STOCK_GROUPS.has(archetype_id)
 
 
+## Match the authored ordinary group even if an elite promotion changes its loot.
+static func is_large(archetype_id: StringName) -> bool:
+	if _STOCK_GROUPS.has(archetype_id):
+		return _STOCK_GROUPS[archetype_id][0] == &"large"
+	return _NEW_ROWS.get(archetype_id, {}).get("group", &"") == &"large"
+
+
 ## Passive support identity is authored, not inferred from zero ATK (minimum damage is one).
 static func is_passive(archetype_id: StringName) -> bool:
 	return bool(_NEW_ROWS.get(archetype_id, {}).get("passive", false))

@@ -45,6 +45,8 @@ var resource_id: StringName = &""
 var resource_cost: int = 0
 var projectile_speed_units_s: float = 0.0
 var projectile_hit_radius: float = 0.0
+## One release can pierce a bounded number of distinct bodies along the same ray.
+var projectile_contact_limit: int = 1
 ## Unset uses the shared straight-projectile sweep default.
 var projectile_collision: StringName = &""
 ## Unset flies straight; only an explicitly locked action steers.
@@ -113,8 +115,16 @@ var statuses: Array[StatusDef] = []
 var mastery_splash_primary: bool = false
 ## The same for ground-zone pulses, which never use `statuses`.
 var area_zone_statuses: Array[StatusDef] = []
+var first_pulse_statuses: Array[StatusDef] = []
 ## Applies only on the last scheduled contact of an explicit multi-impact plan.
 var final_impact_statuses: Array[StatusDef] = []
+
+
+## Pulse indices count scheduled pulses, including those with no victims.
+func pulse_statuses(index: int) -> Array[StatusDef]:
+	if index == 1 and not first_pulse_statuses.is_empty():
+		return area_zone_statuses + first_pulse_statuses
+	return area_zone_statuses
 
 
 func validate() -> ValidationResult:
@@ -171,6 +181,11 @@ func validate() -> ValidationResult:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "cooldown_ticks", "Invalid cooldown.")
 	if speed_channel != StatRegistry.ATTACK_SPEED and speed_channel != StatRegistry.CAST_SPEED:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "speed_channel", "Expected attack or cast speed.")
+	if projectile_contact_limit != 1 and (projectile_contact_limit < 2 or projectile_contact_limit > 3
+			or not first_eligible_contact() or not projectile_fan_degrees.is_empty() or projectile_guidance != &""
+			or category != WEAPON_ACTIVE or not impact_offsets.is_empty()):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_contact_limit",
+			"Piercing requires a single straight weapon-active release with two or three contacts.")
 	if delivery_kind == PROJECTILE:
 		if projectile_collision not in [&"", FIXED_ENDPOINT, SWEPT_SELECTED_TARGET, FIRST_ELIGIBLE_CONTACT]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_collision", "Unknown projectile collision rule.")
@@ -286,8 +301,8 @@ func validate() -> ValidationResult:
 			if def != null and statuses.any(func(each: StatusDef) -> bool: return each != null and each.status_id == def.status_id):
 				result.add(ValidationResult.CODE_DUPLICATE_ID, source, "final_impact_statuses",
 					"A final status must not repeat an ordinary status.")
-	if not area_zone_statuses.is_empty():
-		result.merge(StatusDef.validate_list(area_zone_statuses, source, "area_zone_statuses"))
+	if not area_zone_statuses.is_empty() or not first_pulse_statuses.is_empty():
+		result.merge(StatusDef.validate_list(area_zone_statuses + first_pulse_statuses, source, "area_zone_statuses"))
 		if area_zone_duration_ticks <= 0:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone_statuses", "Requires a zone.")
 	for successor: StringName in cancel_successors:
@@ -389,6 +404,7 @@ func duplicate_def() -> ActionDef:
 	copy.projectile_speed_units_s = projectile_speed_units_s
 	copy.projectile_hit_radius = projectile_hit_radius
 	copy.projectile_collision = projectile_collision
+	copy.projectile_contact_limit = projectile_contact_limit
 	copy.projectile_guidance = projectile_guidance
 	copy.projectile_guidance_ticks = projectile_guidance_ticks
 	copy.projectile_fan_degrees = projectile_fan_degrees.duplicate()
@@ -430,5 +446,6 @@ func duplicate_def() -> ActionDef:
 	copy.statuses = StatusDef.copy_list(statuses)
 	copy.mastery_splash_primary = mastery_splash_primary
 	copy.area_zone_statuses = StatusDef.copy_list(area_zone_statuses)
+	copy.first_pulse_statuses = StatusDef.copy_list(first_pulse_statuses)
 	copy.final_impact_statuses = StatusDef.copy_list(final_impact_statuses)
 	return copy

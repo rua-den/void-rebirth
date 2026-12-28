@@ -433,3 +433,23 @@ func test_scoped_miss_retires_one_enemy_tide_orb_without_clearing_other_guided_f
 		assert_eq(remaining[0].action_instance_id, 42, "A different caster's guided shot must persist.")
 	assert_eq(_fx.count_kind(FxEffect.Kind.NUMBER), 0)
 	assert_eq(_fx.count_kind(FxEffect.Kind.ARCANE_IMPACT), 0)
+
+
+func test_piercing_contacts_keep_one_bolt_until_the_final_victim() -> void:
+	var release := _typed_wand_release(1, 112, 130, 172)
+	release["origin_family_id"] = &"bow"
+	release["action_def_id"] = &"w9_bow_active"
+	release["trajectory"]["contact_policy"] = ActionDef.FIRST_ELIGIBLE_CONTACT
+	release["trajectory"]["travel_ticks_exact"] = 18.0
+	_fx.set_scope(1, &"c1", 1)
+	_fx.sample_typed_flights(112)
+	assert_eq(_fx.apply_events(FxTestRows.rows([release])), 1)
+	for index: int in 3:
+		var tick := 115 + 3 * index
+		_fx.sample_typed_flights(tick)
+		var hit := FxTestRows.hit(index + 2, 1, index + 2, 10)
+		hit.merge({"tick": tick, "typed": true, "action_instance_id": 1, "applied_damage": 10,
+			"origin_family_id": &"bow", "action_def_id": &"w9_bow_active", "delivery_kind": ActionDef.PROJECTILE,
+			"projectile_contact_point": Vector2(15 + index * 15, 0), "projectile_continues": index < 2}, true)
+		assert_eq(_fx.apply_events(FxTestRows.rows([hit])), 1)
+		assert_eq(_active_typed_bolts().size(), 1 if index < 2 else 0)

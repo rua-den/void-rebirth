@@ -92,6 +92,7 @@ static func resolve_playtest_binding(items: V101ProfileItems, context: V101Loado
 		return null
 	paired.class_actions = SkillLoadoutTransaction.class_actions(context.skill_tree,
 		context.learned_skills, context.skill_loadout, family, diag)
+	paired.timed_regen_bps = SkillLoadoutTransaction.timed_regen_bps(context.skill_tree, context.learned_skills, diag)
 	paired.conditional_effects = SkillLoadoutTransaction.passive_conditions(context.skill_tree,
 		context.learned_skills, diag)
 	return paired if diag.is_valid() else null

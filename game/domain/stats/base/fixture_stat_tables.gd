@@ -68,9 +68,13 @@ const FAMILY_SCALING: Dictionary = {
 	&"saber": [&"str", &"physical_atk"],
 	&"hammer": [&"str", &"physical_atk"],
 	&"claws": [&"agi", &"physical_atk"],
+	&"knuckle_dusters": [&"str", &"physical_atk"],
 	&"gloves": [&"str", &"physical_atk"],
 	&"dagger": [&"agi", &"physical_atk"],
+	&"dual_blades": [&"agi", &"physical_atk"],
 	&"slingshot": [&"agi", &"physical_atk"],
+	&"bow": [&"agi", &"physical_atk"],
+	&"crossbow": [&"str", &"physical_atk"],
 	&"wand": [&"int", &"magic_atk"],
 }
 
