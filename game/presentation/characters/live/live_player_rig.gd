@@ -119,7 +119,7 @@ func _class_gear() -> String:
         return "gloves"
     if class_id==&"base" and (_typed_family in WeaponLooks.SHOOTER_FAMILIES or (_typed_family==&"" and _slingshot_equipped)):
         return "slingshot"
-    return "staff" if class_id==&"mage" or _typed_family==&"wand" else "sword"
+    return "staff" if class_id==&"mage" or V101ItemTemplate.FAMILY_CLASSES.get(_typed_family)==&"wizard" else "sword"
 
 
 ## Visual-only binding from the committed menu/run loadout. Base keeps its actor/class identity.

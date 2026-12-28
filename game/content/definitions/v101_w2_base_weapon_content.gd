@@ -25,6 +25,7 @@ class ActiveSpec extends RefCounted:
 	var basis_points: int
 	var cooldown_ticks: int
 	var impact_ticks: Array[int] = []
+	var chain_coefficients: Array[int] = []
 	var end_tick: int
 	var source_attribute: StringName = &""
 	var attribute_basis_points: int = 0
@@ -138,6 +139,12 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 			action.mastery_splash_primary = true
 		&"hammer":
 			action = _new_action(family, false, 40.0, 16000, 22, 48, 48)
+		&"rod":
+			action = _new_action(family, false, 300.0, 9500, 14, 36, 36)
+			_set_guided_flight(action, 320.0, 114)
+			action.splash_radius = 30.0
+			action.splash_limit = 3
+			action.splash_coefficient_bps = 4750
 		&"curved_sword":
 			action = _new_action(family, false, 40.0, 8500, 9, 27, 27)
 			_set_area(action, ImpactShape.cone(Vector2.ZERO, Vector2.RIGHT, 40.0, 90.0), 2)
@@ -194,6 +201,7 @@ static func active_spec(family: StringName, diag: ValidationResult) -> ActiveSpe
 		if not action.impact_offsets.is_empty():
 			spec.impact_ticks.assign(action.impact_offsets)
 		spec.freeze_projectile_heading = action.freeze_projectile_heading
+		spec.chain_coefficients = action.chain_coefficients.duplicate()
 		spec.end_tick = action.windup_ticks + action.recovery_ticks
 		spec.area_shape = action.area_shape
 		spec.max_targets = maxi(action.projectile_contact_limit, action.area_max_targets)
@@ -309,6 +317,8 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 			combat = [TypedStatContribution.create(source, StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 500)]
 		&"gloves":
 			primary = [PrimaryPercent.make(AttributeAllocation.VIT, 500), PrimaryPercent.make(AttributeAllocation.STR, 300)]
+		&"rod":
+			combat = [TypedStatContribution.create(source, StatRegistry.CAST_SPEED, StatRegistry.FLAT, 500)]
 		&"curved_sword":
 			# Movement uses flat units only. Convert from base speed once, as for EliteAffixes.
 			var speed := V101W1BattleContent.base_profile().base.move_speed
@@ -397,6 +407,9 @@ static func _new_action(family: StringName, active: bool, range_units: float,
 	action.action_id = V101W2TrialWeaponDefinitions.active_id(family) if active else (
 		V101W2TrialWeaponDefinitions.normal_id(family))
 	action.origin_family_id = family
+	if V101ItemTemplate.FAMILY_CLASSES[family] == &"wizard":
+		action.damage_channel = DamageRequest.MAGIC
+		action.speed_channel = StatRegistry.CAST_SPEED
 	action.cooldown_group = V101W2TrialWeaponDefinitions.ACTIVE_LANE if active else (
 		V101W2TrialWeaponDefinitions.NORMAL_LANE)
 	action.category = ActionDef.WEAPON_ACTIVE if active else ActionDef.NORMAL
@@ -406,6 +419,14 @@ static func _new_action(family: StringName, active: bool, range_units: float,
 	action.recovery_ticks = end_tick - windup
 	action.cooldown_ticks = cooldown
 	return action
+
+
+static func _set_guided_flight(action: ActionDef, speed: float, expiry: int) -> void:
+	action.delivery_kind = ActionDef.PROJECTILE
+	action.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+	action.projectile_speed_units_s = speed
+	action.projectile_hit_radius = 8.0
+	action.projectile_expiry_ticks = expiry
 
 
 static func _set_straight_flight(action: ActionDef, speed: float, radius: float, ttl: int) -> void:
@@ -427,6 +448,12 @@ static func _rank_i_active(family: StringName) -> ActionDef:
 			action = _new_action(family, true, 70.0, 17000, 20, 44, 300)
 			_set_area(action, ImpactShape.circle(Vector2.ZERO, 70.0), 6)
 			action.statuses = [StatusDef.create(StatusDef.STUN, 0, 18)]
+		&"rod":
+			action = _new_action(family, true, 260.0, 14000, 16, 36, 270)
+			action.delivery_kind = ActionDef.INSTANT
+			action.impact_offsets = [16, 20, 24, 28]
+			action.chain_radius = 90.0
+			action.chain_coefficients = [11200, 8960, 7168]
 		&"curved_sword":
 			action = _new_action(family, true, 100.0, 15000, 12, 30, 270)
 			_set_area(action, ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, 100.0, 30.0), 5)

@@ -42,10 +42,10 @@ const KICK_GAP: float = 0.4
 const KICK_TIME: float = 0.2
 const INCOMING_HIT_SCALE: float = 0.7
 ## Charge colour of an active skill, by weapon family.
-const _SKILL_COLORS: Dictionary = {&"sword": VoidTokens.GOLD_BRIGHT, &"wand": VoidTokens.MAGE_GLOW,
+const _SKILL_COLORS: Dictionary = {&"sword": VoidTokens.GOLD_BRIGHT, &"rod": VoidTokens.MAGE_GLOW, &"wand": VoidTokens.MAGE_GLOW,
 	&"slingshot": VoidTokens.LANTERN_AMBER, &"gloves": VoidTokens.LANTERN_AMBER, &"dagger": VoidTokens.ENEMY_EYE}
 
-const _SHOT_COLORS: Dictionary = {&"bow": Color("e5db95"), &"crossbow": Color("a4e2ef"), &"slingshot": VoidTokens.LANTERN_AMBER, &"wand": VoidTokens.MAGE_GLOW}
+const _SHOT_COLORS: Dictionary = {&"bow": Color("e5db95"), &"crossbow": Color("a4e2ef"), &"slingshot": VoidTokens.LANTERN_AMBER, &"rod": VoidTokens.MAGE_GLOW, &"wand": VoidTokens.MAGE_GLOW}
 
 const NO_ANCHOR: Vector2 = Vector2(INF, INF)
 const POOL_SIZE: int = 96
@@ -853,7 +853,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	var number_color: Color = VoidTokens.INK
 	var player_attacks: bool = _player_id >= 0 and actor_id == _player_id
 	var enemy_attacks: bool = _player_id >= 0 and actor_id != _player_id
-	var cast_style: bool = row.get("origin_family_id", &"") == &"wand" if typed else _player_class == &"mage"
+	var cast_style: bool = V101ItemTemplate.FAMILY_CLASSES.get(row.get("origin_family_id", &"")) == &"wizard" if typed else _player_class == &"mage"
 	var floor_drop: float = -_lift(target_id, generation).y
 	# A killing blow lands a larger flare.
 	var weight: float = 1.3 if typed and bool(row.get("killed", false)) else 1.0

@@ -115,6 +115,13 @@ var statuses: Array[StatusDef] = []
 ## Existing single-target normals need no flag. Complex normals may opt
 ## into one splash from their first ranked victim on the first impact only.
 var mastery_splash_primary: bool = false
+## Follow-up coefficients use one unvisited target near the last contact point.
+var chain_radius: float = 0.0
+var chain_coefficients: Array[int] = []
+## One secondary group, gated by the first primary's positive applied damage.
+var splash_radius: float = 0.0
+var splash_limit: int = 0
+var splash_coefficient_bps: int = 0
 ## The same for ground-zone pulses, which never use `statuses`.
 var area_zone_statuses: Array[StatusDef] = []
 var first_pulse_statuses: Array[StatusDef] = []
@@ -296,6 +303,19 @@ func validate() -> ValidationResult:
 	if area_shape == null:
 		if area_locks_movement or area_center_source or area_max_targets != 0 or area_boss or area_zone_duration_ticks != 0 or area_zone_pulse_interval_ticks != 0 or area_zone_coefficient_bps != 0:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area options require an area shape.")
+	if chain_radius != 0.0 or not chain_coefficients.is_empty():
+		if (delivery_kind != INSTANT or area_shape != null or not is_finite(chain_radius)
+				or chain_radius <= 0.0 or chain_radius > StatRegistry.MAX_MOVE_SPEED or impact_offsets.size() < 2
+				or chain_coefficients.size() != impact_offsets.size() - 1
+				or chain_coefficients.any(func(bps: int) -> bool: return bps <= 0 or bps > DamageRequest.MAX_COEFFICIENT_BPS)):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "chain", "Expected one bounded coefficient per hop.")
+	if splash_radius != 0.0 or splash_limit != 0 or splash_coefficient_bps != 0:
+		if (not is_finite(splash_radius) or splash_radius <= 0.0 or splash_radius > StatRegistry.MAX_MOVE_SPEED
+				or splash_limit < 1 or splash_limit > 5 or splash_coefficient_bps <= 0
+				or splash_coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS or area_zone_duration_ticks != 0
+				or delivery_kind == SELF or not impact_offsets.is_empty() or projectile_contact_limit != 1
+				or not projectile_fan_degrees.is_empty()):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "splash", "Expected a bounded single impact splash.")
 	if mastery_splash_primary and (category != NORMAL or area_zone_duration_ticks != 0
 			or (area_shape == null and (delivery_kind != MELEE or impact_offsets.size() < 2))):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "mastery_splash_primary",
@@ -350,7 +370,7 @@ func _validate_impact_plan(result: ValidationResult, source: String) -> void:
 	# V101-D52: an area plan strikes its frozen shape repeatedly and cannot also leave a zone.
 	var area_plan := delivery_kind == INSTANT and area_shape != null and area_zone_duration_ticks == 0
 	if (impact_offsets.size() < 2 or impact_offsets.size() > MAX_IMPACTS
-			or (delivery_kind not in [MELEE, PROJECTILE] and not area_plan) or projectile_guidance != &""
+			or (delivery_kind not in [MELEE, PROJECTILE] and not area_plan and chain_coefficients.is_empty()) or projectile_guidance != &""
 			or (stop_on_lost_target and delivery_kind != MELEE)):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Invalid bounded straight/contact/area plan.")
 		return
@@ -459,6 +479,11 @@ func duplicate_def() -> ActionDef:
 	copy.area_zone_ends_with_source = area_zone_ends_with_source
 	copy.statuses = StatusDef.copy_list(statuses)
 	copy.mastery_splash_primary = mastery_splash_primary
+	copy.chain_radius = chain_radius
+	copy.chain_coefficients = chain_coefficients.duplicate()
+	copy.splash_radius = splash_radius
+	copy.splash_limit = splash_limit
+	copy.splash_coefficient_bps = splash_coefficient_bps
 	copy.area_zone_statuses = StatusDef.copy_list(area_zone_statuses)
 	copy.first_pulse_statuses = StatusDef.copy_list(first_pulse_statuses)
 	copy.echo_bps = echo_bps

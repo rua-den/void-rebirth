@@ -690,15 +690,18 @@ func _followed_shape(action: ActionInstance, source: Combatant, combatants: Dict
 	return shape
 
 
-static func _nearest_hostile(source: Combatant, combatants: Dictionary, reach: float) -> Combatant:
+static func _nearest_hostile(source: Combatant, combatants: Dictionary, reach: float,
+		origin: Vector2 = Vector2.INF, excluded: Array[int] = []) -> Combatant:
+	if origin == Vector2.INF:
+		origin = source.position
 	var best: Combatant = null
 	var best_distance := INF
 	for id: int in combatants:
 		var body: Combatant = combatants[id]
-		if (body.team == source.team or not body.is_alive()
-				or not TargetSelector.within_reach(source.position, body.position, reach)):
+		if (body.team == source.team or not body.is_alive() or excluded.has(id)
+				or not TargetSelector.within_reach(origin, body.position, reach)):
 			continue
-		var distance := source.position.distance_squared_to(body.position)
+		var distance := origin.distance_squared_to(body.position)
 		if distance < best_distance or (distance == best_distance and id < best.actor_id()):
 			best = body
 			best_distance = distance
@@ -867,13 +870,18 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 			reason = IntentRejection.INVALID_PAYLOAD
 	else:
 		target = _find(action.target, combatants)
+		if release.is_chain_hop() and source != null:
+			target = _nearest_hostile(source, combatants, release.definition.chain_radius,
+				action.release_target, action.visited_targets)
+			if target != null:
+				release.target = target.actor()
 		if release.definition.area_shape != null:
 			reason = IntentRejection.ACTOR_DEAD if source == null or not source.is_alive() else &""
 			if release.definition.traverse_line and release.area_telegraph.is_canceled():
 				reason = IntentRejection.OUT_OF_REACH
 		else:
 			reason = _validate_target(source, target, release.definition, true,
-				release.definition.projectile_warning_radius == 0.0)
+				not release.is_chain_hop() and release.definition.projectile_warning_radius == 0.0)
 		if reason == &"" and release.definition.freeze_projectile_heading:
 			var heading := source.position.direction_to(target.position)
 			if not heading.is_finite() or not heading.is_normalized():
@@ -887,7 +895,7 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		# check as every release. Write no HP, cooldown, identity or recovery here.
 		var stop_legacy := (release.definition.stop_on_lost_target
 			and reason in [IntentRejection.TARGET_MISSING, IntentRejection.TARGET_DEAD])
-		if release.definition.stop_on_invalid_original_target or stop_legacy:
+		if release.definition.stop_on_invalid_original_target or stop_legacy or release.definition.chain_radius > 0.0:
 			action.next_impact_index = action.impact_ticks.size()
 			action.released = true
 		var missed := ActionImpact.create(release, tick)
@@ -896,7 +904,10 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		return
 	if release.definition.area_blink_offset > 0.0:
 		source.position = release.area_telegraph.get_shape().center
-	release.release_origin = source.position
+	release.release_origin = action.release_target if release.is_chain_hop() else source.position
+	if release.definition.chain_radius > 0.0:
+		action.visited_targets.append(target.actor_id())
+		action.release_target = target.position
 	release.release_target = action.release_target if release.carries_frozen_heading else (target.position if target != null else release.release_origin)
 	out.append(release if multi else release.duplicate_instance())
 

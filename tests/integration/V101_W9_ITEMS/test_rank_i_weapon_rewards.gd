@@ -2,9 +2,9 @@ extends "res://tests/integration/V101_LOOP_BOUNTY/board_rig.gd"
 
 const AREA: StringName = &"area_06"
 const CLASS_BY_FAMILY := {&"saber": &"warrior", &"hammer": &"warrior", &"claws": &"brawler",
-	&"knuckle_dusters": &"brawler", &"crossbow": &"archer", &"bow": &"archer", &"dual_blades": &"assassin", &"curved_sword": &"assassin"}
+	&"knuckle_dusters": &"brawler", &"crossbow": &"archer", &"bow": &"archer", &"dual_blades": &"assassin", &"rod": &"wizard", &"curved_sword": &"assassin"}
 const STARTER_BY_CLASS := {&"warrior": [&"item_1", &"sword"], &"archer": [&"item_2", &"slingshot"],
-	&"brawler": [&"item_4", &"gloves"], &"assassin": [&"item_5", &"dagger"]}
+	&"brawler": [&"item_4", &"gloves"], &"assassin": [&"item_5", &"dagger"], &"wizard": [&"item_3", &"wand"]}
 const CHEST: String = "first_clear_area_06"
 
 
@@ -37,10 +37,10 @@ func test_new_weapons_match_existing_tier_budget_and_register_their_art() -> voi
 			assert_eq(item.icon_key, visual)
 			assert_eq(item.allowed_quality_ids, [&"bronze", &"silver", &"gold"])
 			assert_false(item.is_eligible(&"base", &"base", 30))
-			assert_false(item.is_eligible(&"wizard", &"rank_1", level))
+			assert_false(item.is_eligible(&"warrior" if profession == &"wizard" else &"wizard", &"rank_1", level))
 			assert_false(item.is_eligible(profession, &"rank_1", level - 1))
 			assert_true(item.is_eligible(profession, &"rank_1", level))
-			assert_eq(item.main_roll_rules[0].stat_id, StatRegistry.PHYSICAL_ATK)
+			assert_eq(item.main_roll_rules[0].stat_id, StatRegistry.MAGIC_ATK if profession == &"wizard" else StatRegistry.PHYSICAL_ATK)
 			assert_eq(item.main_roll_rules[0].minimum, 80 if tier == 3 else 44)
 			assert_eq(item.main_roll_rules[0].maximum, 88 if tier == 3 else 48)
 	assert_false(V101ItemTemplate.is_weapon_family_eligible(&"unknown_bow", &"archer", &"rank_1"))

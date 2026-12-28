@@ -77,5 +77,6 @@ const FAMILY_SCALING: Dictionary = {
 	&"bow": [&"agi", &"physical_atk"],
 	&"crossbow": [&"str", &"physical_atk"],
 	&"wand": [&"int", &"magic_atk"],
+	&"rod": [&"int", &"magic_atk"],
 }
 

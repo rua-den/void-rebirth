@@ -15,7 +15,7 @@ const SOURCE_RETIRED: StringName = &"source_retired"
 const MAX_FLIGHTS: int = 4096
 
 
-class PendingMasterySplash extends RefCounted:
+class PendingSplash extends RefCounted:
 	var outcome: ActionImpact
 	var request: DamageRequest
 
@@ -172,14 +172,15 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		return a.area_target_order < b.area_target_order)
 	# A capped area impact may splash once from its first ranked victim,
 	# and only to a body outside that same impact's reserved targets.
-	var mastery_area_targets: Dictionary = {}
+	var reserved_targets: Dictionary = {}
 	for impact: ActionImpact in outcomes:
-		if impact.action.source_mastery != null and impact.contact_target != null and impact.action.area_telegraph != null:
+		if ((impact.action.source_mastery != null or impact.action.definition.splash_limit > 0)
+				and impact.contact_target != null and impact.action.area_telegraph != null):
 			var key: Variant = impact.action.delivery_key()
-			if not mastery_area_targets.has(key):
-				mastery_area_targets[key] = {}
-			mastery_area_targets[key][impact.contact_target.actor_id] = true
-	var secondary: Array[PendingMasterySplash] = []
+			if not reserved_targets.has(key):
+				reserved_targets[key] = {}
+			reserved_targets[key][impact.contact_target.actor_id] = true
+	var secondary: Array[PendingSplash] = []
 	for impact: ActionImpact in outcomes:
 		if impact.miss_reason != &"":
 			continue
@@ -209,16 +210,23 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		request.pre_defense_amount = base_amount
 		if not impact.damage.accepted:
 			diagnostics.merge(impact.damage.diagnostics)
-		elif (action.source_mastery != null and impact.damage.applied > 0 and committed_family.is_valid()
-				and action.impact_index == 0 and impact.area_target_order <= 0):
-			var queued := _choose_mastery_splash(impact, target, request, combatants, committed_family,
-				mastery_area_targets.get(action.delivery_key(), {}))
-			if queued != null:
-				secondary.append(queued)
+		elif impact.damage.applied > 0 and action.impact_index == 0 and impact.area_target_order <= 0:
+			var excluded: Dictionary = reserved_targets.get(action.delivery_key(), {})
+			for ordinal: int in action.definition.splash_limit:
+				var splash := _choose_splash(impact, target, request, combatants, excluded,
+					action.definition.splash_radius, action.definition.splash_coefficient_bps)
+				if splash == null:
+					break
+				excluded[splash.request.target.actor_id] = true
+				secondary.append(splash)
+			if action.source_mastery != null and committed_family.is_valid():
+				var queued := _choose_mastery_splash(impact, target, request, combatants, committed_family, excluded)
+				if queued != null:
+					secondary.append(queued)
 	# Every primary HP write keeps its old order. Commit the already chosen
 	# secondaries before the existing death phase. No fallback if a chosen
 	# recipient died to a later primary or to an earlier secondary.
-	for queued: PendingMasterySplash in secondary:
+	for queued: PendingSplash in secondary:
 		var target := _find(queued.request.target, combatants)
 		if _eligible_target_status(target) != &"":
 			continue
@@ -360,7 +368,7 @@ func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[Act
 ## centers as the primary damage phase. A swept flight's aim/contact metadata
 ## does not replace the struck body's current center or move other actors.
 func _choose_mastery_splash(primary: ActionImpact, victim: Combatant, request: DamageRequest,
-		combatants: Dictionary, committed_family: Callable, excluded_targets: Dictionary) -> PendingMasterySplash:
+		combatants: Dictionary, committed_family: Callable, excluded_targets: Dictionary) -> PendingSplash:
 	var action := primary.action
 	var stamp := action.source_mastery
 	var caster := _find(action.source, combatants)
@@ -369,13 +377,19 @@ func _choose_mastery_splash(primary: ActionImpact, victim: Combatant, request: D
 			or not stamp.qualifies_for(action.definition) or not caster.state.wears_mastery_family(family)
 			or committed_family.call(action.source) != family):
 		return null
-	var distance_cap := V101WeaponMasteryRules.SPLASH_RADIUS_WORLD_UNITS
+	return _choose_splash(primary, victim, request, combatants, excluded_targets,
+		V101WeaponMasteryRules.SPLASH_RADIUS_WORLD_UNITS)
+
+
+func _choose_splash(primary: ActionImpact, victim: Combatant, request: DamageRequest,
+		combatants: Dictionary, excluded_targets: Dictionary, distance_cap: float, coefficient: int = 0) -> PendingSplash:
+	var action := primary.action
 	var best := distance_cap * distance_cap
 	var winner: ActorRef = null
 	var center := Vector2.INF
 	for id: int in combatants:
 		var body: Combatant = combatants[id]
-		if (id == request.target.actor_id or excluded_targets.has(id) or body.team == caster.team
+		if (id == request.target.actor_id or excluded_targets.has(id) or body.team != victim.team
 				or _eligible_target_status(body) != &""):
 			continue
 		var ref := body.actor()
@@ -389,14 +403,17 @@ func _choose_mastery_splash(primary: ActionImpact, victim: Combatant, request: D
 		center = body.position
 	if winner == null:
 		return null
-	var pre_defense := request.pre_defense_amount
-	if pre_defense < 0:
-		pre_defense = DamageFormula.pre_defense(request.attack, request.coefficient_bps)
-	var queued := PendingMasterySplash.new()
+	var queued := PendingSplash.new()
 	queued.request = DamageRequest.create_v101(action.source, winner, action.source_stats,
 		request.damage_channel, StatRegistry.BPS)
-	queued.request.pre_defense_amount = DamageFormula.pre_defense(pre_defense,
-		V101WeaponMasteryRules.SPLASH_PRE_DEF_BPS)
+	if coefficient > 0:
+		queued.request.coefficient_bps = coefficient
+	else:
+		var pre_defense := request.pre_defense_amount
+		if pre_defense < 0:
+			pre_defense = DamageFormula.pre_defense(request.attack, request.coefficient_bps)
+		queued.request.pre_defense_amount = DamageFormula.pre_defense(pre_defense,
+			V101WeaponMasteryRules.SPLASH_PRE_DEF_BPS)
 	_apply_damage_taken(queued.request, _find(winner, combatants))
 	var splash_target := _find(winner, combatants)
 	# Splash geometry originates at the primary victim, per WORLD_AND_LOOT §2.2,
@@ -700,7 +717,7 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 		return false
 	if release.definition.area_shape == null and release.definition.projectile_warning_radius == 0.0 \
 			and not release.carries_frozen_heading and not TargetSelector.within_reach(
-			release.release_origin, release.release_target, release.definition.contact_reach_units()):
+			release.release_origin, release.release_target, release.release_reach()):
 		return false
 	var speed: int = release.source_stats.projectile_speed
 	if release.definition.delivery_kind == ActionDef.PROJECTILE and (speed < StatRegistry.MIN_SPEED_BPS or speed > StatRegistry.MAX_SPEED_BPS):
@@ -725,6 +742,8 @@ static func _same_shape(left: ImpactShape, right: ImpactShape) -> bool:
 static func _damage_request(action: ActionInstance, victim: ActorRef, target: Combatant = null,
 		impact: ActionImpact = null, combatants: Dictionary = {}) -> DamageRequest:
 	var coefficient := action.definition.coefficient_bps
+	if action.is_chain_hop():
+		coefficient = action.definition.chain_coefficients[action.impact_index - 1]
 	if action.impact_index > 0 and action.area_zone_coefficient_bps > 0:
 		coefficient = action.area_zone_coefficient_bps
 	var request := DamageRequest.create_v101(
@@ -833,10 +852,10 @@ static func _target_status(release: ActionInstance, combatants: Dictionary, in_f
 		return IntentRejection.TARGET_FRIENDLY
 	if not source.state.uses_typed_stats() or not source.position.is_finite():
 		return IntentRejection.INVALID_PAYLOAD
-	if release.definition.projectile_warning_radius == 0.0 and not TargetSelector.within_reach(source.position, target.position, release.definition.contact_reach_units()):
+	if release.definition.projectile_warning_radius == 0.0 and not TargetSelector.within_reach(release.release_origin, target.position, release.release_reach()):
 		return IntentRejection.OUT_OF_REACH
 	# Both phases consume the same post-movement position snapshot.
-	if source.position != release.release_origin or target.position != release.release_target:
+	if (not release.is_chain_hop() and source.position != release.release_origin) or target.position != release.release_target:
 		return INVALID_RELEASE
 	return &""
 
