@@ -527,3 +527,20 @@ func test_newly_occupied_landing_also_shortens_damage_line() -> void:
 	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 1)
 	assert_eq(host.actor_state(mover).hp(), 10000)
 	host.stop()
+
+
+func test_fully_obstructed_dash_returns_to_origin_without_damage() -> void:
+	var host := SimulationHost.new()
+	assert_true(host.start(1, ValidationResult.new(), 23, HERO, true, Vector2(92, 100)))
+	var hero := _hero(host, &"curved_sword")
+	var target := _foe(host, Vector2(24, 0))
+	var mover := _foe(host, Vector2(60, 60))
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(target))
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	var events := _step(host, 6)
+	host._find(mover).position = Vector2(60, 0)
+	events.append_array(_step(host, 10))
+	assert_eq(host.actor_snapshot(hero).actor.position, Vector2.ZERO)
+	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 0)
+	assert_eq(host.actor_state(target).hp(), 10000)
+	host.stop()

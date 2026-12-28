@@ -311,6 +311,7 @@ func advance_lunges(tick: int, combatants: Dictionary) -> void:
 			var reach := _landing_range(line, source, combatants)
 			if reach < line.range_units:
 				if reach <= CombatConstants.EPS:
+					source.position = _cancel_landing(action.lunge_origin, source, combatants)
 					action.area_telegraph.cancel()
 					continue
 				action.area_telegraph.shorten_line(reach)
@@ -600,6 +601,25 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	return &""
 
 
+## Return to the start on a canceled traversal. If the start was also
+## occupied mid-cast, search bounded rings around it in a stable order.
+func _cancel_landing(origin: Vector2, source: Combatant, combatants: Dictionary) -> Vector2:
+	var bounds := (_arena_half_extents - Vector2.ONE * source.radius).max(Vector2.ZERO)
+	var stride := maxf(source.radius, 1.0)
+	var bodies := combatants.values()
+	for ring in range(0, ceili(2.0 * bounds.length() / stride) + 1):
+		for sample in (1 if ring == 0 else 16):
+			var point := (origin + Vector2.from_angle(TAU * sample / 16.0) * stride * ring).clamp(-bounds, bounds)
+			var occupied := false
+			for other: Combatant in bodies:
+				if other != source and other.is_alive() and point.distance_to(other.position) < source.radius + other.radius:
+					occupied = true
+					break
+			if not occupied:
+				return point
+	return origin.clamp(-bounds, bounds)
+
+
 ## Crossing bodies is allowed. Project each occupied interval onto the cast
 ## ray and walk its far endpoint back through overlapping intervals. Results
 ## do not depend on registration order, including when several bodies overlap.
@@ -844,6 +864,8 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		target = _find(action.target, combatants)
 		if release.definition.area_shape != null:
 			reason = IntentRejection.ACTOR_DEAD if source == null or not source.is_alive() else &""
+			if release.definition.traverse_line and release.area_telegraph.is_canceled():
+				reason = IntentRejection.OUT_OF_REACH
 		else:
 			reason = _validate_target(source, target, release.definition, true,
 				release.definition.projectile_warning_radius == 0.0)
