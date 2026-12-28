@@ -119,7 +119,7 @@ func test_first_clear_awards_new_weapon_then_swaps_stashes_and_cold_loads(
 
 func _chest_seed(pool: V101W2EquipmentRewards.Policy, family: StringName) -> int:
 	for seed: int in 300:
-		var offer := pool.offer_of_quality(&"silver", "void_rebirth|chest|1|%d|%s" % [seed, CHEST])
+		var offer := pool.offer_of_quality(&"silver", "void_rebirth|chest|1|%d|%s" % [seed, CHEST], CLASS_BY_FAMILY[family])
 		if offer.family_id == family:
 			return seed
 	return -1
@@ -167,3 +167,48 @@ func _ranked_reopen(game: MvpGame) -> MvpGame:
 
 func _open_first_clear(game: MvpGame) -> Dictionary:
 	return game.bounty_command(&"open_chest", CHEST, game._v101.selected_id(), game._v101.revision())
+
+
+func test_profession_tickets_cover_each_weight_and_preserve_nonweapon_rolls() -> void:
+	var diag := ValidationResult.new()
+	var catalog := V101W2PlaytestPolicy.create_reward_kit(diag, true).catalog(diag)
+	var invalid := ValidationResult.new()
+	assert_null(V101W2EquipmentRewards.create_policy([], catalog, invalid))
+	assert_false(invalid.is_valid())
+	var single := V101W2EquipmentRewards.create_policy(
+		[V101W2EquipmentRewards.FamilyWeight.create(&"sword", 1)], catalog, diag)
+	assert_eq(single.profession_weight(&"wizard"), 0)
+	assert_eq(single.family_ticket("fallback", &"wizard"), 1)
+	assert_eq(single.family_ticket("single", &"warrior"), 1)
+	for index: int in range(2, 9):
+		var area := StringName("area_%02d" % index)
+		var policy := V101W2EquipmentRewards.create_policy(V101W2TrialRewardContent.family_weights(),
+			catalog, diag, V101W2WearableContent.slot_weights()) if index < 4 else (
+			V101W2EquipmentRewards.create_frontier_policy(area, catalog, diag, 3 if index >= 6 else 2))
+		assert_true(diag.is_valid(), diag.summary())
+		if policy == null:
+			return
+		for profession: StringName in STARTER_BY_CLASS:
+			var n := 0
+			assert_eq(policy.full_ticket(profession, 0), -1)
+			for ticket: int in range(1, policy._total + 1):
+				var family := LootRoller.id_for_weight_roll(policy._families, policy._weights, ticket)
+				if V101ItemTemplate.FAMILY_CLASSES[family] == profession:
+					n += 1
+					assert_eq(policy.full_ticket(profession, n), ticket)
+			assert_eq(policy.profession_weight(profession), n)
+			assert_eq(policy.full_ticket(profession, n + 1), -1)
+		for seed: int in 32:
+			var prefix := "loot|%s|%d" % [area, seed]
+			var plain := policy.offer_of_quality(&"silver", prefix)
+			var smart := policy.offer_of_quality(&"silver", prefix, &"wizard")
+			assert_eq([smart.slot_ticket, smart.slot_id, smart.quality_id],
+				[plain.slot_ticket, plain.slot_id, plain.quality_id])
+			if plain.slot_id != &"weapon":
+				assert_eq(smart.template_id, plain.template_id)
+				assert_eq(_roll_values(smart.main), _roll_values(plain.main))
+				assert_eq(_roll_values(smart.affixes), _roll_values(plain.affixes))
+
+
+func _roll_values(rolls: Array[ItemRolledValue]) -> Array:
+	return rolls.map(func(v: ItemRolledValue) -> Array: return [v.affix_id, v.stat_id, v.kind, v.value])

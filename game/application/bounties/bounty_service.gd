@@ -155,8 +155,11 @@ static func open_chest(row: Dictionary, items: V101ProfileItems, character: Stri
 	if policy == null:
 		return {}
 	var herald := chest_id == BountyBoard.FIRST_CLEAR_CHEST + "area_08"
+	var profession := &""
+	if chest_id.begins_with(BountyBoard.FIRST_CLEAR_CHEST) and clear_area != "area_01" and row.get("rank_id") == "rank_1":
+		profession = StringName(row["class_id"])
 	var offer := policy.offer_of_quality(V101W2EquipmentRewards.GOLD if herald else V101W2EquipmentRewards.SILVER,
-		"void_rebirth|chest|1|%d|%s" % [int(row["run_seed"]), chest_id])
+		"void_rebirth|chest|1|%d|%s" % [int(row["run_seed"]), chest_id], profession)
 	if not offer.dropped():
 		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "bounty_service", "chest", "The chest roll failed.")
 		return {}
