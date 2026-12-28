@@ -78,6 +78,9 @@ func _draw() -> void:
 
 ## The area's own sky, ground and arena props; dimmed while the area is not open.
 func _paint_themed(box: Rect2) -> void:
+	if area_id in [AreaTheme.CANOPY, AreaTheme.THRESHOLD]:
+		_paint_frontier(box, area_id == AreaTheme.CANOPY)
+		return
 	if area_id == AreaTheme.RUST:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("233038"))
 		for i: int in 6:
@@ -148,6 +151,40 @@ func _paint_themed(box: Rect2) -> void:
 	if locked:
 		draw_rect(box, Color(0.02, 0.03, 0.05, 0.42))
 	draw_texture_rect(Glow.vignette(Color(0.0, 0.0, 0.0, 0.6), 0.4), box, false)
+	_paint_scrim()
+
+
+func _paint_frontier(box: Rect2, canopy: bool) -> void:
+	var sky := Color("233c3b") if canopy else Color("211933")
+	var horizon := Color("747673") if canopy else Color("554271")
+	draw_texture_rect(Glow.vertical(sky, horizon), box, false)
+	var floor_y := size.y * 0.75
+	draw_rect(Rect2(0, floor_y, size.x, size.y - floor_y), sky.darkened(0.24))
+	if canopy:
+		var trees: Array[EnvironmentLayout.Prop] = []
+		for i in 10:
+			var trunk := EnvironmentLayout.Prop.new()
+			trunk.kind = EnvironmentLayout.Kind.DEAD_TREE
+			trunk.foot = Vector2(size.x * ((i + 0.5) / 10.0), floor_y + 6.0)
+			trunk.size = 4.0 + float(i % 3) * 2.5
+			trunk.height = size.y * (0.68 + (i % 3) * 0.16)
+			trunk.seed_value = 173 + 7 * i
+			trunk.tint = Color("e3dfcd").darkened((i % 3) * 0.13)
+			trees.append(trunk)
+		EnvironmentPainter.draw_props(self, trees, true)
+		AreaTheme.FrontierDressing.draw_petals(self, box, 0.0)
+	else:
+		var crack := PackedVector2Array()
+		for i in 17:
+			crack.append(Vector2(size.x * i / 16.0,
+				size.y * (0.37 + sin(i * 2.1) * 0.13 + cos(i) * 0.14)))
+		draw_polyline(crack, Color("20182c"), 6.0, true)
+		draw_polyline(crack, Color("aca0be"), 2.0, true)
+		for i in 10:
+			var p := Vector2(size.x * ((i + 0.5) / 10.0), floor_y - size.y * 0.16 * (i % 4))
+			AreaTheme.FrontierDressing.draw_shard(self, p, 8.0 + i % 3 * 5.0, size.y * 0.31, 0.12)
+	if locked:
+		draw_rect(box, Color(0.02, 0.03, 0.05, 0.42))
 	_paint_scrim()
 
 

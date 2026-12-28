@@ -204,6 +204,8 @@ func _on_pre_spawn(result: StepResult) -> void:
 		if not _boss_ref.is_none():
 			var boss: ActorCombatState = host.actor_state(_boss_ref)
 			boss_dead = boss == null
+			if boss_dead:
+				boss_driver.retire_rifts(host, session.spawner())
 			if boss != null and player_alive and not _area.content.is_stock():
 				var adds := boss_driver.drive(_area.content.area.boss_id, _boss_ref, session, result,
 					player, run.wave, _reserve_extra_id)
@@ -215,6 +217,8 @@ func _on_pre_spawn(result: StepResult) -> void:
 					_handle(enrage)
 	if player_alive and not boss_dead and run.phase == ConquestRun.Phase.WAVE:
 		_schedule_enemy_followups(result)
+	if _area.content.area.id == &"area_08":
+		live = host.actor_count(Combatant.Team.ENEMY)
 	_handle(run.step(player_alive, session.spawner().pending_count(), live, boss_dead))
 
 
@@ -242,10 +246,11 @@ func _schedule_enemy_followups(result: StepResult) -> void:
 	for spawn_id: StringName in _scripted_enemies.keys():
 		var script: AreaBossDriver = _scripted_enemies[spawn_id]
 		if session.host().actor_state(script.boss) == null:
+			script.retire_rifts(session.host(), session.spawner())
 			_scripted_enemies.erase(spawn_id)
 			continue
 		extras.append_array(script.step(session.host(), result, player, run.wave, session.spawner().actor_for,
-			session.spawner().pending_ids(), _reserve_extra_id))
+			session.spawner().pending_ids(), _reserve_extra_id, session.spawner()))
 	for entry: WaveEntry in extras:
 		if entry.spawn_id == &"":
 			entry.spawn_id = _reserve_extra_id()
@@ -360,6 +365,8 @@ func _start_wave() -> void:
 	boss_driver.reset()
 	_next_extra_spawn = 0
 	var entries: Array[WaveEntry] = _area.content.entries(run, rng)
+	var reserve := 2 if _area.content.area.id == &"area_08" and run.wave == 10 else 0
+	session.spawner().set_reserved_capacity(reserve)
 	_boss_id = &""
 	if run.is_boss_wave():
 		_boss_id = entries[0].spawn_id
@@ -378,6 +385,7 @@ func _enqueue(entries: Array[WaveEntry], place_now: bool = true) -> void:
 		request.edge = entry.edge
 		request.t = entry.t
 		request.bypass_cap = entry.bypass_cap
+		request.uses_reserved_capacity = entry.uses_reserved_capacity
 		request.position = entry.position
 		request.due_tick = entry.due_tick
 		request.cap_grace_ticks = entry.cap_grace_ticks

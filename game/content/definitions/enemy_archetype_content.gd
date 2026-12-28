@@ -4,13 +4,33 @@ extends RefCounted
 ## Data and detached spawn construction only; no movement, action or damage authority.
 ## Area 01 keeps its stock rows (V101W1BattleContent) and is not served here.
 
-const AREA_IDS: Array[StringName] = [&"area_02", &"area_03", &"area_04", &"area_05", &"area_06"]
+const AREA_IDS: Array[StringName] = [&"area_02", &"area_03", &"area_04", &"area_05", &"area_06", &"area_07", &"area_08"]
 const MAX_ORDINARY_WAVE: int = 20
 const FIXTURE_LABEL: StringName = &"v101_loop_archetype"
 
 ## Level-1 normalized rows of the archetypes that have no stock fixture row. Grunt,
 ## Swarmer and Brute reuse FixtureStatTables/FixtureCombatTables. Ticks are 60 Hz.
 const _NEW_ROWS: Dictionary = {
+	&"phaser": {"group": &"large", "xp_x100": 180, "max_hp": 70, "patk": 16, "matk": 0,
+		"pdef": 1, "mdef": 1, "move_speed": 70.0, "radius": 12.0, "range": 24.0,
+		"interval_ticks": 50, "windup_ticks": 12, "channel": DamageRequest.PHYSICAL},
+	&"rift_keeper": {"group": &"large", "xp_x100": 150, "max_hp": 180, "patk": 17, "matk": 0,
+		"pdef": 3, "mdef": 2, "move_speed": 50.0, "radius": 25.0, "range": 24.0,
+		"interval_ticks": 60, "windup_ticks": 12, "channel": DamageRequest.PHYSICAL},
+	&"encounter_rift": {"max_hp": 3000, "patk": 0, "matk": 0, "pdef": 0, "mdef": 0,
+		"move_speed": 0.0, "radius": 18.0, "range": 0.0, "interval_ticks": 360,
+		"passive": true, "absolute": true},
+	&"lesson_rift": {"max_hp": 1500, "patk": 0, "matk": 0, "pdef": 0, "mdef": 0,
+		"move_speed": 0.0, "radius": 18.0, "range": 0.0, "interval_ticks": 360,
+		"passive": true, "absolute": true},
+	&"caster": {"group": &"large", "xp_x100": 180, "max_hp": 60, "patk": 0, "matk": 18,
+		"pdef": 0, "mdef": 3, "move_speed": 50.0, "radius": 12.0, "range": 240.0,
+		"interval_ticks": 120, "windup_ticks": 40, "channel": DamageRequest.MAGIC,
+		"hold_range": {"preferred_min": 200.0, "preferred_max": 240.0, "retreat_below": 200.0,
+			"retreat_limit_ticks": 40, "engage_radius": 220.0}},
+	&"briar_hart": {"group": &"large", "xp_x100": 150, "max_hp": 170, "patk": 0, "matk": 16,
+		"pdef": 2, "mdef": 3, "move_speed": 45.0, "radius": 24.0, "range": 200.0,
+		"interval_ticks": 180, "windup_ticks": 40, "channel": DamageRequest.MAGIC},
 	&"spitter": {"group": &"small", "xp_x100": 120, "max_hp": 30, "patk": 0, "matk": 9,
 		"pdef": 0, "mdef": 1, "move_speed": 55.0, "radius": 11.0, "range": 200.0,
 		"interval_ticks": 90, "windup_ticks": 30, "channel": DamageRequest.MAGIC,
@@ -94,6 +114,10 @@ static func is_passive(archetype_id: StringName) -> bool:
 
 
 ## An immobile attacker is not a passive support: it retains its normal action.
+static func is_rift(archetype_id: StringName) -> bool:
+	return bool(_NEW_ROWS.get(archetype_id, {}).get("absolute", false))
+
+
 static func is_stationary_active(archetype_id: StringName) -> bool:
 	return bool(_NEW_ROWS.get(archetype_id, {}).get("stationary_active", false))
 
@@ -128,6 +152,8 @@ static func area_row(area_id: StringName, archetype_id: StringName) -> Dictionar
 	var area := AreaCatalog.shared().find(area_id)
 	if area == null or not area.populated:
 		return {}
+	if area_id == &"area_08" and is_rift(archetype_id):
+		return base_row(archetype_id)
 	var roster_id := &"splitter" if archetype_id == &"splitter_child" else archetype_id
 	if not area.roster.has(roster_id) and archetype_id != area.miniboss_id:
 		return {}

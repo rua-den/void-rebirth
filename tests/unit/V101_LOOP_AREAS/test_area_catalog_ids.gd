@@ -6,10 +6,8 @@ func test_reserved_ids_and_population() -> void:
 	assert_eq(catalog.areas.size(), 8)
 	for index: int in AreaCatalog.AREA_IDS.size():
 		assert_eq(catalog.areas[index].id, AreaCatalog.AREA_IDS[index])
-	for index: int in 6:
+	for index: int in 8:
 		assert_true(catalog.areas[index].populated)
-	for index: int in range(6, 8):
-		assert_false(catalog.areas[index].populated)
 
 func test_lookup_unknown_is_null() -> void:
 	var catalog := AreaCatalog.production()
@@ -43,7 +41,7 @@ func test_invalid_populated_rows_are_rejected() -> void:
 	assert_false(catalog.validate().is_valid())
 	var reserved_catalog := AreaCatalog.production()
 	var reserved := reserved_catalog.find(&"area_07")
-	reserved.populated = true
+	reserved.populated = false
 	assert_false(reserved_catalog.validate().is_valid())
 
 func test_unknown_rank_gate_is_rejected_on_foundation_area() -> void:
@@ -84,7 +82,7 @@ func test_cinder_requires_rank_one_quarry_clear_and_level_thirty() -> void:
 	assert_true(area.playable)
 	assert_true(catalog.find(&"area_05").playable)
 	assert_true(catalog.find(&"area_06").playable)
-	assert_false(catalog.find(&"area_07").playable)
+	assert_true(catalog.find(&"area_07").playable)
 	area.rank_gate = &"base"
 	assert_false(catalog.validate().is_valid())
 
@@ -102,7 +100,7 @@ func test_abbey_requires_rank_one_ember_clear_level_forty() -> void:
 		assert_eq(area.item_tier_at_wave(wave), 2)
 	assert_eq(area.item_tier_at_wave(22), 0)
 	assert_true(catalog.find(&"area_06").populated)
-	assert_false(catalog.find(&"area_07").populated)
+	assert_true(catalog.find(&"area_07").populated)
 	area.miniboss_id = &"coal_warden"
 	assert_false(catalog.validate().is_valid())
 
@@ -121,12 +119,12 @@ func test_rust_requires_rank_one_abbess_and_level_fifty_with_tier_boundary() -> 
 	for wave: int in range(1, 22):
 		assert_eq(area.item_tier_at_wave(wave), 2 if wave < 10 else 3)
 	assert_eq(area.item_tier_at_wave(22), 0)
-	assert_false(catalog.find(&"area_07").populated)
+	assert_true(catalog.find(&"area_07").populated)
 	area.item_tier_rule = [{"from_wave": 1, "tier": 3}]
 	assert_false(catalog.validate().is_valid())
 
 
-func test_six_areas_have_fifteen_independent_ordinary_roles_and_three_minibosses() -> void:
+func test_eight_areas_have_seventeen_independent_ordinary_roles_and_five_minibosses() -> void:
 	var catalog := AreaCatalog.live()
 	var ordinary: Dictionary = {}
 	var bosses: Dictionary = {}
@@ -139,7 +137,7 @@ func test_six_areas_have_fifteen_independent_ordinary_roles_and_three_minibosses
 		bosses[area.boss_id] = true
 		if area.miniboss_id != &"":
 			minibosses[area.miniboss_id] = true
-	assert_eq([ordinary.size(), bosses.size(), minibosses.size()], [15, 6, 3])
+	assert_eq([ordinary.size(), bosses.size(), minibosses.size()], [17, 8, 5])
 	assert_does_not_have(ordinary.keys(), &"splitter_child")
 	for id: StringName in bosses:
 		assert_does_not_have(ordinary.keys(), id)

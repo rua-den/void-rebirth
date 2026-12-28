@@ -111,7 +111,9 @@ func test_board_lists_reachable_and_done_rows_with_countable_progress() -> void:
 	assert_true(by_id.has("ms.area_clear.area_04"))
 	assert_true(by_id.has("ms.area_clear.area_05"))
 	assert_true(by_id.has("ms.area_clear.area_06"))
-	assert_false(by_id.has("ms.area_clear.area_07"), "reserved area is not a goal")
+	assert_true(by_id.has("ms.area_clear.area_07"))
+	assert_true(by_id.has("ms.area_clear.area_08"))
+	assert_false(by_id.has("ms.area_clear.area_09"))
 
 
 func test_facts_held_before_milestones_are_shown_as_reached_earlier_and_never_as_goals() -> void:

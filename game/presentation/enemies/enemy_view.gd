@@ -119,7 +119,7 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName, art_mode: R01Mot
 		_reset_pose_state()
 	actor_ref = p_actor_ref.duplicate_ref()
 	profile_id = p_profile_id
-	var scene: PackedScene = _PACKED.get(RankArt.BASE.get(p_profile_id, p_profile_id), _PACKED[&"grunt"])
+	var scene: PackedScene = _PACKED.get(RankArt.base_id(p_profile_id), _PACKED[&"grunt"])
 	_rig = scene.instantiate() as EnemyRig
 	_rig.name = "Rig"
 	_aura_radius = AreaBossContent.heal_radius(p_profile_id)

@@ -41,6 +41,7 @@ var _bounded_scopes_enabled: bool = false
 var _active_scope_rank: int = -1
 var _retired_scope_through: int = -1
 var _scope_spawn_ids: Array[StringName] = []
+var _reserved_capacity: int = 0
 var _enemy_cap_override: int = 0  # 0: the arena's cap
 
 
@@ -146,6 +147,10 @@ static func scope_rank_for_wave(wave: int, cycle: int) -> int:
 ## Authored area cap for this generation; 0 restores the arena's cap. Cleared by begin().
 func set_enemy_cap(cap: int) -> void:
 	_enemy_cap_override = maxi(0, cap)
+
+
+func set_reserved_capacity(slots: int) -> void:
+	_reserved_capacity = clampi(slots, 0, enemy_cap())
 
 
 func enemy_cap() -> int:
@@ -276,11 +281,14 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 		# honor cancellation before placing any later request from it.
 		if not _pending.has(request) or tick < request.due_tick:
 			continue
-		var normal := not request.bypass_cap and request.cap_grace_ticks == 0
+		if request.uses_reserved_capacity and counted_live >= enemy_cap():
+			_defer_once(request)
+			continue
+		var normal := not request.uses_reserved_capacity and not request.bypass_cap and request.cap_grace_ticks == 0
 		if normal:
 			if placed_normal or tick < _next_due_tick:
 				continue
-			if counted_live >= enemy_cap():
+			if counted_live >= enemy_cap() - _reserved_capacity:
 				_defer_once(request)
 				placed_normal = true  # the head normal request blocks the rest (FIFO)
 				continue
@@ -486,6 +494,7 @@ func _clear() -> void:
 	_actor_to_spawn.clear()
 	_scope_spawn_ids.clear()
 	_enemy_cap_override = 0
+	_reserved_capacity = 0
 	_cap_grace_until.clear()
 	elites.clear()
 	_acc = SpawnAccounting.new()

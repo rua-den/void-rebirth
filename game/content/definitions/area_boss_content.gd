@@ -196,7 +196,13 @@ const _ENCOUNTERS: Dictionary = {
 
 
 static func encounter_record(archetype_id: StringName) -> Dictionary:
-	return (_ENCOUNTERS[archetype_id] as Dictionary).duplicate(true) if _ENCOUNTERS.has(archetype_id) else {}
+	var row: Dictionary = _ENCOUNTERS.get(archetype_id, FrontierCombatContent.ENCOUNTERS.get(archetype_id, {}))
+	return row.duplicate(true)
+
+
+static func uses_attack_pattern(archetype_id: StringName) -> bool:
+	return (FrontierCombatContent.ENCOUNTERS.get(archetype_id, {}).has("rotation")
+		or FrontierCombatContent.BOSSES.get(archetype_id, {}).has("rotation"))
 
 
 ## Shared radius for real support geometry, targeting and its detached view.
@@ -226,12 +232,13 @@ static func hold_ranges() -> Dictionary:
 
 
 static func has_boss(boss_id: StringName) -> bool:
-	return _RECORDS.has(boss_id)
+	return _RECORDS.has(boss_id) or FrontierCombatContent.BOSSES.has(boss_id)
 
 
 ## Detached record; empty for a boss without a data route.
 static func record(boss_id: StringName) -> Dictionary:
-	return (_RECORDS[boss_id] as Dictionary).duplicate(true) if _RECORDS.has(boss_id) else {}
+	var row: Dictionary = _RECORDS.get(boss_id, FrontierCombatContent.BOSSES.get(boss_id, {}))
+	return row.duplicate(true)
 
 
 static func spawn(boss_id: StringName, position: Vector2, level: int) -> ActorSpawn:
@@ -296,19 +303,40 @@ static func ability(boss_id: StringName, action_id: StringName, data: Dictionary
 	action.delivery_kind = ActionDef.INSTANT
 	action.damage_channel = data["channel"]
 	action.coefficient_bps = data.get("coefficient_bps", StatRegistry.BPS)
-	action.range_units = ABILITY_RANGE_UNITS
+	action.range_units = data.get("range", ABILITY_RANGE_UNITS)
 	action.windup_ticks = data["windup_ticks"]
-	action.recovery_ticks = ABILITY_RECOVERY_TICKS
+	action.recovery_ticks = data.get("recovery_ticks", ABILITY_RECOVERY_TICKS)
+	if data.has("projectile"):
+		return _projectile_ability(action, data, boss_warning)
+	if data.get("melee", false):
+		action.delivery_kind = ActionDef.MELEE
+		action.melee_contact_override = data.get("contact_range", 0.0)
+		return action
 	var line: Vector2 = data.get("line", Vector2.ZERO)
-	var shape := (ImpactShape.circle(Vector2.ZERO, data["radius"]) if line == Vector2.ZERO
-		else ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, line.x, line.y))
+	var shape: ImpactShape
+	if data.has("cone"):
+		var cone: Vector2 = data["cone"]
+		shape = ImpactShape.cone(Vector2.ZERO, Vector2.RIGHT, cone.x, cone.y)
+	elif line != Vector2.ZERO:
+		shape = ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, line.x, line.y)
+	elif data.get("collapse", false):
+		shape = ImpactShape.outside_rect(ArenaDefinition.fixture().half_extents)
+		action.area_collapse = true
+	elif data.get("shelter", false):
+		shape = ImpactShape.outside_circle(Vector2.ZERO, data["radius"])
+	else:
+		shape = ImpactShape.circle(Vector2.ZERO, data["radius"])
 	action.area_shape = shape.repeated(PackedVector2Array(data.get("offsets", [])))
 	action.area_center_source = data["center_source"]
 	action.area_world_horizontal = data.get("world_horizontal", false)
 	action.area_max_targets = 8
 	action.area_boss = boss_warning
-	action.area_signal_only = data.has("summon")
-	action.area_reports_release = bool(data.get("exposed", {}).get("locks_attacks", false))
+	action.area_signal_only = data.has("summon") or data.get("signal_only", false)
+	action.area_blink_offset = data.get("blink_offset", 0.0)
+	action.area_blink_behind = data.get("behind_target", false)
+	action.area_idle_evade = data.get("idle_evade", false)
+	action.area_reports_release = (data.get("reports_release", false)
+		or bool(data.get("exposed", {}).get("locks_attacks", false)))
 	action.area_dash_speed = data.get("dash_speed", 0.0)
 	action.area_locks_movement = action.area_signal_only or action.area_dash_speed > 0.0 or data.get("locks_movement", false)
 	if action.area_dash_speed > 0.0:
@@ -331,4 +359,22 @@ static func ability(boss_id: StringName, action_id: StringName, data: Dictionary
 		action.area_zone_pulse_interval_ticks = zone["pulse_ticks"]
 		action.area_zone_coefficient_bps = zone["coefficient_bps"]
 		action.area_zone_ends_with_source = true
+	return action
+
+
+static func _projectile_ability(action: ActionDef, data: Dictionary, boss_warning: bool) -> ActionDef:
+	var projectile: Dictionary = data["projectile"]
+	action.delivery_kind = ActionDef.PROJECTILE
+	action.projectile_collision = ActionDef.FIRST_ELIGIBLE_CONTACT
+	action.projectile_speed_units_s = projectile["speed"]
+	action.projectile_hit_radius = projectile["radius"]
+	action.projectile_travel_limit_units = projectile["travel"]
+	action.projectile_expiry_ticks = projectile["expiry_ticks"]
+	action.projectile_guidance_ticks = projectile.get("guide", 0)
+	if action.projectile_guidance_ticks > 0:
+		action.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+	action.projectile_ends_with_source = data.get("ends_with_source", true)
+	action.projectile_fan_degrees.assign(data.get("fan", []))
+	action.projectile_warning_radius = 24.0
+	action.projectile_boss_warning = boss_warning
 	return action

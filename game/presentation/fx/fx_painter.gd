@@ -14,6 +14,7 @@ const DEFAULT_TOP: float = 150.0
 const ENEMY_SHOT: int = 2
 const TIDE_ORB: int = 3
 const FORGE_RIVET: int = 4
+const CANOPY_ORB: int = 5
 
 
 ## Returns whether this canvas pass dispatched the effect to its painter.
@@ -257,6 +258,9 @@ static func _comet(canvas: CanvasItem, e: FxEffect, alpha: float, reduced: bool)
 
 
 static func _bolt(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool = false) -> void:
+	if e.variant == CANOPY_ORB:
+		_canopy_orb(canvas, e, glow, reduced)
+		return
 	if e.variant == FORGE_RIVET:
 		var axis := e.flight_origin.direction_to(e.flight_endpoint)
 		var normal := axis.orthogonal()
@@ -327,6 +331,25 @@ static func _bolt(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool = f
 		var f: float = (float(i) + 1.0) / 4.0
 		var mote: Vector2 = e.pos + axis * f + normal * (hash01(crackle, 40 + i) - 0.5) * 16.0
 		canvas.draw_circle(mote, 2.4, with_alpha(VoidTokens.MAGE_GLOW, a), true, -1.0, true)
+
+
+static func _canopy_orb(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool) -> void:
+	var at := e.to
+	if glow:
+		canvas.draw_circle(at, 18.0, Color("b6ebbc44"), true, -1.0, true)
+		return
+	var direction := e.flight_previous.direction_to(e.flight_current)
+	if direction.is_zero_approx():
+		direction = e.flight_origin.direction_to(e.flight_endpoint)
+	var side := direction.orthogonal()
+	var tail := PackedVector2Array([at, at - direction * 12.0 + side * 5.0,
+		at - direction * 24.0 - side * 3.0, at - direction * 36.0 + side * 2.0])
+	canvas.draw_polyline(tail, Color("2d2330"), 6.0, true)
+	canvas.draw_polyline(tail, Color("d5c3a8"), 2.4, true)
+	canvas.draw_circle(at, 9.0, Color("392335"), true, -1.0, true)
+	canvas.draw_circle(at, 5.7, Color("f8e8c0"), true, -1.0, true)
+	if not reduced:
+		canvas.draw_arc(at, 11.0, 0.12, PI * 1.5, 18, Color("d7e9c5"), 1.8, true)
 
 
 ## Hostile projectile: a round dark-rimmed bile glob with a tail of shrinking drops and a

@@ -14,6 +14,7 @@ var level: int = 1
 var edge: int = -1
 var t: float = -1.0
 var bypass_cap: bool = false
+var uses_reserved_capacity: bool = false
 ## Scheduled local placement. Infinite position uses the ordinary edge placement.
 var position: Vector2 = Vector2.INF
 var due_tick: int = 0
@@ -32,6 +33,7 @@ func duplicate_request() -> SpawnRequest:
 	copy.edge = edge
 	copy.t = t
 	copy.bypass_cap = bypass_cap
+	copy.uses_reserved_capacity = uses_reserved_capacity
 	copy.position = position
 	copy.due_tick = due_tick
 	copy.cap_grace_ticks = cap_grace_ticks

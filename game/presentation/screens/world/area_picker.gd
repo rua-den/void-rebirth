@@ -8,7 +8,7 @@ const SIGN_AFTER := "One trail crosses the old prints and keeps going."
 const FACTS_HEIGHT: float = 22.0
 ## Room under the caption for the facts line.
 const FACTS_RESERVE: float = 34.0
-const RUST_TIER_REQUIREMENT := "Rank I Lv.%d" % V101TierTwoEquipmentContent.LEVEL_THREE
+const TIER_THREE_REQUIREMENT := "Rank I Lv.%d" % V101TierTwoEquipmentContent.LEVEL_THREE
 
 const CARD_HEIGHT: float = 196.0
 const ART_TOP: float = 10.0
@@ -90,15 +90,20 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	Widgets.set_disabled(card, not available or not profile_ready)
 	if state == &"selected":
 		widgets.mark_selected(card)
-	var show_rust_requirement := id == "area_06" and state == &"selected"
-	var facts_height := FACTS_HEIGHT * (2.0 if show_rust_requirement else 1.0)
+	var frontier := id in ["area_07", "area_08"]
+	var show_tier_requirement := (id == "area_06" or frontier) and state == &"selected"
+	var facts_height := FACTS_HEIGHT * (2.0 if show_tier_requirement else 1.0)
 	Widgets.card_margins(card, -1.0, art_bottom + 12.0, FACTS_RESERVE + facts_height - FACTS_HEIGHT)
 	# State at a glance without reading: check (selected), play (playable), lock badge (closed).
 	if available:
 		card.icon = Widgets.icon("equip" if state == &"selected" else "play")
 		card.add_theme_constant_override("icon_max_width", 18)
 	if not available:
-		card.modulate = Color(1.0, 1.0, 1.0, 0.72)
+		if frontier:
+			# These gates carry progression instructions the player needs to read.
+			card.add_theme_color_override("font_disabled_color", Color("d9d0df"))
+		else:
+			card.modulate = Color(1.0, 1.0, 1.0, 0.72)
 
 	var art := AreaArt.new()
 	art.locked = not available
@@ -173,12 +178,16 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	var family := StringName(model.get("weapon_family", &"sword"))
 	var targets := favored_drop_names(StringName(id), family)
 	if not targets.is_empty():
-		card.tooltip_text = "Tier 2 · " + targets.replace(" / ", " and ") + " favored"
+		var tier := "Tier III" if frontier else "Tier 2"
+		card.tooltip_text = "%s · %s favored" % [tier, targets.replace(" / ", " and ")]
 		if id == "area_06":
 			card.tooltip_text = "Waves 1–9: %s. Wave 10 onward (including Farm): %s. Equip Tier III at %s." % [
-				targets, favored_drop_names(StringName(id), family, 3), RUST_TIER_REQUIREMENT]
+				targets, favored_drop_names(StringName(id), family, 3), TIER_THREE_REQUIREMENT]
+		if state == &"locked":
+			card.tooltip_text = String(area["lock_reason"]) + "\n" + card.tooltip_text
 		if state == &"selected":
-			var target := widgets.styled_label("T2  ·  " + targets, &"MutedLabel")
+			var tier_label := "T3" if frontier else "T2"
+			var target := widgets.styled_label(tier_label + "  ·  " + targets, &"MutedLabel")
 			if id == "area_06":
 				target.text = "T2  ·  " + targets + "\nT3  ·  " + favored_drop_names(StringName(id),family,3) + "  (W10+)"
 				target.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
@@ -210,8 +219,8 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 				ink.offset_bottom = 2.0
 	var facts := facts_text(area)
 	if not facts.is_empty():
-		if show_rust_requirement:
-			facts += "\nEQUIP TIER III AT " + RUST_TIER_REQUIREMENT.to_upper()
+		if show_tier_requirement:
+			facts += "\nEQUIP TIER III AT " + TIER_THREE_REQUIREMENT.to_upper()
 		var line := widgets.styled_label(facts, &"MutedLabel")
 		line.name = "AreaFacts"
 		line.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
@@ -230,6 +239,12 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 static func favored_drop_names(id: StringName, family: StringName = &"sword", tier: int = 2) -> String:
 	var labels := PackedStringArray()
 	match id:
+		&"area_07", &"area_08":
+			var authored := AreaCatalog.shared().find(id)
+			if authored != null and authored.populated:
+				for slot in V101W2EquipmentRewards.frontier_favored_slots(id):
+					var template := V101RustEquipmentContent.template_id(slot, true, 3)
+					labels.append(V101RustEquipmentContent.display_name(template))
 		&"area_04":
 			for slot: StringName in V101CinderEquipmentContent.FAVORED_SLOTS:
 				labels.append(V101CinderEquipmentContent.display_name(V101CinderEquipmentContent.template_id(slot, true)))

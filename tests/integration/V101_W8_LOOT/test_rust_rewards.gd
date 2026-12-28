@@ -513,3 +513,54 @@ func _chests(game: MvpGame) -> Array:
 
 func _open_chest(game: MvpGame, id: String) -> Dictionary:
 	return game.bounty_command(&"open_chest", id, game._v101.selected_id(), game._v101.revision())
+
+
+func test_canopy_first_clear_and_rematch() -> void:
+	_verify_frontier(7, 60, &"silver", 4000, 800)
+
+
+func test_threshold_first_clear_and_rematch() -> void:
+	_verify_frontier(8, 70, &"gold", 6000, 1200)
+
+
+func _verify_frontier(index: int, level: int, quality: StringName, gold: int, cogs: int) -> void:
+	if not _guard():
+		return
+	var area := "area_%02d" % index
+	var chest := BountyBoard.FIRST_CLEAR_CHEST + area
+	var game := _boot(30, func(row: Dictionary) -> void:
+		_area_01_cleared(row)
+		row["level"] = level
+		row["class_id"] = "warrior"
+		row["rank_id"] = "rank_1"
+		row["attempt_counter"] = PRIOR_ATTEMPTS
+		row["first_loot_state"] = V101ProfileSaveCodec.FIRST_LOOT_CONSUMED
+		row["earned_attribute_points"] = AttributeAllocation.earned_for(level, AttributeAllocation.RANK_1)
+		row["unspent_attribute_points"] = row["earned_attribute_points"]
+		row["skill_points"] = level - 30 + index - 4
+		var world: Dictionary = row["world_progress"]
+		for n: int in range(2, index):
+			world["areas"]["area_%02d" % n] = {"next_wave": 21, "cleared": true, "boss_clears": 1}
+			world["area_unlocks"].append("area_%02d" % (n + 1))
+			row["collection"]["milestones"].append(BountyBoard.FIRST_CLEAR_MARKER + "area_%02d" % n)
+		world["areas"][area]["next_wave"] = 21)
+	game = _ranked_reopen(game)
+	assert_eq(SkillLoadoutTransaction.skill_books(_row(game)), index - 6)
+	assert_true(game.select_area(StringName(area)).accepted)
+	_start(game)
+	assert_true(_win_until(game, func() -> bool: return _row(game)["world_progress"]["areas"][area]["cleared"], 1200))
+	assert_string_contains(game.last_message, "First clear: +%d gold, +%d cogs." % [gold, cogs])
+	assert_true(game.return_to_menu().accepted)
+	game = _ranked_reopen(game)
+	assert_eq(SkillLoadoutTransaction.skill_books(_row(game)), index - 5)
+	assert_eq(_chests(game).count(chest), 1)
+	assert_true(_open_chest(game, chest).accepted, game.last_message)
+	var item := game._v101.item(game._v101.inventory_ids().back())
+	assert_eq(item.quality_id(), quality)
+	assert_false(_open_chest(game, chest).accepted)
+	assert_true(game.select_area(StringName(area)).accepted)
+	assert_true(game.start_boss_rematch(game._v101.revision()).accepted)
+	assert_true(_win_until(game, func() -> bool: return _row(game)["world_progress"]["areas"][area]["boss_clears"] == 2, 1200))
+	assert_eq(SkillLoadoutTransaction.skill_books(_row(game)), index - 5)
+	assert_eq(_chests(game).count(chest), 0)
+	assert_eq(int(_row(game)["skill_points"]), int(_row(game)["level"]) - 30 + index - 3)

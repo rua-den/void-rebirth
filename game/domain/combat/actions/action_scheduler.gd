@@ -14,6 +14,8 @@ const MAX_TICK: int = 1000000000000
 
 var _generation: int = -1
 var _attempt_id: int = -1
+var _encounter_seed: int = 0
+var _safe_half_extents: Vector2 = Vector2.INF
 var _arena_half_extents := ArenaDefinition.fixture().half_extents
 var _last_tick: int = -1
 var _next_sequence: int = 1
@@ -35,7 +37,7 @@ var _cancelled: Array[ActionInstance] = []
 var _missed: Array[ActionImpact] = []
 
 
-static func create(generation: int, attempt_id: int, arena_half_extents: Vector2 = Vector2.INF) -> ActionScheduler:
+static func create(generation: int, attempt_id: int, arena_half_extents: Vector2 = Vector2.INF, encounter_seed: int = 0) -> ActionScheduler:
 	if generation < 0 or attempt_id < 0:
 		return null
 	if arena_half_extents != Vector2.INF and (not arena_half_extents.is_finite() or arena_half_extents.x <= 0.0 or arena_half_extents.y <= 0.0):
@@ -43,6 +45,7 @@ static func create(generation: int, attempt_id: int, arena_half_extents: Vector2
 	var scheduler := ActionScheduler.new()
 	if arena_half_extents != Vector2.INF:
 		scheduler._arena_half_extents = arena_half_extents
+	scheduler._encounter_seed = encounter_seed
 	scheduler._generation = generation
 	scheduler._attempt_id = attempt_id
 	return scheduler
@@ -490,19 +493,28 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	var area_shape: ImpactShape = null
 	var area_telegraph: TelegraphedImpact = null
 	var area_zone: GroundZone = null
-	if action.definition.area_shape != null:
-		var minimum_warning := TelegraphedImpact.minimum_warning_ticks(source.team, action.definition.area_boss)
-		if windup < minimum_warning:
+	if action.definition.area_shape != null or action.definition.projectile_warning_radius > 0.0:
+		var boss_warning := action.definition.area_boss or action.definition.projectile_boss_warning
+		var minimum_warning := TelegraphedImpact.minimum_warning_ticks(source.team, boss_warning)
+		var harmless_move := action.definition.area_signal_only and action.definition.area_blink_offset > 0.0
+		if windup < (20 if harmless_move and not boss_warning else minimum_warning):
 			return IntentRejection.INVALID_PAYLOAD
-		area_shape = frozen_area_shape(action.definition, source, target, _arena_half_extents)
+		area_shape = (frozen_area_shape(action.definition, source, target, _arena_half_extents)
+			if action.definition.area_shape != null else ImpactShape.circle(source.position, action.definition.projectile_warning_radius))
+		if action.definition.area_blink_offset > 0.0:
+			area_shape.center = _blink_destination(action.definition, source, target, tick + windup)
+		if area_shape.kind == ImpactShape.Kind.OUTSIDE_RECT:
+			area_shape = ImpactShape.outside_rect(_arena_half_extents)
+		if area_shape.kind == ImpactShape.Kind.OUTSIDE_CIRCLE:
+			_place_shelter(area_shape, target, tick, windup)
 		if action.definition.area_dash_first_contact:
 			# This movement is unscaled world velocity, not an animator duration.
 			var travel_ticks := ceili(area_shape.range_units * CombatConstants.TICK_RATE / action.definition.area_dash_speed)
 			end_tick = tick + windup + travel_ticks + maxi(action.definition.area_dash_hit_recovery,
 				action.definition.area_dash_miss_recovery) + 1
 		var identity := StringName("%s/%d/%d" % [String(action.definition.action_id), source.actor_id(), _next_sequence])
-		area_telegraph = TelegraphedImpact.create(identity, area_shape, action.source, _attempt_id, tick, tick + windup, action.definition.area_boss,
-			source.team)
+		area_telegraph = TelegraphedImpact.create(identity, area_shape, action.source, _attempt_id, tick, tick + windup, boss_warning,
+			source.team, harmless_move)
 		if area_telegraph == null:
 			return IntentRejection.INVALID_PAYLOAD
 		if action.definition.area_zone_duration_ticks > 0:
@@ -632,6 +644,121 @@ static func _aim(source: Combatant, victim: Combatant, fallback: Vector2) -> Vec
 	return ActorFacing.normalized_or(aim if aim.length_squared() > CombatConstants.EPS * CombatConstants.EPS else fallback)
 
 
+func scripted_action_ready(source: ActorRef, next_tick: int) -> bool:
+	var active: ActionInstance = _active.get(source.actor_id)
+	return not is_stunned(source, next_tick) and not _pending.has(source.actor_id) and (active == null or next_tick >= active.end_tick)
+
+
+func set_safe_half_extents(value: Vector2) -> void:
+	_safe_half_extents = value
+
+
+func collapse_warning() -> ImpactShape:
+	for id: int in _active:
+		var action: ActionInstance = _active[id]
+		if action.definition.area_collapse and not action.released:
+			return action.area_telegraph.get_shape()
+	return null
+
+
+func _blink_destination(def: ActionDef, source: Combatant, target: Combatant, due: int) -> Vector2:
+	var bearing := -target.facing if def.area_blink_behind else Vector2.from_angle(
+		TAU * float(source.actor_id() % 16) / 16.0)
+	var bounds := (_arena_half_extents - Vector2.ONE * source.radius).max(Vector2.ZERO)
+	if _safe_half_extents.is_finite():
+		bounds = bounds.min((_safe_half_extents - Vector2.ONE * source.radius).max(Vector2.ZERO))
+	# Keep a locked landing legal through the release despite an advancing edge.
+	if _safe_half_extents.is_finite():
+		var extra := ceili(float(maxi(0, due - _last_tick)) / ArenaCollapse.TICKS_PER_UNIT)
+		var final_safe := (_arena_half_extents - Vector2.ONE * (ArenaCollapse.INSET_UNITS + source.radius)).max(Vector2.ZERO)
+		bounds = (bounds - Vector2.ONE * extra).max(final_safe)
+	return (target.position + bearing * def.area_blink_offset).clamp(-bounds, bounds)
+
+
+func _place_shelter(shape: ImpactShape, target: Combatant, tick: int, warning: int) -> void:
+	var locked_through: int = int(_stunned.get(target.actor_id(), tick))
+	var active: ActionInstance = _active.get(target.actor_id())
+	if active != null and area_locks_movement(target.actor()):
+		locked_through = maxi(locked_through, active.end_tick - 1)
+	var available := maxi(0, warning - maxi(ShelterPlacement.REACTION_TICKS, locked_through - tick))
+	var bounds := (_arena_half_extents - Vector2.ONE * target.radius).max(Vector2.ZERO)
+	var danger := _pending_damage_shapes(target.actor(), tick + warning)
+	var seed := hash([_encounter_seed, _attempt_id, _next_sequence, target.actor_id()])
+	shape.center = ShelterPlacement.choose(target.position, bounds, shape.radius,
+		available * target.move_speed / CombatConstants.TICK_RATE, seed, danger)
+
+
+## Query only the live accepted shelter warning; the exact same shape is used at impact.
+func shelter_destination(actor: Combatant, tick: int) -> Vector2:
+	for id: int in _sorted_ids(_active):
+		var active: ActionInstance = _active[id]
+		if active.area_telegraph == null or active.released or not active.target.equals(actor.actor()):
+			continue
+		var shape := active.area_telegraph.get_shape()
+		if (shape.kind == ImpactShape.Kind.OUTSIDE_CIRCLE and tick <= active.area_telegraph.get_impact_tick()):
+			var due := active.area_telegraph.get_impact_tick()
+			var remaining := (due - tick + 1) * actor.move_speed / CombatConstants.TICK_RATE
+			return ShelterPlacement.destination(shape.center, actor.position, shape.radius,
+				_pending_damage_shapes(actor.actor(), due), remaining)
+	return Vector2.INF
+
+
+func _pending_damage_shapes(target: ActorRef, due: int) -> Array[ImpactShape]:
+	var danger: Array[ImpactShape] = []
+	for id: int in _sorted_ids(_active):
+		var attack: ActionInstance = _active[id]
+		if (attack.definition.area_shape != null and not attack.definition.area_signal_only and not attack.released
+				and attack.target.equals(target) and attack.area_telegraph != null and attack.area_telegraph.get_impact_tick() <= due):
+			var shape := attack.area_telegraph.get_shape()
+			if shape.kind != ImpactShape.Kind.OUTSIDE_CIRCLE:
+				danger.append(shape)
+	return danger
+
+
+## Nearest sampled escape reachable before the fixed impact. Preserve direction
+## across ticks by choosing from stable angles and favouring the shortest move.
+func warned_danger_destination(actor: Combatant, tick: int) -> Vector2:
+	var danger: Array[ImpactShape] = []
+	var first_due := MAX_TICK
+	for id: int in _sorted_ids(_active):
+		var active: ActionInstance = _active[id]
+		if not active.definition.area_idle_evade or active.released or not active.target.equals(actor.actor()):
+			continue
+		var shape := active.area_telegraph.get_shape()
+		var due := active.area_telegraph.get_impact_tick()
+		if due >= tick:
+			danger.append(shape)
+			if shape.contains(actor.position):
+				first_due = mini(first_due, due)
+	if first_due == MAX_TICK or actor.move_speed <= 0.0:
+		return Vector2.INF
+	var budget := actor.move_speed * float(first_due - tick + 1) / CombatConstants.TICK_RATE
+	var bounds := (_arena_half_extents - Vector2.ONE * actor.radius).max(Vector2.ZERO).min(_safe_half_extents)
+	var best := Vector2.INF
+	var best_distance := INF
+	for sample: int in 16:
+		var ray := Vector2.from_angle(TAU * float(sample) / 16.0)
+		var endpoint := (actor.position + ray * budget).clamp(-bounds, bounds)
+		if _inside_any(endpoint, danger):
+			continue
+		var inside := actor.position
+		for iteration: int in 8:
+			var middle := inside.lerp(endpoint, 0.5)
+			if _inside_any(middle, danger):
+				inside = middle
+			else:
+				endpoint = middle
+		var distance := actor.position.distance_squared_to(endpoint)
+		if distance < best_distance:
+			best = endpoint
+			best_distance = distance
+	return best
+
+
+static func _inside_any(point: Vector2, danger: Array[ImpactShape]) -> bool:
+	return danger.any(func(shape: ImpactShape) -> bool: return shape.contains(point))
+
+
 func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary, out: Array[ActionInstance]) -> void:
 	if tick != action.next_release_tick():
 		return
@@ -668,7 +795,8 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		if release.definition.area_shape != null:
 			reason = IntentRejection.ACTOR_DEAD if source == null or not source.is_alive() else &""
 		else:
-			reason = _validate_target(source, target, release.definition, true)
+			reason = _validate_target(source, target, release.definition, true,
+				release.definition.projectile_warning_radius == 0.0)
 		if reason == &"" and release.definition.freeze_projectile_heading:
 			var heading := source.position.direction_to(target.position)
 			if not heading.is_finite() or not heading.is_normalized():
@@ -689,6 +817,8 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		missed.miss_reason = reason
 		_missed.append(missed)
 		return
+	if release.definition.area_blink_offset > 0.0:
+		source.position = release.area_telegraph.get_shape().center
 	release.release_origin = source.position
 	release.release_target = action.release_target if release.carries_frozen_heading else (target.position if target != null else release.release_origin)
 	out.append(release if multi else release.duplicate_instance())
@@ -787,7 +917,7 @@ static func _find(ref: ActorRef, combatants: Dictionary) -> Combatant:
 
 
 static func _validate_target(source: Combatant, target: Combatant, def: ActionDef,
-		contact: bool = false) -> StringName:
+		contact: bool = false, check_range: bool = true) -> StringName:
 	if source == null or not source.is_alive():
 		return IntentRejection.ACTOR_DEAD
 	if def.delivery_kind == ActionDef.SELF:
@@ -803,7 +933,7 @@ static func _validate_target(source: Combatant, target: Combatant, def: ActionDe
 		return IntentRejection.INVALID_PAYLOAD
 	if not source.position.is_finite() or not target.position.is_finite():
 		return IntentRejection.INVALID_PAYLOAD
-	if not TargetSelector.within_reach(source.position, target.position, def.contact_reach_units() if contact else def.range_units):
+	if check_range and not TargetSelector.within_reach(source.position, target.position, def.contact_reach_units() if contact else def.range_units):
 		return IntentRejection.OUT_OF_REACH
 	if def.area_dash_first_contact and source.position.distance_to(target.position) + CombatConstants.EPS < def.area_dash_min_range:
 		return IntentRejection.OUT_OF_REACH

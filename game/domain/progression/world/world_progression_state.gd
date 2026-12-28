@@ -9,7 +9,7 @@ var areas: Dictionary = {}
 ## holds it from the Hollow Warden keeps it.
 var foundation_complete: bool = false
 const FOUNDATION_AREA: StringName = &"area_03"
-const _V4_EXTENSION_AREAS: Array[StringName] = [&"area_04", &"area_05", &"area_06"]
+const _V4_EXTENSION_AREAS: Array[StringName] = [&"area_04", &"area_05", &"area_06", &"area_07", &"area_08"]
 const MAX_SAFE_INTEGER: int = 9007199254740991
 
 static func initial() -> WorldProgressionState:

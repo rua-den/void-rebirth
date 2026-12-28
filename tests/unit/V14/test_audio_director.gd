@@ -244,3 +244,14 @@ func test_typed_player_hits_route_by_committed_origin_and_not_current_visual_cla
 	assert_eq(_a.apply_events(AudioTestRows.rows([wand, sword, unknown, typed_enemy])), 4)
 	assert_eq(_cues(), [&"mage_bolt", &"sword_slash", &"hit_soft", &"claw", &"player_hurt"] as Array[StringName])
 	assert_eq(_a.apply_events(AudioTestRows.rows([wand])), 0, "Existing cue de-duplication still applies.")
+
+
+func test_frontier_warning_is_scoped_and_silent_on_duplicate_or_player() -> void:
+	var row := {"type": SimEvent.ACTION_STARTED, "actor_id": 4, "action_def_id": FrontierCombatContent.LAMENT,
+		"generation": 1, "character_id": "char_1", "attempt_id": 1, "event_id": 9}
+	assert_true(_a.apply_action(row))
+	assert_false(_a.apply_action(row))
+	row["actor_id"] = 1
+	row["event_id"] = 10
+	assert_false(_a.apply_action(row))
+	assert_eq(_cues(), [&"arcane_nova"])

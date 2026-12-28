@@ -6,6 +6,7 @@ extends RefCounted
 var actor: ActorSnapshot
 var team: Combatant.Team = Combatant.Team.ENEMY
 var radius: float = 0.0
+var summon_due_tick: int = -1
 var attack_range: float = 0.0
 var attack_interval_ticks: int = 1
 var cooldown_ticks: int = 0
@@ -22,6 +23,7 @@ static func from_combatant(combatant: Combatant) -> CombatantSnapshot:
 	)
 	snapshot.team = combatant.team
 	snapshot.radius = combatant.radius
+	snapshot.summon_due_tick = combatant.summon_due_tick
 	snapshot.attack_range = combatant.attack_range
 	snapshot.attack_interval_ticks = combatant.attack_interval_ticks
 	snapshot.cooldown_ticks = combatant.cooldown_ticks

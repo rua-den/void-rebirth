@@ -60,5 +60,8 @@ func test_matron_fight_warnings_and_node_budget() -> void:
 	assert_eq(telegraphs.find_children("*", "", true, false).size(), nodes)
 	var snapshot: SimulationSnapshot = _rig.session.host().snapshot()
 	assert_lte(view.enemy_layer().live_count(), snapshot.actors.size())
+	var last_player := view.get_node_or_null("PlayerStickmanRig")
 	view.clear_presentation()
 	assert_eq(telegraphs.active_count(), 0)
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(last_player), "the detached rig is freed at frame teardown")

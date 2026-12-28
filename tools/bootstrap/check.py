@@ -435,9 +435,9 @@ class Run:
                 raise ValueError("first-boot save copies disagree")
             row = profile["characters"]["char_1"]
             items = profile["item_instances"]
-            # W9/D74 writes v5; compatibility with older reads is tested separately.
-            if type(profile["save_version"]) is not int or profile["save_version"] != 5:
-                raise ValueError("first-boot Base profile must be written as save version 5")
+            # W13–W14 writes v6; compatibility with older reads is tested separately.
+            if type(profile["save_version"]) is not int or profile["save_version"] != 6:
+                raise ValueError("first-boot Base profile must be written as save version 6")
             if (profile["last_character_id"], profile["next_character_counter"],
                     set(profile["characters"]), row["class_id"], row["rank_id"], row["level"], row["exp"],
                     row["exp_reserve"], row["attempt_counter"], row["equipment"], row["first_loot_state"]) != (

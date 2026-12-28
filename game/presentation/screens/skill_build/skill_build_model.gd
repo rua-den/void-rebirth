@@ -150,6 +150,12 @@ static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dict
 		var spend := trial.learn(node.skill_id, context["skill_books"]) if rank == 0 else trial.rank_up(node.skill_id)
 		if not spend.accepted:
 			reason = _spend_text(spend.reason, node, cost, context["points"])
+			if spend.reason == SkillPointLedger.NO_SKILL_BOOK:
+				var known_count: int = context["known_capstones"].size()
+				if known_count == 1:
+					reason = "Defeat Weeping Stag for a Skill Book"
+				elif known_count == 2:
+					reason = "Defeat Herald of the Void for a Skill Book"
 	var slots: Array[Dictionary] = []
 	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
 		# An unavailable skill says only that; slot advice about it would be noise.
@@ -205,7 +211,7 @@ static func _resource_line(node: SkillNodeDef, context: Dictionary) -> String:
 		SkillNodeDef.CAPSTONE:
 			var label := "Capstone for %s" % skill_name(node.capstone_target_skill_id)
 			if V101SkillCombatCatalog.upgrade_for_skill(node.capstone_target_skill_id).get("id") == node.skill_id:
-				label += " · Already known" if String(node.skill_id) in context["known_capstones"] else " · Book %d/1" % context["skill_books"]
+				label += " · Already known" if String(node.skill_id) in context["known_capstones"] else " · Book %d/1" % context["skill_books"] if context["skill_books"] <= 1 else " · %d books available" % context["skill_books"]
 			return label
 	@warning_ignore("integer_division")
 	var amount := node.resource_cost / 100

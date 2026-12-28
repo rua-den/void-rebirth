@@ -81,12 +81,13 @@ static func respec_cost(level: int) -> int:
 	return RESPEC_GOLD_PER_LEVEL * level
 
 
-## One available first-learn credit per Rank I character. Durable clear proof
+## One first-learn credit per eligible boss cleared by this character. Durable clear proof
 ## and persistent knowledge are both part of the same saved row.
 static func skill_books(row: Dictionary) -> int:
-	return int(row.get("rank_id") == String(AttributeAllocation.RANK_1)
-		and row.get(V101ProfileSaveCodec.CAPSTONE_FIELD, []).is_empty()
-		and V101ProfileSaveCodec.has_skill_book_credit(row["world_progress"]))
+	if row.get("rank_id") != String(AttributeAllocation.RANK_1):
+		return 0
+	var earned := V101ProfileSaveCodec.skill_book_credits(row["world_progress"])
+	return maxi(0, earned - row.get(V101ProfileSaveCodec.CAPSTONE_FIELD, []).size())
 
 
 ## Every learned skill is refunded, with or without a combat definition. The price comes

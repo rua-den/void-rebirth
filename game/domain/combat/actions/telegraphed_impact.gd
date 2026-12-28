@@ -15,13 +15,14 @@ var _attempt_id: int = 0
 var _warning_tick: int = 0
 var _impact_tick: int = 0
 var _boss: bool = false
+var _harmless_move: bool = false
 var _source_team: Combatant.Team = Combatant.Team.ENEMY
 var _canceled: bool = false
 var _emitted := false
 
 static func create(p_identity: StringName, p_shape: ImpactShape, p_source: ActorRef, p_attempt_id: int,
 		p_warning_tick: int, p_impact_tick: int, p_boss: bool = false,
-		p_source_team: Combatant.Team = Combatant.Team.ENEMY) -> TelegraphedImpact:
+		p_source_team: Combatant.Team = Combatant.Team.ENEMY, harmless_move: bool = false) -> TelegraphedImpact:
 	if p_shape == null or p_source == null or p_source.is_none() or p_identity == &"":
 		return null
 	var result := TelegraphedImpact.new()
@@ -32,6 +33,7 @@ static func create(p_identity: StringName, p_shape: ImpactShape, p_source: Actor
 	result._warning_tick = p_warning_tick
 	result._impact_tick = p_impact_tick
 	result._boss = p_boss
+	result._harmless_move = harmless_move
 	result._source_team = p_source_team
 	return result if result.is_valid() else null
 
@@ -41,7 +43,7 @@ static func minimum_warning_ticks(source_team: Combatant.Team, boss: bool) -> in
 	return MIN_BOSS_WARNING_TICKS if boss else MIN_WARNING_TICKS
 
 func is_valid() -> bool:
-	var minimum := minimum_warning_ticks(_source_team, _boss)
+	var minimum := 20 if _harmless_move and not _boss else minimum_warning_ticks(_source_team, _boss)
 	return _warning_tick >= 0 and _impact_tick > _warning_tick and _impact_tick - _warning_tick >= minimum \
 		and _attempt_id >= 0 and _source != null and not _source.is_none() and _shape != null and _shape.is_valid()
 
@@ -81,11 +83,11 @@ func repeat_at(tick: int, placed: ImpactShape = null) -> TelegraphedImpact:
 	if _canceled or tick <= _impact_tick:
 		return null
 	return TelegraphedImpact.create(_identity, _shape if placed == null else placed, _source, _attempt_id,
-		_warning_tick, tick, _boss, _source_team)
+		_warning_tick, tick, _boss, _source_team, _harmless_move)
 
 func duplicate_impact() -> TelegraphedImpact:
 	var copy := TelegraphedImpact.create(_identity, _shape, _source, _attempt_id, _warning_tick, _impact_tick, _boss,
-		_source_team)
+		_source_team, _harmless_move)
 	if copy != null:
 		copy._emitted = _emitted
 		if _canceled:

@@ -90,9 +90,10 @@ static func create_w2_equipment_pilot(catalog: Dictionary,
 	var pilot := Pilot.new()
 	pilot._w2_equipment = policy
 	if include_frontier:
-		for area: StringName in [&"area_04", &"area_05", &"area_06"]:
+		for index: int in range(3, AreaCatalog.populated_area_count()):
+			var area := AreaCatalog.AREA_IDS[index]
 			var policies := {}
-			for tier: int in ([2, 3] if area == &"area_06" else [2]):
+			for tier: int in ([2, 3] if area == &"area_06" else [3] if index >= 6 else [2]):
 				var frontier := V101W2EquipmentRewards.create_frontier_policy(area, catalog, diag, tier)
 				if frontier == null:
 					return null

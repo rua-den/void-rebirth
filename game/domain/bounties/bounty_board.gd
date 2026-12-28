@@ -9,9 +9,9 @@ const CLAIMS_PER_CHEST: int = 5
 ## Holds the place of a card claimed by a character that draws no more (Rank I). The closed v4
 ## block keeps three cards and forbids a claimed id among them.
 const SPENT: String = "spent"
-## Areas whose boss owes one Silver item on its first clear (WORLD_AND_LOOT 3.2, 3.3). It waits
+## Areas whose boss owes one item (Silver through Area 07, Gold in Area 08) on its first clear (WORLD_AND_LOOT 3.2, 3.3). It waits
 ## in the shared chest queue (5.8, 5.9).
-const FIRST_CLEAR_AREAS: Array[String] = ["area_02", "area_03", "area_04", "area_05", "area_06"]
+const FIRST_CLEAR_AREAS: Array[String] = ["area_02", "area_03", "area_04", "area_05", "area_06", "area_07", "area_08"]
 const FIRST_CLEAR_CHEST: String = "first_clear_"
 ## Recorded in `collection.milestones` with the chest, so it is queued exactly once. It is not a
 ## catalog milestone: it pays nothing and is never listed.
@@ -175,6 +175,26 @@ static func drain(block: Dictionary, band: int) -> void:
 		block["chest_serial"] = int(block["chest_serial"]) + 1
 		block["chest_queue"].append({"chest_id": "chest_%d" % int(block["chest_serial"]),
 			"band": band, "source": "bounty"})
+
+
+## Called after validating world, collection and queue shapes. An unmarked clear
+## may still be waiting for space. A marked clear may already have been opened.
+static func valid_first_clears(row: Dictionary) -> bool:
+	var areas: Dictionary = row["world_progress"]["areas"]
+	var marks: Array = row["collection"]["milestones"]
+	for mark: String in marks:
+		if mark.begins_with(FIRST_CLEAR_MARKER):
+			var area := mark.trim_prefix(FIRST_CLEAR_MARKER)
+			if area not in FIRST_CLEAR_AREAS or not areas.get(area, {}).get("cleared", false):
+				return false
+	for chest: Dictionary in row["loop"]["bounties"]["chest_queue"]:
+		var id: String = chest["chest_id"]
+		if id.begins_with(FIRST_CLEAR_CHEST):
+			var area := id.trim_prefix(FIRST_CLEAR_CHEST)
+			if not marks.has(FIRST_CLEAR_MARKER + area) or chest["source"] != "milestone" \
+					or chest["band"] != band_of(area):
+				return false
+	return true
 
 
 ## Cleared areas whose item has not reached the queue yet, including clears of earlier builds.

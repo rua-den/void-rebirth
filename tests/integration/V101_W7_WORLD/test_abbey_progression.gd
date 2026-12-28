@@ -44,9 +44,13 @@ func test_abbey_each_gate_and_both_completion_orders() -> void:
 func test_old_four_area_v4_expands_without_touching_primary() -> void:
 	var profile := _populated()
 	var expected := profile.duplicate(true)
+	profile["save_version"] = 4
 	for row: Dictionary in profile["characters"].values():
 		row["world_progress"]["areas"].erase("area_05")
 		row["world_progress"]["areas"].erase("area_06")
+		row.erase("known_capstones")
+		row["world_progress"]["areas"].erase("area_07")
+		row["world_progress"]["areas"].erase("area_08")
 	var bytes := JSON.stringify(profile)
 	_write("profile.json", bytes)
 	var store := _store()
@@ -77,7 +81,7 @@ func test_abbey_rejects_progress_without_unlock_missing_unlocked_row_and_holes()
 	wire["areas"]["area_05"]["next_wave"] = 2
 	assert_null(WorldProgressionState.from_wire_snapshot(wire, catalog), "ghost Abbey progression")
 	wire = WorldProgressionState.initial_wire()
-	wire["areas"]["area_07"] = LOCKED.duplicate(true)
+	wire["areas"]["area_09"] = LOCKED.duplicate(true)
 	assert_null(WorldProgressionState.from_wire_snapshot(wire, catalog), "reserved area row forbidden")
 	var profile := _populated()
 	profile["characters"]["char_1"]["world_progress"] = wire

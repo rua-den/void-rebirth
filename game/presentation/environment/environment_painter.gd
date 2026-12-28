@@ -127,6 +127,8 @@ static func draw_props(ci: CanvasItem, list: Array[EnvironmentLayout.Prop], low:
 				preload("res://game/presentation/environment/rust_dressing.gd").draw_machine(ci,p.foot,p.size,p.height)
 			EnvironmentLayout.Kind.BELL_ARCH:
 				preload("res://game/presentation/environment/abbey_dressing.gd").draw_arch(ci, p.foot, p.size, p.height)
+			EnvironmentLayout.Kind.FLOATING_SHARD:
+				preload("res://game/presentation/environment/frontier_dressing.gd").draw_shard(ci, p.foot, p.size, p.height, 0.0)
 			EnvironmentLayout.Kind.SCAFFOLD:
 				_draw_scaffold(ci, p)
 			EnvironmentLayout.Kind.BLOCKS:

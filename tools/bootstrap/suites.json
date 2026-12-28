@@ -959,6 +959,12 @@
       ]
     },
     {
+      "id": "V101_W13_W14_COMBAT",
+      "scripts": [
+        "tests/integration/V101_W13_W14_COMBAT/test_frontier_combat.gd"
+      ]
+    },
+    {
       "id": "V101_W9_COMBAT",
       "scripts": [
         "tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd"

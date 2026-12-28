@@ -41,10 +41,14 @@ func test_rank_level_and_previous_boss_gate_independently() -> void:
 func test_old_three_area_v4_loads_without_rewriting_primary_and_round_trips() -> void:
 	var profile := _populated()
 	var expected := profile.duplicate(true)
+	profile["save_version"] = 4
 	for row: Dictionary in profile["characters"].values():
 		row["world_progress"]["areas"].erase("area_04")
 		row["world_progress"]["areas"].erase("area_05")
 		row["world_progress"]["areas"].erase("area_06")
+		row.erase("known_capstones")
+		row["world_progress"]["areas"].erase("area_07")
+		row["world_progress"]["areas"].erase("area_08")
 	var old_text := JSON.stringify(profile)
 	_write("profile.json", old_text)
 	var store := _store()
@@ -86,7 +90,7 @@ func test_codec_rejects_rank_skip_missing_unlocked_row_and_future_progress() -> 
 	wire["areas"].erase("area_04")
 	assert_null(WorldProgressionState.from_wire_snapshot(wire, catalog), "unlock with a missing Cinder row")
 	wire = state.wire_snapshot(catalog)
-	wire["areas"]["area_07"] = LOCKED_ROW.duplicate()
+	wire["areas"]["area_09"] = LOCKED_ROW.duplicate()
 	assert_null(WorldProgressionState.from_wire_snapshot(wire, catalog), "reserved map in save")
 	wire = state.wire_snapshot(catalog)
 	wire["areas"]["area_04"]["next_wave"] = 22

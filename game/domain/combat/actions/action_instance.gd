@@ -27,6 +27,7 @@ var impact_ticks: Array[int] = []
 var next_impact_index: int = 0
 ## Detached child ordinal; zero is also the historical single impact.
 var impact_index: int = 0
+var projectile_fan_index: int = 0
 var lunge_origin: Vector2 = Vector2.ZERO
 var lunge_endpoint: Vector2 = Vector2.ZERO
 var lunge_duration_ticks: int = 0
@@ -75,6 +76,7 @@ func duplicate_instance() -> ActionInstance:
 		copy.impact_ticks.make_read_only()
 	copy.next_impact_index = next_impact_index
 	copy.impact_index = impact_index
+	copy.projectile_fan_index = projectile_fan_index
 	copy.lunge_origin = lunge_origin
 	copy.lunge_endpoint = lunge_endpoint
 	copy.lunge_duration_ticks = lunge_duration_ticks
@@ -111,8 +113,21 @@ func delivery_key() -> Variant:
 	return sequence if impact_index == 0 else "%d/%d" % [sequence, impact_index]
 
 
+## A fan shares one accepted cast and one damage grant per victim, but each
+## projectile has an independent visual lifetime and terminal event.
+func presentation_sequence(fan_index: int = -1) -> int:
+	var ordinal := projectile_fan_index if fan_index < 0 else fan_index
+	if ordinal == 0:
+		return sequence
+	return ActionScheduler.MAX_TICK + sequence * ImpactShape.MAX_OFFSETS + ordinal
+
+
 static func before(a: ActionInstance, b: ActionInstance) -> bool:
-	return a.impact_index < b.impact_index if a.sequence == b.sequence else a.sequence < b.sequence
+	if a.sequence != b.sequence:
+		return a.sequence < b.sequence
+	if a.impact_index != b.impact_index:
+		return a.impact_index < b.impact_index
+	return a.projectile_fan_index < b.projectile_fan_index
 
 
 ## Scoped diagnostic label (includes aim), not an authorization or delivery key.

@@ -6,6 +6,8 @@ extends RefCounted
 
 var boss: ActorRef = ActorRef.none()
 var _record: Dictionary = {}
+var _pattern := EncounterAttackPattern.new()
+var _rifts := EncounterRifts.new()
 var _fight_ticks: int = 0
 var _phase: int = -1
 var _ability_due: int = 0
@@ -39,6 +41,8 @@ func start(record: Dictionary, boss_ref: ActorRef, spawned_tick: int = 0) -> voi
 func reset() -> void:
 	boss = ActorRef.none()
 	_record = {}
+	_pattern = EncounterAttackPattern.new()
+	_rifts = EncounterRifts.new()
 	_fight_ticks = 0
 	_phase = -1
 	_ability_due = 0
@@ -62,10 +66,10 @@ func reset() -> void:
 func drive(boss_id: StringName, boss_ref: ActorRef, session: CombatSession, result: StepResult,
 		player: ActorRef, wave: int, reserve_id: Callable = Callable()) -> Array[WaveEntry]:
 	if not is_active():
-		start(AreaBossContent.record(boss_id), boss_ref)
+		start(AreaBossContent.record(boss_id), boss_ref, result.tick)
 	return step(session.host(), result, player, wave,
 		func(spawn_id: StringName) -> ActorRef: return session.spawner().actor_for(spawn_id),
-		session.spawner().pending_ids(), reserve_id)
+		session.spawner().pending_ids(), reserve_id, session.spawner())
 
 
 func is_active() -> bool:
@@ -100,7 +104,7 @@ func clear_exposure_bonus() -> void:
 
 ## Returns the adds to schedule now. `actor_of` maps a spawn id to its actor.
 func step(host: SimulationHost, result: StepResult, player: ActorRef, wave: int,
-		actor_of: Callable, pending_ids: Array[StringName] = [], reserve_id: Callable = Callable()) -> Array[WaveEntry]:
+		actor_of: Callable, pending_ids: Array[StringName] = [], reserve_id: Callable = Callable(), spawner: SpawnService = null) -> Array[WaveEntry]:
 	var adds: Array[WaveEntry] = []
 	var state := host.actor_state(boss)
 	if not is_active() or state == null or not state.is_alive():
@@ -120,17 +124,39 @@ func step(host: SimulationHost, result: StepResult, player: ActorRef, wave: int,
 	while _phase + 1 < phases.size() and state.hp() * StatRegistry.BPS <= state.max_hp() * int(phases[_phase + 1]["enter_hp_bps"]):
 		_phase += 1
 		_enter(phases[_phase], wave, adds)
+		if phases[_phase].get("open_rifts", false):
+			_open_rifts(host, reserve_id, adds)
 	if _record.has("max_hp"):
 		_update_stats(host, state)
 		_update_mitigation(host, result.tick, actor_of, adds)
 	_collect_reinforcements(host, player, result, wave, adds, actor_of, pending_ids, reserve_id)
+	if spawner != null and _record.has("rifts"):
+		for event: SimEvent in result.events:
+			if (event.actor.equals(boss) and event.type == SimEvent.AREA_UTILITY_RELEASED
+					and event.action_def_id == _record.get("rift_release", &"")):
+				_open_rifts(host, reserve_id, adds)
+		_rifts.update(host, result, _record["rifts"], wave, spawner, reserve_id, adds)
 	var queued := pending_ids.duplicate()
 	for entry: WaveEntry in adds:
 		if entry.spawn_id != &"":
 			queued.append(entry.spawn_id)
 	if _phase >= 0 and not (bool(_exposed.get("locks_attacks", false)) and is_exposed(result.tick + 1)):
-		_request_ability(host, player, phases[_phase], actor_of, queued)
+		if _record.has("rotation"):
+			_pattern.step(host, result, boss, player, _spawned_tick, _record, phases[_phase])
+		else:
+			_request_ability(host, player, phases[_phase], actor_of, queued)
 	return adds
+
+
+func retire_rifts(host: SimulationHost, spawner: SpawnService) -> void:
+	var config: Dictionary = _record.get("rifts", {})
+	if not config.is_empty():
+		_rifts.retire(host, spawner, config.get("clean_adds_on_parent_death", false))
+
+
+func _open_rifts(host: SimulationHost, reserve_id: Callable, adds: Array[WaveEntry]) -> void:
+	var config: Dictionary = _record["rifts"]
+	_rifts.open(host, config["count"], config["source"], reserve_id, adds)
 
 
 func _request_ability(host: SimulationHost, player: ActorRef, phase_data: Dictionary,
@@ -241,7 +267,7 @@ func _collect_live_summons(host: SimulationHost, player: ActorRef, action_id: St
 
 
 func _enter(data: Dictionary, wave: int, adds: Array[WaveEntry]) -> void:
-	var every: int = data["every_ticks"]
+	var every: int = data.get("every_ticks", 0)
 	# A phase with a shorter cadence may pull a pending cast forward.
 	_ability_due = (_fight_ticks + int(data.get("first_ticks", every)) - (1 if data.has("first_ticks") else 0)
 		if _phase == 0 else mini(_ability_due, _fight_ticks + every))
@@ -257,7 +283,7 @@ func _enter(data: Dictionary, wave: int, adds: Array[WaveEntry]) -> void:
 			group["archetype_id"], group["scale_wave"])
 		_add_counter += 1
 		entry.edge = index % AreaBossContent.ADD_EDGE_COUNT
-		entry.bypass_cap = true
+		entry.bypass_cap = not _record.has("rotation")
 		entry.rewardless = group.get("rewardless", false)
 		adds.append(entry)
 		if data.has("guard_reduction_bps"):
