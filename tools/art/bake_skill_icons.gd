@@ -4,7 +4,8 @@ extends SceneTree
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const SRC := "res://docs/art/skills/"
 const DEST := "res://assets/ui/skills/"
-const SIDE := 108
+const SIDE := 112
+const PAD := 8
 const COLORS := {&"core": "82fac4", &"active": "53e0f4", &"passive": "ffca65", &"capstone": "d7a3ff"}
 const ROLES := {"normal": &"core", "active": &"active", "passive": &"passive"}
 
@@ -100,7 +101,13 @@ func _tile(source: Image, accent: Color) -> Image:
 	source.convert(Image.FORMAT_RGBA8)
 	source.resize(SIDE - 10, SIDE - 10, Image.INTERPOLATE_LANCZOS)
 	var result := Image.create(SIDE, SIDE, false, Image.FORMAT_RGBA8)
-	result.fill(Color("060c16"))
+	# Strip the near-black sheet matte. Preserve artist-supplied alpha.
+	if source.detect_alpha() == Image.ALPHA_NONE:
+		for y in source.get_height():
+			for x in source.get_width():
+				var c := source.get_pixel(x, y)
+				c.a = smoothstep(0.068, 0.16, c.v)
+				source.set_pixel(x, y, c)
 	result.blend_rect(source, Rect2i(Vector2i.ZERO, source.get_size()), Vector2i(5, 5))
 	# Cut corners and a thin bevel. The role colour remains visible below 40px.
 	for y in SIDE:
@@ -113,4 +120,6 @@ func _tile(source: Image, accent: Color) -> Image:
 			elif edge < 4:
 				var bright := 0.95 if u+v < 25 or y < 4 else 0.48
 				result.set_pixel(x,y,accent.darkened(1.0-bright))
-	return result
+	var padded := Image.create(SIDE + PAD * 2, SIDE + PAD * 2, false, Image.FORMAT_RGBA8)
+	padded.blit_rect(result, Rect2i(Vector2i.ZERO, result.get_size()), Vector2i(PAD, PAD))
+	return padded

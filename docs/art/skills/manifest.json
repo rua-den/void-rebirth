@@ -1,0 +1,896 @@
+{
+  "schema_version": 1,
+  "size": 128,
+  "padding": 8,
+  "source_sha256": {
+    "docs/art/skills/sheets/warrior.png": "c9dc38587e3f58b77867cd72a7b2da2a1a641b6284c6d0e768334f5132d12ee8",
+    "docs/art/skills/sheets/archer.png": "c150dd0f7853df4bac561d580d449d4f05962b440a6c9c4e66fac26af896688b",
+    "docs/art/skills/sheets/wizard.png": "e340dcd73ce71a4d545dc74ed1562e01f9deb6383693e191f0ef137108b12263",
+    "docs/art/skills/sheets/brawler.png": "f66b1e8ddba36eb58c1a246a38915d055111a434259d4064b2716cfe83f87646",
+    "docs/art/skills/sheets/assassin.png": "ddf270083080e4b2d7a67b9add13b4c5401de8fe7884a3efc88c4986bdf091c1",
+    "docs/art/skills/sheets/arms_a.png": "2abfc77d90d72f75fb9888dd6e8b5ea7cdb651d6ca68155a6e30c784920a7248",
+    "docs/art/skills/sheets/arms_b.png": "53a50241fd11339c01589354b78bf9624d5ca8555d0ced770cc2cdd03fde0afa"
+  },
+  "icons": [
+    {
+      "visual_key": "warrior_iron_will",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_iron_will.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 0,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_war_cry",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_war_cry.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 1,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_iron_skin",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_iron_skin.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 2,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_whirl",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_whirl.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 3,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_maelstrom",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_maelstrom.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 4,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_rending_slash",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_rending_slash.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 5,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_bloodlust",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_bloodlust.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 6,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_rampage",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_rampage.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 7,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_endless_rampage",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_endless_rampage.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 8,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_earthsplitter",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_earthsplitter.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 9,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_tremor",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_tremor.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 10,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_seismic_ring",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_seismic_ring.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 11,
+      "parts": []
+    },
+    {
+      "visual_key": "warrior_fault_line",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/warrior_fault_line.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 12,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_sword_normal",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/skill_sword_normal.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 13,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_sword_active",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/skill_sword_active.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 14,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_sword_passive",
+      "variant_key": "warrior",
+      "icon": "assets/ui/skills/skill_sword_passive.png",
+      "source": "docs/art/skills/sheets/warrior.png",
+      "cell": 15,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_steady_aim",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_steady_aim.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 0,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_volley",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_volley.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 1,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_quick_draw",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_quick_draw.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 2,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_trap",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_trap.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 3,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_barbed_trap",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_barbed_trap.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 4,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_piercing_shot",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_piercing_shot.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 5,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_eagle_eye",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_eagle_eye.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 6,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_rain_of_arrows",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_rain_of_arrows.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 7,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_storm_of_arrows",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_storm_of_arrows.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 8,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_heavy_bolt",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_heavy_bolt.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 9,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_reload_drills",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_reload_drills.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 10,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_scatter_bolts",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_scatter_bolts.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 11,
+      "parts": []
+    },
+    {
+      "visual_key": "archer_explosive_bolt",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/archer_explosive_bolt.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 12,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_slingshot_normal",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/skill_slingshot_normal.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 13,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_slingshot_active",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/skill_slingshot_active.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 14,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_slingshot_passive",
+      "variant_key": "archer",
+      "icon": "assets/ui/skills/skill_slingshot_passive.png",
+      "source": "docs/art/skills/sheets/archer.png",
+      "cell": 15,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_arcane_mind",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_arcane_mind.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 0,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_arcane_barrage",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_arcane_barrage.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 1,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_mana_flow",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_mana_flow.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 2,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_arcane_nova",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_arcane_nova.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 3,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_overcharge",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_overcharge.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 4,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_fireball",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_fireball.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 5,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_attunement",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_attunement.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 6,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_frost_nova",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_frost_nova.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 7,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_meteor",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_meteor.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 8,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_glyph_of_binding",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_glyph_of_binding.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 9,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_studious",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_studious.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 10,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_tome_storm",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_tome_storm.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 11,
+      "parts": []
+    },
+    {
+      "visual_key": "wizard_grand_grimoire",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/wizard_grand_grimoire.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 12,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_wand_normal",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/skill_wand_normal.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 13,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_wand_active",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/skill_wand_active.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 14,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_wand_passive",
+      "variant_key": "wizard",
+      "icon": "assets/ui/skills/skill_wand_passive.png",
+      "source": "docs/art/skills/sheets/wizard.png",
+      "cell": 15,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_iron_body",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_iron_body.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 0,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_rising_dragon",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_rising_dragon.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 1,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_momentum",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_momentum.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 2,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_hundred_fists",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_hundred_fists.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 3,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_thousand_fists",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_thousand_fists.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 4,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_iron_rush",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_iron_rush.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 5,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_second_wind",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_second_wind.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 6,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_meteor_fist",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_meteor_fist.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 7,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_iron_avalanche",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_iron_avalanche.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 8,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_rend",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_rend.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 9,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_predator",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_predator.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 10,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_feral_frenzy",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_feral_frenzy.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 11,
+      "parts": []
+    },
+    {
+      "visual_key": "brawler_apex_frenzy",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/brawler_apex_frenzy.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 12,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_gloves_normal",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/skill_gloves_normal.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 13,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_gloves_active",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/skill_gloves_active.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 14,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_gloves_passive",
+      "variant_key": "brawler",
+      "icon": "assets/ui/skills/skill_gloves_passive.png",
+      "source": "docs/art/skills/sheets/brawler.png",
+      "cell": 15,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_shadow_instinct",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_shadow_instinct.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 0,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_shadowstep",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_shadowstep.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 1,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_backstab",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_backstab.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 2,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_mark_for_death",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_mark_for_death.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 3,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_death_mark",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_death_mark.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 4,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_crescent_flurry",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_crescent_flurry.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 5,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_duelists_pace",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_duelists_pace.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 6,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_blade_dance",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_blade_dance.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 7,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_endless_dance",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_endless_dance.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 8,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_fan_of_knives",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_fan_of_knives.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 9,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_reapers_edge",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_reapers_edge.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 10,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_death_lotus",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_death_lotus.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 11,
+      "parts": []
+    },
+    {
+      "visual_key": "assassin_lotus_bloom",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/assassin_lotus_bloom.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 12,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_dagger_normal",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/skill_dagger_normal.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 13,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_dagger_active",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/skill_dagger_active.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 14,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_dagger_passive",
+      "variant_key": "assassin",
+      "icon": "assets/ui/skills/skill_dagger_passive.png",
+      "source": "docs/art/skills/sheets/assassin.png",
+      "cell": 15,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_saber_normal",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_saber_normal.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 0,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_saber_active",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_saber_active.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 1,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_saber_passive",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_saber_passive.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 2,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_hammer_normal",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_hammer_normal.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 3,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_hammer_active",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_hammer_active.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 4,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_hammer_passive",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_hammer_passive.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 5,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_claws_normal",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_claws_normal.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 6,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_claws_active",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_claws_active.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 7,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_claws_passive",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_claws_passive.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 8,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_knuckle_dusters_normal",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_knuckle_dusters_normal.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 9,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_knuckle_dusters_active",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_knuckle_dusters_active.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 10,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_knuckle_dusters_passive",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_knuckle_dusters_passive.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 11,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_dual_blades_normal",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_dual_blades_normal.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 12,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_dual_blades_active",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_dual_blades_active.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 13,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_dual_blades_passive",
+      "variant_key": "arms_a",
+      "icon": "assets/ui/skills/skill_dual_blades_passive.png",
+      "source": "docs/art/skills/sheets/arms_a.png",
+      "cell": 14,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_crossbow_normal",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_crossbow_normal.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 0,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_crossbow_active",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_crossbow_active.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 1,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_crossbow_passive",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_crossbow_passive.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 2,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_bow_normal",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_bow_normal.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 3,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_bow_active",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_bow_active.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 4,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_bow_passive",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_bow_passive.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 5,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_rod_normal",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_rod_normal.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 6,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_rod_active",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_rod_active.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 7,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_rod_passive",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_rod_passive.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 8,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_spellbook_normal",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_spellbook_normal.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 9,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_spellbook_active",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_spellbook_active.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 10,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_spellbook_passive",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_spellbook_passive.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 11,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_curved_sword_normal",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_curved_sword_normal.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 12,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_curved_sword_active",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_curved_sword_active.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 13,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_curved_sword_passive",
+      "variant_key": "arms_b",
+      "icon": "assets/ui/skills/skill_curved_sword_passive.png",
+      "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 14,
+      "parts": []
+    }
+  ]
+}

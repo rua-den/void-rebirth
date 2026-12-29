@@ -30,7 +30,7 @@ Open the HTML locally. It embeds all 110 thumbnails and works offline. Select an
 ## Integrate a reviewed skill tile
 
 1. From a clean working branch copy that PNG to `docs/art/skills/overrides/<id>.png` (create the directory if needed). A single override wins over its sheet cell. No changes to the catalog, other skills, original sheet or runtime mapping are necessary. Remove only your own override to revert to the original illustration.
-2. Install the pinned Godot 4.8 and run the bake and check. The bake rebuilds all generated tiles. Expect only the intended IDs to differ. Check mode never rewrites tiles. Use a separate worktree for experiments.
+2. Install the pinned Godot 4.8 and run the bake and check. The bake rebuilds all generated tiles. Expect only the intended IDs and manifest to differ. Check mode never rewrites tiles. Use a separate worktree for experiments.
 3. Verify the result at 720p and 1080p in both languages, including locked, selected, equipped, on cooldown and ready states. Run V06, V101_W2_SKILLTREE and V101_LOOP_SKILL_UI. Attach native renders to review. Keep candidate publication separate from runtime approval.
 
 ```sh
@@ -40,7 +40,7 @@ python tools/art/skill_art.py check
 git status --short
 ```
 
-The Godot tool validates IDs against the live class catalog and 15 weapon families × 3 roles. It reads the seven original 4×4 sheets in row-major order, then applies overrides. The last star in each arms sheet is unused. It generates 108px PNGs with cyan active, amber passive, mint core/normal and violet capstone bevels. Godot imports individual mipmapped textures. Only the requested icons load during gameplay. Keep the tracked .import files. The legacy files in assets/ui/icons are fallback art. Never paint directly over generated outputs.
+The Godot tool validates IDs against the live class catalog and 15 weapon families × 3 roles. It reads the seven original 4×4 sheets in row-major order, then applies overrides. The last star in each arms sheet is unused. It generates 128px RGBA PNGs with 8px transparent padding and a [source hash manifest](skills/manifest.json). The bevel marks active skills in cyan, passive in amber, core or normal in mint and capstones in violet. Godot imports individual mipmapped textures. Only the requested icons load during gameplay. Keep the tracked .import files. The legacy files in assets/ui/icons are fallback art. Never paint directly over generated outputs.
 
 For an entire sheet, use the sheet command, the current sheet as a style reference and [prompts](skills/prompts.json). Preserve the slot order. Inspect each cell for spill, incorrect subjects and truncation. The validator can check file structure and deterministic pixels but cannot judge composition.
 

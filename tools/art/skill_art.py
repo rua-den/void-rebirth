@@ -2,14 +2,15 @@
 import argparse
 import base64
 import json
+import hashlib
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "docs/art/skills"
 OUT = ROOT / "assets/ui/skills"
-SLOTS = json.loads((SRC / "slots.json").read_text())
-PROMPTS = json.loads((SRC / "prompts.json").read_text())
+SLOTS = json.loads((SRC / "slots.json").read_text(encoding="utf-8"))
+PROMPTS = json.loads((SRC / "prompts.json").read_text(encoding="utf-8"))
 INDEX = {key: (sheet, i) for sheet, keys in SLOTS.items() for i, key in enumerate(keys)}
 STYLE = ("Create ONE original square 512x512 PNG for VOID REBIRTH, a dark fantasy action RPG. "
          "Use the reference for subject and style only. Strong angular cel-shaded facets, heavy "
@@ -31,8 +32,23 @@ def brief(key):
     }
 
 
+def manifest():
+    records = []
+    sources = {}
+    for key, (sheet, index) in INDEX.items():
+        spec = brief(key)
+        override = (ROOT / spec["deliver"]).is_file()
+        source = spec["deliver"] if override else spec["sheet"]
+        if source not in sources:
+            sources[source] = hashlib.sha256((ROOT / source).read_bytes()).hexdigest()
+        records.append({"visual_key": key, "variant_key": sheet, "icon": spec["reference"],
+                        "source": source, "cell": None if override else index, "parts": []})
+    return json.dumps({"schema_version": 1, "size": 128, "padding": 8,
+                       "source_sha256": sources, "icons": records}, indent=2) + "\n"
+
+
 def gallery(dest):
-    template = Path(__file__).with_name("skill_gallery.html").read_text()
+    template = Path(__file__).with_name("skill_gallery.html").read_text(encoding="utf-8")
     entries = []
     for key in INDEX:
         item = brief(key)
@@ -89,8 +105,14 @@ def main():
             run(*script, "--", "--write")
             run("--editor", "--import")
         run(*script)
+        registration = SRC / "manifest.json"
+        current = manifest()
+        if args.action == "bake":
+            registration.write_text(current, encoding="utf-8")
+        elif registration.read_text(encoding="utf-8") != current:
+            parser.error("Stale art registration. Verify sources before baking")
         for name in INDEX:
-            meta = (OUT / (name + ".png.import")).read_text()
+            meta = (OUT / (name + ".png.import")).read_text(encoding="utf-8")
             if "mipmaps/generate=true" not in meta:
                 parser.error("Missing mipmaps for " + name)
 
