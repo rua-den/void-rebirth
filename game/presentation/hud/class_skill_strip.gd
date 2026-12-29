@@ -126,7 +126,13 @@ func _init() -> void:
 	name_label.theme_type_variation = &"EyebrowLabel"
 	name_label.add_theme_font_size_override("font_size", 16)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(name_label)
+	var auto_badge := PanelContainer.new()
+	auto_badge.name = "AutoMode"
+	auto_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	auto_badge.add_theme_stylebox_override("panel", Style.pill())
+	column.add_child(auto_badge)
+	name_label.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
+	auto_badge.add_child(name_label)
 	amount_label = Label.new()
 	amount_label.name = "ResourceAmount"
 	amount_label.theme_type_variation = &"HeadingLabel"
@@ -141,20 +147,6 @@ func _init() -> void:
 	_fill.set_corner_radius_all(6)
 	bar.add_theme_stylebox_override("fill", _fill)
 	column.add_child(bar)
-	var auto_badge := PanelContainer.new()
-	auto_badge.name = "AutoMode"
-	auto_badge.custom_minimum_size.x = 84.0
-	auto_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	auto_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	auto_badge.add_theme_stylebox_override("panel", Style.pill())
-	column.add_child(auto_badge)
-	var auto_label := Label.new()
-	auto_label.text = "AUTO-CAST"
-	auto_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	auto_label.add_theme_font_size_override("font_size", 14)
-	auto_label.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
-	auto_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	auto_badge.add_child(auto_label)
 	for index: int in SLOT_COUNT:
 		var tile := Tile.new()
 		tile.name = "ClassSlot%d" % (index + 1)
@@ -176,7 +168,7 @@ func show_state(class_resource: Dictionary, class_slots: Array) -> void:
 	visible = next["visible"]
 	if not visible:
 		return
-	name_label.text = next["name"]
+	name_label.text = "%s  ·  AUTO" % next["name"]
 	amount_label.text = "%d / %d" % [next["amount"], next["capacity"]]
 	bar.max_value = maxi(1, next["capacity_x100"])
 	bar.value = next["amount_x100"]
