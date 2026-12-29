@@ -13,8 +13,9 @@ var large_scale := 1.8
 var custom_page := false
 var stride := 1
 const RATE := 30
-const COUNT := 150
-const SAMPLES := [0, 25, 46, 60, 65, 70, 84, 88, 104, 105, 112, 118, 134, 149]
+# Frame 105 starts death. Allow 2 s for the longest clip (Colossus, 1.8 s).
+const COUNT := 165
+const SAMPLES := [0, 25, 46, 60, 65, 70, 84, 88, 104, 105, 112, 118, 134, 149, 158, 164]
 const CAMERA := 0.664601743221283
 const SIZE := Vector2i(1920, 1080)
 const XS := [425, 925, 1315, 1695]
@@ -88,6 +89,8 @@ func _pose(i: int, frame: int) -> void:
 		_check(view.play_hurt(view.actor_ref), "hurt")
 	elif frame == 105 * stride:
 		_check(view.play_death(view.actor_ref), "death")
+	if custom_page and view.profile_id==&"hollow_warden" and frame==74*stride:
+		view.set_enraged(true)
 	view.advance(1.0 / (RATE * stride))
 	var rig := view.rig()
 	_check(view.position == pos and view.facing == direction and rig.scale.x == direction, "root or facing")
@@ -107,6 +110,8 @@ func _pose(i: int, frame: int) -> void:
 		view.is_dying(), rig.flash, view.modulate.a, feet, parts]
 	if custom_page:
 		row.append([view.is_guarded_kind(), view.guard_visible(), view.guard_angle() if view.is_guarded_kind() else null])
+		if view.profile_id==&"hollow_warden":
+			row.append([view.enraged,view.enrage_amount()])
 	trace.store_line(JSON.stringify(row, "", true, true))
 
 
@@ -151,7 +156,7 @@ func _run() -> void:
 			return
 		row_floors = [440,950] if profiles.size()==2 else [780]
 		row_edges = [100,555,1080] if profiles.size()==2 else [100,1080]
-		large_scale = 1.4
+		large_scale = 1.2 if profiles.size()==1 and profiles[0]==&"quarry_colossus" else 1.4
 	stride = 4 if args.has("--quarter") else 1
 	_stage(args.has("--enemy-clarity"))
 	for frame in COUNT * stride:

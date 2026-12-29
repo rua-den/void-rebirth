@@ -1,7 +1,7 @@
 name: Enemy overhaul native visuals (no performance sampling)
 on:
   push:
-    branches: ['work/enemy-overhaul-spitter-shieldbearer']
+    branches: ['work/enemy-overhaul-base-bosses']
 permissions:
   contents: read
 concurrency:
@@ -12,7 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [primary, controls, new-targets, new-quarter, new-controls, wave, area02, area03]
+        lane: [primary, controls, new-targets, new-controls, wave, area02, area03,
+          boss-staged-a, boss-staged-a-quarter, boss-staged-b, boss-staged-b-quarter,
+          boss-controls, boss01, boss02, boss03]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -42,11 +44,11 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/import-home" "$engine" --headless --editor --path . --import > "$out/import.log" 2>&1
           ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/import.log" || exit 1
           if ! command -v ffmpeg >/dev/null; then
-            timeout 150 sudo apt-get update
-            timeout 180 sudo apt-get install -y --no-install-recommends ffmpeg
+            timeout 360 sudo apt-get -o Acquire::Retries=2 update
+            timeout 360 sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg
           fi
       - name: Native staged mirrored gait, impact, hurt and fade
-        if: matrix.lane != 'wave' && matrix.lane != 'area02' && matrix.lane != 'area03'
+        if: ${{ matrix.lane != 'wave' && matrix.lane != 'area02' && matrix.lane != 'area03' && !startsWith(matrix.lane,'boss0') }}
         run: |
           set -euo pipefail
           flags=(); targets=(); clip=()
@@ -55,6 +57,11 @@ jobs:
             new-targets) flags=(--profiles=spitter,shieldbearer); targets=(--targets=spitter,shieldbearer); clip=(--clip);;
             new-quarter) flags=(--profiles=spitter,shieldbearer --quarter); targets=(--targets=spitter,shieldbearer); clip=(--clip);;
             new-controls) flags=(--profiles=vent_keeper,iron_bailiff); targets=(--targets=);;
+            boss-staged-a) flags=(--profiles=hollow_warden,mire_matron); targets=(--targets=hollow_warden,mire_matron); clip=(--clip);;
+            boss-staged-a-quarter) flags=(--profiles=hollow_warden,mire_matron --quarter); targets=(--targets=hollow_warden,mire_matron); clip=(--clip);;
+            boss-staged-b) flags=(--profiles=quarry_colossus); targets=(--targets=quarry_colossus); clip=(--clip);;
+            boss-staged-b-quarter) flags=(--profiles=quarry_colossus --quarter); targets=(--targets=quarry_colossus); clip=(--clip);;
+            boss-controls) flags=(--profiles=weeping_stag,briar_hart); targets=(--targets=);;
             controls) flags=(--brute-controls);;
           esac
           for mode in stock clarity; do
@@ -74,10 +81,10 @@ jobs:
               python - "$dest" "$LANE" <<'PY'
           from pathlib import Path
           import sys
-          folder = Path(sys.argv[1]); stride = 4 if sys.argv[2] == "new-quarter" else 1
+          folder = Path(sys.argv[1]); stride = 4 if sys.argv[2].endswith("quarter") else 1
           frames = sorted(folder.glob("*.png"))
-          assert len(frames) == 150 * stride
-          keep = {n * stride for n in (0,25,46,60,65,70,84,88,104,105,112,118,134,149)}
+          assert len(frames) == 165 * stride
+          keep = {n * stride for n in (0,25,46,60,65,70,84,88,104,105,112,118,134,149,158,164)}
           for frame in frames[:-1]:
               if int(frame.stem) not in keep: frame.unlink()
           PY
@@ -201,6 +208,68 @@ jobs:
             done
           done
           python "$checker" compare "$OUT" "$profile" --expected "$OUT/expected.json" --known | tee "$OUT/metrics.json"
+      - name: Full native legal boss lifecycle, phase gate, summons and real telegraphs
+        if: startsWith(matrix.lane,'boss0')
+        run: |
+          set -euo pipefail
+          case "$LANE" in
+            boss01) area=area_01; level=10; wave=30; strength=50; profile=hollow_warden;;
+            boss02) area=area_02; level=18; wave=21; strength=0; profile=mire_matron;;
+            boss03) area=area_03; level=29; wave=21; strength=50; profile=quarry_colossus;;
+          esac
+          fixture=("--area=$area" "--level=$level" "--strength-percent=$strength")
+          engine_probe=tools/visual/grunt_modular_lab/live_game_probe.gd
+          checker=tools/visual/compare_enemy_area.py
+          run_boss () {
+            local name="$1" mode="$2" limit="$3" art="$4"; shift 4
+            local dest="$OUT/$name"; mkdir -p "$dest"
+            export XDG_DATA_HOME="$RUNNER_TEMP/$name-home"
+            export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/void-rebirth-test-a03ca4e4a202"
+            if [ "$mode" = fixed ]; then
+              timeout 600 "$ENGINE" --headless --path . --script "$engine_probe" -- "$dest" "$mode" "$wave" "$limit" "$art" "${fixture[@]}" > "$dest/run.log" 2>&1
+            else
+              xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 600 "$ENGINE" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1920x1080 --fixed-fps 60 --path . --script "$engine_probe" -- "$dest" "$mode" "$wave" "$limit" "$art" "${fixture[@]}" "$@" > "$dest/run.log" 2>&1
+            fi
+            grep -q 'GRUNT_LIVE_RESULT PASS' "$dest/run.log"
+            ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$dest/run.log" || exit 1
+          }
+          run_boss stock fixed 16000 --stock-actor-art
+          python "$checker" boss-plan "$OUT/stock" "$profile" | tee "$OUT/expected.json"
+          read -r limit segments < <(python -c 'import json,sys; f=json.load(open(sys.argv[1]))["expected"]; print(f["ticks"],",".join(f"{a}:{b}" for a,b in f["segments"]))' "$OUT/expected.json")
+          run_boss clarity fixed 16000 --enemy-clarity
+          IFS=, read -ra ranges <<< "$segments"
+          for mode in stock clarity; do
+            art=--stock-actor-art; if [ "$mode" = clarity ]; then art=--enemy-clarity; fi
+            run_boss "capture-$mode" capture "$limit" "$art" "--contact-segments=$segments"
+            for index in "${!ranges[@]}"; do
+              IFS=: read -r first last <<< "${ranges[$index]}"
+              for fps in 60 15; do
+                clip="$OUT/$mode-segment$index-${fps}fps"
+                ffmpeg -hide_banner -loglevel error -framerate "$fps" -start_number "$first" -i "$OUT/capture-$mode/%05d.png" -frames:v "$((last-first+1))" -c:v libx264 -pix_fmt yuv420p -crf 18 -an "$clip.mp4"
+                ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate,nb_frames -of json "$clip.mp4" > "$clip.json"
+              done
+            done
+          done
+          python "$checker" boss-compare "$OUT" "$profile" | tee "$OUT/metrics.json"
+          # Keep raw meaningful frame samples and all source PNG hashes; the
+          # two full MP4s per segment retain playback of every frame at both rates.
+          python - "$OUT" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          root=Path(sys.argv[1])
+          expected=json.loads((root/"expected.json").read_text())["expected"]
+          keep={a for a,b in expected["segments"]}|{b for a,b in expected["segments"]}|{(a+b)//2 for a,b in expected["segments"]}
+          keep|={r[0] for r in expected["phases"]}
+          keep|={e[1]+1 for e in expected["abilities"]}|{e[2]+1 for e in expected["abilities"]}
+          for mode in ("stock","clarity"):
+              folder=root/f"capture-{mode}"
+              frames=sorted(folder.glob("0*.png"))
+              with (folder/"ALL_NATIVE_PNG_SHA256").open("w") as f:
+                  for frame in frames:
+                      f.write(hashlib.sha256(frame.read_bytes()).hexdigest()+"  "+frame.name+"\n")
+              for frame in frames:
+                  if int(frame.stem) not in keep: frame.unlink()
+          PY
       - name: Hash evidence
         if: always()
         run: |

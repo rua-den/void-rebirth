@@ -4,6 +4,9 @@ extends Node2D
 ## derives locomotion from displacement, and plays attack / hurt / death only when told to by a
 ## resolved event. Origin is the feet pivot; the body faces +X and is mirrored for -X.
 
+const WardenClarity := preload("res://game/presentation/enemies/rig/warden_clarity.gd")
+const MatronClarity := preload("res://game/presentation/enemies/rig/matron_clarity.gd")
+const ColossusClarity := preload("res://game/presentation/enemies/rig/colossus_clarity.gd")
 const GruntClarity := preload("res://game/presentation/enemies/rig/grunt_clarity.gd")
 const SpitterClarity := preload("res://game/presentation/enemies/rig/spitter_clarity.gd")
 const ShieldbearerClarity := preload("res://game/presentation/enemies/rig/shieldbearer_clarity.gd")
@@ -154,7 +157,7 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName, art_mode: R01Mot
 ## Exact definition IDs only. Ranked enemies can share a skeleton without
 ## sharing its paint, and an individual profile need not have a motion atlas.
 static func supports_enemy_clarity(id: StringName) -> bool:
-	return id in [&"grunt", &"swarmer", &"brute", &"spitter", &"shieldbearer"]
+	return id in [&"grunt", &"swarmer", &"brute", &"spitter", &"shieldbearer", &"hollow_warden", &"mire_matron", &"quarry_colossus"]
 
 
 ## Reuse the rig and presentation clocks when changing the skin during a fight.
@@ -188,6 +191,12 @@ func _set_body_art(art_mode: R01Motion.Mode, clarity: bool) -> void:
 		SpitterClarity.set_enabled(_rig, clarity)
 	elif profile_id == &"shieldbearer":
 		ShieldbearerClarity.set_enabled(_rig, clarity)
+	elif profile_id == &"hollow_warden":
+		WardenClarity.set_enabled(_rig, clarity)
+	elif profile_id == &"mire_matron":
+		MatronClarity.set_enabled(_rig, clarity)
+	elif profile_id == &"quarry_colossus":
+		ColossusClarity.set_enabled(_rig, clarity)
 	if clarity and supports_enemy_clarity(profile_id):
 		_rig.show()
 		if profile_id == &"grunt":

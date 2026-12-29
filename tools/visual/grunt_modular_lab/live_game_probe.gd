@@ -22,6 +22,10 @@ var fixture_level := LEVEL
 var contact_start := 610
 var use_contact_sequence := false
 var extended_clocks := false
+var boss_profile := &""
+var observed_boss := false
+var fixture_str_percent := 50
+var contact_segments: Array[Vector2i] = []
 var failed := false
 var receipts: Array[Dictionary] = []
 var progression: Array[Dictionary] = []
@@ -31,6 +35,7 @@ class MountObserver extends Node:
 	var candidate := false
 	var integrated := false
 	var detailed_clocks := false
+	var boss_clocks := false
 	var bound: Dictionary = {}
 	var problem := ""
 	var seen := {}
@@ -60,7 +65,10 @@ class MountObserver extends Node:
 				var forged := view.rig().has_meta(&"_brute_original_paint")
 				var spitter := view.rig().has_meta(&"_spitter_original_paint")
 				var shield := view.rig().has_meta(&"_shieldbearer_original_paint")
-				if equipped != (view.profile_id == &"grunt") or painted != (view.profile_id == &"swarmer") or forged != (view.profile_id == &"brute") or spitter != (view.profile_id == &"spitter") or shield != (view.profile_id == &"shieldbearer"):
+				var warden := view.rig().has_meta(&"_warden_original_paint")
+				var matron := view.rig().has_meta(&"_matron_original_paint")
+				var colossus := view.rig().has_meta(&"_colossus_original_paint")
+				if equipped != (view.profile_id == &"grunt") or painted != (view.profile_id == &"swarmer") or forged != (view.profile_id == &"brute") or spitter != (view.profile_id == &"spitter") or shield != (view.profile_id == &"shieldbearer") or warden != (view.profile_id == &"hollow_warden") or matron != (view.profile_id == &"mire_matron") or colossus != (view.profile_id == &"quarry_colossus"):
 					problem = "integrated enemy art coverage mismatch"
 					return
 				if equipped:
@@ -115,6 +123,8 @@ class MountObserver extends Node:
 				rows[String.num_int64(view.actor_ref.actor_id)].append([view.is_winding_up(),
 					view.windup_progress(), view.guard_visible(),
 					view.guard_angle() if view.is_guarded_kind() else null, view.hp_fraction])
+			if boss_clocks:
+				rows[String.num_int64(view.actor_ref.actor_id)].append([view.enrage_amount(),view.enraged])
 		return rows
 
 	func exact_profile_rows() -> Array:
@@ -225,10 +235,11 @@ func setup() -> bool:
 	row.exp=0
 	row.run_seed=SEED
 	var points:=AttributeAllocation.earned_for(fixture_level,AttributeAllocation.BASE)
-	var half:=floori(float(points)/2.0)
+	var strength:=floori(float(points)*fixture_str_percent/100.0)
+	var vitality:=floori(float(points)*(100-fixture_str_percent)/100.0)
 	row.earned_attribute_points=points
-	row.attribute_allocations={"str":half,"agi":0,"vit":half,"int":0}
-	row.unspent_attribute_points=points-2*half
+	row.attribute_allocations={"str":strength,"agi":0,"vit":vitality,"int":0}
+	row.unspent_attribute_points=points-strength-vitality
 	# A typed saved-game fixture may resume a reached authored wave. Prior
 	# completion values seed only the disposable checkpoint, not live actors,
 	# kills, items or rewards. Preserve the original W29 save byte-for-byte.
@@ -274,6 +285,7 @@ func setup() -> bool:
 	hook.candidate=use_d
 	hook.integrated=integrated
 	hook.detailed_clocks=extended_clocks
+	hook.boss_clocks=boss_profile!=&""
 	hook.process_priority=1000
 	root.add_child(hook)
 	hook.set_process(false)
@@ -317,6 +329,14 @@ func settled_frame() -> void:
 	main.call("_fit_arena")
 	hook.scan(false)
 
+func wants_contact_frame(tick: int) -> bool:
+	if contact_segments.is_empty():
+		return tick>=contact_start
+	for segment in contact_segments:
+		if tick>=segment.x and tick<=segment.y:
+			return true
+	return false
+
 func terminal_summary() -> Dictionary:
 	var runtime:=game._v101
 	game.profile_store.wait_async()
@@ -342,6 +362,11 @@ func explicit_pass(mode:String,limit:int) -> void:
 	var completed:=false
 	var contact_clip := mode in ["capture", "contact-clock"] and use_contact_sequence
 	var clocks: FileAccess
+	var boss_states: FileAccess
+	if boss_profile != &"":
+		boss_states = FileAccess.open(out.path_join("boss-state.jsonl"), FileAccess.WRITE)
+		if not need(boss_states != null, "boss phase trace"):
+			return
 	if contact_clip:
 		clocks = FileAccess.open(out.path_join("contact-clock.jsonl"), FileAccess.WRITE)
 		if not need(clocks!=null, "capture clock trace"):
@@ -380,6 +405,27 @@ func explicit_pass(mode:String,limit:int) -> void:
 			peak=authoritative_grunts
 			peak_tick=s.tick
 		peak_all=maxi(peak_all,authoritative_enemies)
+		if boss_states != null:
+			var body := []
+			var adds := []
+			var area_events := []
+			for e: CombatantSnapshot in s.actors:
+				if e.actor.definition_id == boss_profile:
+					# Read the live damage-reduction values as well as the
+					# detached snapshot. Never call a setter on combat state.
+					var actor_state := game.session.host().actor_state(e.actor.actor)
+					var live: Combatant = game.session.host().get("_combatants").get(e.actor.actor.actor_id)
+					body = [ref_row(e.actor.actor),e.actor.hp,e.actor.max_hp,
+						int(actor_state.get("_frontal_reduction_bps")),live.damage_taken_bps]
+					observed_boss = true
+				elif e.team == Combatant.Team.ENEMY:
+					adds.append([ref_row(e.actor.actor), String(e.actor.definition_id)])
+			for event: SimEvent in result.events:
+				if event.area_shape != null:
+					area_events.append([String(event.type),ref_row(event.actor),String(event.action_def_id),
+						event.area_warning_tick,event.area_impact_tick,event.area_shape.radius,event.area_shape.offsets.size()])
+			boss_states.store_line(JSON.stringify([s.tick,body,adds,game.director.run.enraged,
+				game.director.boss_driver.phase(),game.director.boss_driver.exposed_remaining(s.tick),area_events],"",true,true))
 		var event_rows:=result.events.map(event_row)
 		f.store_line(JSON.stringify([result.tick,snap_row(s),event_rows,game.director.run.wave,int(game.director.run.phase),authoritative_enemies,authoritative_grunts], "",true,true))
 		if game.director.run.wave> wave or (game.director.run.wave==wave and game.director.run.phase==ConquestRun.Phase.INTERMISSION):
@@ -419,7 +465,7 @@ func explicit_pass(mode:String,limit:int) -> void:
 				break
 			clocks.store_line(JSON.stringify([s.tick, elapsed_frames, dt, before, after,
 				hero_before, hero_after, arena.scale.x, xy(arena.position)], "",true,true))
-			if mode=="capture" and s.tick>=contact_start:
+			if mode=="capture" and wants_contact_frame(s.tick):
 				var shot:=root.get_texture().get_image()
 				if not need(shot.get_size()==Vector2i(1920,1080) and shot.save_png(out.path_join("%05d.png" % s.tick))==OK,"native encounter clip"):
 					break
@@ -427,6 +473,8 @@ func explicit_pass(mode:String,limit:int) -> void:
 			await process_frame
 	if clocks!=null:
 		clocks.close()
+	if boss_states!=null:
+		boss_states.close()
 
 	f.close()
 	var final:=terminal_summary()
@@ -450,7 +498,10 @@ func explicit_pass(mode:String,limit:int) -> void:
 		write_json("capture.json",{"integrated":integrated,"clarity":use_e,"tick":game.snapshot().tick,"counts":c,"views":hook.profile_screen_rows(),"exact_profile_views":hook.exact_profile_rows(),"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
 	elif not contact_clip:
 		need(completed and receipts.size()>0,"real completed wave with real reward receipts")
-		need(peak>0,"actual Grunts observed")
+		if boss_profile != &"":
+			need(observed_boss and game.director.run.completed_event()!=null,"actual boss observed and defeated")
+		else:
+			need(peak>0,"actual Grunts observed")
 		if use_d:
 			need(hook.mounted_total>0 and hook.max_anchor_error<.001,"candidate actual mounts")
 
@@ -518,14 +569,39 @@ func run() -> void:
 			area_id = StringName(arg.trim_prefix("--area="))
 		elif arg.begins_with("--level="):
 			fixture_level = int(arg.trim_prefix("--level="))
+		elif arg.begins_with("--strength-percent="):
+			fixture_str_percent = int(arg.trim_prefix("--strength-percent="))
 		elif arg.begins_with("--contact-start="):
 			use_contact_sequence = true
 			extended_clocks = true
 			contact_start = int(arg.trim_prefix("--contact-start="))
+		elif arg.begins_with("--contact-segments="):
+			use_contact_sequence = true
+			extended_clocks = true
+			var prior := 0
+			for segment in arg.trim_prefix("--contact-segments=").split(",",false):
+				var bounds := segment.split(":",false)
+				if not need(bounds.size()==2 and bounds[0].is_valid_int() and bounds[1].is_valid_int(),
+					"invalid capture segment "+segment):
+					quit(2)
+					return
+				var first := int(bounds[0])
+				var last := int(bounds[1])
+				if not need(first>prior and first<=last and last<=limit,"overlapping/out-of-range segment"):
+					quit(2)
+					return
+				contact_segments.append(Vector2i(first,last))
+				prior = last
+			if not need(not contact_segments.is_empty(),"empty capture segment list"):
+				quit(2)
+				return
+			contact_start = contact_segments[0].x
 	var authored := AreaCatalog.live().find(area_id)
-	if not need(authored != null and authored.populated and fixture_level > 0 and wave <= authored.final_wave and (not use_contact_sequence or contact_start > 0 and contact_start <= limit), "known authored area/wave/clip range"):
+	if not need(authored != null and authored.populated and fixture_level > 0 and fixture_str_percent>=0 and fixture_str_percent<=100 and wave <= authored.final_wave and (not use_contact_sequence or contact_start > 0 and contact_start <= limit), "known authored area/wave/clip range"):
 		quit(2)
 		return
+	if wave==authored.boss_wave:
+		boss_profile=authored.boss_id
 	use_e=args.has("--r01-clarity")
 	use_d=use_e or args.has("--r01-mounted")
 	DirAccess.make_dir_recursive_absolute(out)

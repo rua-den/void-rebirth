@@ -378,3 +378,49 @@ func test_new_base_clarity_never_overwrites_shared_rig_variants() -> void:
 				assert_eq(paints, stock[index], "exact full-paint restoration: "+String(profiles[index]))
 			else:
 				assert_ne(paints, stock[index], "new target visible: "+String(profiles[index]))
+
+
+
+func test_boss_clarity_preserves_phase_and_untouched_shared_skeletons() -> void:
+	var layer := _layer()
+	var profiles := [&"hollow_warden", &"mire_matron", &"quarry_colossus", &"abbess_of_tides",
+		&"weeping_stag", &"briar_hart", &"gearwright", &"ember_khan", &"herald_of_the_void"]
+	var actors: Array[CombatantSnapshot] = []
+	for i in profiles.size():
+		actors.append(Support.actor(i + 1, profiles[i], Vector2(i * 300, 0)))
+	layer.render(Support.snapshot(actors))
+	var warden := layer.view_for(ActorRef.create(GEN,1))
+	warden.set_enraged(true)
+	warden.advance(0.20)
+	var blend := warden.enrage_amount()
+	var colossus := layer.view_for(ActorRef.create(GEN,3))
+	colossus.observe_facing(Vector2.LEFT,1)
+	colossus.set_guard_down(2,120)
+	colossus.observe_facing(Vector2.LEFT,2)
+	assert_false(colossus.guard_visible())
+	var stock := {}
+	for i in profiles.size():
+		var view := layer.view_for(ActorRef.create(GEN,i+1))
+		var paints := []
+		for part: EnemyPart in view.rig().parts():
+			paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
+		stock[i] = paints
+	for enabled in [true, false, true, false]:
+		layer.set_enemy_motion(false, enabled)
+		assert_true(warden.enraged)
+		assert_eq(warden.enrage_amount(), blend)
+		assert_false(colossus.guard_visible())
+		assert_almost_eq(colossus.guard_angle(),PI,0.00001)
+		for i in profiles.size():
+			var view := layer.view_for(ActorRef.create(GEN,i+1))
+			assert_eq(view.rig().enemy_id, profiles[i])
+			assert_eq(view.rig().has_meta(&"_warden_original_paint"),enabled and i==0)
+			assert_eq(view.rig().has_meta(&"_matron_original_paint"),enabled and i==1)
+			assert_eq(view.rig().has_meta(&"_colossus_original_paint"),enabled and i==2)
+			var paints := []
+			for part: EnemyPart in view.rig().parts():
+				paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
+			if i>=3 or not enabled:
+				assert_eq(paints,stock[i],"exact paint restoration: "+String(profiles[i]))
+			else:
+				assert_ne(paints,stock[i],"exact boss paint: "+String(profiles[i]))
