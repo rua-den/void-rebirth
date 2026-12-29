@@ -36,11 +36,14 @@ var _reduced: Button
 ## The launch option wins over the saved choice; the toggle then only reports it.
 var _reduced_forced: bool = false
 var _close: Button
+var _logs: Button
+var _log_path := ""
 var _last_test_msec: int = -TEST_SOUND_GAP_MSEC
 var _dirty: bool = false
 
 
-func _init(director: AudioDirector, prefs: AudioPrefs, reduced_forced: bool = false) -> void:
+func _init(director: AudioDirector, prefs: AudioPrefs, reduced_forced: bool = false, log_path: String = "") -> void:
+	_log_path = log_path
 	name = "AudioPanel"
 	_director = director
 	_prefs = prefs
@@ -218,7 +221,23 @@ func _build() -> void:
 		_display_buttons[key] = button
 	_close = _widgets.hud_button("CLOSE", "", close)
 	_close.name = "AudioClose"
-	column.add_child(_close)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 12)
+	column.add_child(actions)
+	if not _log_path.is_empty():
+		_logs = _widgets.hud_button("OPEN LOGS", "", _open_logs)
+		_logs.name = "OpenPlaytestLogs"
+		_logs.tooltip_text = _log_path.trim_prefix("res://")
+		_logs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(_logs)
+	_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(_close)
+
+
+func _open_logs() -> void:
+	var folder := ProjectSettings.globalize_path(_log_path.get_base_dir())
+	if OS.shell_open(folder) != OK:
+		_logs.text = "docs/playtests/sessions"
 
 
 func _add_toggle(column: VBoxContainer, node_name: String, caption: String, changed: Callable) -> Button:
@@ -288,6 +307,8 @@ func _link_focus() -> void:
 		chain.append(_reduced)
 	for key: String in _display_buttons:
 		chain.append(_display_buttons[key])
+	if _logs != null:
+		chain.append(_logs)
 	chain.append(_close)
 	for index: int in chain.size():
 		var here := chain[index]

@@ -10,6 +10,7 @@ extends RefCounted
 ## `skill_sword_active` -> `weapon_sword` -> `role_active`) and ends at the generic placeholder, so a
 ## missing icon is visible and never a hole or an error. Presentation only; no gameplay state.
 
+const SkillGlyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 
 const ICON_DIR: String = "res://assets/ui/icons"
@@ -119,8 +120,12 @@ static func _has_path(path: String, exists: Callable) -> bool:
 static func texture(id: String) -> Texture2D:
 	if _cache.has(id):
 		return _cache[id] as Texture2D
-	var path := resolve_path(id)
-	var loaded: Texture2D = load(path) as Texture2D if not path.is_empty() else null
+	# The same semantic IDs are used by HUD and menu. Shipped PNGs and
+	# family portraits remain a fallback when no skill artwork is registered.
+	var loaded := SkillGlyphs.weapon_texture(id)
+	if loaded == null:
+		var path := resolve_path(id)
+		loaded = load(path) as Texture2D if not path.is_empty() else null
 	if loaded != null:
 		_cache[id] = loaded
 	return loaded

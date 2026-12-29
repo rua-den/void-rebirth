@@ -20,10 +20,85 @@ const FLUSH_ROWS: int = 64
 static var _pending: PackedStringArray = PackedStringArray()
 static var _prints: int = 0
 
+## Shareable playtest file. Never mirror free-form messages, raw input or the
+## engine console into the repository. Only explicitly selected diagnostics go here.
+const SESSION_DIR := "res://docs/playtests/sessions"
+const SHARE_FIELDS := {
+	"session": ["engine", "os", "renderer", "window", "vsync"],
+	"state": ["from", "to", "wave", "level"],
+	"wave": ["wave", "of", "mode", "area", "family"],
+	"boss": ["present", "wave"],
+	"display": ["enemy_motion", "floor_items", "show_fps", "kill_streak", "reduced_effects"],
+	"weapon_active_request": ["accepted", "reason", "button_state"],
+	"weapon_active_ready": ["ready", "remaining_ticks", "family", "action"],
+	"skill_button": ["from", "to", "family", "remaining_ticks", "total_ticks"],
+	"summary": ["avg_fps", "max_frame_ms", "hitches", "draw_calls", "objects", "nodes", "orphans",
+		"mem_mb", "state", "wave", "speed", "arena_scale", "pack_open", "enemies", "area",
+		"family", "level", "floor_count", "pack_count"],
+	"end": [],
+}
+static var _file: FileAccess
+static var _buffer := PackedStringArray()
+static var _last_write := 0
+
+
+static func start_session(directory: String = SESSION_DIR) -> String:
+	if _file != null:
+		return ""
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory)) != OK:
+		return ""
+	var stamp := Time.get_datetime_string_from_system(true).replace(":", "-")
+	var stem := "playtest-%sZ-%d" % [stamp, OS.get_process_id()]
+	var path := directory.path_join(stem + ".jsonl")
+	var index := 0
+	while FileAccess.file_exists(path):
+		index += 1
+		path = directory.path_join("%s-%d.jsonl" % [stem, index])
+	_file = FileAccess.open(path, FileAccess.WRITE)
+	if _file == null:
+		return ""
+	_last_write = Time.get_ticks_msec()
+	return path
+
+
+static func _record(row: Dictionary) -> void:
+	if _file == null or not SHARE_FIELDS.has(row.kind):
+		return
+	var clean := {"kind": row.kind, "frame": row.frame, "t_ms": row.t_ms}
+	for key: String in SHARE_FIELDS[row.kind]:
+		if row.has(key):
+			clean[key] = row[key]
+	_buffer.append(JSON.stringify(clean))
+	if _buffer.size() >= FLUSH_ROWS or row.kind in ["session", "summary", "end"]:
+		write_session()
+
+
+static func write_session() -> void:
+	if _file == null or _buffer.is_empty():
+		return
+	_file.store_line("\n".join(_buffer))
+	_file.flush()
+	_buffer.clear()
+	_last_write = Time.get_ticks_msec()
+	if _file.get_error() != OK:
+		_file.close()
+		_file = null
+		push_warning("Playtest log write failed. Gameplay and saves are unaffected.")
+
+
+static func finish_session() -> void:
+	if _file == null:
+		return
+	_record({"kind": "end", "t_ms": Time.get_ticks_msec(), "frame": Engine.get_process_frames()})
+	if _file != null:
+		_file.close()
+		_file = null
+
 
 static func event(kind: String, data: Dictionary = {}) -> void:
 	var row: Dictionary = {"t_ms": Time.get_ticks_msec(), "frame": Engine.get_process_frames(), "kind": kind}
 	row.merge(data)
+	_record(row)
 	_pending.append("[PLAYTEST][TRACE] " + JSON.stringify(row))
 	if _pending.size() >= FLUSH_ROWS:
 		flush()
@@ -82,6 +157,8 @@ static func session_header(extra: Dictionary = {}) -> void:
 
 ## Call once per rendered frame. Logs every frame over HITCH_MS and a periodic summary.
 func frame(delta: float, context: Dictionary) -> void:
+	if _file != null and not _buffer.is_empty() and Time.get_ticks_msec() - _last_write >= 1000:
+		write_session()
 	var ms := delta * 1000.0
 	_frame_count += 1
 	_since_summary += delta

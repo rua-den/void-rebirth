@@ -88,20 +88,59 @@ const SVG := """<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108"
 static var _cache: Dictionary[StringName, Texture2D] = {}
 
 
+## Use the class artwork as visual motifs, never as gameplay bindings. The
+## three columns are normal, active and passive, with stable role colours.
+const WEAPON_MOTIFS := {
+	"sword": ["warrior_rending_slash", "warrior_whirl", "warrior_iron_will"],
+	"slingshot": ["archer_volley", "archer_scatter_bolts", "archer_steady_aim"],
+	"wand": ["wizard_arcane_barrage", "wizard_arcane_nova", "wizard_arcane_mind"],
+	"gloves": ["brawler_hundred_fists", "brawler_rising_dragon", "brawler_iron_body"],
+	"dagger": ["assassin_backstab", "assassin_fan_of_knives", "assassin_shadow_instinct"],
+	"saber": ["warrior_rampage", "assassin_crescent_flurry", "warrior_bloodlust"],
+	"hammer": ["warrior_earthsplitter", "warrior_seismic_ring", "warrior_tremor"],
+	"claws": ["brawler_rend", "brawler_feral_frenzy", "brawler_predator"],
+	"knuckle_dusters": ["brawler_meteor_fist", "brawler_iron_avalanche", "brawler_momentum"],
+	"crossbow": ["archer_heavy_bolt", "archer_explosive_bolt", "archer_reload_drills"],
+	"bow": ["archer_rain_of_arrows", "archer_piercing_shot", "archer_eagle_eye"],
+	"dual_blades": ["assassin_blade_dance", "assassin_endless_dance", "assassin_duelists_pace"],
+	"rod": ["wizard_fireball", "wizard_overcharge", "wizard_mana_flow"],
+	"spellbook": ["wizard_tome_storm", "wizard_glyph_of_binding", "wizard_studious"],
+	"curved_sword": ["assassin_reapers_edge", "warrior_maelstrom", "assassin_mark_for_death"],
+}
+const WEAPON_ROLES := {"normal": [0, SkillNodeDef.CORE], "active": [1, SkillNodeDef.ACTIVE],
+	"passive": [2, SkillNodeDef.PASSIVE]}
+
+
+static func weapon_texture(id: String) -> Texture2D:
+	if not id.begins_with("skill_"):
+		return null
+	var parts := id.trim_prefix("skill_").rsplit("_", true, 1)
+	if parts.size() != 2 or not WEAPON_MOTIFS.has(parts[0]) or not WEAPON_ROLES.has(parts[1]):
+		return null
+	var role: Array = WEAPON_ROLES[parts[1]]
+	var motif := StringName(WEAPON_MOTIFS[parts[0]][role[0]])
+	return _render(StringName(id), motif, BADGES[role[1]])
+
+
 static func texture(skill_id: StringName) -> Texture2D:
 	if not PATHS.has(skill_id):
 		return null
 	if _cache.has(skill_id):
 		return _cache[skill_id]
 	var node := V101SkillCatalog.find(skill_id)
-	var badge: Array = BADGES[node.kind]
-	var paths: Array = PATHS[skill_id]
+	return _render(skill_id, skill_id, BADGES[node.kind])
+
+
+static func _render(key: StringName, motif: StringName, badge: Array) -> Texture2D:
+	if _cache.has(key):
+		return _cache[key]
+	var paths: Array = PATHS[motif]
 	var svg := SVG.format({"accent": badge[0], "shade": badge[1], "badge": badge[2],
 		"body": paths[0], "detail": paths[1]})
 	var image := Image.new()
 	if image.load_svg_from_string(svg) != OK:
-		push_error("Invalid skill glyph for %s" % skill_id)
+		push_error("Invalid skill glyph for %s" % key)
 		return null
 	image.generate_mipmaps()
-	_cache[skill_id] = ImageTexture.create_from_image(image)
-	return _cache[skill_id]
+	_cache[key] = ImageTexture.create_from_image(image)
+	return _cache[key]

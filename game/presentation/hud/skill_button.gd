@@ -23,7 +23,6 @@ const SWEEP_STEPS: int = 90
 var view: Dictionary = {}
 var _family: StringName = &""
 var _icon: Texture2D
-var _role_badge: Texture2D
 var _sample_msec: int = 0
 var _rate: float = 0.0
 var _dim: float = 1.0
@@ -71,7 +70,6 @@ func set_family(family: StringName) -> void:
 		return
 	_family = family
 	_icon = Registry.texture(Registry.skill_id(family, &"active"))
-	_role_badge = Registry.texture("role_active")
 	queue_redraw()
 
 

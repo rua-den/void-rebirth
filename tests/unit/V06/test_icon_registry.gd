@@ -112,3 +112,17 @@ func test_weapon_family_glyph_is_exact_pack_texture_not_a_stat_motif() -> void:
 		assert_same(Registry.texture(Registry.weapon_id(id)), pack_texture)
 	assert_ne(Registry.texture("stat_physical_atk"), Registry.texture("weapon_sword"))
 	assert_ne(Registry.texture("stat_magic_atk"), Registry.texture("weapon_wand"))
+
+
+func test_weapon_hud_uses_distinct_role_art_for_all_fifteen_families() -> void:
+	var seen := {}
+	for family: String in Registry.FAMILIES:
+		for role: String in Registry.ROLES:
+			var id := Registry.skill_id(StringName(family), StringName(role))
+			var image := Registry.texture(id)
+			assert_true(image is ImageTexture, id)
+			assert_same(image, Registry.texture(id))
+			assert_ne(image, Registry.texture(Registry.weapon_id(StringName(family))))
+			assert_false(seen.has(image.get_rid()), id)
+			seen[image.get_rid()] = true
+	assert_eq(seen.size(), 45)
