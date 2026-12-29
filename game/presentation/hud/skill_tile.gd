@@ -31,7 +31,8 @@ func show_skill(icon_id: String, p_role: StringName, number: String, tip: String
 	number_text = number
 	tooltip_text = tip
 	_icon = Registry.texture(icon_id)
-	_badge = Registry.texture("role_" + String(p_role))
+	# W10 glyphs already encode role by shape and colour.
+	_badge = null if _icon is ImageTexture else Registry.texture("role_" + String(p_role))
 	queue_redraw()
 
 

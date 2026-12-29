@@ -90,16 +90,15 @@ func _fill_with_equipped_sword(store: ProfileSaveStore,
 	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
 	return _runtime(store)
 
-func _assert_copy_number(main: Control, row_name: String, expected: String) -> void:
+func _assert_copy_identity(main: Control, row_name: String, expected: String) -> void:
 	var row := main.find_child(row_name, true, false) as Control
 	assert_not_null(row, row_name)
 	if row == null:
 		return
-	var copy := row.find_child("ItemCopyNumber", true, false) as Label
-	assert_not_null(copy, row_name)
-	if copy != null:
-		assert_eq(copy.text, expected)
-		assert_true(copy.is_visible_in_tree(), "Copy number is visibly part of the card.")
+	assert_eq(row.get_meta("item_id"), expected)
+	assert_null(row.find_child("ItemCopyNumber", true, false))
+	assert_false(row.tooltip_text.contains("#"))
+	assert_true(row.is_visible_in_tree(), "The correct item remains visible after transfer and reload.")
 
 
 func _save_hashes() -> Dictionary:
@@ -120,8 +119,8 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	var before: Dictionary = runtime.snapshot()["item_instances"]["item_2"].duplicate(true)
 	await _click(main, "MenuInventory")
 	assert_not_null(main.find_child("SharedStashHeading", true, false))
-	_assert_copy_number(main, "Item_item_2", "#2")
-	_assert_copy_number(main, "Item_item_3", "#3")
+	_assert_copy_identity(main, "Item_item_2", "item_2")
+	_assert_copy_identity(main, "Item_item_3", "item_3")
 	var hint := main.find_child("TypedPackCapacityHint", true, false)
 	assert_not_null(hint)
 	if hint != null:
@@ -141,8 +140,8 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	await _click(main, "Deposit_item_2")
 	assert_eq(runtime.inventory_ids().size(), 29)
 	assert_eq(runtime.stash_ids(), [&"item_2"])
-	_assert_copy_number(main, "StashItem_item_2", "#2")
-	_assert_copy_number(main, "Item_item_3", "#3")
+	_assert_copy_identity(main, "StashItem_item_2", "item_2")
+	_assert_copy_identity(main, "Item_item_3", "item_3")
 	assert_eq(runtime.snapshot()["item_instances"]["item_2"], before)
 	assert_null(main.find_child("NewLoot_item_2", true, false))
 	var persisted := runtime.snapshot().duplicate(true)
@@ -161,8 +160,8 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	var reopened := _open(_runtime(store), store)
 	await get_tree().process_frame
 	await _click(reopened, "MenuInventory")
-	_assert_copy_number(reopened, "Item_item_2", "#2")
-	_assert_copy_number(reopened, "Item_item_3", "#3")
+	_assert_copy_identity(reopened, "Item_item_2", "item_2")
+	_assert_copy_identity(reopened, "Item_item_3", "item_3")
 	assert_null(reopened.find_child("NewLoot_item_2", true, false))
 
 func test_actual_admitted_reward_badges_only_its_instance_in_live_pack() -> void:

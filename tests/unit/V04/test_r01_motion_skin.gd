@@ -200,3 +200,20 @@ func test_candidate_validation_rejects_missing_clips_or_mismatched_grips() -> vo
 	sprite.sprite_frames.remove_animation(&"attack")
 	assert_ne(Motion._validate(&"grunt", folder, sprite), "")
 	sprite.free()
+
+
+func test_live_motion_preference_preserves_actor_and_rig() -> void:
+	var layer := EnemyLayer.new()
+	add_child_autofree(layer)
+	layer.render(Support.snapshot([Support.actor(1, &"grunt", Vector2(100, 100)), Support.player()]))
+	var ref := ActorRef.create(Support.GEN, 1)
+	var view := layer.view_for(ref)
+	var rig := view.rig()
+	var pos := view.position
+	for enabled in [true, false, true]:
+		layer.set_enemy_motion(enabled)
+		assert_eq(layer.view_for(ref), view)
+		assert_eq(view.rig(), rig)
+		assert_eq(view.position, pos)
+		assert_eq(rig.visible, not enabled)
+		assert_eq(view.has_node("R01Art"), enabled)

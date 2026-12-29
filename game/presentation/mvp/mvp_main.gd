@@ -58,6 +58,7 @@ var _kill_streak := KillStreakModel.new()
 var _kill_streak_view: KillStreakView
 var _audio: AudioDirector
 var _audio_panel: AudioPanel
+var _display_prefs: AudioPrefs
 ## Tests point this at their own file before adding the shell to the tree.
 var audio_prefs_path: String = AudioPrefs.DEFAULT_PATH
 var _reward_scope: Dictionary = {}
@@ -142,6 +143,7 @@ var _rank_choice: StringName
 var _rank_confirmation: V101RankProfessionConfirmation
 var _rank_offer_id: int = -1
 var _trace := PlaytestTrace.new()
+var _session_log := ""
 var _trace_state: String = ""
 var _trace_wave: int = -1
 var _trace_boss: bool = false
@@ -165,6 +167,12 @@ func _ready() -> void:
 	if OS.has_feature("editor"):
 		_projectile_trace = ProjectileTrace.new(_write_playtest_projectile)
 	print("[PLAYTEST][LIFECYCLE] startup normal_launch")
+	if OS.has_feature("editor") and DisplayServer.get_name() != "headless" and get_tree().current_scene == self:
+		_session_log = PlaytestTrace.start_session()
+		if _session_log.is_empty():
+			push_warning("Could not create a shareable playtest log. Check project write access.")
+		else:
+			print("[PLAYTEST] Session log: ", _session_log)
 	PlaytestTrace.session_header()
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
@@ -218,16 +226,32 @@ func _initialize_host() -> void:
 ## Stored settings apply before the first sound and run; the card sits above the loop card.
 func _add_audio_panel() -> void:
 	var prefs := AudioPrefs.load_from(audio_prefs_path)
+	_display_prefs = prefs
 	prefs.apply_to(_audio)
 	var forced := _launch_user_args().has("--reduced-effects")
 	_arena_view.set_reduced_effects(forced or prefs.reduced_effects)
-	_audio_panel = AudioPanel.new(_audio, prefs, forced)
+	_audio_panel = AudioPanel.new(_audio, prefs, forced, _session_log)
 	_audio_panel.reduced_effects_changed.connect(_arena_view.set_reduced_effects)
+	_audio_panel.reduced_effects_changed.connect(func(_on: bool) -> void: _apply_display_preferences())
 	_audio_panel.z_index = 430
 	_audio_panel.closed.connect(func() -> void: call_deferred("_restore_focus", "OpenAudioSettings"))
 	_audio_panel.save_failed.connect(func() -> void:
 		_set_feedback("Settings applied but could not be saved. Reopen Settings and close to retry."))
 	add_child(_audio_panel)
+	_audio_panel.display_changed.connect(_apply_display_preferences)
+	_apply_display_preferences()
+
+
+func _apply_display_preferences() -> void:
+	PlaytestTrace.event("display", {"enemy_motion": _display_prefs.enemy_motion,
+		"floor_items": _display_prefs.floor_items, "show_fps": _display_prefs.show_fps,
+		"kill_streak": _display_prefs.kill_streak, "reduced_effects": _display_prefs.reduced_effects})
+	_arena_view.enemy_layer().set_enemy_motion(_display_prefs.enemy_motion)
+	_floor_loot.set_show_drops(_display_prefs.floor_items)
+	_kill_streak_view.modulate.a = 1.0 if _display_prefs.kill_streak else 0.0
+	var fps: Label = _hud_controls.get("render_fps")
+	if is_instance_valid(fps):
+		fps.visible = _debug_labels() or _display_prefs.show_fps
 
 
 func _launch_user_args() -> PackedStringArray:
@@ -312,6 +336,9 @@ func _process(delta: float) -> void:
 func _trace_context() -> Dictionary:
 	return {"state": String(_last_model.get("app_state", "")), "wave": int(_last_model.get("wave", 0)),
 		"speed": _game.time_scale if _game != null else 0, "arena_scale": snappedf(_arena_view.scale.x, 0.001) if _arena_view != null else 0.0,
+		"area": _last_model.get("area_id", ""), "family": _last_model.get("weapon_family", ""),
+		"level": _last_model.get("level", 0), "pack_count": _last_model.get("inventory", []).size(),
+		"floor_count": _last_model.get("floor_loot", []).size(),
 		"pack_open": _inventory_open or _menu_inventory_open,
 		"enemies": _arena_view.enemy_layer().live_count() if _arena_view != null else 0}
 
@@ -324,7 +351,7 @@ func _trace_model_changes(model: Dictionary) -> void:
 		PlaytestTrace.event("state", {"from": _trace_state, "to": state, "wave": wave, "level": int(model.get("level", 0))})
 		_trace_state = state
 	if wave != _trace_wave:
-		PlaytestTrace.event("wave", {"wave": wave, "of": int(model.get("wave_total", 0)), "mode": String(model.get("run_mode", ""))})
+		PlaytestTrace.event("wave", {"area": model.get("area_id", ""), "family": model.get("weapon_family", ""), "wave": wave, "of": int(model.get("wave_total", 0)), "mode": String(model.get("run_mode", ""))})
 		_trace_wave = wave
 	if boss_present != _trace_boss:
 		PlaytestTrace.event("boss", {"present": boss_present, "wave": wave})
@@ -379,6 +406,8 @@ func _flush_performance() -> void:
 
 func _exit_tree() -> void:
 	PlaytestTrace.flush()
+	if not _session_log.is_empty():
+		PlaytestTrace.finish_session()
 	if _skill_screen() != null:
 		_skill_layer.queue_free() # It hangs on the viewport, not on this scene.
 	if _rank_offer_id > 0 and _game != null:
@@ -2020,7 +2049,7 @@ func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
 	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory, _render_fps_text, carried)
 	var fps_label: Label = _hud_controls.get("render_fps")
 	if fps_label != null:
-		fps_label.visible = _debug_labels()
+		fps_label.visible = _debug_labels() or (_display_prefs != null and _display_prefs.show_fps)
 	_inventory_toggle_button = _hud_controls["inventory_toggle_button"]
 	# Do not instantiate hundreds of hidden item/detail controls at run
 	# entry. Build committed inventory only when it is actually opened.

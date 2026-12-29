@@ -1,6 +1,21 @@
 # Development playtest log
 
-On the bugfix playtest branch, Godot Editor F5 automatically opens the W2
+## Share a session
+
+When running the main scene from the editor (F5), each graphical playtest creates a new
+`docs/playtests/sessions/playtest-<UTC>-<process>.jsonl` file. Use **Settings → Open Logs**
+to locate the directory. Quit normally to write the last events. Stage the desired file
+with Git. Nothing is uploaded automatically.
+
+Each line is a JSON object. The file includes area, wave, weapon, skill state, display options,
+boss transitions, performance summaries and bag and floor counts. It excludes click targets,
+keys, chat, paths, save contents and raw console text. The final event is `end` after normal
+shutdown. A forced stop can leave the last buffered events unwritten. Headless tests and
+exported builds do not create repository files.
+
+## Local console
+
+Godot Editor F5 automatically opens the W2
 reward playtest and writes `docs/playtests/playtest-local.log`. This path is
 project-relative and Git-ignored. It captures stdout, warnings, errors and
 `[PERF]`/`[PERF_WORK]` from the editor-launched game.

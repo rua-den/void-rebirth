@@ -242,9 +242,10 @@ func _row(node_name: String, number: String, family: String, placeholder: String
 	assert_not_null(row, node_name)
 	if row == null:
 		return
-	# A grid cell has no room for a name; its tooltip carries the family and copy number.
+	# A grid cell has no room for a name; the tooltip carries the family while metadata keeps the exact copy.
 	assert_string_contains(_label_text(row) + (row as Button).tooltip_text if row is Button else _label_text(row), family)
-	assert_eq(_text("ItemCopyNumber", row), "#" + number)
+	assert_eq(row.get_meta("item_id"), "item_" + number)
+	assert_null(row.find_child("ItemCopyNumber", true, false))
 	var icon := _control("ItemIcon", row)
 	assert_not_null(icon)
 	if icon == null:
@@ -423,7 +424,7 @@ func _loot_case(full: bool) -> void:
 		var row := _control("Item_item_%d" % before.next_item_counter)
 		assert_not_null(row)
 		if row != null:
-			assert_eq(_text("ItemCopyNumber", row), "#%d" % before.next_item_counter)
+			assert_eq(row.get_meta("item_id"), "item_%d" % before.next_item_counter)
 
 
 func test_real_admitted_loot_marks_only_its_copy_new() -> void:

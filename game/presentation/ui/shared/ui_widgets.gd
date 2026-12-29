@@ -16,6 +16,10 @@ const FONT_SCALE: float = 1.3
 const BUTTON_FONT_SIZE: int = 18
 const PACK_ICON_EXTENT: int = 30
 # Display metadata only. Pack and HUD read the same authoritative values.
+const STAT_TITLES := {
+	"max_hp": "Maximum health", "physical_atk": "Physical attack", "magic_atk": "Magic attack",
+	"physical_def": "Physical defence", "magic_def": "Magic defence",
+}
 const STAT_MARKS := {
 	"max_hp": ["HP", "hp"],
 	"physical_atk": ["P ATK", "stat_physical_atk"],
@@ -276,6 +280,10 @@ static func update_stat_chips(labels: Dictionary, stats: Dictionary, compact: bo
 			continue
 		if bool(label.get_meta("icons_only", false)):
 			label.text = str(amount)
+			var pill := label.get_parent().get_parent() as Control
+			if pill != null:
+				pill.tooltip_text = "%s  ·  %d" % [STAT_TITLES.get(stat_id, stat_id), amount]
+				pill.accessibility_name = pill.tooltip_text
 		else:
 			label.text = ("%s %d" if compact else "%s  %d") % [STAT_MARKS[stat_id][0], amount]
 		label.set_meta("stat_value", amount)

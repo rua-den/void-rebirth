@@ -126,18 +126,7 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName, art_mode: R01Mot
 	_heal_flash = 0.0
 	RankArt.dress(_rig, p_profile_id)
 	add_child(_rig)
-	_r01 = null
-	_r01_motion = null
-	if art_mode == R01Motion.Mode.COMMAND_LINE:
-		art_mode = R01Motion.mode_for(OS.get_cmdline_user_args())
-	if art_mode == R01Motion.Mode.MOTION:
-		_r01_motion = R01Motion.create(p_profile_id)
-		_r01 = _r01_motion
-	elif art_mode == R01Motion.Mode.STILL:
-		_r01 = R01.sprite_for(p_profile_id)
-	if _r01 != null:
-		add_child(_r01)
-		_rig.hide() # Retain existing clip lengths and feedback/event ownership.
+	_set_body_art(art_mode)
 	_overlay = Overlay.new()
 	_overlay.name = "Overlay"
 	_overlay.view = self
@@ -152,6 +141,38 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName, art_mode: R01Mot
 	_dying_motes.clear()
 	for k in 9:
 		_dying_motes.append(Vector2(sin(k * 2.399) * 0.8, cos(k * 1.7)))
+	_refresh_body()
+
+
+## Reuse the rig and presentation clocks when changing the skin during a fight.
+func switch_body_art(mode: R01Motion.Mode) -> void:
+	if _rig == null or profile_id not in R01Motion.IDS:
+		return
+	if _r01 != null:
+		remove_child(_r01)
+		_r01.queue_free()
+	_set_body_art(mode)
+	_refresh_body()
+
+
+func _set_body_art(art_mode: R01Motion.Mode) -> void:
+	_r01 = null
+	_r01_motion = null
+	if art_mode == R01Motion.Mode.COMMAND_LINE:
+		art_mode = R01Motion.mode_for(OS.get_cmdline_user_args())
+	if art_mode == R01Motion.Mode.MOTION and profile_id in R01Motion.IDS:
+		_r01_motion = R01Motion.create(profile_id)
+		_r01 = _r01_motion
+	elif art_mode == R01Motion.Mode.STILL:
+		_r01 = R01.sprite_for(profile_id)
+	if _r01 != null:
+		add_child(_r01)
+		if _overlay != null and _overlay.get_parent() == self:
+			move_child(_r01, _overlay.get_index())
+	_rig.visible = _r01 == null
+
+
+func _refresh_body() -> void:
 	_apply_pose()
 	var box: Rect2 = silhouette_bounds()
 	_head_top = -box.position.y

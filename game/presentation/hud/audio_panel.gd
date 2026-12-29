@@ -14,6 +14,14 @@ const ROWS: Array = [["master", "Master"], ["music", "Music"], ["sfx", "Effects"
 ## Width of the footer opener: an icon only, because the Rank I run footer has little room left.
 const OPENER_WIDTH: float = 56.0
 
+const DISPLAY_ROWS := [
+	["enemy_motion", "Animated enemies (R01)", "Use new animations for the eight supported enemies and bosses."],
+	["floor_items", "Show floor items", "Hide individual drops and keep Pick Up All."],
+	["show_fps", "Show FPS", "Show frames per second above the Pack in combat."],
+	["kill_streak", "Show kill streak", "Show the consecutive kill counter during combat."],
+]
+var _display_buttons: Dictionary = {}
+signal display_changed
 signal closed
 signal save_failed
 signal reduced_effects_changed(enabled: bool)
@@ -28,11 +36,14 @@ var _reduced: Button
 ## The launch option wins over the saved choice; the toggle then only reports it.
 var _reduced_forced: bool = false
 var _close: Button
+var _logs: Button
+var _log_path := ""
 var _last_test_msec: int = -TEST_SOUND_GAP_MSEC
 var _dirty: bool = false
 
 
-func _init(director: AudioDirector, prefs: AudioPrefs, reduced_forced: bool = false) -> void:
+func _init(director: AudioDirector, prefs: AudioPrefs, reduced_forced: bool = false, log_path: String = "") -> void:
+	_log_path = log_path
 	name = "AudioPanel"
 	_director = director
 	_prefs = prefs
@@ -61,7 +72,7 @@ class GearGlyph extends Control:
 func make_opener(widgets: Widgets) -> Button:
 	var button := widgets._button("", open)
 	button.name = "OpenAudioSettings"
-	button.tooltip_text = "Settings: sound and effects"
+	button.tooltip_text = "Settings: sound, enemies and combat HUD"
 	button.custom_minimum_size.x = OPENER_WIDTH
 	button.add_child(GearGlyph.new())
 	return button
@@ -76,6 +87,8 @@ func open() -> void:
 		var key: String = row[0]
 		(_sliders[key] as HSlider).set_value_no_signal(roundf(float(_prefs.get(key)) * 100.0))
 		_show_value(key)
+	for key: String in _display_buttons:
+		_show_toggle(_display_buttons[key], _prefs.get(key))
 	_show_toggle(_mute, _prefs.muted)
 	_show_toggle(_reduced, _prefs.reduced_effects or _reduced_forced)
 	show()
@@ -137,6 +150,14 @@ func _toggle_reduced(on: bool) -> void:
 	reduced_effects_changed.emit(on)
 
 
+func _toggle_display(on: bool, key: String) -> void:
+	_prefs.set(key, on)
+	_show_toggle(_display_buttons[key], on)
+	_dirty = true
+	_save()
+	display_changed.emit()
+
+
 func _test_sound() -> void:
 	var now := Time.get_ticks_msec()
 	if now - _last_test_msec < TEST_SOUND_GAP_MSEC:
@@ -177,7 +198,7 @@ func _build() -> void:
 	card.custom_minimum_size.x = 620.0
 	holder.add_child(card)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
+	column.add_theme_constant_override("separation", 9)
 	card.add_child(column)
 	column.add_child(_widgets.styled_label("SETTINGS", &"HeadingLabel"))
 	for row: Array in ROWS:
@@ -191,9 +212,32 @@ func _build() -> void:
 	if _reduced_forced:
 		_reduced.disabled = true
 		_reduced.focus_mode = Control.FOCUS_NONE
+	column.add_child(_widgets.styled_label("COMBAT & DISPLAY", &"HeadingLabel"))
+	for spec: Array in DISPLAY_ROWS:
+		var key: String = spec[0]
+		var button := _add_toggle(column, key, spec[1], _toggle_display.bind(key))
+		button.tooltip_text = spec[2]
+		button.accessibility_name = spec[1]
+		_display_buttons[key] = button
 	_close = _widgets.hud_button("CLOSE", "", close)
 	_close.name = "AudioClose"
-	column.add_child(_close)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 12)
+	column.add_child(actions)
+	if not _log_path.is_empty():
+		_logs = _widgets.hud_button("OPEN LOGS", "", _open_logs)
+		_logs.name = "OpenPlaytestLogs"
+		_logs.tooltip_text = _log_path.trim_prefix("res://")
+		_logs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(_logs)
+	_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(_close)
+
+
+func _open_logs() -> void:
+	var folder := ProjectSettings.globalize_path(_log_path.get_base_dir())
+	if OS.shell_open(folder) != OK:
+		_logs.text = "docs/playtests/sessions"
 
 
 func _add_toggle(column: VBoxContainer, node_name: String, caption: String, changed: Callable) -> Button:
@@ -261,6 +305,10 @@ func _link_focus() -> void:
 	chain.append(_mute)
 	if not _reduced_forced:
 		chain.append(_reduced)
+	for key: String in _display_buttons:
+		chain.append(_display_buttons[key])
+	if _logs != null:
+		chain.append(_logs)
 	chain.append(_close)
 	for index: int in chain.size():
 		var here := chain[index]

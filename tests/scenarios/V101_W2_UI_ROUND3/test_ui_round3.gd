@@ -310,8 +310,9 @@ func test_model_message_expires_and_empty_gear_tiles_show_slot_glyphs() -> void:
 	var copy := _node("PackGrid")
 	if copy != null and copy.get_child_count() > 0:
 		var cell := copy.get_child(0) as Control
-		var label := cell.find_child("ItemCopyNumber", false, false) as Control
-		assert_lte(label.position.y + label.size.y, cell.size.y - 5.0, "#N stays inside the selected frame.")
+		assert_null(cell.find_child("ItemCopyNumber", false, false))
+		var icon := cell.find_child("ItemIcon", false, false) as Control
+		assert_true(cell.get_global_rect().grow(-4.0).encloses(icon.get_global_rect()))
 
 
 func test_debug_captions_are_hidden_in_normal_play_and_shown_with_the_flag() -> void:

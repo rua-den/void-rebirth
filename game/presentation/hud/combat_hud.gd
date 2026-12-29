@@ -95,7 +95,6 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		stat_values = widgets.build_stat_chips(stat_grid, model.get("stats", {}), false, true, true)
 		stat_grid.add_theme_constant_override("h_separation", 4)
 		stat_grid.add_theme_constant_override("v_separation", 4)
-		_label_stat_chips(stat_grid)
 		var stats := widgets.hud_button("STATS", "", func(): pass)
 		stats.name = "ToggleCombatStats"
 		stats.custom_minimum_size = Vector2(104, 72)
@@ -233,26 +232,6 @@ static func carry(controls: Dictionary) -> Dictionary:
 	return {"character": controls.get("character"), "level": seen.get("level", 1),
 		"intermission": seen.get("intermission", false), "reduced": controls.get("reduced_effects", true),
 		"player_flash": player_plate.flash_state(), "wave_flash": wave_plate.flash_state()}
-
-
-const STAT_CODES := {"physical_atk": "ATK", "magic_atk": "MAG", "physical_def": "DEF", "magic_def": "RES"}
-
-
-## Adds a short muted code before each number (the tooltip keeps the full name). The value label
-## keeps the bare number, so the in-place update path is unchanged.
-static func _label_stat_chips(row: Container) -> void:
-	for pill: Node in row.get_children():
-		var code: String = String(STAT_CODES.get(String(pill.name).trim_prefix("Stat_"), ""))
-		var contents: Node = pill.get_child(0)
-		if code.is_empty() or contents == null:
-			continue
-		var tag := Label.new()
-		tag.text = code
-		tag.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN - 2)
-		tag.add_theme_color_override("font_color", VoidTokens.INK_MUTED)
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		contents.add_child(tag)
-		contents.move_child(tag, 1)
 
 
 ## Persistent wallet counter, icon first: gold and cogwheels. Built once; `update` only rewrites a

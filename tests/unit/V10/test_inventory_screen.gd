@@ -240,8 +240,9 @@ func test_cells_are_large_targets_with_a_large_icon_at_1080() -> void:
 	assert_eq(icon.size.x, roundf(cell.size.x * 0.64), "Whole-pixel icon inside the cell.")
 	assert_true(cell.get_global_rect().encloses(icon.get_global_rect()))
 	assert_eq(cell.focus_mode, Control.FOCUS_ALL)
-	assert_gte((cell.find_child("ItemCopyNumber", true, false) as Label).label_settings.font_size, 18,
-		"The #N copy number stays readable.")
+	assert_null(cell.find_child("ItemCopyNumber", true, false))
+	assert_false(cell.tooltip_text.contains("#"))
+	assert_almost_eq(icon.get_global_rect().get_center().y, cell.get_global_rect().get_center().y, 1.0)
 
 
 func test_popup_covers_most_of_the_viewport_and_fits_both_resolutions() -> void:
@@ -288,7 +289,7 @@ func test_layout_rule_is_pure_and_monotonic() -> void:
 		assert_lte(columns, content.x, "Three columns fit the content box.")
 
 
-func test_cells_show_copy_number_quality_tint_and_only_the_newest_marker() -> void:
+func test_cells_keep_identity_without_copy_labels_quality_tint_and_only_the_newest_marker() -> void:
 	var calls: Array[String] = []
 	var model := _typed_model(3)
 	model["inventory"][0]["quality_id"] = "gold"
@@ -296,8 +297,9 @@ func test_cells_show_copy_number_quality_tint_and_only_the_newest_marker() -> vo
 	var root: Control = built["root"]
 	add_child_autofree(root)
 	for id: String in ["item_1", "item_2", "item_3"]:
-		var copy := root.find_child(id.replace("item_", "Item_item_"), true, false).find_child("ItemCopyNumber", true, false) as Label
-		assert_eq(copy.text, "#" + id.trim_prefix("item_"))
+		var cell := root.find_child("Item_" + id, true, false)
+		assert_eq(cell.get_meta("item_id"), id)
+		assert_null(cell.find_child("ItemCopyNumber", true, false))
 	assert_eq(root.find_children("NewLoot_*", "Control", true, false).size(), 1)
 	assert_eq((root.find_child("NewLoot_item_3", true, false) as Label).text, "NEW")
 	assert_not_null(root.find_child("NewLoot_item_3", true, false))
@@ -399,7 +401,9 @@ func test_salvage_request_carries_the_exact_selected_quote_and_confirmation_repl
 		"cancel_pack_salvage": func(token: int): calls.append("cancel:%d" % token)}})["root"]
 	assert_not_null(confirming.find_child("PackSalvageConfirmation", true, false))
 	assert_false((confirming.find_child("ItemDetail", true, false) as Control).visible)
-	assert_string_contains((confirming.find_child("PackSalvageQuote", true, false) as Label).text, "#2")
+	var quote_label := confirming.find_child("PackSalvageQuote", true, false) as Label
+	assert_eq(quote_label.get_meta("item_id"), "item_2")
+	assert_false(quote_label.text.contains("#"))
 	(confirming.find_child("CancelPackSalvage", true, false) as Button).pressed.emit()
 	(confirming.find_child("ConfirmPackSalvage", true, false) as Button).pressed.emit()
 	assert_eq(calls.slice(-2), ["cancel:5", "confirm:5"])
@@ -558,6 +562,8 @@ func test_stat_strip_keeps_numbers_and_distinct_semantic_icons() -> void:
 	assert_eq(strip.get("values"), [["max_hp", 217], ["physical_atk", 54], ["magic_atk", 17],
 		["physical_def", 26], ["magic_def", 13]])
 	assert_string_contains(strip.tooltip_text, "P ATK 54")
+	strip.size.x = 500.0
+	assert_eq(strip.call("_get_tooltip", Vector2(250, 20)), "Magic attack  ·  17")
 	var expected := {"max_hp": "hp.png", "physical_atk": "sword.png", "magic_atk": "staff.png",
 		"physical_def": "icon_shield_physical.svg", "magic_def": "icon_shield_magic.svg"}
 	var hud_row := HBoxContainer.new()
@@ -612,7 +618,7 @@ func test_popup_is_light_no_per_cell_panels_theme_overrides_or_per_frame_work() 
 	assert_true(cell.flat)
 	assert_eq(cell.get_theme_stylebox("focus"), (root.find_child("Item_item_2", true, false) as Button).get_theme_stylebox("focus"),
 		"Cells share one focus box.")
-	assert_eq(cell.get_child_count(), 2, "A cell is the button, its icon and its number only.")
+	assert_eq(cell.get_child_count(), 1, "Only the icon belongs inside a plain item button.")
 	for node: Node in nodes:
 		assert_false(node.is_processing() or node.is_physics_processing(), "No per-frame work: " + String(node.name))
 
@@ -748,7 +754,10 @@ func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void
 	var changes := root.find_child("ItemChangeRows", true, false) as Control
 	assert_true(changes.is_visible_in_tree())
 	assert_eq(changes.get_child_count(), 1)
-	assert_eq((changes.get_child(0).get_child(0) as Label).text, "Physical Atk -9")
+	var loss := changes.get_child(0).get_child(0) as HBoxContainer
+	assert_same((loss.get_child(0) as TextureRect).texture, Widgets.icon("stat_physical_atk"))
+	assert_eq((loss.get_child(1) as Label).text, "-9")
+	assert_string_contains(loss.tooltip_text, "Physical Atk -9")
 	(root.find_child("PackShowRolls", true, false) as Button).pressed.emit()
 	var selected := root.find_child("SelectedItemRolls", true, false) as Label
 	assert_true(selected.is_visible_in_tree())
@@ -759,7 +768,10 @@ func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void
 	assert_string_contains(worn.text, "Physical Atk: +30")
 	equipped["main_rolls"][0]["value"] = 10
 	built["inspect"].call(_detail("item_3", equipped))
-	assert_eq((changes.get_child(0).get_child(0) as Label).text, "Physical Atk +11")
+	var gain := changes.get_child(0).get_child(0) as HBoxContainer
+	assert_same((gain.get_child(0) as TextureRect).texture, Widgets.icon("stat_physical_atk"))
+	assert_eq((gain.get_child(1) as Label).text, "+11")
+	assert_string_contains(gain.tooltip_text, "Physical Atk +11")
 	built["inspect"].call({})
 	assert_true(root.find_child("ItemPrompt", true, false).visible)
 	assert_false(root.find_child("ItemComparison", true, false).visible)

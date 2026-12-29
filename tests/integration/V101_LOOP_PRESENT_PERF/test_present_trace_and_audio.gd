@@ -43,3 +43,26 @@ func test_audio_prewarm_happens_once_and_covers_every_sound() -> void:
 		var first := AudioSynth.stream(sound)
 		assert_not_null(first, str(sound))
 		assert_same(AudioSynth.stream(sound), first, "cached instance is reused: " + str(sound))
+
+
+func test_shareable_sessions_are_unique_and_exclude_raw_input_and_text() -> void:
+	var folder := "user://trace_fixture"
+	var first := PlaytestTrace.start_session(folder)
+	assert_false(first.is_empty())
+	PlaytestTrace.event("click", {"text": "private"})
+	PlaytestTrace.event("key", {"key": "Q"})
+	PlaytestTrace.event("wave", {"area": "area_02", "wave": 16, "path": "private"})
+	PlaytestTrace.event("summary", {"avg_fps": 59.9, "hitches": 2, "text": "private"})
+	PlaytestTrace.finish_session()
+	var second := PlaytestTrace.start_session(folder)
+	assert_ne(second, first)
+	PlaytestTrace.finish_session()
+	var content := FileAccess.get_file_as_string(first)
+	assert_false(content.contains("private"))
+	var rows := content.split("\n", false)
+	assert_eq(rows.size(), 3)
+	assert_eq(JSON.parse_string(rows[0])["wave"], 16.0)
+	assert_eq(JSON.parse_string(rows[1])["hitches"], 2.0)
+	assert_eq(JSON.parse_string(rows[2])["kind"], "end")
+	for path: String in [first, second]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

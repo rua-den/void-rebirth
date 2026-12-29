@@ -212,6 +212,14 @@ func test_click_on_a_floor_item_picks_it_up_after_a_one_click_bronze_salvage() -
 	var row: Dictionary = _floor()[0]
 	assert_not_null(_tag(row))
 	_check_layout(_floor())
+	var layer := _main.get("_floor_loot") as FloorLootLayer
+	for state in ["normal", "hover", "pressed"]:
+		assert_true(_tag(row).get_theme_stylebox(state) is StyleBoxEmpty)
+	layer.set_show_drops(false)
+	assert_false(_tag(row).is_visible_in_tree())
+	assert_true(_control("PickUpAllFloorLoot").is_visible_in_tree())
+	layer.set_show_drops(true)
+	assert_true(_tag(row).is_visible_in_tree())
 	# Full Pack: the click says so and the drop stays.
 	await _click("FloorItem_%d" % row["floor_id"])
 	assert_eq(_feedback(), "Pack is full. Salvage an item, then pick it up.")
