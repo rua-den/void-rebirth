@@ -1,12 +1,12 @@
 # Enemy overhaul status
 
-Historical snapshot. Batch 1 checkpoint recorded 2026-12-29 19:24 ICT. Latest status update 19:37 ICT: main `5de8ae82795c9afd341a437ce8c110d0b5b72bbf`, PR45 merged exact reviewed head `b330ce7cb2d647fa03b360b783198e0eb7117ef6` tree `1e7b10fea6f6989f7d882b39d75d69d6797b2bb5`, no tree diff. Batch1 postmerge CI now 4/4 PASS. 5/33 reviewed/merged, all remaining source modules prepared; native/real encounters still required.
-
-Historical batch1: Main `f48a1c506f63567ed2a3e449e3d15dd6989ec52b` (PR #44). Exact reviewed candidate `2bb93e398a1474041b1c335af4c58e5dafeae215` tree `d818001d2d5c7ff15ce62826aaa7c7976b0be1ba`; merge has no tree diff. Required premerge [Phase00 4/4](https://github.com/rua-den/void-rebirth/actions/runs/52517843982) and [native visual 5/5](https://github.com/rua-den/void-rebirth/actions/runs/52517834103) SUCCESS; [postmerge Phase00](https://github.com/rua-den/void-rebirth/actions/runs/52519587240) IN_PROGRESS. No dedicated benchmark run.
-
 ## Current checkpoint
 
-PR46 merged at 25d9ed6ab7a3e6f559975322143d34fb59b1cf4f with the reviewed tree from c63af9cf6ef2bdac43a42ed0253e60e4a7f71277. [Native 15/15](https://github.com/rua-den/void-rebirth/actions/runs/52556798491), [bootstrap 4/4](https://github.com/rua-den/void-rebirth/actions/runs/52556811203), [postmerge](https://github.com/rua-den/void-rebirth/actions/runs/52558652579). Independent QA, visual and code review passed. 8/33 merged. The 25 candidates on work/enemy-roster use one explicit profile table and reversible geometry on dressed rigs. The isolated runs checked 6030 part restorations each on headless and native Godot 4.8. V04 development run passed 71 tests and 4150 assertions. Awaiting exact-head QA and review.
+All **33/33** exact profiles have shipped to the opt-in presentation path on main at `199b1c4bf49ed2937c8cef350557b268cc4bda22`. High-detail enemies is off by default. The underlying rigs, spawn identities, clocks and combat remain unchanged. Read the [handoff](ENEMY_OVERHAUL_HANDOFF.md) for performance and limitations. Earlier batch notes below the table are historical.
+
+- [PR46](https://github.com/rua-den/void-rebirth/pull/46) merged at 25d9ed6ab7a3e6f559975322143d34fb59b1cf4f with the reviewed tree from c63af9cf6ef2bdac43a42ed0253e60e4a7f71277. [Native 15/15](https://github.com/rua-den/void-rebirth/actions/runs/52556798491), [bootstrap 4/4](https://github.com/rua-den/void-rebirth/actions/runs/52556811203), [postmerge 4/4](https://github.com/rua-den/void-rebirth/actions/runs/52558652579).
+- [PR47](https://github.com/rua-den/void-rebirth/pull/47) merged the reviewed tree from c5ef03ea2a093cff6312ea57f02e0b29d4afc3b5. [Native 41/41](https://github.com/rua-den/void-rebirth/actions/runs/52559254552) after one dependency timeout retry, [bootstrap 4/4](https://github.com/rua-den/void-rebirth/actions/runs/52559264664), [postmerge](https://github.com/rua-den/void-rebirth/actions/runs/52565040097). Codex QA passed V04, V10 and V14 (165 tests, 5602 assertions) plus 28 paired-mode runs. Technical and visual reviewers found no must-fix issues.
+- 15 staged pages covered all 25 additions with 16500 matching samples across two directions and two scales. The 13 rank routes matched through 24383 ticks and 167 reward receipts per mode. W29 separately matched T1871 and 35 receipts. A05 W14 verifies Totem healing T280, death T296 and Bell Ringer attack start T897. Portals are checked on appearance. Rank route oracles are in `tools/visual/compare_enemy_area.py`.
 
 ## Authoritative 33-profile checklist
 
@@ -22,31 +22,31 @@ State definitions: MERGED means exact reviewed visual/functional native evidence
 | hollow_warden | MERGED | PR46, phase and paired native encounter verified |
 | mire_matron | MERGED | PR46, phase and paired native encounter verified |
 | quarry_colossus | MERGED | PR46, phase and paired native encounter verified |
-| splitter | INTEGRATION_WIP | Area-wave 4-14, 4-21 |
-| splitter_child | INTEGRATION_WIP | Area-wave 4-14, 4-21 |
-| totem | INTEGRATION_WIP | Area-wave 5-14, 5-21 |
-| charger | INTEGRATION_WIP | Area-wave 6-14, 6-21 |
-| caster | INTEGRATION_WIP | Area-wave 7-10, 7-21, 8-21 |
-| phaser | INTEGRATION_WIP | Area-wave 8-10, 8-21 |
-| cinder_bomber | INTEGRATION_WIP | Area-wave 4-14 |
-| ash_caller | INTEGRATION_WIP | Area-wave 4-14 |
-| coal_warden | INTEGRATION_WIP | Area-wave 4-10 |
-| ember_khan | INTEGRATION_WIP | Area-wave 4-21 |
-| bell_ringer | INTEGRATION_WIP | Area-wave 5-14 |
-| undertow | INTEGRATION_WIP | Area-wave 5-14 |
-| drowned_prior | INTEGRATION_WIP | Area-wave 5-10 |
-| abbess_of_tides | INTEGRATION_WIP | Area-wave 5-21 |
-| riveter | INTEGRATION_WIP | Area-wave 6-14 |
-| vent_keeper | INTEGRATION_WIP | Area-wave 6-14 |
-| turret | INTEGRATION_WIP | Area-wave 6-14, 6-21 |
-| iron_bailiff | INTEGRATION_WIP | Area-wave 6-10 |
-| gearwright | INTEGRATION_WIP | Area-wave 6-21 |
-| briar_hart | INTEGRATION_WIP | Area-wave 7-10 |
-| weeping_stag | INTEGRATION_WIP | Area-wave 7-21 |
-| rift_keeper | INTEGRATION_WIP | Area-wave 8-10 |
-| lesson_rift | INTEGRATION_WIP | Area-wave 8-10 |
-| herald_of_the_void | INTEGRATION_WIP | Area-wave 8-21 |
-| encounter_rift | INTEGRATION_WIP | Area-wave 8-21 |
+| splitter | MERGED | PR47, Area-wave 4-14, 4-21 |
+| splitter_child | MERGED | PR47, Area-wave 4-14, 4-21 |
+| totem | MERGED | PR47, Area-wave 5-14, 5-21 |
+| charger | MERGED | PR47, Area-wave 6-14, 6-21 |
+| caster | MERGED | PR47, Area-wave 7-10, 7-21, 8-21 |
+| phaser | MERGED | PR47, Area-wave 8-10, 8-21 |
+| cinder_bomber | MERGED | PR47, Area-wave 4-14 |
+| ash_caller | MERGED | PR47, Area-wave 4-14 |
+| coal_warden | MERGED | PR47, Area-wave 4-10 |
+| ember_khan | MERGED | PR47, Area-wave 4-21 |
+| bell_ringer | MERGED | PR47, Area-wave 5-14 |
+| undertow | MERGED | PR47, Area-wave 5-14 |
+| drowned_prior | MERGED | PR47, Area-wave 5-10 |
+| abbess_of_tides | MERGED | PR47, Area-wave 5-21 |
+| riveter | MERGED | PR47, Area-wave 6-14 |
+| vent_keeper | MERGED | PR47, Area-wave 6-14 |
+| turret | MERGED | PR47, Area-wave 6-14, 6-21 |
+| iron_bailiff | MERGED | PR47, Area-wave 6-10 |
+| gearwright | MERGED | PR47, Area-wave 6-21 |
+| briar_hart | MERGED | PR47, Area-wave 7-10 |
+| weeping_stag | MERGED | PR47, Area-wave 7-21 |
+| rift_keeper | MERGED | PR47, Area-wave 8-10 |
+| lesson_rift | MERGED | PR47, Area-wave 8-10 |
+| herald_of_the_void | MERGED | PR47, Area-wave 8-21 |
+| encounter_rift | MERGED | PR47, Area-wave 8-21 |
 
 ## Batch 1 completed – Brute
 
@@ -56,7 +56,7 @@ State definitions: MERGED means exact reviewed visual/functional native evidence
 
 Branch `work/enemy-overhaul-spitter-shieldbearer` from verified merge `f48a1c50`. Isolated module+UID patches, exact previous rig tests above. Presentation developer sole integration writer; rebase tested WIP from review head on new main. Real legal Area02 Lv18 W3 seed11 ends T640/5 receipts, Spitter natural start422/release452/hit470/death513; clip T403–572. Area03 Lv29 W6 ends T871/10 receipts, Shieldbearer start803/release-hit823/death840; clip T784–870. Local full stock/enhanced wave cmp exact in both routes, current combined V04 70/70, 3,009 assertions. Published candidate verified and merged (see latest batch 2 acceptance below). W29 previous target/control exact proof retained. Explicit ability to select these profiles, unaffected sibling paint restoration, distinct legal encounters.
 
-## Future batch prep
+## Historical batch preparation
 
 Rig developer owns immutable isolated patches for Warden/Matron/Colossus and remaining base profiles. Exact 19-profile rank/frontier module prepared and tested as an explicit ID→registered art signature/palette/phase (not family alias): 19 IDs, 93 actual source attachment signatures, 136,713/136,713 module checks, SHA256 ba2ab8ff791867f1bb1ec50a761cba417a98f46307b37e6fd76ea30fe33159f4. All 13 module patches backed up and no unreviewed product integration. Each profile still needs real native/encounter exact-head independent review. Complete all 33 before single consolidated performance ABBA. Avoid per-batch timings.
 
