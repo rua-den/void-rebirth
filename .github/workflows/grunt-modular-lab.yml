@@ -61,16 +61,22 @@ jobs:
             run_native a-slow clip --slow
             run_native b-slow clip --grunt-part-atlas --slow
             run_native c clip --r01-prop-only
+            # Intake runs against exact supplied raw/cutouts and registry
+            # before the candidate is mounted. No per-part stock fallback.
+            XDG_DATA_HOME="$RUNNER_TEMP/intake-real" "$godot" --headless --path . --script "$lab/intake.gd" -- docs/visual/reviews/r01-grunt-modular-parts/candidate 2>&1 | tee "$out/intake-real.log"
+            grep -q R01_INTAKE_STRUCTURAL_PASS_ONLY "$out/intake-real.log"
+            run_native d clip --r01-mounted
+            run_native d-slow clip --r01-mounted --slow
             python "$lab/compare.py" "$out"
             # Real native frame hashes retained for all samples, videos encoded
             # directly from those 1280x720 captures without synthetic frames.
-            for name in a b a-slow b-slow c; do
+            for name in a b a-slow b-slow c d d-slow; do
               expected=135; mul=1
               case "$name" in *slow) expected=540; mul=4;; esac
               test "$(find "$out/$name" -maxdepth 1 -name '*.png' | wc -l)" = "$expected"
               (cd "$out/$name"; sha256sum *.png > FRAME-SHA256SUMS)
               mkdir -p "$out/screens/$name"
-              for frame in 0 30 64 86 125; do
+              for frame in 0 30 61 64 86 125; do
                 file="$(printf "%05d.png" "$((frame*mul))")"
                 cp "$out/$name/$file" "$out/screens/$name/$file"
               done
@@ -88,10 +94,12 @@ jobs:
             ffmpeg -hide_banner -loglevel error -framerate 30 -i "$out/a/%05d.png" -framerate 30 -i "$out/b/%05d.png" -filter_complex hstack=inputs=2 -c:v libx264 -pix_fmt yuv420p -crf 19 -an "$out/AB-normal.mp4"
             ffmpeg -hide_banner -loglevel error -framerate 30 -i "$out/a-slow/%05d.png" -framerate 30 -i "$out/b-slow/%05d.png" -filter_complex hstack=inputs=2 -c:v libx264 -pix_fmt yuv420p -crf 19 -an "$out/AB-quarter-speed.mp4"
             ffmpeg -hide_banner -loglevel error -framerate 30 -i "$out/a/%05d.png" -framerate 30 -i "$out/c/%05d.png" -filter_complex hstack=inputs=2 -c:v libx264 -pix_fmt yuv420p -crf 19 -an "$out/AC-existing-prop-only.mp4"
+            ffmpeg -hide_banner -loglevel error -framerate 30 -i "$out/a/%05d.png" -framerate 30 -i "$out/d/%05d.png" -filter_complex hstack=inputs=2 -c:v libx264 -pix_fmt yuv420p -crf 19 -an "$out/AD-mounted-normal.mp4"
+            ffmpeg -hide_banner -loglevel error -framerate 30 -i "$out/a-slow/%05d.png" -framerate 30 -i "$out/d-slow/%05d.png" -filter_complex hstack=inputs=2 -c:v libx264 -pix_fmt yuv420p -crf 19 -an "$out/AD-mounted-quarter-speed.mp4"
             for clip in "$out"/*.mp4; do
               ffprobe -v error -show_streams -show_format -of json "$clip" > "$clip.ffprobe.json"
             done
-            for name in a b a-slow b-slow c; do rm "$out/$name/"*.png; done
+            for name in a b a-slow b-slow c d d-slow; do rm "$out/$name/"*.png; done
             set +e
             XDG_DATA_HOME="$RUNNER_TEMP/intake" "$godot" --headless --path . --script "$lab/intake.gd" -- "$RUNNER_TEMP/not-a-candidate" > "$out/intake.log" 2>&1
             status=$?
@@ -104,10 +112,10 @@ jobs:
             grep -q 'All tests passed' "$out/unchanged-stock-contracts.log"
             if grep -E '^(SCRIPT ERROR|ERROR):' "$out/unchanged-stock-contracts.log"; then exit 1; fi
           else
-            # Alternating ABBA order; same draw workload, no capture during sample.
+            # Alternating ADDA order; same draw workload, no capture during sample.
             run_native a1 bench
-            run_native b1 bench --grunt-part-atlas
-            run_native b2 bench --grunt-part-atlas
+            run_native d1 bench --r01-mounted
+            run_native d2 bench --r01-mounted
             run_native a2 bench
             python "$lab/compare.py" "$out" --bench
           fi

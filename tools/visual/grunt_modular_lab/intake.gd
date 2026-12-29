@@ -27,7 +27,8 @@ func run() -> void:
 	var folder: String = args[0]
 	var img_path := folder.path_join("cutouts.png")
 	var meta_path := folder.path_join("candidate.json")
-	if not FileAccess.file_exists(img_path) or not FileAccess.file_exists(meta_path):
+	var raw_path := folder.path_join("raw.png")
+	if not FileAccess.file_exists(img_path) or not FileAccess.file_exists(meta_path) or not FileAccess.file_exists(raw_path):
 		print("R01_INTAKE_HOLD: candidate body cutouts or metadata missing, no stock substitution")
 		quit(4)
 		return
@@ -43,6 +44,7 @@ func run() -> void:
 	check(FileAccess.get_sha256("res://"+spec.stock_scene.path) == spec.stock_scene.sha256,"actual stock rig source SHA")
 	check(FileAccess.get_sha256("res://"+spec.prop.source_path) == spec.prop.source_sha256,"actual whole prop SHA")
 	check(meta.get("sheet_sha256") == FileAccess.get_sha256(img_path),"candidate sheet SHA")
+	check(meta.get("raw_sha256") == FileAccess.get_sha256(raw_path),"actual raw art SHA")
 	check(meta.get("px_per_world_unit") == spec.px_per_world_unit,"uniform pixels/world unit")
 	var groups: Variant = meta.get("groups")
 	if not (groups is Dictionary):

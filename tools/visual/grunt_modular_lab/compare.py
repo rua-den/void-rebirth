@@ -31,9 +31,9 @@ def relative(a, b):
 
 if args.bench:
     report = []
-    for name in ("a1","b1","b2","a2"):
+    for name in ("a1","d1","d2","a2"):
         data=read(name,"bench.json")
-        assert data["atlas"] == name.startswith("b")
+        assert data["atlas"] is False and data["full_candidate"] == name.startswith("d")
         for run in data["runs"]:
             samples=run["samples"]
             assert len(samples)==150 and all(len(s)==4 for s in samples)
@@ -52,7 +52,7 @@ if args.bench:
     print(json.dumps(report,indent=2))
     raise SystemExit(0)
 
-summary = {"scope":"stock technical parity; full R01 cutouts HOLD","modes":[]}
+summary = {"scope":"stock technical controls and actual supplied R01 technical parity; visual acceptance HOLD","modes":[]}
 for a,b,n in [("a","b",810),("a-slow","b-slow",3240)]:
     A, B = root/a/"trace.json", root/b/"trace.json"
     assert sha(A)==sha(B),f"{a}/{b}: exact trace mismatch"
@@ -92,7 +92,25 @@ assert summary["stock_registration"]["entries"]==544 and summary["stock_registra
 covered=[p for g in spec["groups"] for p in g["stock_replaces"]]+spec["prop"]["stock_replaces"]
 actual=[p["path"] for p in summary["stock_registration"]["parts"] if p["shape"]!=0]
 assert len(set(covered))==len(covered)==26 and set(actual)==set(covered)
+summary["mounted"]=[]
+for a,d,n in [("a","d",810),("a-slow","d-slow",3240)]:
+    assert sha(root/a/"trace.json")==sha(root/d/"trace.json"), f"{d} stock trace differs"
+    trace=read(d,"mounted-trace.json")
+    assert len(trace)==n
+    assert all(v[2]["parts"]==17 and v[2]["stock_hidden"] for v in trace)
+    max_error=max(v[2]["anchor_error"] for v in trace)
+    assert max_error<.001
+    native_draw_counts=[v[2]["draw_count_last_frame"] for v in trace]
+    assert set(native_draw_counts)<= {0,17}, "unexpected region draws"
+    if any(native_draw_counts): assert native_draw_counts[6:]==[17]*(n-6)
+    overlaps=[{"frame":v[0],"actor":v[1],"groups":v[2]["hp_hull_possible"]} for v in trace if v[2]["hp_hull_possible"]]
+    summary["mounted"].append(dict(a=a,d=d,samples=n,trace_sha256=sha(root/d/"trace.json"),
+        max_anchor_error=max_error,native_draw_counts=sorted(set(native_draw_counts)),
+        max_flash=max(v[2]["flash"] for v in trace),min_alpha=min(v[2]["alpha"] for v in trace),
+        possible_hp_hull_overlaps=overlaps))
+    assert max(v[2]["flash"] for v in trace)>0.5 and min(v[2]["alpha"] for v in trace)==0
 (root/"TRACE-SUMMARY.json").write_text(json.dumps(summary,indent=2)+"\n")
 print("TRACE_PARITY_PASS:",[(r["samples"],r["trace_sha256"],r["max_group_relative_delta"]) for r in summary["modes"]])
 print("PARTIAL_PROP_810_PASS: three stock drawables hidden; all existing joints/feet/HP/events unchanged")
-print("R01_BODY_HOLD: 16 required cutouts not available")
+print("R01_MOUNTED_TECHNICAL_PASS_ONLY:",[(r["samples"],r["max_anchor_error"],len(r["possible_hp_hull_overlaps"])) for r in summary["mounted"]])
+print("R01_VISUAL_HOLD: actual screenshots/animation and owner approval required.")
