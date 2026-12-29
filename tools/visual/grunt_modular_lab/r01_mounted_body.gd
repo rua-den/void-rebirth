@@ -8,6 +8,10 @@ const PROP := preload("res://assets/review/r01/motion/equipment/grunt-cleaver.pn
 const PROP_GRIP := Vector2(110,166)
 const PROP_ANGLE := 108.0
 const FAR_SHADE := 0.78 # Candidate local material depth; source RGBA unchanged.
+# Native fit review: the supplied cape starts near the waist, hides planted
+# legs and reads as disconnected tails. Move only its art rect toward the
+# existing shoulder. Keep its registered Torso socket and all joints intact.
+const CAPE_ART_OFFSET := Vector2(0.0,-8.0)
 const DEPTH: Array[String] = [
 	"cape_back", "far_thigh", "far_calf", "far_foot", "far_upperarm", "far_forearm", "far_fist",
 	"near_thigh", "near_calf", "near_foot", "pelvis", "torso", "hood_head", "near_upperarm",
@@ -85,8 +89,10 @@ static func load_candidate() -> bool:
 		if points.size()<16:
 			return failure("empty/inadequate opaque cutout "+rule.key)
 		_hulls[rule.key]=Geometry2D.convex_hull(points)
+		var art_offset:=CAPE_ART_OFFSET if rule.key=="cape_back" else Vector2.ZERO
 		parsed[rule.key]={"anchor":rule.anchor,"region":Rect2(rect),
-			"local":Rect2(-Vector2(p[0],p[1])/4.0,Vector2(64,64)),
+			"local":Rect2(-Vector2(p[0],p[1])/4.0+art_offset,Vector2(64,64)),
+			"art_offset":art_offset,
 			"tint":FAR_SHADE if String(rule.key).begins_with("far_") else 1.0}
 	# Bind the already approved complete prop at the same original socket and
 	# conservative uniform reach as the partial C proof, not baked-frame angles.
@@ -111,7 +117,7 @@ static func load_candidate() -> bool:
 		prop_points[i]*=_prop_scale
 	_hulls["prop"]=Geometry2D.convex_hull(prop_points)
 	parsed["prop"]={"anchor":spec.prop.anchor,"region":Rect2(Vector2.ZERO,PROP.get_size()),
-		"local":Rect2(-PROP_GRIP*_prop_scale,PROP.get_size()*_prop_scale),"tint":1.0}
+		"local":Rect2(-PROP_GRIP*_prop_scale,PROP.get_size()*_prop_scale),"art_offset":Vector2.ZERO,"tint":1.0}
 	if parsed.size()!=DEPTH.size():
 		return failure("incomplete depth registration")
 	img.generate_mipmaps()
@@ -163,7 +169,7 @@ func bind(view: EnemyView) -> bool:
 		var anchor := rig.get_node_or_null(row.anchor) as Node2D
 		if anchor==null:
 			return failure("missing stock socket "+key)
-		_rows.append({"key":key,"anchor":anchor,"local":row.local,"region":row.region,"tint":row.tint})
+		_rows.append({"key":key,"anchor":anchor,"local":row.local,"region":row.region,"art_offset":row.art_offset,"tint":row.tint})
 	if _rows.size()!=17:
 		return failure("incomplete mounting")
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -226,11 +232,11 @@ func inspect_pose() -> Dictionary:
 		var actual:=to_global(t.origin)
 		max_error=maxf(max_error,expected.distance_to(actual))
 		if not host.is_dying():
-			var hull: PackedVector2Array=t*PackedVector2Array(_hulls[row.key])
+			var hull: PackedVector2Array=(t*Transform2D(0.0,row.art_offset))*PackedVector2Array(_hulls[row.key])
 			# Mirrored transforms can reverse winding; Geometry2D handles both.
 			if not Geometry2D.intersect_polygons(hull,bar).is_empty():
 				overlap.append(row.key)
-		mounts.append([row.key,[t.x.x,t.x.y,t.y.x,t.y.y,t.origin.x,t.origin.y],row.tint])
+		mounts.append([row.key,[t.x.x,t.x.y,t.y.x,t.y.y,t.origin.x,t.origin.y],row.tint,[row.art_offset.x,row.art_offset.y]])
 	return {"parts":_rows.size(),"anchor_error":max_error,"hp_hull_possible":overlap,
 		"stock_hidden":not rig.visible,"draw_count_last_frame":_draw_count,"mounts":mounts,
 		"tone":_photo_tone,"hue":_photo_hue,"flash":_photo_flash,"alpha":host.modulate.a,

@@ -98,6 +98,10 @@ for a,d,n in [("a","d",810),("a-slow","d-slow",3240)]:
     trace=read(d,"mounted-trace.json")
     assert len(trace)==n
     assert all(v[2]["parts"]==17 and v[2]["stock_hidden"] for v in trace)
+    for _,_,probe in trace:
+        assert len(probe["mounts"])==17
+        for key,xf,tint,offset in probe["mounts"]:
+            assert offset==([0.0,-8.0] if key=="cape_back" else [0.0,0.0]),"unexpected art-only offset"
     max_error=max(v[2]["anchor_error"] for v in trace)
     assert max_error<.001
     native_draw_counts=[v[2]["draw_count_last_frame"] for v in trace]
