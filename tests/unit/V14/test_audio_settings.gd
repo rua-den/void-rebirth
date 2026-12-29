@@ -149,11 +149,12 @@ func test_keyboard_focus_moves_within_the_card_and_arrows_change_the_slider() ->
 	_panel.open()
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"))
 	var seen: Array[String] = []
-	for step: int in 10:
+	for step: int in 16:
 		var owner := get_viewport().gui_get_focus_owner()
 		seen.append(String(owner.name))
 		owner.find_valid_focus_neighbor(SIDE_BOTTOM).grab_focus()
-	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "enemy_motion", "floor_items", "show_fps", "kill_streak", "AudioClose"] as Array[String])
+	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "enemy_motion", "floor_items", "show_fps", "kill_streak",
+		"AutoPickup", "loot_grade", "loot_tier", "loot_slot", "ResetLoot", "AudioClose", "language"] as Array[String])
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"), "wraps")
 	var press := InputEventKey.new()
 	press.keycode = KEY_LEFT
@@ -206,3 +207,32 @@ func test_display_options_persist_independently() -> void:
 	assert_false(saved.floor_items)
 	assert_true(saved.show_fps)
 	assert_false(saved.kill_streak)
+
+
+func test_locale_and_loot_filters_persist_and_reset_independently() -> void:
+	var language = preload("res://game/presentation/ui/shared/vietnamese.gd")
+	_write("[display]\nlanguage=4\nloot_slot=19\n")
+	var defaults := AudioPrefs.load_from(PATH)
+	assert_eq(defaults.language, 0)
+	assert_eq(defaults.loot_slot, 0)
+	_panel.open()
+	for key: String in ["language", "loot_grade", "loot_tier", "loot_slot"]:
+		var option := _panel.find_child(key, true, false) as OptionButton
+		option.select(1)
+		option.item_selected.emit(1)
+	var saved := AudioPrefs.load_from(PATH)
+	assert_eq(saved.language, 1)
+	assert_eq(saved.pickup_rules(), {"enabled": true, "grade": 1, "tier": 2, "slot": &"weapon"})
+	_panel._reset_filters()
+	var reset := AudioPrefs.load_from(PATH)
+	assert_eq(reset.language, 1)
+	assert_eq(reset.pickup_rules(), defaults.pickup_rules())
+	var previous := TranslationServer.get_locale()
+	language.apply(saved.language)
+	assert_eq(tr("SETTINGS"), "CÀI ĐẶT")
+	assert_eq(tr("Sword\nEmpty slot"), "Kiếm\nÔ trống")
+	assert_eq(tr("Arcane Nova"), "Bùng nổ phép")
+	assert_eq(tr("Kane"), "Kane")
+	language.apply(0)
+	assert_eq(tr("SETTINGS"), "SETTINGS")
+	TranslationServer.set_locale(previous)

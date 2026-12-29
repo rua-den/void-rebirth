@@ -36,6 +36,8 @@ class ProductMain extends "res://game/presentation/mvp/mvp_main.gd":
 
 
 func before_each() -> void:
+	if not Fixture._isolated_root().is_empty():
+		DirAccess.remove_absolute("user://pack_slot_layout.cfg")
 	_quit_policy = get_tree().auto_accept_quit
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_clear()
@@ -223,7 +225,9 @@ func test_arrow_keys_walk_the_grid_and_reach_every_control() -> void:
 	for id: String in ["PackClose", "Slot_weapon", "Unequip_weapon"]:
 		if _node(id) != null:
 			assert_true(seen.has(id), "reachable: " + id)
-	assert_true(seen.keys().any(func(id: String) -> bool: return id.begins_with("Deposit_")), "Item actions.")
+	# Item-specific actions disappear when the breadth-first walk focuses another slot.
+	assert_eq(await _walk(cells[5], [KEY_RIGHT, KEY_RIGHT]), "MovePackItem")
+	assert_eq(await _walk(cells[5], [KEY_RIGHT, KEY_RIGHT, KEY_RIGHT]), "Deposit_" + cells[5].trim_prefix("Item_"))
 
 
 func test_full_pack_disables_unequip_with_a_reason() -> void:
@@ -313,7 +317,7 @@ func test_model_message_expires_and_empty_gear_tiles_show_slot_glyphs() -> void:
 	assert_eq(status.text, "", "The expired message does not come back from the model.")
 	var copy := _node("PackGrid")
 	if copy != null and copy.get_child_count() > 0:
-		var cell := copy.get_child(0) as Control
+		var cell := copy.find_child("Item_*", false, false) as Control
 		assert_null(cell.find_child("ItemCopyNumber", false, false))
 		var icon := cell.find_child("ItemIcon", false, false) as Control
 		assert_true(cell.get_global_rect().grow(-4.0).encloses(icon.get_global_rect()))

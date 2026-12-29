@@ -509,7 +509,7 @@ class RollColumn extends Label:
 		_fit_height()
 
 	func _notification(what: int) -> void:
-		if what == NOTIFICATION_RESIZED:
+		if what == NOTIFICATION_RESIZED or (what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready()):
 			_fit_height()
 
 	func _fit_height() -> void:

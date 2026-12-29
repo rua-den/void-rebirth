@@ -16,6 +16,9 @@ var _catalog: Dictionary
 
 
 func before_each() -> void:
+	# Each case starts a new profile with recycled item IDs. Isolate its saved grid too.
+	if not Fixture._isolated_root().is_empty():
+		DirAccess.remove_absolute("user://pack_slot_layout.cfg")
 	_quit_policy = get_tree().auto_accept_quit
 	_catalog = V101W1BattleContent.item_catalog()
 	var ring := V101ItemTemplate.new()

@@ -48,6 +48,7 @@ func _guard() -> bool:
 		if not empty:
 			return false
 	_owns = true
+	DirAccess.remove_absolute("user://pack_slot_layout.cfg")
 	_view = SubViewport.new()
 	_view.size = Vector2i(1920, 1080)
 	add_child(_view)

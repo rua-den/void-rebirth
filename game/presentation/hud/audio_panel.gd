@@ -235,7 +235,9 @@ func _build() -> void:
 	_choice(filters, "loot_grade", ["All qualities", "Silver +", "Gold"])
 	_choice(filters, "loot_tier", ["All tiers", "Tier II +", "Tier III"])
 	_choice(filters, "loot_slot", ["All slots", "Weapon", "Helmet", "Chest", "Pants", "Gloves", "Boots", "Necklace", "Ring"])
-	filters.add_child(_widgets.hud_button("RESET", "", _reset_filters))
+	var reset := _widgets.hud_button("RESET", "", _reset_filters)
+	reset.name = "ResetLoot"
+	filters.add_child(reset)
 	_close = _widgets.hud_button("CLOSE", "", close)
 	_close.name = "AudioClose"
 	var actions := HBoxContainer.new()
@@ -349,6 +351,7 @@ func _add_slider(column: VBoxContainer, key: String, caption: String) -> void:
 ## Up/down and Tab cycle through the card only.
 func _link_focus() -> void:
 	var chain: Array[Control] = []
+	chain.append(_choices.language)
 	for row: Array in ROWS:
 		chain.append(_sliders[row[0]])
 	chain.append(_mute)
@@ -356,6 +359,10 @@ func _link_focus() -> void:
 		chain.append(_reduced)
 	for key: String in _display_buttons:
 		chain.append(_display_buttons[key])
+	chain.append(_pickup)
+	for key: String in ["loot_grade", "loot_tier", "loot_slot"]:
+		chain.append(_choices[key])
+	chain.append(find_child("ResetLoot", true, false) as Button)
 	if _logs != null:
 		chain.append(_logs)
 	chain.append(_close)

@@ -33,7 +33,7 @@ func _get_message(src_message: StringName, _context: StringName) -> StringName:
 		for index: int in lines.size():
 			var translated := _get_message(lines[index], _context)
 			if not translated.is_empty():
-				lines[index] = translated
+				lines[index] = String(translated)
 		return StringName("\n".join(lines))
 	var result := ""
 	var cursor := 0
@@ -95,21 +95,7 @@ Off|Tắt
 Close|Đóng
 Start|Bắt đầu
 Auto Run|Tự chạy
-Auto Run Guide|Hướng dẫn
-Replay tips|Xem lại hướng dẫn
-Choose Rank I Class|Chọn nghề bậc I
-Open Pack and equip a supplied Base trial weapon.|Mở túi và trang bị một vũ khí thử nghiệm cơ bản.
-Open Pack and equip your class trial weapon.|Mở túi và trang bị vũ khí thử nghiệm của nghề.
-Open Pack and equip a Sword or Wand.|Mở túi và trang bị kiếm hoặc đũa phép.
-Tier I|Bậc I
-Tier II|Bậc II
-Tier III|Bậc III
-Tier II +|Từ bậc II
-Starter|Khởi đầu
-Different slot|Khác vị trí
-Swap weapons in battle.|Trong trận chỉ có thể đổi vũ khí.
-Protected from salvage|Không thể phân giải
-Settings|Cài đặt tự chạy
+Auto Run Settings|Cài đặt tự chạy
 Quit|Thoát
 Save|Lưu
 Cancel|Hủy
@@ -349,4 +335,93 @@ Mana|Năng lượng
 Rage|Nộ
 Focus|Tập trung
 Energy|Thể lực
+to Lv|đến cấp
+Coming in Rank I|Mở ở bậc I
+Progress shows after your first mastery gain.|Tiến độ hiện khi nhận điểm tinh thông đầu tiên.
+Boss cleared|Đã hạ trùm
+Boss not cleared|Chưa hạ trùm
+saving|Đang lưu
+Physical and Magic ATK|Công vật lý và phép
+Normal attacks splash to nearby enemies|Đòn đánh thường gây sát thương lan
+damage|sát thương
+Iron Will|Ý chí sắt
+War Cry|Chiến hống
+Iron Skin|Da sắt
+Whirl|Lốc kiếm
+Maelstrom|Đại cuồng phong
+Rending Slash|Chém xé
+Bloodlust|Khát máu
+Rampage|Cuồng nộ
+Endless Rampage|Cuồng nộ bất tận
+Earthsplitter|Bổ đất
+Tremor|Địa chấn
+Seismic Ring|Vòng địa chấn
+Fault Line|Đứt gãy
+Steady Aim|Ngắm chắc
+Volley|Bắn loạt
+Quick Draw|Rút nhanh
+Trap|Đặt bẫy
+Barbed Trap|Bẫy gai
+Piercing Shot|Bắn xuyên
+Eagle Eye|Mắt ưng
+Rain of Arrows|Mưa tên
+Storm of Arrows|Bão tên
+Heavy Bolt|Tên nặng
+Reload Drills|Nạp nhanh
+Scatter Bolts|Tên tỏa
+Explosive Bolt|Tên nổ
+Arcane Mind|Tâm pháp
+Arcane Barrage|Mưa phép
+Mana Flow|Dòng ma lực
+Arcane Nova|Bùng nổ phép
+Overcharge|Quá tải
+Fireball|Cầu lửa
+Attunement|Cộng hưởng
+Frost Nova|Bùng nổ băng
+Meteor|Thiên thạch
+Glyph of Binding|Ấn trói
+Studious|Chuyên tâm
+Tome Storm|Bão cổ tự
+Grand Grimoire|Đại ma thư
+Iron Body|Thiết thân
+Rising Dragon|Thăng long
+Momentum|Đà tiến
+Hundred Fists|Bách quyền
+Thousand Fists|Thiên quyền
+Iron Rush|Thiết kích
+Second Wind|Hồi sức
+Meteor Fist|Thác thiết quyền
+Iron Avalanche|Tuyết lở
+Rend|Xé nát
+Predator|Săn mồi
+Feral Frenzy|Cuồng thú
+Apex Frenzy|Cuồng thú tối thượng
+Shadow Instinct|Bản năng đêm
+Shadowstep|Ảnh bộ
+Backstab|Đâm lén
+Mark for Death|Dấu tử thần
+Death Mark|Tử ấn
+Crescent Flurry|Loạn trảm
+Duelists Pace|Bộ pháp
+Blade Dance|Kiếm vũ
+Endless Dance|Vũ điệu bất tận
+Fan of Knives|Phi đao
+Reapers Edge|Lưỡi hái
+Death Lotus|Sen tử thần
+Lotus Bloom|Sen nở
+Sword Mastery|Tinh thông kiếm
+Slingshot Mastery|Tinh thông ná
+Wand Mastery|Tinh thông đũa phép
+Gloves Mastery|Tinh thông găng
+Dagger Mastery|Tinh thông dao găm
+Saber Mastery|Tinh thông đao
+Hammer Mastery|Tinh thông búa
+Bow Mastery|Tinh thông cung
+Crossbow Mastery|Tinh thông nỏ
+Rod Mastery|Tinh thông trượng
+Spellbook Mastery|Tinh thông sách phép
+Claws Mastery|Tinh thông vuốt
+Curved Sword Mastery|Tinh thông kiếm cong
+Dual Blades Mastery|Tinh thông song đao
+Knuckle Dusters Mastery|Tinh thông tay gấu
 """
