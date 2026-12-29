@@ -36,3 +36,16 @@ Two read-only source reviews agree: 17 ordinary wave IDs, eight final bosses, fi
 Use tests/unit/V04, V101_LOOP_ARCHETYPES, V101_LOOP_AREAS; tests/integration/V101_LOOP_BOSSES, V101_LOOP_AREA_RUNTIME, V101_W6_COMBAT, W7/W8/W10/W13_W14_COMBAT; tests/scenarios/V101_LOOP_AREA_VIEW. Verify natural introductions/thresholds and source-defined phase triggers in the actual runtime. Stationary actors may mark locomotion N/A with source justification but require idle/telegraph/hurt/death and attachment checks. Isolated views are additional visual evidence, not legal encounter proof.
 
 Additional reviewer gates: central exact selector must cover both EnemyView switching and EnemyLayer refresh (R01Motion.IDS and current grunt/swarmer-only toggle are not sufficient); keep exact old selection on OFF. Avoid appending/removing EnemyPart nodes after rig.parts() cache, verify HP anchor from actual silhouette bounds, zero stale painters/orphan delta across repeat toggle/free, no fallback to family aliases. Archive the old Brute region hashes/controls and use an untouched control explicitly.
+
+## Art direction by profile (advisor; subject to native review)
+
+- **A01:** Grunt E retains its mounted body; check grey value separation and visible feet at native scale. Swarmer keep magenta eye/leading wing clear; avoid further halo. Brute broad fists and chest plate, single selective highlight, preserve silhouette and arm-to-rib air. Warden tall cape/shoulder silhouette.
+- **A02:** Spitter rear bile gland distinct from aimed snout; Matron low humped mound versus gland and eye-to-muzzle.
+- **A03:** Shieldbearer visible forward shield and dark rear maul; Quarry chest-block crack, preserve hidden scaffold and exposed phase.
+- **A04:** Splitter paired hot nodes and charcoal spurs, child tiny distinct spurs (not Swarmer); bomber back fuse/charge, caller hood/triple ember, Coal small crown/fins, Khan crown/vents.
+- **A05:** Totem stationary fork/orb; Ringer held bell/clapper; Undertow crest/tail swirl; Prior mitre/side bell; Abbess longer coral/veil tips and small central bell.
+- **A06:** Charger copper ram wedge, Riveter slug tool/visor, Vent Keeper pistons/mint vent, turret tripod/directional barrel, Bailiff hard hat/vent edge, Gearwright pistons/three chest slots.
+- **A07:** Caster rune separate from eye, Hart narrow crown/low build, Stag broad antlers/tall cape.
+- **A08:** Phaser three trailing shards, Keeper head arch above shield, Herald jagged shoulder fan/head rune, lesson_rift small quiet arch vs larger encounter_rift inner shard.
+
+These are visual cues, not new mechanics or mandatory geometry changes. Preserve actual registered sockets, pixel scale and per-role color families. Do not add indiscriminate rims. Inspect first at actual gameplay scale; prior PR43 archived native frames were reviewed, not a new current-head visual pass.
