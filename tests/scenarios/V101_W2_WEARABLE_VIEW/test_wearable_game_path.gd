@@ -292,6 +292,7 @@ func test_rank_button_survives_every_pack_change_and_in_place_close() -> void:
 	await _close_and_compare("salvage")
 
 	await _press("MenuInventory")
+	await _press("Slot_weapon")
 	await _press("Unequip_weapon")
 	await _settle()
 	await _close_and_compare("unequip")
