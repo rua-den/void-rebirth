@@ -17,6 +17,11 @@ var use_d := false
 var use_e := false
 var integrated := false
 var wave := 29
+var area_id := AREA
+var fixture_level := LEVEL
+var contact_start := 610
+var use_contact_sequence := false
+var extended_clocks := false
 var failed := false
 var receipts: Array[Dictionary] = []
 var progression: Array[Dictionary] = []
@@ -25,6 +30,7 @@ class MountObserver extends Node:
 	var layer: EnemyLayer
 	var candidate := false
 	var integrated := false
+	var detailed_clocks := false
 	var bound: Dictionary = {}
 	var problem := ""
 	var seen := {}
@@ -52,7 +58,9 @@ class MountObserver extends Node:
 				var equipped := view.has_node("GruntClarity") and not view.rig().visible
 				var painted := view.rig().has_meta(&"_swarmer_original_paint")
 				var forged := view.rig().has_meta(&"_brute_original_paint")
-				if equipped != (view.profile_id == &"grunt") or painted != (view.profile_id == &"swarmer") or forged != (view.profile_id == &"brute"):
+				var spitter := view.rig().has_meta(&"_spitter_original_paint")
+				var shield := view.rig().has_meta(&"_shieldbearer_original_paint")
+				if equipped != (view.profile_id == &"grunt") or painted != (view.profile_id == &"swarmer") or forged != (view.profile_id == &"brute") or spitter != (view.profile_id == &"spitter") or shield != (view.profile_id == &"shieldbearer"):
 					problem = "integrated enemy art coverage mismatch"
 					return
 				if equipped:
@@ -103,6 +111,19 @@ class MountObserver extends Node:
 			rows[String.num_int64(view.actor_ref.actor_id)] = [view.clock_time(),
 				view.death_waiting_for_contact(), view.is_attacking(), view.is_dying(),
 				view.hurt_amount(), view.modulate.a, String(view.profile_id)]
+			if detailed_clocks:
+				rows[String.num_int64(view.actor_ref.actor_id)].append([view.is_winding_up(),
+					view.windup_progress(), view.guard_visible(),
+					view.guard_angle() if view.is_guarded_kind() else null, view.hp_fraction])
+		return rows
+
+	func exact_profile_rows() -> Array:
+		var rows := []
+		for view: EnemyView in layer.get("_views").values():
+			var point := view.get_global_transform_with_canvas().origin
+			rows.append([String(view.profile_id), view.actor_ref.actor_id, point.x, point.y,
+				view.rig().has_meta(&"_spitter_original_paint"),
+				view.rig().has_meta(&"_shieldbearer_original_paint"), view.guard_visible()])
 		return rows
 
 	func profile_screen_rows() -> Array:
@@ -200,15 +221,33 @@ func setup() -> bool:
 		return false
 	var candidate:=runtime.snapshot()
 	var row: Dictionary=candidate.characters[String(runtime.selected_id())]
-	row.level=LEVEL
+	row.level=fixture_level
 	row.exp=0
 	row.run_seed=SEED
-	var points:=AttributeAllocation.earned_for(LEVEL,AttributeAllocation.BASE)
+	var points:=AttributeAllocation.earned_for(fixture_level,AttributeAllocation.BASE)
 	var half:=floori(float(points)/2.0)
 	row.earned_attribute_points=points
 	row.attribute_allocations={"str":half,"agi":0,"vit":half,"int":0}
 	row.unspent_attribute_points=points-2*half
-	row.world_progress.areas.area_01.next_wave=wave
+	# A typed saved-game fixture may resume a reached authored wave. Prior
+	# completion values seed only the disposable checkpoint, not live actors,
+	# kills, items or rewards. Preserve the original W29 save byte-for-byte.
+	var catalog := AreaCatalog.live()
+	var selected_area := catalog.find(area_id)
+	if not need(selected_area != null and selected_area.populated and selected_area.meets_rank_gate(AttributeAllocation.BASE) and fixture_level >= selected_area.unlock_min_level, "valid Base-rank checkpoint area"):
+		return false
+	if area_id != AREA:
+		var state := WorldProgressionState.initial()
+		state.ensure_catalog(catalog)
+		for index in selected_area.order:
+			var prior := catalog.find(AreaCatalog.AREA_IDS[index])
+			if not need(state.record_boss_clear(prior.id, prior.boss_wave, catalog), "legal prerequisite checkpoint"):
+				return false
+			state.unlock_eligible(catalog, fixture_level, AttributeAllocation.BASE)
+		if not need(state.contains(area_id), "checkpoint unlocked exact area"):
+			return false
+		row.world_progress = state.wire_snapshot(catalog)
+	row.world_progress.areas[String(area_id)].next_wave=wave
 	var saved:=game.profile_store.save_snapshot(SaveSnapshot.create(candidate))
 	if not need(saved.succeeded(),"typed fixture checkpoint "+saved.diagnostics.summary()):
 		return false
@@ -219,9 +258,9 @@ func setup() -> bool:
 		return false
 	runtime=game._v101
 	var selected:=runtime.selected_row()
-	if not need(int(selected.level)==LEVEL and int(selected.run_seed)==SEED and runtime.weapon_family()==&"sword","cold fixture identity"):
+	if not need(int(selected.level)==fixture_level and int(selected.run_seed)==SEED and runtime.weapon_family()==&"sword","cold fixture identity"):
 		return false
-	if not need(game.select_area(AREA).accepted,"select legal Area01"):
+	if not need(game.select_area(area_id).accepted,"select legal authored area"):
 		return false
 	game.event_published.connect(func(event: Dictionary):
 		if event.get("type","")=="enemy_reward":
@@ -234,13 +273,14 @@ func setup() -> bool:
 	hook.layer=arena.enemy_layer()
 	hook.candidate=use_d
 	hook.integrated=integrated
+	hook.detailed_clocks=extended_clocks
 	hook.process_priority=1000
 	root.add_child(hook)
 	hook.set_process(false)
-	if not need(game.start_run(runtime.revision()).accepted and game.director.run.wave==wave and not game.director.run.farm,"actual saved Area01 wave start"):
+	if not need(game.start_run(runtime.revision()).accepted and game.director.run.wave==wave and game.director.run.area_id==area_id and not game.director.run.farm,"actual saved area wave start"):
 		return false
 	game.clock().set_process(false)
-	write_json("start.json",{"level":LEVEL,"seed":SEED,"wave":wave,"area":String(AREA),"profile":runtime.snapshot(),"time_scale":game.time_scale})
+	write_json("start.json",{"level":fixture_level,"seed":SEED,"wave":wave,"area":String(area_id),"profile":runtime.snapshot(),"time_scale":game.time_scale})
 	for i in 5:
 		await process_frame
 	hook.scan(false)
@@ -300,7 +340,7 @@ func explicit_pass(mode:String,limit:int) -> void:
 	var peak_tick:=0
 	var peak_all:=0
 	var completed:=false
-	var contact_clip := mode in ["capture", "contact-clock"] and OS.get_cmdline_user_args().has("--brute-contact")
+	var contact_clip := mode in ["capture", "contact-clock"] and use_contact_sequence
 	var clocks: FileAccess
 	if contact_clip:
 		clocks = FileAccess.open(out.path_join("contact-clock.jsonl"), FileAccess.WRITE)
@@ -379,7 +419,7 @@ func explicit_pass(mode:String,limit:int) -> void:
 				break
 			clocks.store_line(JSON.stringify([s.tick, elapsed_frames, dt, before, after,
 				hero_before, hero_after, arena.scale.x, xy(arena.position)], "",true,true))
-			if mode=="capture" and s.tick>=610:
+			if mode=="capture" and s.tick>=contact_start:
 				var shot:=root.get_texture().get_image()
 				if not need(shot.get_size()==Vector2i(1920,1080) and shot.save_png(out.path_join("%05d.png" % s.tick))==OK,"native encounter clip"):
 					break
@@ -407,7 +447,7 @@ func explicit_pass(mode:String,limit:int) -> void:
 		need(img.save_png(out.path_join("dense-gameplay.png"))==OK,"actual full scene PNG")
 		var c:=hook.counts()
 		need(c[7]==(c[1] if use_d or integrated else 0) and c[8]==c[7],"all live Grunts use correct actual draw mode")
-		write_json("capture.json",{"integrated":integrated,"clarity":use_e,"tick":game.snapshot().tick,"counts":c,"views":hook.profile_screen_rows(),"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
+		write_json("capture.json",{"integrated":integrated,"clarity":use_e,"tick":game.snapshot().tick,"counts":c,"views":hook.profile_screen_rows(),"exact_profile_views":hook.exact_profile_rows(),"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
 	elif not contact_clip:
 		need(completed and receipts.size()>0,"real completed wave with real reward receipts")
 		need(peak>0,"actual Grunts observed")
@@ -472,10 +512,24 @@ func run() -> void:
 	out=args[0]
 	wave=int(args[2])
 	var limit:=int(args[3])
+	use_contact_sequence = args.has("--brute-contact")
+	for arg in args:
+		if arg.begins_with("--area="):
+			area_id = StringName(arg.trim_prefix("--area="))
+		elif arg.begins_with("--level="):
+			fixture_level = int(arg.trim_prefix("--level="))
+		elif arg.begins_with("--contact-start="):
+			use_contact_sequence = true
+			extended_clocks = true
+			contact_start = int(arg.trim_prefix("--contact-start="))
+	var authored := AreaCatalog.live().find(area_id)
+	if not need(authored != null and authored.populated and fixture_level > 0 and wave <= authored.final_wave and (not use_contact_sequence or contact_start > 0 and contact_start <= limit), "known authored area/wave/clip range"):
+		quit(2)
+		return
 	use_e=args.has("--r01-clarity")
 	use_d=use_e or args.has("--r01-mounted")
 	DirAccess.make_dir_recursive_absolute(out)
-	if not disposable() or not need(wave>=1 and wave<=29 and limit>0,"legal fixture parameters"):
+	if not disposable() or not need(wave>=1 and limit>0,"legal fixture parameters"):
 		quit(2)
 		return
 	if use_d and not need(Mounted.load_candidate(),Mounted._error):

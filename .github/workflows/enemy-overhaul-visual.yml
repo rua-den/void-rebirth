@@ -1,7 +1,7 @@
 name: Enemy overhaul native visuals (no performance sampling)
 on:
   push:
-    branches: ['work/enemy-overhaul-brute']
+    branches: ['work/enemy-overhaul-spitter-shieldbearer']
 permissions:
   contents: read
 concurrency:
@@ -12,12 +12,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [original, primary, quarter, controls, wave]
+        lane: [primary, controls, new-targets, new-quarter, new-controls, wave, area02, area03]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       LANE: ${{ matrix.lane }}
-      SOURCE_SHA: ${{ matrix.lane == 'original' && '3c9107a84c88956bf02f78deeb91f588c9878821' || github.sha }}
+      SOURCE_SHA: ${{ github.sha }}
       LIBGL_ALWAYS_SOFTWARE: '1'
       GODOT_SILENCE_ROOT_WARNING: '1'
     steps:
@@ -46,13 +46,15 @@ jobs:
             timeout 180 sudo apt-get install -y --no-install-recommends ffmpeg
           fi
       - name: Native staged mirrored gait, impact, hurt and fade
-        if: matrix.lane != 'wave'
+        if: matrix.lane != 'wave' && matrix.lane != 'area02' && matrix.lane != 'area03'
         run: |
           set -euo pipefail
-          flags=(); clip=()
+          flags=(); targets=(); clip=()
           case "$LANE" in
             primary) clip=(--clip);;
-            quarter) flags=(--quarter); clip=(--clip);;
+            new-targets) flags=(--profiles=spitter,shieldbearer); targets=(--targets=spitter,shieldbearer); clip=(--clip);;
+            new-quarter) flags=(--profiles=spitter,shieldbearer --quarter); targets=(--targets=spitter,shieldbearer); clip=(--clip);;
+            new-controls) flags=(--profiles=vent_keeper,iron_bailiff); targets=(--targets=);;
             controls) flags=(--brute-controls);;
           esac
           for mode in stock clarity; do
@@ -72,7 +74,7 @@ jobs:
               python - "$dest" "$LANE" <<'PY'
           from pathlib import Path
           import sys
-          folder = Path(sys.argv[1]); stride = 4 if sys.argv[2] == "quarter" else 1
+          folder = Path(sys.argv[1]); stride = 4 if sys.argv[2] == "new-quarter" else 1
           frames = sorted(folder.glob("*.png"))
           assert len(frames) == 150 * stride
           keep = {n * stride for n in (0,25,46,60,65,70,84,88,104,105,112,118,134,149)}
@@ -81,7 +83,7 @@ jobs:
           PY
             fi
           done
-          python tools/visual/compare_enemy_clarity.py "$OUT/stock" "$OUT/clarity" "${flags[@]}" | tee "$OUT/metrics.json"
+          python tools/visual/compare_enemy_clarity.py "$OUT/stock" "$OUT/clarity" "${flags[@]}" "${targets[@]}" | tee "$OUT/metrics.json"
           for mode in stock clarity; do gzip "$OUT/$mode/motion.jsonl"; done
       - name: Whole W29, native density frames and real contact/death clip
         if: matrix.lane == 'wave'
@@ -162,6 +164,43 @@ jobs:
               assert (a/"dense-gameplay.png").read_bytes()!=(b/"dense-gameplay.png").read_bytes()
           assert (root/"stock-690"/"contact-clock.jsonl").read_bytes()==(root/"clarity-690"/"contact-clock.jsonl").read_bytes()
           PY
+      - name: Real authored area encounter, windup, hit and death (no timing samples)
+        if: matrix.lane == 'area02' || matrix.lane == 'area03'
+        run: |
+          set -euo pipefail
+          case "$LANE" in
+            area02) area=area_02; level=18; wave=3; profile=spitter;;
+            area03) area=area_03; level=29; wave=6; profile=shieldbearer;;
+          esac
+          fixture=("--area=$area" "--level=$level")
+          engine_probe=tools/visual/grunt_modular_lab/live_game_probe.gd
+          checker=tools/visual/compare_enemy_area.py
+          run_case () {
+            local name="$1" mode="$2" limit="$3" art="$4"; shift 4
+            local dest="$OUT/$name"; mkdir -p "$dest"
+            export XDG_DATA_HOME="$RUNNER_TEMP/$name-home"
+            export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/void-rebirth-test-a03ca4e4a202"
+            if [ "$mode" = fixed ]; then
+              timeout 600 "$ENGINE" --headless --path . --script "$engine_probe" -- "$dest" "$mode" "$wave" "$limit" "$art" "${fixture[@]}" > "$dest/run.log" 2>&1
+            else
+              xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 600 "$ENGINE" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1920x1080 --fixed-fps 60 --path . --script "$engine_probe" -- "$dest" "$mode" "$wave" "$limit" "$art" "${fixture[@]}" "$@" > "$dest/run.log" 2>&1
+            fi
+            grep -q 'GRUNT_LIVE_RESULT PASS' "$dest/run.log"
+            ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$dest/run.log" || exit 1
+          }
+          run_case stock fixed 8000 --stock-actor-art
+          python "$checker" plan "$OUT/stock" "$profile" --known | tee "$OUT/expected.json"
+          read -r first last < <(python -c 'import json,sys; x=json.load(open(sys.argv[1])); print(x["first_tick"],x["last_tick"])' "$OUT/expected.json")
+          run_case clarity fixed 8000 --enemy-clarity
+          for mode in stock clarity; do
+            art=--stock-actor-art; if [ "$mode" = clarity ]; then art=--enemy-clarity; fi
+            run_case "capture-$mode" capture "$last" "$art" "--contact-start=$first"
+            for fps in 60 15; do
+              ffmpeg -hide_banner -loglevel error -framerate "$fps" -start_number "$first" -i "$OUT/capture-$mode/%05d.png" -c:v libx264 -pix_fmt yuv420p -crf 18 -an "$OUT/$mode-${fps}fps.mp4"
+              ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate,nb_frames -of json "$OUT/$mode-${fps}fps.mp4" > "$OUT/$mode-${fps}fps.json"
+            done
+          done
+          python "$checker" compare "$OUT" "$profile" --expected "$OUT/expected.json" --known | tee "$OUT/metrics.json"
       - name: Hash evidence
         if: always()
         run: |

@@ -346,3 +346,35 @@ func test_exact_brute_clarity_toggles_existing_and_new_without_repainting_rank_s
 	assert_false(spawned.rig().has_meta(&"_brute_original_paint"))
 	assert_eq([fist.shape, fist.points, fist.color, fist.radius, fist.width], stock)
 	assert_eq(brute.hp_bar_anchor(), anchor)
+
+
+
+func test_new_base_clarity_never_overwrites_shared_rig_variants() -> void:
+	var layer := _layer()
+	var profiles := [&"spitter", &"shieldbearer", &"vent_keeper", &"undertow", &"ash_caller",
+		&"caster", &"iron_bailiff", &"drowned_prior", &"coal_warden", &"rift_keeper"]
+	var actors: Array[CombatantSnapshot] = []
+	for index in profiles.size():
+		actors.append(Support.actor(index + 1, profiles[index], Vector2(index * 170, 0)))
+	layer.render(Support.snapshot(actors))
+	var stock := {}
+	for index in profiles.size():
+		var view := layer.view_for(ActorRef.create(GEN,index+1))
+		var paints := []
+		for part: EnemyPart in view.rig().parts():
+			paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
+		stock[index] = paints
+	for enabled in [true, false, true, false]:
+		layer.set_enemy_motion(false, enabled)
+		for index in profiles.size():
+			var view := layer.view_for(ActorRef.create(GEN,index+1))
+			assert_eq(view.rig().enemy_id, profiles[index])
+			assert_eq(view.rig().has_meta(&"_spitter_original_paint"), enabled and index==0)
+			assert_eq(view.rig().has_meta(&"_shieldbearer_original_paint"), enabled and index==1)
+			var paints := []
+			for part: EnemyPart in view.rig().parts():
+				paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
+			if index>=2 or not enabled:
+				assert_eq(paints, stock[index], "exact full-paint restoration: "+String(profiles[index]))
+			else:
+				assert_ne(paints, stock[index], "new target visible: "+String(profiles[index]))
