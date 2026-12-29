@@ -15,9 +15,11 @@ const NO_RESOURCE: StringName = &"no_resource"
 const WAITING: StringName = &"waiting"
 const EMPTY: StringName = &"empty"
 
-const TILE_SIZE := Vector2(156.0, 88.0)
-const ICON_RECT := Rect2(8.0, 32.0, 46.0, 46.0)
-const BAR_WIDTH: float = 150.0
+const TILE_SIZE := Vector2(144.0, 92.0)
+const ICON_RECT := Rect2(8.0, 35.0, 38.0, 38.0)
+const BAR_WIDTH: float = 112.0
+const COOLDOWN_FILL := Color("8cb5ef")
+const INACTIVE_ICON := Color(0.63, 0.68, 0.76)
 ## Bar fill per resource id of the read model; an unlisted id keeps the Rage red. Focus and
 ## Energy take hues the health bar never uses (violet and pink).
 const FILL: Dictionary = {"rage": VoidTokens.DANGER, "focus": Color("a98bff"),
@@ -27,12 +29,15 @@ const FILL: Dictionary = {"rage": VoidTokens.DANGER, "focus": Color("a98bff"),
 class Tile extends Control:
 	var view: Dictionary = {}
 	var icon: Texture2D
+	var _title := TextLine.new()
 
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		custom_minimum_size = TILE_SIZE
 		focus_mode = Control.FOCUS_NONE
 		mouse_filter = Control.MOUSE_FILTER_PASS
+		_title.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 	func show_view(next: Dictionary) -> void:
 		if next == view:
@@ -40,6 +45,11 @@ class Tile extends Control:
 		var skill_id: StringName = next["skill_id"]
 		if skill_id != view.get("skill_id", &""):
 			icon = Glyphs.texture(skill_id) if skill_id != &"" else null
+		if next["name"] != view.get("name", ""):
+			var font := get_theme_default_font()
+			var title: String = next["name"]
+			_title.clear()
+			_title.add_string(title, font, _fit(font, title, 20, TILE_SIZE.x - 12.0, 18))
 		view = next
 		tooltip_text = next["tip"]
 		queue_redraw()
@@ -50,44 +60,42 @@ class Tile extends Control:
 		var state: StringName = view["state"]
 		var area := Rect2(Vector2.ZERO, size)
 		draw_style_box(Style.tile_plate(&"active" if state == READY else &"normal"), area)
-		# The dark part is the share of the cooldown still left.
-		if state == COOLDOWN and view["fraction"] > 0.0:
-			var inner := area.grow(-2.0)
-			draw_rect(Rect2(inner.position, Vector2(inner.size.x * view["fraction"], inner.size.y)), Style.SWEEP)
 		var font := get_theme_default_font()
-		var room := size.x - 8.0
 		var name_color := VoidTokens.INK_MUTED if state == EMPTY else VoidTokens.INK
-		draw_string(font, Vector2(4.0, 24.0), view["name"], HORIZONTAL_ALIGNMENT_CENTER, room,
-			_fit(font, view["name"], 18, room), name_color)
-		var detail_x := 4.0
+		_title.width = size.x - 12.0
+		_title.draw(get_canvas_item(), Vector2(6.0, 6.0), name_color)
+
+		var detail_x := 6.0
 		if icon != null:
-			draw_texture_rect(icon, ICON_RECT, false, Color.WHITE if state == READY else Style.COOLING_TINT)
+			draw_texture_rect(icon, ICON_RECT, false, Color.WHITE if state == READY else INACTIVE_ICON)
 			detail_x = ICON_RECT.end.x + 4.0
-			room = size.x - detail_x - 4.0
+		var room := size.x - detail_x - 6.0
 		var detail: String = view["detail"]
 		var color := VoidTokens.INK_MUTED
+		var wanted := 20
 		if state == READY:
 			color = VoidTokens.GOLD_BRIGHT
 		elif state == NO_RESOURCE:
-			# The next line already names the required resource and amount.
 			detail = "Need"
 			color = VoidTokens.DANGER
 		elif state == COOLDOWN:
 			color = VoidTokens.INK
-		var big := 26 if state == COOLDOWN else 18
-		var detail_size := _fit(font, detail, big, room)
-		draw_string_outline(font, Vector2(detail_x, 54.0), detail, HORIZONTAL_ALIGNMENT_CENTER, room,
-			detail_size, 5, Style.TEXT_OUTLINE)
-		draw_string(font, Vector2(detail_x, 54.0), detail, HORIZONTAL_ALIGNMENT_CENTER, room,
-			detail_size, color)
+			wanted = 28
+			# A draining track leaves the countdown and icon at full contrast.
+			var track := Rect2(8.0, size.y - 9.0, size.x - 16.0, 3.0)
+			draw_rect(track, Style.TRACK_EMPTY)
+			track.size.x *= view["fraction"]
+			draw_rect(track, COOLDOWN_FILL)
+		draw_string(font, Vector2(detail_x, 55.0), detail, HORIZONTAL_ALIGNMENT_CENTER, room,
+			_fit(font, detail, wanted, room), color)
 		var cost: String = view["cost"]
 		if not cost.is_empty():
-			draw_string(font, Vector2(detail_x, 78.0), cost, HORIZONTAL_ALIGNMENT_CENTER, room,
+			draw_string(font, Vector2(detail_x, 75.0), cost, HORIZONTAL_ALIGNMENT_CENTER, room,
 				_fit(font, cost, 16, room), VoidTokens.INK_MUTED if view["affordable"] else VoidTokens.DANGER)
 
-	func _fit(font: Font, text: String, wanted: int, room: float) -> int:
+	func _fit(font: Font, text: String, wanted: int, room: float, minimum: int = 14) -> int:
 		var font_size := wanted
-		while font_size > 10 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x > room:
+		while font_size > minimum and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x > room:
 			font_size -= 1
 		return font_size
 
@@ -103,23 +111,33 @@ var _seen_slots: Array = []
 
 func _init() -> void:
 	name = "ClassSkillStrip"
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 8)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	visible = false
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.custom_minimum_size.x = BAR_WIDTH
-	column.add_theme_constant_override("separation", 4)
+	column.add_theme_constant_override("separation", 2)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
 	name_label = Label.new()
 	name_label.name = "ResourceName"
 	name_label.theme_type_variation = &"EyebrowLabel"
-	column.add_child(name_label)
+	name_label.add_theme_font_size_override("font_size", 16)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var auto_badge := PanelContainer.new()
+	auto_badge.name = "AutoMode"
+	auto_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	auto_badge.add_theme_stylebox_override("panel", Style.pill())
+	column.add_child(auto_badge)
+	name_label.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
+	auto_badge.add_child(name_label)
 	amount_label = Label.new()
 	amount_label.name = "ResourceAmount"
 	amount_label.theme_type_variation = &"HeadingLabel"
+	amount_label.add_theme_font_size_override("font_size", 22)
+	amount_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(amount_label)
 	bar = ProgressBar.new()
 	bar.name = "ResourceBar"

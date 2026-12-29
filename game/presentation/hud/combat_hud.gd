@@ -96,6 +96,19 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		stat_grid.add_theme_constant_override("h_separation", 4)
 		stat_grid.add_theme_constant_override("v_separation", 4)
 		_label_stat_chips(stat_grid)
+		var stats := widgets.hud_button("STATS", "", func(): pass)
+		stats.name = "ToggleCombatStats"
+		stats.custom_minimum_size = Vector2(104, 72)
+		stats.toggle_mode = true
+		stats.tooltip_text = "Show or hide attack and defence"
+		stats.toggled.connect(func(on: bool) -> void: stat_grid.visible = on)
+		player_row.add_child(stats)
+		_watch_size(stats, func(compact: bool) -> void:
+			stats.visible = compact
+			stat_grid.visible = not compact or stats.button_pressed
+			info.custom_minimum_size.x = 360 if compact else 340
+			player_hp_label.add_theme_font_size_override("font_size", 28 if compact else 22)
+		)
 
 	# --- Centre: area, wave, hostiles, one slot for the track or the boss bar -------------------
 	var wave_plate := Plate.new()
@@ -172,9 +185,13 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	inventory_toggle_button.name = "CombatInventory"
 	Widgets.apply_pack_icon(inventory_toggle_button, model)
 	Widgets.set_disabled(inventory_toggle_button, not profile_ready or String(model.get("app_state", "")) == "FAILED")
-	inventory_toggle_button.custom_minimum_size.y = 34.0
+	inventory_toggle_button.custom_minimum_size.y = 48.0
 	inventory_toggle_button.tooltip_text = "Pack"
 	side_plate.add_child(inventory_toggle_button)
+	_watch_size(inventory_toggle_button, func(compact: bool) -> void:
+		inventory_toggle_button.custom_minimum_size.y = 56 if compact else 48
+		inventory_toggle_button.add_theme_font_size_override("font_size", 26 if compact else 20)
+	)
 
 	controls = {
 		"exp_label": exp_label, "exp_bar": exp_bar, "player_hp_label": player_hp_label, "player_hp_bar": player_hp_bar,
@@ -338,14 +355,53 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		controls["pause_button"] = pause_button
 	var cycle := widgets.hud_button("", "speed", func(): pass)
 	cycle.name = "CycleSpeed"
-	cycle.custom_minimum_size.x = 102.0
+	cycle.custom_minimum_size = Vector2(112, 52)
 	cycle.add_theme_constant_override("icon_max_width", 24)
 	cycle.pressed.connect(func(): speed.call(int(cycle.get_meta("next_scale"))))
 	row.add_child(cycle)
-	row.add_child(_exit_button(widgets, commands, typed, false))
+	var back := _exit_button(widgets, commands, typed, false)
+	if typed:
+		# Keep the save-and-return action away from repeated speed taps. The run
+		# plate must remain last so the class strip can wrap it in RunColumn.
+		back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		# The preceding footer is queued for deletion for one frame. Scope the
+		# button name locally so Godot never renames ReturnToMenu on rebuild.
+		var exit_slot := CenterContainer.new()
+		exit_slot.add_child(back)
+		content.add_child(exit_slot)
+		content.move_child(exit_slot, 0)
+		_watch_size(back, func(compact: bool) -> void:
+			back.custom_minimum_size = Vector2(92, 84) if compact else Vector2(64, 56)
+			cycle.custom_minimum_size = Vector2(146, 84) if compact else Vector2(112, 52)
+			cycle.add_theme_font_size_override("font_size", 30 if compact else 22)
+		)
+	else:
+		row.add_child(back)
 	controls["speed_button"] = cycle
 	_show_speed(cycle, model)
 	return controls
+
+
+## Canvas stretch keeps logical width near 1920 even on a phone. Use window
+## pixels, and bind the signal to a short-lived HUD node so rebuilds disconnect.
+static func _watch_size(target: Control, apply: Callable) -> void:
+	var refresh := func() -> void:
+		if not target.is_inside_tree():
+			return
+		var pixels := target.get_window().size
+		apply.call(DisplayServer.is_touchscreen_available() or pixels.x <= 1280 or pixels.y <= 720)
+	target.tree_entered.connect(func() -> void:
+		target.get_window().size_changed.connect(refresh)
+		refresh.call()
+	)
+	target.tree_exiting.connect(func() -> void:
+		var window := target.get_window()
+		if window.size_changed.is_connected(refresh):
+			window.size_changed.disconnect(refresh)
+	)
+	if target.is_inside_tree():
+		target.get_window().size_changed.connect(refresh)
+		refresh.call()
 
 
 static func _exit_button(widgets: Widgets, commands: Dictionary, typed: bool, defeated: bool) -> Button:
@@ -476,7 +532,17 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	if _changed(seen, "pack", pack_key):
 		if inventory_toggle_button != null:
 			inventory_toggle_button.text = pack_button_text(model)
-			inventory_toggle_button.tooltip_text = "Close Pack" if inventory_open else "Open Pack"
+			var free := Widgets.pack_capacity(model) - int(model.get("inventory", []).size())
+			var tip := "Close Pack" if inventory_open else "Open Pack"
+			if free <= 3:
+				var tint := VoidTokens.HP_CRITICAL if free <= 0 else VoidTokens.GOLD_BRIGHT
+				inventory_toggle_button.add_theme_color_override("font_color", tint)
+				inventory_toggle_button.add_theme_color_override("icon_normal_color", tint)
+				tip += " · Full" if free <= 0 else (" · 1 slot left" if free == 1 else " · %d slots left" % free)
+			else:
+				inventory_toggle_button.remove_theme_color_override("font_color")
+				inventory_toggle_button.remove_theme_color_override("icon_normal_color")
+			inventory_toggle_button.tooltip_text = tip
 		if menu_inventory_button != null:
 			menu_inventory_button.text = pack_count_text(model)
 			menu_inventory_button.tooltip_text = "Close Pack" if menu_inventory_open else "Open Pack"
