@@ -418,6 +418,8 @@ func bar_layout() -> Array[Dictionary]:
 			var nameplate := AreaCatalog.miniboss_display_name(view.profile_id)
 			if not nameplate.is_empty():
 				item["label"] = nameplate
+		if item.has("label"):
+			item["label"] = tr(item["label"])
 		items.append(item)
 	var placed: Array[Rect2] = []
 	for item: Dictionary in items:

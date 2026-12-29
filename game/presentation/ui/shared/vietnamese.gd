@@ -29,8 +29,8 @@ func _init() -> void:
 # Labels and tooltips often reach TranslationServer after formatting. Match their
 # full sentence before translating fragments so word order and units can change.
 var _formats := {}
-var _placeholder := RegEx.create_from_string("%(?:[+0-9.]*[dfgs]|%)")
-var _argument := RegEx.create_from_string("%[+0-9.]*[dfgs]")
+var _placeholder := RegEx.create_from_string("%(?:[+0-9.]*[dfs]|%)")
+var _argument := RegEx.create_from_string("%[+0-9.]*[dfs]")
 var _ascii := RegEx.create_from_string("[A-Za-z]")
 
 
@@ -41,7 +41,7 @@ func _add_format(key: String, value: String) -> void:
 		pattern += "\\Q" + key.substr(cursor, field.get_start() - cursor) + "\\E"
 		match field.get_string().right(1):
 			"%": pattern += "%"
-			"s": pattern += "([^·]*?)"
+			"s": pattern += "([^·,;]*?)" if key.begins_with("%s") else "([^·]*?)"
 			"d": pattern += "([+-]?[0-9]+)"
 			_: pattern += "([+-]?[0-9.]+)"
 		cursor = field.get_end()
@@ -62,7 +62,7 @@ func _format_output(value: String) -> String:
 func _translate(source: String, depth: int) -> String:
 	if _words.has(source):
 		return _words[source]
-	if depth >= 6 or not _ascii.search(source):
+	if (source.contains("_") and not source.contains(" ")) or depth >= 6 or not _ascii.search(source):
 		return source
 	if source.contains("\n"):
 		var lines := source.split("\n")
@@ -77,12 +77,12 @@ func _translate(source: String, depth: int) -> String:
 				for i in range(1, hit.get_group_count() + 1):
 					args.append(_translate(hit.get_string(i), depth + 1))
 				return entry[1] % args
-	for separator: String in ["   /   ", "  ·  ", " · ", "  ", " → ", ": ", " | "]:
+	for separator: String in ["   /   ", "  ·  ", " · ", "  ", " → ", ": ", " | ", "; ", ", ", " and "]:
 		if source.contains(separator):
 			var fields := source.split(separator)
 			for i in fields.size():
 				fields[i] = _translate(fields[i], depth + 1)
-			return separator.join(fields)
+			return (" và " if separator == " and " else separator).join(fields)
 	var result := ""
 	var cursor := 0
 	for part: RegExMatch in _parts.search_all(source):
@@ -678,7 +678,6 @@ PROFILE LOAD FAILED  ·  %s  ·  QUIT WITHOUT SAVING|LỖI TẢI HỒ SƠ  ·  %
 PROFILE UNAVAILABLE  ·  CANNOT SAVE BEFORE QUIT|HỒ SƠ KHÔNG KHẢ DỤNG  ·  KHÔNG THỂ LƯU TRƯỚC KHI THOÁT
 SAVE FAILED  ·  %s  ·  %s|LƯU THẤT BẠI  ·  %s  ·  %s
 %s favored|Ưu tiên %s
-%s and %s|%s và %s
 OPEN %s|MỞ %s
 Lv.30 + the Foundation Boss in Area 03|Cấp 30 và hạ trùm khu 03
 T2|B2
@@ -1268,7 +1267,7 @@ Seen|Đã gặp
 Miniboss|Trùm phụ
 Credited kills · %d|Số lần hạ được tính · %d
 Study after %d kills|Nghiên cứu sau %d lần hạ
-Base drop chance · %g%%   Frontier · %g%%|Tỉ lệ rơi cơ bản · %g%%   Tiền tuyến · %g%%
+Base drop chance · %.2f%%   Frontier · %.2f%%|Tỉ lệ rơi cơ bản · %.2f%%   Tiền tuyến · %.2f%%
 Tier %d · %s|Bậc %d · %s
 Eligible|Đủ điều kiện
 Source|Nguồn
@@ -1658,4 +1657,59 @@ Ready in|Sẵn sàng sau
 Autocast|Tự dùng
 Weapon skill|Kỹ năng vũ khí
 For|trong
+Hasted %s|%s nhanh nhẹn
+Armored %s|%s bọc giáp
+Vampiric %s|%s hút máu
+Volatile %s|%s dễ nổ
+Rust Skirmisher %s|%s du kích gỉ sét
+Forge Breaker %s|%s phá lò
+Cinder Bomber|Lính ném bom
+Ash Caller|Kẻ gọi tro
+Bell Ringer|Kẻ rung chuông
+Undertow|Dòng ngầm
+Riveter|Thợ tán đinh
+Vent Keeper|Lính gác lò
+Turret|Ụ pháo
+War Charge|Xung phong
+Ember Storm|Bão tàn lửa
+Bell Toll|Chuông ngân
+Tidal Wave|Sóng thần
+Deploy Turrets|Đặt ụ pháo
+Overheat|Quá nhiệt
+Antler Sweep|Quét sừng
+Petal Volley|Mưa cánh hoa
+Lament|Ai oán
+Shelter inside|Nấp bên trong
+Blink Strike|Đòn dịch chuyển
+Collapse|Sụp đổ
+Stay inside|Ở yên bên trong
+Void Bolt|Tia hư không
+EXTENDED EXPOSED +30%|KÉO DÀI SUY YẾU +30%
+VENT +1S|XẢ NHIỆT +1 GIÂY
+Break the rift · %ds|Phá khe nứt · %d giây
+Coal Warden|Hộ vệ than
+Drowned Prior|Tu sĩ chết đuối
+Iron Bailiff|Chấp pháp sắt
+Briar Hart|Hươu gai
+Rift Keeper|Kẻ giữ khe nứt
+Pack full: %s on the floor|Túi đầy, %s ở trên sân
+Pack full: %s lost|Túi đầy, mất %s
+FOUND %s|NHẶT ĐƯỢC %s
+INVENTORY FULL — %s ON THE FLOOR|TÚI ĐẦY — %s TRÊN SÂN
+INVENTORY FULL — %s LOST|TÚI ĐẦY — MẤT %s
+Target Is %s|Mục tiêu là %s
+Slot Ready %s|Ô sẵn sàng %s
+Status Missing %s|Thiếu trạng thái %s
+Cast %s|Thi triển %s
+Hold %s|Giữ %s
+Retarget %s|Đổi mục tiêu sang %s
+Stance %s|Thế đánh %s
+Stun|Choáng
+Burn|Thiêu đốt
+Haste|Tăng tốc
+Pct|Tỉ lệ
+class_1|Nghề 1
+class_2|Nghề 2
+Busy|Đang bận
+per pulse|mỗi đợt
 """

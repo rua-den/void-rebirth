@@ -259,3 +259,28 @@ func test_vietnamese_dynamic_labels_and_tooltips_follow_live_locale() -> void:
 	assert_eq(tr("Rank I progress"), "Rank I progress")
 	assert_eq(tr("Arcane Nova is still cooling down."), "Arcane Nova is still cooling down.")
 	TranslationServer.set_locale(previous)
+
+
+func test_localized_combat_plates_and_mastered_codex_percentages() -> void:
+	var language = preload("res://game/presentation/ui/shared/vietnamese.gd")
+	var codex = preload("res://game/application/composition/v101_codex.gd")
+	var previous := TranslationServer.get_locale()
+	var row := {"economy": codex.initial(), "equipment": {}, "world_progress": {"area_unlocks": []}}
+	row.economy.kills.grunt = 500
+	var page_text := ""
+	for page: Dictionary in codex.project(row, null, {}, "").pages:
+		if page.id == "grunt":
+			page_text = page.detail
+	language.apply(1)
+	assert_true(tr(page_text).contains("Tỉ lệ rơi cơ bản"))
+	assert_true(tr(page_text).contains("Tiền tuyến"))
+	assert_eq(tr(page_text).count("%"), 2)
+	assert_eq(tr("Hasted Grunt"), "Lính nhanh nhẹn")
+	assert_eq(tr("Pack full: Sword on the floor"), "Túi đầy, Kiếm ở trên sân")
+	assert_eq(tr("Pack full: Sword lost"), "Túi đầy, mất Kiếm")
+	assert_eq(tr("LAMENT · SHELTER INSIDE"), "AI OÁN · NẤP BÊN TRONG")
+	assert_eq(tr("area_02"), "area_02")
+	language.apply(0)
+	assert_eq(tr(page_text), page_text)
+	assert_eq(tr("Hasted Grunt"), "Hasted Grunt")
+	TranslationServer.set_locale(previous)
