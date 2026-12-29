@@ -17,3 +17,22 @@ Pinned engine: `python tools/bootstrap/setup.py --engine`. Real 1920x1080 Godot 
 ## Final gate
 
 After all inventory entries have reviewed/merged coverage, pin final main. Run one consolidated stock/enhanced ABBA qualification at real 1080p, 1x/4x, dense waves and bosses, capture outside timed loop; match tick/density/dying cohorts and report p50/p95/p99/max, hitch thresholds, draws/nodes/texture memory/deferred steps. Separate software renderer from real RTX A1000/Iris Xe; hardware unavailable = NOT_RUN. No fabricated benchmark or release approval. Keep opt-in. Report overall visual, technical and performance gates separately.
+
+## Authoritative runtime roster (source inventory checked 2026-12-29)
+
+Two read-only source reviews agree: 17 ordinary wave IDs, eight final bosses, five minibosses, plus three distinct spawned/passive IDs = 33. Each exact ID is an independent acceptance row, including variants sharing art rigs. All rows remain pending requalification until evidence is recorded, not implied by a base-family pass.
+
+| Area | Exact profile IDs | Legal encounters / phase coverage |
+|---|---|---|
+| A01 | grunt, swarmer, brute, hollow_warden | W29 actual seed11 W29 Grunt/Swarmer/Brute; W30 Warden |
+| A02 | spitter, mire_matron | Spitter wave; Matron 100/60/25%, spitter escorts/fan |
+| A03 | shieldbearer, quarry_colossus | Shieldbearer wave; Colossus 100/50/20%, wall/exposed phase |
+| A04 | splitter, splitter_child, cinder_bomber, ash_caller, coal_warden, ember_khan | Natural splitter death child, W8 bomber, W12 caller, W10 mini, W21 Khan 100/60% charge/storm/adds |
+| A05 | totem, bell_ringer, undertow, drowned_prior, abbess_of_tides | W8 ringer, W12 undertow, W10 mini, Abbess 100/55%, Bell Toll/totems/wave |
+| A06 | charger, riveter, vent_keeper, turret, iron_bailiff, gearwright | W8 riveter, W12 keeper, W14 turret, W10 mini, Gearwright 100/60% turret/charger/overheat |
+| A07 | caster, briar_hart, weeping_stag | W10 mini, W21 Stag 100/60/30%, caster/fan/Lament/shelter |
+| A08 | phaser, rift_keeper, lesson_rift, herald_of_the_void, encounter_rift | W10 Keeper below 50% HP creates lesson_rift and phaser; W21 Herald 100/65/30%, encounter_rift at 65% and summons phaser/caster |
+
+Use tests/unit/V04, V101_LOOP_ARCHETYPES, V101_LOOP_AREAS; tests/integration/V101_LOOP_BOSSES, V101_LOOP_AREA_RUNTIME, V101_W6_COMBAT, W7/W8/W10/W13_W14_COMBAT; tests/scenarios/V101_LOOP_AREA_VIEW. Verify natural introductions/thresholds and source-defined phase triggers in the actual runtime. Stationary actors may mark locomotion N/A with source justification but require idle/telegraph/hurt/death and attachment checks. Isolated views are additional visual evidence, not legal encounter proof.
+
+Additional reviewer gates: central exact selector must cover both EnemyView switching and EnemyLayer refresh (R01Motion.IDS and current grunt/swarmer-only toggle are not sufficient); keep exact old selection on OFF. Avoid appending/removing EnemyPart nodes after rig.parts() cache, verify HP anchor from actual silhouette bounds, zero stale painters/orphan delta across repeat toggle/free, no fallback to family aliases. Archive the old Brute region hashes/controls and use an untouched control explicitly.
