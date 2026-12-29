@@ -240,8 +240,9 @@ func test_cells_are_large_targets_with_a_large_icon_at_1080() -> void:
 	assert_eq(icon.size.x, roundf(cell.size.x * 0.64), "Whole-pixel icon inside the cell.")
 	assert_true(cell.get_global_rect().encloses(icon.get_global_rect()))
 	assert_eq(cell.focus_mode, Control.FOCUS_ALL)
-	assert_gte((cell.find_child("ItemCopyNumber", true, false) as Label).label_settings.font_size, 18,
-		"The #N copy number stays readable.")
+	assert_null(cell.find_child("ItemCopyNumber", true, false))
+	assert_false(cell.tooltip_text.contains("#"))
+	assert_almost_eq(icon.get_global_rect().get_center().y, cell.get_global_rect().get_center().y, 1.0)
 
 
 func test_popup_covers_most_of_the_viewport_and_fits_both_resolutions() -> void:
@@ -288,7 +289,7 @@ func test_layout_rule_is_pure_and_monotonic() -> void:
 		assert_lte(columns, content.x, "Three columns fit the content box.")
 
 
-func test_cells_show_copy_number_quality_tint_and_only_the_newest_marker() -> void:
+func test_cells_keep_identity_without_copy_labels_quality_tint_and_only_the_newest_marker() -> void:
 	var calls: Array[String] = []
 	var model := _typed_model(3)
 	model["inventory"][0]["quality_id"] = "gold"
@@ -296,8 +297,9 @@ func test_cells_show_copy_number_quality_tint_and_only_the_newest_marker() -> vo
 	var root: Control = built["root"]
 	add_child_autofree(root)
 	for id: String in ["item_1", "item_2", "item_3"]:
-		var copy := root.find_child(id.replace("item_", "Item_item_"), true, false).find_child("ItemCopyNumber", true, false) as Label
-		assert_eq(copy.text, "#" + id.trim_prefix("item_"))
+		var cell := root.find_child("Item_" + id, true, false)
+		assert_eq(cell.get_meta("item_id"), id)
+		assert_null(cell.find_child("ItemCopyNumber", true, false))
 	assert_eq(root.find_children("NewLoot_*", "Control", true, false).size(), 1)
 	assert_eq((root.find_child("NewLoot_item_3", true, false) as Label).text, "NEW")
 	assert_not_null(root.find_child("NewLoot_item_3", true, false))
@@ -399,7 +401,9 @@ func test_salvage_request_carries_the_exact_selected_quote_and_confirmation_repl
 		"cancel_pack_salvage": func(token: int): calls.append("cancel:%d" % token)}})["root"]
 	assert_not_null(confirming.find_child("PackSalvageConfirmation", true, false))
 	assert_false((confirming.find_child("ItemDetail", true, false) as Control).visible)
-	assert_string_contains((confirming.find_child("PackSalvageQuote", true, false) as Label).text, "#2")
+	var quote_label := confirming.find_child("PackSalvageQuote", true, false) as Label
+	assert_eq(quote_label.get_meta("item_id"), "item_2")
+	assert_false(quote_label.text.contains("#"))
 	(confirming.find_child("CancelPackSalvage", true, false) as Button).pressed.emit()
 	(confirming.find_child("ConfirmPackSalvage", true, false) as Button).pressed.emit()
 	assert_eq(calls.slice(-2), ["cancel:5", "confirm:5"])

@@ -149,11 +149,11 @@ func test_keyboard_focus_moves_within_the_card_and_arrows_change_the_slider() ->
 	_panel.open()
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"))
 	var seen: Array[String] = []
-	for step: int in 6:
+	for step: int in 10:
 		var owner := get_viewport().gui_get_focus_owner()
 		seen.append(String(owner.name))
 		owner.find_valid_focus_neighbor(SIDE_BOTTOM).grab_focus()
-	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "AudioClose"] as Array[String])
+	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "enemy_motion", "floor_items", "show_fps", "kill_streak", "AudioClose"] as Array[String])
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"), "wraps")
 	var press := InputEventKey.new()
 	press.keycode = KEY_LEFT
@@ -190,3 +190,19 @@ func test_victory_fanfare_plays_for_the_first_boss_kill_of_a_run_only() -> void:
 	_a.bind_boss(9)
 	_a.apply_events(AudioTestRows.rows([AudioTestRows.death(1, 9)]))
 	assert_eq(_a.ambient_state()["stinger"], &"victory", "next run")
+
+
+func test_display_options_persist_independently() -> void:
+	_panel.open()
+	for key: String in AudioPrefs.DISPLAY_FLAGS:
+		var toggle := _panel.find_child(key, true, false) as Button
+		assert_not_null(toggle)
+		var was_on := toggle.button_pressed
+		toggle.button_pressed = not was_on
+		assert_eq(AudioPrefs.load_from(PATH).get(key), not was_on)
+	_panel.close()
+	var saved := AudioPrefs.load_from(PATH)
+	assert_true(saved.enemy_motion)
+	assert_false(saved.floor_items)
+	assert_true(saved.show_fps)
+	assert_false(saved.kill_streak)

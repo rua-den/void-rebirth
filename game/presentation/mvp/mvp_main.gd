@@ -58,6 +58,7 @@ var _kill_streak := KillStreakModel.new()
 var _kill_streak_view: KillStreakView
 var _audio: AudioDirector
 var _audio_panel: AudioPanel
+var _display_prefs: AudioPrefs
 ## Tests point this at their own file before adding the shell to the tree.
 var audio_prefs_path: String = AudioPrefs.DEFAULT_PATH
 var _reward_scope: Dictionary = {}
@@ -218,6 +219,7 @@ func _initialize_host() -> void:
 ## Stored settings apply before the first sound and run; the card sits above the loop card.
 func _add_audio_panel() -> void:
 	var prefs := AudioPrefs.load_from(audio_prefs_path)
+	_display_prefs = prefs
 	prefs.apply_to(_audio)
 	var forced := _launch_user_args().has("--reduced-effects")
 	_arena_view.set_reduced_effects(forced or prefs.reduced_effects)
@@ -228,6 +230,17 @@ func _add_audio_panel() -> void:
 	_audio_panel.save_failed.connect(func() -> void:
 		_set_feedback("Settings applied but could not be saved. Reopen Settings and close to retry."))
 	add_child(_audio_panel)
+	_audio_panel.display_changed.connect(_apply_display_preferences)
+	_apply_display_preferences()
+
+
+func _apply_display_preferences() -> void:
+	_arena_view.enemy_layer().set_enemy_motion(_display_prefs.enemy_motion)
+	_floor_loot.set_show_drops(_display_prefs.floor_items)
+	_kill_streak_view.modulate.a = 1.0 if _display_prefs.kill_streak else 0.0
+	var fps: Label = _hud_controls.get("render_fps")
+	if is_instance_valid(fps):
+		fps.visible = _debug_labels() or _display_prefs.show_fps
 
 
 func _launch_user_args() -> PackedStringArray:
@@ -2020,7 +2033,7 @@ func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
 	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory, _render_fps_text, carried)
 	var fps_label: Label = _hud_controls.get("render_fps")
 	if fps_label != null:
-		fps_label.visible = _debug_labels()
+		fps_label.visible = _debug_labels() or (_display_prefs != null and _display_prefs.show_fps)
 	_inventory_toggle_button = _hud_controls["inventory_toggle_button"]
 	# Do not instantiate hundreds of hidden item/detail controls at run
 	# entry. Build committed inventory only when it is actually opened.

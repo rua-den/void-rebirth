@@ -187,13 +187,8 @@ static func card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot:
 	caption.theme_type_variation = &"MutedLabel"
 	caption.add_theme_color_override("font_color", tier_color)
 	caption_row.add_child(caption)
-	# Stable copy number stays useful even after NEW is gone or the game reopens.
-	if instance_id.begins_with("item_") and instance_id.trim_prefix("item_").is_valid_int():
-		var copy_label := Label.new()
-		copy_label.name = "ItemCopyNumber"
-		copy_label.theme_type_variation = &"MutedLabel"
-		copy_label.text = "#" + instance_id.trim_prefix("item_")
-		caption_row.add_child(copy_label)
+	if not instance_id.is_empty():
+		caption.set_meta("item_id", instance_id)
 	if equipped:
 		var tag := PanelContainer.new()
 		tag.theme_type_variation = &"ChipGold"

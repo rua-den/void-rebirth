@@ -40,7 +40,6 @@ const MIDDLE_MIN_WIDTH: float = 300.0
 const EQUIPMENT_MIN_WIDTH: float = 260.0
 const EQUIPMENT_MAX_WIDTH: float = 520.0
 const DETAIL_GAP: int = 14
-const COPY_FRAME_GAP: float = 7.0
 const UNEQUIP_FULL_HINT := "Pack is full. Free a slot to unequip."
 ## Compare marker (better/worse triangle), drawn in its own gutter between glyph and text.
 const MARK_WIDTH: float = 10.0
@@ -225,6 +224,13 @@ class StatStrip extends Control:
 		custom_minimum_size = Vector2(0.0, 52.0)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
+	func _get_tooltip(at_position: Vector2) -> String:
+		if values.is_empty() or size.x <= 0:
+			return ""
+		var index := clampi(floori(at_position.x * values.size() / size.x), 0, values.size() - 1)
+		var entry: Array = values[index]
+		return "%s  ·  %d" % [Widgets.STAT_TITLES.get(entry[0], entry[0]), entry[1]]
+
 	func show_stats(stats: Dictionary) -> void:
 		values = []
 		var tip := PackedStringArray()
@@ -274,14 +280,13 @@ class UpgradeCue extends Control:
 
 
 ## One grid cell: a flat Button without own drawing. Its frame lives in the grid's SlotBackdrop;
-## it hosts the item icon, the `#N` copy number and the optional NEW badge, and reports hover,
+## it hosts the item icon and the optional NEW badge, and reports hover,
 ## focus, press and selection changes to the backdrop. Its focus ring is drawn there too, so the only
 ## theme override is one shared empty focus box.
 class CellButton extends Button:
 	var tint: Color = Color.WHITE
 	var selected: bool = false
 	var icon_node: Control
-	var copy_label: Label
 	var backdrop: SlotBackdrop
 	var slot_index: int = -1
 
@@ -342,7 +347,7 @@ class CellButton extends Button:
 		# Whole pixels, so the texture is not resampled at a fractional edge.
 		var edge := roundf(extent * (0.58 if small else 0.64))
 		var side := roundf((extent - edge) * 0.5)
-		var top_px := roundf(extent * 0.05)
+		var top_px := side
 		var share := edge / extent
 		var top := top_px / extent
 		if icon_node != null:
@@ -351,14 +356,6 @@ class CellButton extends Button:
 			icon_node.set_anchor(SIDE_RIGHT, (side + edge) / extent, false, true)
 			icon_node.set_anchor(SIDE_TOP, top, false, true)
 			icon_node.set_anchor(SIDE_BOTTOM, top + share, false, true)
-		if copy_label != null:
-			copy_label.label_settings = Look.settings("copy_small" if small else "copy", 14 if small else 18, VoidTokens.INK)
-			copy_label.set_anchor(SIDE_LEFT, 0.0, false, true)
-			copy_label.set_anchor(SIDE_RIGHT, 1.0, false, true)
-			# Sits on a line clear of the 4 px selected frame; the text grows upwards from it.
-			copy_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-			copy_label.set_anchor(SIDE_TOP, 1.0 - COPY_FRAME_GAP / extent, false, true)
-			copy_label.set_anchor(SIDE_BOTTOM, 1.0 - COPY_FRAME_GAP / extent, false, true)
 
 
 ## A fixed item header or a scrollable side of the original roll list. The Label
@@ -478,7 +475,12 @@ class RollColumn extends Label:
 	## The text of roll row `index`, one logical line after the header lines.
 	func row_line(index: int) -> String:
 		var lines := text.split("\n")
-		return lines[lines_skipped + index] if lines_skipped + index < lines.size() else ""
+		if lines_skipped + index >= lines.size():
+			return ""
+		var line := String(lines[lines_skipped + index])
+		if Widgets.STAT_TITLES.has(String(rows[index]["stat"])):
+			return line.get_slice(": ", 1).get_slice(" · ", 0)
+		return line
 
 	## Where roll row `index` is painted: inside the text margins, wrapped as far as it needs and
 	## stacked under the rows above it.
@@ -695,10 +697,29 @@ class View extends RefCounted:
 		for entry: Dictionary in rows:
 			var row := VBoxContainer.new()
 			row.add_theme_constant_override("separation", 2)
-			var difference := _detail_label(entry["difference"])
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 8)
+			var stat := String(entry["stat_id"])
+			var detailed := "%s\nSelected %s  ·  Equipped %s" % [entry["difference"], entry["selected"], entry["equipped"]]
+			line.tooltip_text = detailed
+			line.accessibility_name = detailed
+			var compact := Widgets.STAT_TITLES.has(stat)
+			if compact:
+				var glyph := TextureRect.new()
+				glyph.texture = Look.icon(STAT_ICONS[stat])
+				glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				glyph.custom_minimum_size = Vector2(24, 24)
+				glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				line.add_child(glyph)
+			var difference := _detail_label(_stat_amount(entry["stat_id"], entry["kind"], entry["delta"], true)
+				if compact else entry["difference"])
+			difference.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			difference.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			difference.add_theme_color_override(&"font_color", GOOD if entry["delta"] > 0 else (
 				BAD if entry["delta"] < 0 else VoidTokens.INK_MUTED))
-			row.add_child(difference)
+			line.add_child(difference)
+			row.add_child(line)
 			var values := _compare_pair()
 			for key: String in ["selected", "equipped"]:
 				var value := _detail_label(entry[key])
@@ -983,7 +1004,7 @@ class View extends RefCounted:
 				if entry["current"] == entry["next"] and int(entry.get("first_change", 0)) > 0:
 					line += "   ·   Changes at +%d" % entry["first_change"]
 			lines.append(line)
-		var title := "%s #%s" % [_typed_name(current_selection["selected"]["template_id"]), selected_id.trim_prefix("item_")]
+		var title := _typed_name(current_selection["selected"]["template_id"])
 		panel.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 		confirmation = GearPreview.open(popup, widgets, title, gear_quote, lines,
 			_commit_gear.bind(&"enhance", gear_quote), cancel_preview)
@@ -1116,9 +1137,11 @@ class View extends RefCounted:
 		var shown := [] if column.header_only else View._roll_entries(row)
 		if not column.header_only:
 			text_value = View._roll_text(caption, row)
-		column.configure(text_value, 2, caption, "%s #%s" % [look.display_name, number],
+		# Keep exact copy identity in the screen reader transcript, never on the painted card.
+		column.configure(text_value, 2, caption, look.display_name,
 			"%s · %s" % [quality.capitalize(), GearIcon.tier_name(look.tier)],
 			QUALITY_TINTS.get(quality, GearIcon.tier_color(look.tier)).lerp(Color.WHITE, 0.15), shown)
+		column.tooltip_text = text_value.replace(" #" + number, "")
 		View._show_icon(column, row)
 
 	static func _show_icon(column: RollColumn, row: Dictionary) -> void:
@@ -1637,24 +1660,12 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 	cell.tint = QUALITY_TINTS.get(quality, GearIcon.tier_color(look.tier))
 	cell.set_meta("tint", cell.tint)
 	cell.set_meta("item_id", id)
-	var number := id.trim_prefix("item_")
-	var copy := ("#" + number) if id.begins_with("item_") and number.is_valid_int() else ""
-	cell.tooltip_text = "%s%s · %s · %s" % [look.display_name, (" " + copy) if not copy.is_empty() else "",
-		quality.capitalize(), GearIcon.tier_name(look.tier)]
+	cell.tooltip_text = "%s · %s · %s" % [look.display_name, quality.capitalize(), GearIcon.tier_name(look.tier)]
 	cell.accessibility_name = cell.tooltip_text
 	var icon: Control = GearIcon.create(look, CELL_DEFAULT * 0.64, look.tier == 0)
 	icon.name = "ItemIcon"
 	cell.add_child(icon)
 	cell.icon_node = icon
-	if not copy.is_empty():
-		var number_label := Label.new()
-		number_label.name = "ItemCopyNumber"
-		number_label.text = copy
-		number_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		number_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		number_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(number_label)
-		cell.copy_label = number_label
 	if is_new:
 		cell.accessibility_description = "New item."
 		var tag := Label.new()
@@ -1714,7 +1725,7 @@ static func _inspect_button(widgets: Widgets, inspect: Callable, id: String) -> 
 	return button
 
 
-## One equipment slot: large item icon, short name, copy number, and the two actions of an equipped
+## One equipment slot: large item icon, short name, and the two actions of an equipped
 ## item. The plate keeps the legacy shape (panel > row > icon) and shares its stylebox.
 static func _slot_card(view: View, widgets: Widgets, slot: String, equipped: Dictionary, can_act: bool,
 		lock_hint: String, inspect: Callable, request_unequip: Callable) -> PanelContainer:
@@ -1753,14 +1764,7 @@ static func _slot_card(view: View, widgets: Widgets, slot: String, equipped: Dic
 		name_label.label_settings = Look.settings("slot_name", 20, VoidTokens.INK)
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		text.add_child(name_label)
-		var number := String(equipped["item_instance_id"]).trim_prefix("item_")
-		if String(equipped["item_instance_id"]).begins_with("item_") and number.is_valid_int():
-			var copy := Label.new()
-			copy.name = "ItemCopyNumber"
-			copy.theme_type_variation = &"MutedLabel"
-			copy.text = "#" + number
-			copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			text.add_child(copy)
+		plate.set_meta("item_id", String(equipped["item_instance_id"]))
 	line.add_child(text)
 	if filled:
 		var side := HBoxContainer.new()
@@ -1804,10 +1808,10 @@ static func _salvage_confirmation_panel(widgets: Widgets, actions: Dictionary, q
 	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
 	var title := View._typed_name(StringName(quote["template_id"]))
-	var copy_id := String(quote["item_id"]).trim_prefix("item_")
-	var label := widgets.styled_label("Permanently salvage %s #%s (%s)?\nReceive +%d Gold and +%d Cogs." % [
-		title, copy_id, String(quote["quality_id"]).capitalize(), quote["gold"], quote["cogs"]], &"BodyLabel")
+	var label := widgets.styled_label("Permanently salvage %s (%s)?\nReceive +%d Gold and +%d Cogs." % [
+		title, String(quote["quality_id"]).capitalize(), quote["gold"], quote["cogs"]], &"BodyLabel")
 	label.name = "PackSalvageQuote"
+	label.set_meta("item_id", String(quote["item_id"]))
 	if int(quote.get("level", 0)) > 0:
 		label.text += "\nLose all +%d upgrades. No upgrade refund." % quote["level"]
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

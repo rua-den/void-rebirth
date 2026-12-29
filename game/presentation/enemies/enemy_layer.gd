@@ -69,6 +69,20 @@ func _init(art_mode: R01Motion.Mode = R01Motion.Mode.COMMAND_LINE) -> void:
 	add_child(_bars)
 
 
+## Explicit launch flags and test fixtures take precedence over the local preference.
+func set_enemy_motion(enabled: bool) -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.has("--stock-actor-art") or args.has("--r01-enemy-motion") or args.has("--r01-actor-art"):
+		return
+	var next := R01Motion.Mode.MOTION if enabled else R01Motion.Mode.COMMAND_LINE
+	if _art_mode == next or _art_mode in [R01Motion.Mode.STILL, R01Motion.Mode.STOCK]:
+		return
+	_art_mode = next
+	for view: EnemyView in _views.values():
+		view.switch_body_art(next)
+	_bars.queue_redraw()
+
+
 static func key_of(generation: int, actor_id: int) -> int:
 	return (generation << 32) | actor_id
 

@@ -178,7 +178,9 @@ func _check_confirmation_geometry() -> void:
 	var quote := _control("PackSalvageQuote") as Label
 	assert_not_null(quote)
 	if quote != null:
-		assert_string_contains(quote.text, "#3 (Silver)")
+		assert_eq(quote.get_meta("item_id"), "item_3")
+		assert_string_contains(quote.text, "(Silver)")
+		assert_false(quote.text.contains("#"))
 		assert_string_contains(quote.text, "+2 Gold and +2 Cogs")
 		assert_string_contains(quote.text, "Permanently")
 	for control: Control in [prompt, confirm, cancel]:

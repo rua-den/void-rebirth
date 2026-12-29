@@ -20,6 +20,11 @@ var music: float = DEFAULT_MUSIC
 var sfx: float = DEFAULT_SFX
 var muted: bool = false
 var reduced_effects: bool = false
+const DISPLAY_FLAGS := ["enemy_motion", "floor_items", "show_fps", "kill_streak"]
+var enemy_motion := false
+var floor_items := true
+var show_fps := false
+var kill_streak := true
 
 
 static func load_from(p_path: String = DEFAULT_PATH) -> AudioPrefs:
@@ -46,6 +51,8 @@ static func load_from(p_path: String = DEFAULT_PATH) -> AudioPrefs:
 		var flag: bool = value == "true" or value == "false"
 		if section == DISPLAY_SECTION and key == "reduced_effects" and flag:
 			prefs.reduced_effects = value == "true"
+		elif section == DISPLAY_SECTION and key in DISPLAY_FLAGS and flag:
+			prefs.set(key, value == "true")
 		elif section == SECTION and key == "muted" and flag:
 			prefs.muted = value == "true"
 		elif section == SECTION and key in ["master", "music", "sfx"] and value.is_valid_float():
@@ -62,6 +69,8 @@ func save() -> Error:
 	config.set_value(SECTION, "sfx", sfx)
 	config.set_value(SECTION, "muted", muted)
 	config.set_value(DISPLAY_SECTION, "reduced_effects", reduced_effects)
+	for key: String in DISPLAY_FLAGS:
+		config.set_value(DISPLAY_SECTION, key, get(key))
 	return config.save(path)
 
 

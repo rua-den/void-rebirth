@@ -19,6 +19,7 @@ const _GAP: float = 4.0
 ## How far a tag may be nudged, in tag steps, to stay clear of the others.
 const _RINGS: int = 8
 
+var show_drops := true
 var _widgets := Widgets.new()
 var _all: Button
 var _rows: Array = []
@@ -123,6 +124,13 @@ func _free_spot(anchor: Vector2, taken: Array[Rect2]) -> Vector2:
 	return base
 
 
+## Hiding clutter never removes the bulk pickup action or changes the floor queue.
+func set_show_drops(enabled: bool) -> void:
+	show_drops = enabled
+	for tag: Button in _tags.values():
+		tag.visible = enabled
+
+
 func _make_tag(row: Dictionary, id: int) -> Button:
 	var button := Button.new()
 	button.name = "FloorItem_%d" % id
@@ -133,12 +141,14 @@ func _make_tag(row: Dictionary, id: int) -> Button:
 	var quality := String(row.get("quality_id", ""))
 	button.tooltip_text = "%s · %s\nClick to pick up." % [ItemNames.of(String(row.get("template_id", ""))),
 		quality.capitalize()]
-	var tint: Color = GearIcon.QUALITY_TINTS.get(quality, VoidTokens.INK)
-	for state: String in ["normal", "hover", "pressed"]:
-		var box := GearIcon.frame_box(VoidTokens.PANEL_RAISED, tint.lightened(0.3) if state != "normal" else tint,
-			10, 3).duplicate() as StyleBox
-		box.set_content_margin_all(6.0)
-		button.add_theme_stylebox_override(state, box)
+	# Only the art is painted. Keep the full, non-overlapping target for pickup.
+	button.visible = show_drops
+	var clear := StyleBoxEmpty.new()
+	clear.set_content_margin_all(10.0)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		button.add_theme_stylebox_override(state, clear)
+	button.add_theme_color_override("icon_normal_color", Color(1, 1, 1, 0.85))
+	button.add_theme_color_override("icon_hover_color", Color(1.35, 1.35, 1.35))
 	button.icon = _art(row)
 	button.expand_icon = true
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
