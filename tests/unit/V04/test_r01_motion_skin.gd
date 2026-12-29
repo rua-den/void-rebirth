@@ -219,7 +219,7 @@ func test_live_motion_preference_preserves_actor_and_rig() -> void:
 		assert_eq(view.has_node("R01Art"), enabled)
 
 
-func test_clarity_toggle_keeps_pose_and_only_replaces_five_exact_profiles() -> void:
+func test_clarity_toggle_keeps_pose_and_only_replaces_eight_exact_profiles() -> void:
 	var layer := EnemyLayer.new()
 	add_child_autofree(layer)
 	layer.render(Support.snapshot([Support.actor(1, &"grunt", Vector2(100, 100)),
@@ -229,7 +229,10 @@ func test_clarity_toggle_keeps_pose_and_only_replaces_five_exact_profiles() -> v
 		Support.actor(5, &"splitter_child", Vector2(360, 100)),
 		Support.actor(6, &"charger", Vector2(420, 100)),
 		Support.actor(7, &"shieldbearer", Vector2(480,100)),
-		Support.actor(8, &"hollow_warden", Vector2(540,100)), Support.player()]))
+		Support.actor(8, &"hollow_warden", Vector2(540,100)),
+		Support.actor(9, &"mire_matron", Vector2(600,100)),
+		Support.actor(10, &"quarry_colossus", Vector2(660,100)),
+		Support.actor(11, &"weeping_stag", Vector2(720,100)), Support.player()]))
 	var grunt := layer.view_for(ActorRef.create(Support.GEN, 1))
 	var swarmer := layer.view_for(ActorRef.create(Support.GEN, 2))
 	var brute := layer.view_for(ActorRef.create(Support.GEN, 3))
@@ -238,6 +241,9 @@ func test_clarity_toggle_keeps_pose_and_only_replaces_five_exact_profiles() -> v
 	var charger := layer.view_for(ActorRef.create(Support.GEN, 6))
 	var shield := layer.view_for(ActorRef.create(Support.GEN, 7))
 	var warden := layer.view_for(ActorRef.create(Support.GEN, 8))
+	var matron := layer.view_for(ActorRef.create(Support.GEN, 9))
+	var colossus := layer.view_for(ActorRef.create(Support.GEN, 10))
+	var stag := layer.view_for(ActorRef.create(Support.GEN, 11))
 	var rig := grunt.rig()
 	var anchor := grunt.hp_bar_anchor()
 	assert_true(grunt.play_attack(grunt.actor_ref))
@@ -258,6 +264,10 @@ func test_clarity_toggle_keeps_pose_and_only_replaces_five_exact_profiles() -> v
 		assert_eq(spitter.rig().has_meta(&"_spitter_original_paint"), enabled)
 		assert_eq(shield.rig().has_meta(&"_shieldbearer_original_paint"), enabled)
 		assert_true(shield.is_guarded_kind())
+		assert_eq(warden.rig().has_meta(&"_warden_original_paint"), enabled)
+		assert_eq(matron.rig().has_meta(&"_matron_original_paint"), enabled)
+		assert_eq(colossus.rig().has_meta(&"_colossus_original_paint"), enabled)
+		assert_false(stag.rig().has_meta(&"_warden_original_paint"))
 		assert_eq(grunt.hp_bar_anchor(), anchor)
 		assert_eq(grunt.foot_positions(), feet)
 		assert_true(grunt.is_attacking())
@@ -271,7 +281,13 @@ func test_clarity_toggle_keeps_pose_and_only_replaces_five_exact_profiles() -> v
 	assert_true(spitter.rig().has_meta(&"_spitter_original_paint"))
 	assert_false(shield.has_node("R01Art"))
 	assert_true(shield.rig().has_meta(&"_shieldbearer_original_paint"))
-	assert_true(warden.has_node("R01Art"), "unaffected motion skin stays active")
+	assert_false(warden.has_node("R01Art"))
+	assert_false(matron.has_node("R01Art"))
+	assert_false(colossus.has_node("R01Art"))
+	assert_true(warden.rig().has_meta(&"_warden_original_paint"))
+	assert_true(matron.rig().has_meta(&"_matron_original_paint"))
+	assert_true(colossus.rig().has_meta(&"_colossus_original_paint"))
+	assert_false(stag.has_node("R01Art"), "unaffected shared-rig identity stays dressed")
 	assert_false(child.rig().has_meta(&"_swarmer_original_paint"))
 	assert_false(charger.rig().has_meta(&"_brute_original_paint"))
 	layer.set_enemy_motion(true, false)
@@ -286,5 +302,11 @@ func test_clarity_toggle_keeps_pose_and_only_replaces_five_exact_profiles() -> v
 	assert_false(spitter.rig().has_meta(&"_spitter_original_paint"))
 	assert_false(shield.rig().has_meta(&"_shieldbearer_original_paint"))
 	assert_true(warden.has_node("R01Art"))
+	assert_true(matron.has_node("R01Art"))
+	assert_true(colossus.has_node("R01Art"))
+	assert_false(warden.rig().has_meta(&"_warden_original_paint"))
+	assert_false(matron.rig().has_meta(&"_matron_original_paint"))
+	assert_false(colossus.rig().has_meta(&"_colossus_original_paint"))
+	assert_false(stag.rig().has_meta(&"_warden_original_paint"))
 	assert_false(child.rig().has_meta(&"_swarmer_original_paint"))
 	assert_false(charger.rig().has_meta(&"_brute_original_paint"))

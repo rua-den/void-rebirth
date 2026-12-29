@@ -138,17 +138,156 @@ def compare(root, expected):
     return dict(expected=expected, true_frames=n-first+1, motion_sha256=sha(a/"contact-clock.jsonl"))
 
 
+# Authored, observed seed11 clear fixtures. Matron spends all earned points
+# on VIT so the late five-offset attack naturally occurs before boss death.
+BOSSES = {
+    "hollow_warden": {
+        "area":"area_01", "wave":30, "level":10, "strength":50, "ticks":404,
+        "hashes":{
+            "start.json":"13398ec20ad021b37605ebb16f610bba8ba9b2cd04cdf73621891784733db0a1",
+            "ticks.jsonl":"ca1c8a79829f7e227df3a94d88f046e6bd55c389eed85f76d0a3d7c4bdeb6e49",
+            "final.json":"1c94b7d55a6579cabcfe6881de6b3af9799420200a580d05986831d102d8f7bb",
+        },
+        "phases":[[1,False,0],[284,True,0]],
+        "adds":{"grunt":6,"swarmer":4},
+        "segments":[[1,16],[123,173],[264,324],[333,404]],
+        "abilities":[],
+    },
+    "mire_matron": {
+        "area":"area_02", "wave":21, "level":18, "strength":0, "ticks":953,
+        "hashes":{
+            "start.json":"276b89209484a15e7a95c43500e454d05f66c70aa1b9b17a30069e2deba82597",
+            "ticks.jsonl":"87baada4504583b1129c1d9870ef9d296cb07be92e3ceed96ddb5ce86cf7a3e4",
+            "final.json":"01f95bec617f382d340148784188afd8ba8270fbbdc48f198284087084213c4a",
+        },
+        "phases":[[1,False,1],[473,False,2],[713,False,3]],
+        "adds":{"spitter":4},
+        "segments":[[1,16],[281,365],[453,503],[582,666],[693,743],[822,907],[933,953]],
+        "abilities":[["v101_mire_matron_lob",301,346,40,3],
+                     ["v101_mire_matron_lob",601,646,40,3],
+                     ["v101_mire_matron_lob_five",841,886,40,5]],
+    },
+    "quarry_colossus": {
+        "area":"area_03", "wave":21, "level":29, "strength":50, "ticks":1129,
+        "hashes":{
+            "start.json":"b52de29318e42f589c3366afd270c2f15f5c7a49b162204ce3487e48ed873639",
+            "ticks.jsonl":"9688bd996ccb6cdbb6be05c30ab45d03a94daa2f87f67bc1b4009263854dbe8f",
+            "final.json":"b5de0660e4b2ce7aeeb6b3b90a910f840e2c16dcf34139cc70806163d5b4261e",
+        },
+        "phases":[[1,False,1],[589,False,2],[889,False,3]],
+        "adds":{"shieldbearer":2},
+        "segments":[[1,16],[343,443],[569,619],[703,803],[869,919],[1002,1129]],
+        "abilities":[["v101_quarry_colossus_slam",362,422,110,0],
+                     ["v101_quarry_colossus_slam",722,782,110,0],
+                     ["v101_quarry_colossus_slam_wide",1021,1081,140,0]],
+    },
+}
+
+
+def boss_plan(folder, profile):
+    fixture = BOSSES[profile]
+    start, route = read(folder,"start.json"), read(folder,"route.json")
+    assert (start["area"],start["wave"],start["level"])==(fixture["area"],fixture["wave"],fixture["level"])
+    assert route["completed"] and not route["failure"] and route["tick"]==fixture["ticks"]
+    assert route["reward_count"]==len(read(folder,"final.json")["receipts"])==1
+    for file,digest in fixture["hashes"].items():
+        assert sha(folder/file)==digest, ("golden boss drift",profile,file)
+    phase_rows=rows(folder,"boss-state.jsonl")
+    assert len(phase_rows)==fixture["ticks"]
+    phases=[]
+    adds={}
+    abilities=[]
+    boss_id=None
+    defense=set()
+    for i,(tick,body,live_adds,enraged,phase,exposed,events) in enumerate(phase_rows,1):
+        assert tick==i
+        if not phases or (enraged,phase)!=tuple(phases[-1][1:]):
+            phases.append([tick,enraged,phase])
+        if body:
+            assert len(body)==5, "read-only live defense observation required"
+            boss_id=body[0][1]
+            defense.add(tuple(body[3:]))
+        for ref,kind in live_adds:
+            adds[ref[1]]=kind
+        abilities.extend(v[2:] for v in events if v[0]=="action_started")
+    from collections import Counter
+    assert phases==fixture["phases"]
+    assert dict(Counter(adds.values()))==fixture["adds"]
+    assert abilities==fixture["abilities"]
+    if profile=="hollow_warden":
+        ticks=rows(folder,"ticks.jsonl")
+        hits=[e[3] for row in ticks for e in row[2]
+              if e[4]=="attack_hit" and e[5][1]==boss_id]
+        assert any(t<284 for t in hits) and any(t>=284 for t in hits)
+    if profile=="quarry_colossus":
+        assert {(4000,10000),(7000,10000),(0,12500)}<=defense, "shield wall/exposed never actually observed"
+        assert sum(x[5]>0 for x in phase_rows)==289
+    return dict(profile=profile,actor=boss_id,phase_sha=sha(folder/"boss-state.jsonl"),
+                defense=sorted(map(list,defense)),expected=fixture)
+
+
+def boss_compare(root, profile):
+    a,b=root/"stock",root/"clarity"
+    oracle=boss_plan(a,profile)
+    assert oracle==boss_plan(b,profile)
+    for name in ("start.json","ticks.jsonl","final.json","boss-state.jsonl"):
+        assert (a/name).read_bytes()==(b/name).read_bytes(),("boss replay differs",name)
+    fixture=oracle["expected"]
+    full=fixture["ticks"]
+    actor=str(oracle["actor"])
+    actual_frames={i for first,last in fixture["segments"] for i in range(first,last+1)}
+    for mode in ("stock","clarity"):
+        folder=root/f"capture-{mode}"
+        for name in ("start.json","ticks.jsonl","final.json","boss-state.jsonl"):
+            assert (folder/name).read_bytes()==(a/name).read_bytes(),("native data drift",profile,mode,name)
+        info=read(folder,"capture.json")
+        assert info["tick"]==full and info["physical"]==info["content"]=="(1920, 1080)"
+        clocks=rows(folder,"contact-clock.jsonl")
+        assert len(clocks)==full
+        for i,row in enumerate(clocks,1):
+            tick,count,dt,before,after,hero_before,hero_after,scale,pos=row
+            assert tick==i and count==1 and abs(dt-1/60)<1e-6
+            assert -1e-6<=hero_after-hero_before<=1/60+1e-6
+            for key,v in after.items():
+                prev=before[key]
+                delta=v[0]-prev[0]
+                assert abs(delta-1/60)<1e-6 or ((prev[1] or v[1]) and abs(delta)<1e-6)
+        assert any(actor in row[4] and row[4][actor][2] for row in clocks)
+        if profile=="hollow_warden":
+            assert any(actor in row[4] and row[4][actor][8][1] and row[4][actor][8][0]>0 for row in clocks[283:])
+        if profile=="quarry_colossus":
+            assert any(actor in row[4] and row[4][actor][7][2] for row in clocks)
+            assert any(actor in row[4] and not row[4][actor][7][2] for row in clocks[422:542])
+        # At terminal conquest, presentation may remove the boss before the
+        # screen result; staged rig fade is the separate death visual proof.
+        assert {int(p.stem) for p in folder.glob("0*.png")}==actual_frames
+        for index,(first,last) in enumerate(fixture["segments"]):
+            for fps in (60,15):
+                stream=read(root,f"{mode}-segment{index}-{fps}fps.json")["streams"][0]
+                assert (stream["width"],stream["height"],int(stream["nb_frames"]),
+                        stream["avg_frame_rate"])==(1920,1080,last-first+1,f"{fps}/1")
+    ca,cb=root/"capture-stock",root/"capture-clarity"
+    assert (ca/"contact-clock.jsonl").read_bytes()==(cb/"contact-clock.jsonl").read_bytes()
+    assert any(sha(ca/f"{t:05d}.png")!=sha(cb/f"{t:05d}.png") for t in actual_frames)
+    return dict(oracle=oracle, sampled_native_frames=len(actual_frames),
+                motion_sha256=sha(ca/"contact-clock.jsonl"))
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run with assertions enabled")
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode",choices=("plan","compare"))
+    parser.add_argument("mode",choices=("plan","compare","boss-plan","boss-compare"))
     parser.add_argument("root",type=Path)
     parser.add_argument("profile")
     parser.add_argument("--expected",type=Path)
     parser.add_argument("--known",action="store_true",help="require the recorded fixture, not a freshly invented baseline")
     args=parser.parse_args()
-    if args.mode=="plan":
+    if args.mode=="boss-plan":
+        value=boss_plan(args.root,args.profile)
+    elif args.mode=="boss-compare":
+        value=boss_compare(args.root,args.profile)
+    elif args.mode=="plan":
         value=plan(args.root,args.profile)
         if args.known:
             assert value==KNOWN[args.profile], "golden legal fixture drift"
