@@ -114,7 +114,7 @@ func test_exact_copy_compares_same_slot_and_inspection_does_not_save() -> void:
 	var chest := _main.find_child("MenuInventory", true, false) as Button
 	assert_not_null(chest)
 	if chest != null:
-		assert_string_contains(chest.text, "3 / 30")
+		assert_string_contains(chest.text, "3 / 50")
 		assert_not_null(chest.icon)
 		if chest.icon != null:
 			assert_eq(chest.icon.get_size(), Vector2(30, 30))
@@ -130,7 +130,7 @@ func test_exact_copy_compares_same_slot_and_inspection_does_not_save() -> void:
 		assert_gte(row.size.x, 48.0, "The cell is a generous pointer target.")
 		assert_gte(row.size.y, 48.0, "The cell is a generous pointer target.")
 	await _press("Item_item_3")
-	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand #3")
+	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand")
 	assert_string_contains(_text("SelectedItemRolls"), "+33")
 	assert_string_contains(_text("SelectedItemRolls"), "+3.5%")
 	assert_string_contains(_text("EquippedItemRolls"), "Empty slot")
@@ -144,11 +144,11 @@ func test_exact_copy_compares_same_slot_and_inspection_does_not_save() -> void:
 	assert_true(changes.button_pressed, "A different item in an occupied slot defaults to Changes.")
 	assert_eq(_text("ItemChangesCaption"), "Selected minus equipped · item rolls only")
 	await _press("PackShowRolls")
-	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand #3")
-	assert_string_contains(_text("EquippedItemRolls"), "Starter Wand #2")
+	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand")
+	assert_string_contains(_text("EquippedItemRolls"), "Starter Wand")
 	assert_string_contains(_text("EquippedItemRolls"), "+20")
 	assert_string_contains(_text("SelectedItemRolls"), "test_vitality")
-	await _press("Inspect_item_2")
+	await _press("Slot_weapon")
 	assert_eq(_text("EquippedItemRolls"), "ALREADY EQUIPPED")
 	assert_true(runtime.inspect_item(&"item_3", &"char_unknown", true).is_empty())
 	var detached := runtime.inspect_item(&"item_3", &"char_1", true)
@@ -170,7 +170,7 @@ func test_full_stash_reports_capacity_when_pack_has_room_and_can_inspect_owned_c
 		assert_true(deposit.disabled)
 		assert_eq(deposit.tooltip_text, "Shared Stash is full.")
 	await _press("StashItem_item_3")
-	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand #3")
+	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand")
 	assert_string_contains(_text("SelectedItemRolls"), "+33")
 	assert_string_contains(_text("SelectedItemRolls"), "+3.5%")
 	assert_not_null(_main.find_child("Withdraw_item_3", true, false), "A Stash copy offers TAKE.")
@@ -203,12 +203,12 @@ func test_pack_opens_as_a_centered_modal_with_title_capacity_close_and_fixed_gri
 	assert_true(viewport.encloses(panel.get_global_rect()), "The popup fits the canvas.")
 	assert_lt(panel.get_global_rect().get_center().distance_to(viewport.get_center()), 40.0, "The popup is centred.")
 	assert_eq((_main.find_child("PackTitle", true, false) as Label).text, "PACK & EQUIPMENT")
-	assert_eq(((_main.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "3 / 30")
+	assert_eq(((_main.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "3 / 50")
 	assert_not_null(_main.find_child("PackClose", true, false))
-	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_meta("slots"), 30)
+	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_meta("slots"), 50)
 	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).columns, 6)
 	assert_eq((_main.find_child("StashGrid", true, false) as GridContainer).get_meta("slots"), 24)
-	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_child_count(), 3, "Only filled cells are nodes.")
+	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_child_count(), 50, "Empty cells remain available for drops.")
 	_press("PackClose")
 	await get_tree().process_frame
 	assert_null(_main.find_child("PackPopup", true, false))
@@ -254,7 +254,7 @@ func test_selecting_a_cell_shows_exact_compare_and_item_actions_without_saving()
 	var before := runtime.snapshot()
 	var bytes := _files()
 	await _press("Item_item_3")
-	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand #3")
+	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand")
 	assert_not_null(_main.find_child("Equip_item_3", true, false))
 	assert_not_null(_main.find_child("Deposit_item_3", true, false))
 	assert_not_null(_main.find_child("OpenPackSalvage", true, false))
@@ -386,7 +386,7 @@ func test_many_changes_scroll_together_beneath_fixed_headers_at_720() -> void:
 
 
 # The pre-increase and expanded profiles use the same closed V2 wire shape.
-func test_pack_restore_reads_old_24_unchanged_and_accepts_25_through_30_only() -> void:
+func test_pack_restore_reads_old_24_unchanged_and_accepts_25_through_50_only() -> void:
 	var profile := _runtime().snapshot()
 	var pack: Array = profile["characters"]["char_1"]["inventory"]
 	while pack.size() < 24:
@@ -400,7 +400,7 @@ func test_pack_restore_reads_old_24_unchanged_and_accepts_25_through_30_only() -
 	if loaded.has_profile():
 		assert_eq(loaded.snapshot.duplicate_data(), profile)
 	assert_eq(_files(), bytes, "Opening an earlier 24-item V2 profile must not rewrite it.")
-	for count: int in range(25, 31):
+	for count: int in range(25, 51):
 		_append_wire_copy(profile, pack)
 		var decoded := V101ProfileSaveCodec.decode(JSON.stringify(profile), _catalog)
 		assert_true(decoded.diagnostics.is_valid(), "Pack size %d" % count)
@@ -414,11 +414,11 @@ func test_pack_restore_reads_old_24_unchanged_and_accepts_25_through_30_only() -
 		if reopened.has_profile():
 			assert_eq(reopened.snapshot.duplicate_data(), profile)
 	var accepted_bytes := _files()
-	assert_eq(accepted_bytes.size(), 2, "Both save copies exist before rejected 31st entry.")
+	assert_eq(accepted_bytes.size(), 2, "Both save copies exist before rejected 51st entry.")
 	_append_wire_copy(profile, pack)
 	assert_true(V101ProfileSaveCodec.validate(profile, _catalog).has_code(V101ProfileItems.CODE_FULL))
 	assert_false(_store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
-	assert_eq(_files(), accepted_bytes, "Pack 31 cannot change either durable copy.")
+	assert_eq(_files(), accepted_bytes, "Pack 51 cannot change either durable copy.")
 
 
 func test_wire_rejects_stash_25_but_retains_stash_24() -> void:

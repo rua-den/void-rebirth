@@ -25,6 +25,17 @@ var enemy_motion := false
 var floor_items := true
 var show_fps := false
 var kill_streak := true
+var auto_pickup := true
+var loot_grade := 0
+var loot_tier := 0
+var loot_slot := 0
+var language := 0
+const CHOICE_MAX := {"loot_grade": 2, "loot_tier": 2, "loot_slot": 8, "language": 1}
+
+
+func pickup_rules() -> Dictionary:
+	return {"enabled": auto_pickup, "grade": loot_grade, "tier": loot_tier + 1,
+		"slot": &"" if loot_slot == 0 else V101ItemTemplate.SLOT_ORDER[loot_slot - 1]}
 
 
 static func load_from(p_path: String = DEFAULT_PATH) -> AudioPrefs:
@@ -53,6 +64,11 @@ static func load_from(p_path: String = DEFAULT_PATH) -> AudioPrefs:
 			prefs.reduced_effects = value == "true"
 		elif section == DISPLAY_SECTION and key in DISPLAY_FLAGS and flag:
 			prefs.set(key, value == "true")
+		elif section == DISPLAY_SECTION and key == "auto_pickup" and flag:
+			prefs.auto_pickup = value == "true"
+		elif section == DISPLAY_SECTION and CHOICE_MAX.has(key) and value.is_valid_int():
+			if int(value) >= 0 and int(value) <= int(CHOICE_MAX[key]):
+				prefs.set(key, int(value))
 		elif section == SECTION and key == "muted" and flag:
 			prefs.muted = value == "true"
 		elif section == SECTION and key in ["master", "music", "sfx"] and value.is_valid_float():
@@ -70,6 +86,9 @@ func save() -> Error:
 	config.set_value(SECTION, "muted", muted)
 	config.set_value(DISPLAY_SECTION, "reduced_effects", reduced_effects)
 	for key: String in DISPLAY_FLAGS:
+		config.set_value(DISPLAY_SECTION, key, get(key))
+	config.set_value(DISPLAY_SECTION, "auto_pickup", auto_pickup)
+	for key: String in CHOICE_MAX:
 		config.set_value(DISPLAY_SECTION, key, get(key))
 	return config.save(path)
 

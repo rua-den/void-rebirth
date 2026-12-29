@@ -484,9 +484,10 @@ func test_live_pack_pointer_queues_sword_to_wand_through_reward_and_keeps_same_r
 	var swap := _button(main, "Equip_item_2")
 	assert_false(swap.disabled, "Normal in-battle Pack must expose legal Weapon SWAP without leaving.")
 	assert_eq(swap.text, "SWAP")
-	assert_true(_button(main, "Unequip_weapon").disabled, "Live replacement does not unlock UNEQUIP.")
 	if swap.disabled:
 		return
+	await _mouse_click(main, "Slot_weapon")
+	assert_true(_button(main, "Unequip_weapon").disabled, "Live replacement does not unlock UNEQUIP.")
 	await _mouse_click(main, "Equip_item_2")
 	var queued := _button(main, "Equip_item_2")
 	assert_true(queued.disabled)
@@ -544,7 +545,9 @@ func test_live_pack_pointer_queues_sword_to_wand_through_reward_and_keeps_same_r
 	_assert_w1_registered_held(rig, "emberwood", Rect2(0, 0, 96, 320), Vector2(47.03, 232.99), Vector2(0.35, 0.35))
 	await _mouse_click(main, "Item_item_1")
 	assert_false(_button(main, "Equip_item_1").disabled)
+	await _mouse_click(main, "Slot_weapon")
 	assert_true(_button(main, "Unequip_weapon").disabled)
+	await _mouse_click(main, "Item_item_1")
 	assert_not_null(_live_wave_body(game, 90.0))
 	var cast := _first_typed_start(game, &"wand")
 	assert_not_null(cast)
@@ -950,21 +953,22 @@ func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_lock
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await _mouse_click(main, "CombatInventory")
-	assert_eq(runtime.inventory_ids().size(), 30)
+	assert_eq(runtime.inventory_ids().size(), 50)
 	var cap := main.find_child("CapacityChip", true, false)
-	assert_eq((cap.get_child(0) as Label).text, "30 / 30")
+	assert_eq((cap.get_child(0) as Label).text, "50 / 50")
 	var wand := _button(main, "Equip_item_2")
 	assert_false(wand.disabled, "Full Pack still swaps its occupied Weapon at the actual viewport pointer.")
-	assert_true(_button(main, "Unequip_weapon").disabled)
 	if wand.disabled:
 		return
+	await _mouse_click(main, "Slot_weapon")
+	assert_true(_button(main, "Unequip_weapon").disabled)
 	var outcomes := _watch_live_swaps(game)
 	await _mouse_click(main, "Equip_item_2")
 	_step_to_live_outcome(game, outcomes)
 	if outcomes.is_empty():
 		return
 	assert_true(outcomes[0].accepted)
-	assert_eq(runtime.inventory_ids().size(), 30)
+	assert_eq(runtime.inventory_ids().size(), 50)
 	assert_eq(runtime.inventory_ids()[0], &"item_1")
 	assert_eq(runtime.weapon_family(), &"wand")
 	assert_eq(runtime.snapshot().item_instances, filled.item_instances)

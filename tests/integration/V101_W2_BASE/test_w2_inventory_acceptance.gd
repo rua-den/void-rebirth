@@ -267,7 +267,7 @@ func _row(node_name: String, number: String, family: String, placeholder: String
 
 
 func _capacity_case(size: Vector2i) -> void:
-	if not await _boot(size) or not await _stage(24, 24):
+	if not await _boot(size) or not await _stage(44, 24):
 		return
 	var chest := _control("MenuInventory") as Button
 	assert_not_null(chest)
@@ -275,7 +275,7 @@ func _capacity_case(size: Vector2i) -> void:
 		assert_not_null(chest.icon)
 		assert_eq(chest.get_theme_constant("icon_max_width"), 30)
 	await _click("MenuInventory")
-	assert_eq(_text("CapacityChip"), "24 / 30")
+	assert_eq(_text("CapacityChip"), "44 / 50")
 	assert_string_contains(_text("SharedStashFullHint"), "Shared Stash is full.")
 	var stash_hint := _control("SharedStashFullHint")
 	var popup := _control("PackAndEquipment")
@@ -285,9 +285,9 @@ func _capacity_case(size: Vector2i) -> void:
 		assert_true(_main.get_viewport_rect().encloses(popup.get_global_rect()), "The whole popup fits the 1920x1080 canvas.")
 		assert_true(_main.get_viewport_rect().has_point(stash_hint.get_global_rect().get_center()),
 			"Full Stash notice is visible on open, before scrolling.")
-	assert_eq(_control("PackGrid").get_meta("slots"), 30, "Pack is exactly 30 cells.")
+	assert_eq(_control("PackGrid").get_meta("slots"), 50, "Pack is exactly 50 cells.")
 	assert_eq(_control("StashGrid").get_meta("slots"), 24, "Shared Stash is exactly 24 cells.")
-	assert_eq(_control("PackGrid").get_child_count(), 24, "Only the 24 filled Pack cells are nodes.")
+	assert_eq(_control("PackGrid").get_child_count(), 50, "Every Pack cell can receive a drop.")
 	var saved := _hashes()
 	var prior := _runtime.snapshot()
 	var full := _game.transfer_stash(&"item_3", true, _runtime.revision())
@@ -314,9 +314,9 @@ func _capacity_case(size: Vector2i) -> void:
 			_view.push_input(key, true)
 			await _settle()
 		await _click("PackShowRolls")
-		assert_string_contains(_text("SelectedItemRolls"), "Wand #3")
+		assert_string_contains(_text("SelectedItemRolls"), "Wand")
 		assert_string_contains(_text("SelectedItemRolls"), "Magic Atk: +20")
-		assert_string_contains(_text("EquippedItemRolls"), "Sword #1")
+		assert_string_contains(_text("EquippedItemRolls"), "Sword")
 		assert_string_contains(_text("EquippedItemRolls"), "Physical Atk: +20")
 	assert_eq(_runtime.snapshot(), prior, "Keyboard inspection does not mutate in-memory ownership.")
 	assert_eq(_hashes(), saved, "Keyboard inspection does not write either save.")
@@ -329,11 +329,11 @@ func _capacity_case(size: Vector2i) -> void:
 	for index: int in 6:
 		var id := stash_ids[index]
 		await _click("Withdraw_" + String(id))
-		assert_eq(_runtime.inventory_ids().size(), 25 + index)
+		assert_eq(_runtime.inventory_ids().size(), 45 + index)
 		assert_eq(_runtime.stash_ids().size(), 23 - index)
 		assert_has(_runtime.inventory_ids(), id)
 		assert_eq(_runtime.snapshot().item_instances[String(id)], copies[String(id)])
-		assert_eq(_text("CapacityChip"), "%d / 30" % (25 + index))
+		assert_eq(_text("CapacityChip"), "%d / 50" % (45 + index))
 
 	var next := stash_ids[6]
 	var filled := _runtime.snapshot()
@@ -342,12 +342,12 @@ func _capacity_case(size: Vector2i) -> void:
 	full = _game.transfer_stash(next, false, _runtime.revision())
 	assert_eq(full.get("reason"), V101ProfileItems.CODE_FULL)
 	await _click("Withdraw_" + String(next), true)
-	assert_eq(_runtime.snapshot(), filled, "Pack rejects copy 31; original stays in Stash.")
+	assert_eq(_runtime.snapshot(), filled, "Pack rejects copy 51; original stays in Stash.")
 	assert_eq(_hashes(), current)
 	assert_true(await _reopen())
 	assert_eq(_runtime.snapshot(), filled, "Cold reload preserves exact IDs, stats, and locations.")
 	await _click("MenuInventory")
-	assert_eq(_text("CapacityChip"), "30 / 30")
+	assert_eq(_text("CapacityChip"), "50 / 50")
 	assert_string_contains(_text("SharedStashHeading"), "18 / 24")
 
 
@@ -374,7 +374,7 @@ func test_inventory_1080p_real_menu_paths() -> void:
 
 
 func _loot_case(full: bool) -> void:
-	if not await _boot(Vector2i(1920, 1080)) or not await _stage(30 if full else 4, 0):
+	if not await _boot(Vector2i(1920, 1080)) or not await _stage(50 if full else 4, 0):
 		return
 	var before := _runtime.snapshot()
 	assert_eq(_runtime.selected_row().first_loot_state, V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE)
@@ -406,7 +406,7 @@ func _loot_case(full: bool) -> void:
 		assert_eq(_game.get_read_model()["floor_loot"].size(), 1)
 		assert_eq(earned.item_instances, before.item_instances)
 		assert_eq(earned.next_item_counter, before.next_item_counter)
-		assert_eq(_runtime.inventory_ids().size(), 30)
+		assert_eq(_runtime.inventory_ids().size(), 50)
 	else:
 		assert_string_contains(feedback, "FOUND")
 		assert_eq(earned.next_item_counter, before.next_item_counter + 1)

@@ -51,7 +51,14 @@ class FirstAdvancementOffer extends RefCounted:
 			"reserve_released_x100": _plan.reserve_released_x100}
 
 
+func configure_pickup(rules: Dictionary) -> void:
+	if _w2_memory_rewards != null:
+		_w2_memory_rewards.pickup_rules = rules.duplicate()
+
+
 class MemoryRewardStager extends RefCounted:
+	var pickup_rules: Dictionary = {}
+
 	func stage(_profile_copy: Dictionary, _owner_copy: V101ProfileItems,
 			_claims_copy: Array[Dictionary], _table_copy: LevelingTable,
 			_draws: RandomNumberGenerator, diag: ValidationResult) -> MemoryRewardBatch:
@@ -800,7 +807,7 @@ func _drop_to_floor(lost: V101ConquestRewards.W2LostCapture, step: StepResult,
 				receipt = event
 		var template: V101ItemTemplate = _catalog.get(offer.template_id)
 		if (receipt.is_empty() or receipt.has("loot_floor_id") or template == null
-				or receipt.get("loot_rejection_reason") != String(V101ProfileItems.CODE_FULL)
+				or receipt.get("loot_rejection_reason") not in [String(V101ProfileItems.CODE_FULL), "manual_pickup"]
 				or V101ItemInstance.create(&"item_1", template, offer.quality_id, template.roll_schema_version,
 					offer.main, offer.affixes, ValidationResult.new()) == null):
 			continue
@@ -817,6 +824,29 @@ func _drop_to_floor(lost: V101ConquestRewards.W2LostCapture, step: StepResult,
 
 
 ## The live exception is an occupied, eligible weapon replacement.
+## A detached scope for the existing phase-zero loadout transaction.
+## The equipped identity must still match when a running action finishes.
+func live_wearable(operation: StringName, id: StringName) -> Dictionary:
+	if not uses_w2_playtest() or not has_selected_playable():
+		return {}
+	var slot := id
+	if operation == &"equip":
+		if not inventory_ids().has(id):
+			return {}
+		var row := _inspection_row(id)
+		if not row.get("equip_eligible", false):
+			return {}
+		slot = StringName(row.slot_id)
+	elif operation != &"unequip" or inventory_ids().size() >= V101ProfileItems.PACK_CAPACITY:
+		return {}
+	if slot == &"weapon" or not V101ItemTemplate.SLOT_ORDER.has(slot):
+		return {}
+	var outgoing: StringName = equipped_items().get(slot, &"")
+	if operation == &"unequip" and outgoing == &"":
+		return {}
+	return {"operation": operation, "incoming": id, "slot": slot, "outgoing": outgoing}
+
+
 func can_swap_live_weapon(outgoing: StringName, incoming: StringName) -> bool:
 	if not has_selected_playable() or outgoing == &"" or incoming == &"" or outgoing == incoming:
 		return false
@@ -851,11 +881,15 @@ func _supports_weapon(id: StringName, character_row: Dictionary = {}) -> bool:
 ## Called by the selected live actor's trusted phase-0 transaction. Use the
 ## current revision/rolls/rewards, not the full profile from the old Pack view.
 func checkpoint_live_weapon(outgoing: StringName, incoming: StringName, host: SimulationHost,
-		actor_ref: ActorRef, prepare_binding: Callable, diag: ValidationResult) -> bool:
+		actor_ref: ActorRef, prepare_binding: Callable, diag: ValidationResult,
+		gear_view: Dictionary = {}) -> bool:
 	_settle()
+	var operation := StringName(gear_view.get("operation", "equip"))
+	var eligible: bool = can_swap_live_weapon(outgoing, incoming) if gear_view.is_empty() else (
+		gear_view == live_wearable(operation, incoming) and outgoing == gear_view.outgoing)
 	if (host == null or host.attempt_id() != selected_attempt_counter()
 			or not host.can_prepare_weapon_rebind(actor_ref) or not prepare_binding.is_valid()
-			or not can_swap_live_weapon(outgoing, incoming)):
+			or not eligible):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "live_weapon", "Weapon or actor no longer eligible.")
 		return false
 	var context := _context(diag, {}, host.attempt_id(), actor_ref)
@@ -872,7 +906,7 @@ func checkpoint_live_weapon(outgoing: StringName, incoming: StringName, host: Si
 			return Callable()
 		return completed
 	var result := V101LoadoutTransaction.checkpoint_command(_items, _stamp(staged_profile.duplicate(true)), _revision, _revision,
-		actor, context, &"equip", incoming, true, _store, diag, guarded_prepare)
+		actor, context, operation, incoming, true, _store, diag, guarded_prepare)
 	if result.is_empty():
 		return false
 	if retire:
@@ -1129,6 +1163,7 @@ func inspection_rows(ids: Array, expected_character: StringName, include_stash: 
 	if include_stash:
 		owned.append_array(stash_ids())
 	var gear := equipped_items()
+	owned.append_array(gear.values())
 	var worn: Dictionary = {}
 	for slot: StringName in gear:
 		worn[String(slot)] = _inspection_row(StringName(gear[slot]))
@@ -1150,6 +1185,7 @@ func _inspection_row(id: StringName) -> Dictionary:
 	var character := _stored_row()
 	row["equip_eligible"] = not character.is_empty() and template.is_eligible(
 		StringName(character["class_id"]), StringName(character["rank_id"]), int(character["level"]))
+	row["locked"] = stored.locked
 	row["main_rolls"] = _inspection_roll_rows(stored.effective_main())
 	row["affixes"] = _inspection_roll_rows(stored.affixes())
 	return row
@@ -1584,7 +1620,7 @@ func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
 				event["loot_first_ordinary_offer"] = false
 		if status == LootDelivery.STATUS_REJECTED:
 			var rejection := _public_reward_id(draft.get("loot_rejection_reason"))
-			if rejection in [V101ProfileItems.CODE_FULL, &"item_counter_exhausted"]:
+			if rejection in [V101ProfileItems.CODE_FULL, &"manual_pickup", &"item_counter_exhausted"]:
 				event["loot_rejection_reason"] = String(rejection)
 		elif status == LootDelivery.STATUS_INVALID:
 			var loot_error := _public_reward_id(draft.get("loot_error"))

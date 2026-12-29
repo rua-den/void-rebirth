@@ -16,7 +16,7 @@ class Stager extends V101ProfileRuntime.MemoryRewardStager:
 		var private_exp := V101ConquestRewards.W2ExpCapture.new() if _capture_mastery_exp else null
 		var lost := V101ConquestRewards.W2LostCapture.new()
 		var staged := V101ConquestRewards.stage(profile, owner, claims, table, _pilot, draws, diag,
-			private_exp, lost)
+			private_exp, lost, pickup_rules)
 		if staged.is_empty() or not diag.is_valid():
 			return null
 		var batch := V101ProfileRuntime.MemoryRewardBatch.new()

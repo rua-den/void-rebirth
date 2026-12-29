@@ -16,6 +16,9 @@ var _catalog: Dictionary
 
 
 func before_each() -> void:
+	# Each case starts a new profile with recycled item IDs. Isolate its saved grid too.
+	if not Fixture._isolated_root().is_empty():
+		DirAccess.remove_absolute("user://pack_slot_layout.cfg")
 	_quit_policy = get_tree().auto_accept_quit
 	_catalog = V101W1BattleContent.item_catalog()
 	var ring := V101ItemTemplate.new()
@@ -232,6 +235,11 @@ func test_pointer_confirmation_commits_exact_item_once_at_1080() -> void:
 	assert_null(_control("Item_item_3"))
 	assert_not_null(_control("Item_item_1"))
 	assert_null(_control("PackSalvageConfirmation"))
+	assert_same(_viewport.gui_get_focus_owner(), _control("Item_item_1"))
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	assert_same(_viewport.gui_get_focus_owner(), _control("Item_item_1"))
+	assert_not_null(_control("Item_item_2"), "Repeated Enter keeps the next item safe.")
 	before["characters"]["char_1"]["inventory"].erase("item_3")
 	before["characters"]["char_1"]["wallet"] = {"gold": "2", "cogs": "2"}
 	before["item_instances"].erase("item_3")
@@ -354,7 +362,7 @@ func test_equipped_and_stashed_items_never_offer_salvage_and_a_run_keeps_the_off
 	assert_true(_game.transfer_stash(&"item_2", true, _runtime.revision()).accepted)
 	await _settle()
 	await _click("MenuInventory")
-	await _click("Inspect_item_1")
+	await _click("Slot_weapon")
 	assert_false(_control("OpenPackSalvage").is_visible_in_tree())
 	await _click("StashItem_item_2")
 	assert_false(_control("OpenPackSalvage").is_visible_in_tree())

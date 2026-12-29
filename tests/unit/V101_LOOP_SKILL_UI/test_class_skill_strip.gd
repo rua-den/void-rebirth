@@ -33,7 +33,7 @@ func test_cost_3000_is_ready_at_3000_and_not_at_2999() -> void:
 func test_cooldown_waiting_and_empty_states() -> void:
 	var view := Strip.view(_rage(0), [_slot("warrior_whirl", 4000, 240, false)])
 	assert_eq(view["slots"][0]["state"], Strip.COOLDOWN)
-	assert_eq(view["slots"][0]["detail"], "4.0s")
+	assert_eq(view["slots"][0]["detail"], "")
 	assert_eq(view["slots"][0]["fraction"], 0.5)
 	assert_false(view["slots"][0]["affordable"])
 	assert_eq(view["slots"][1]["state"], Strip.EMPTY)

@@ -719,15 +719,17 @@ func test_normal_entry_pack_uses_return_and_escape_only_closes_open_pack() -> vo
 	var live_swap := _button(main, "Equip_item_2")
 	if live_swap == null:
 		return
-	# Owner superseded the temporary all-gear lock with the live Weapon-only
-	# exception. This existing Escape/Return test still does not change gear.
+	# The historical W1 fixture permits replacement but requires a weapon in combat.
 	assert_false(live_swap.disabled)
 	assert_true(live_swap.tooltip_text.contains("current action"))
-	assert_true(_button(main, "Unequip_weapon").disabled)
-	var guide := main.find_child("PackLoadoutGuide", true, false) as Label
-	assert_not_null(guide)
-	if guide != null:
-		assert_true(guide.is_visible_in_tree() and guide.text.contains("Only Weapon"))
+	await _mouse_click(main, "Slot_weapon")
+	var remove := _button(main, "Unequip_weapon")
+	if remove == null:
+		return
+	assert_true(remove.disabled)
+	assert_eq(remove.tooltip_text, "Swap weapons in battle.")
+	await _mouse_click(main, "Item_item_2")
+	assert_false(_button(main, "Equip_item_2").disabled)
 	assert_eq(runtime.weapon_family(), &"sword")
 	assert_eq(_hashes(DEFAULT_V2), after_start)
 	await _push_escape(main)

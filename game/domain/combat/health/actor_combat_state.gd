@@ -296,13 +296,14 @@ func change_stat_inputs(new_level: int, new_contributions: Array[StatContributio
 func change_stat_inputs_v101(
 	new_level: int, new_contributions: Array[TypedStatContribution],
 	replacement_primary: EffectivePrimarySnapshot = null,
-	replacement_mastery: W2MasteryCombatStamp = null
+	replacement_mastery: W2MasteryCombatStamp = null,
+	preserve_current_hp: bool = false
 ) -> StatChangeResult:
 	var result := _new_stat_change()
 	if not _validate_typed_replacement(replacement_primary, replacement_mastery, new_level, result):
 		return result
 	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
-	_commit_stat_change(new_level, stats, result, replacement_primary, replacement_mastery)
+	_commit_stat_change(new_level, stats, result, replacement_primary, replacement_mastery, preserve_current_hp)
 	if result.accepted:
 		_typed_rows = _copy_typed(new_contributions)
 		_refresh_status_stats()
@@ -314,12 +315,13 @@ func change_stat_inputs_v101(
 ## Caller must prevent intervening simulation steps/mutations before committing.
 func preview_stat_inputs_v101(new_level: int, new_contributions: Array[TypedStatContribution],
 		replacement_primary: EffectivePrimarySnapshot = null,
-		replacement_mastery: W2MasteryCombatStamp = null) -> StatChangeResult:
+		replacement_mastery: W2MasteryCombatStamp = null,
+		preserve_current_hp: bool = false) -> StatChangeResult:
 	var result := _new_stat_change()
 	if not _validate_typed_replacement(replacement_primary, replacement_mastery, new_level, result):
 		return result
 	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
-	_preview_stat_change(stats, result)
+	_preview_stat_change(stats, result, preserve_current_hp)
 	return result
 
 
@@ -369,13 +371,15 @@ func _reject_contract(result: StatChangeResult) -> void:
 
 ## One commit point for legacy and typed calculation results. Retains D15-h floor
 ## behavior when a reduction would put a living actor below one HP.
-func _preview_stat_change(stats: StatBlock, result: StatChangeResult) -> void:
+func _preview_stat_change(stats: StatBlock, result: StatChangeResult, preserve_current_hp: bool) -> void:
 	if stats == null:
 		return
 	if _hp <= 0:
 		result.diagnostics.add(CODE_ACTOR_DEAD, _actor.label(), "hp", "Dead actors cannot change stats.")
 		return
-	var delta: int = stats.max_hp - _final_stats.max_hp
+	# Live gear only clamps current HP. Adding the max-HP delta on re-equip
+	# would otherwise heal a wounded actor after the one-HP floor took effect.
+	var delta: int = 0 if preserve_current_hp else stats.max_hp - _final_stats.max_hp
 	result.accepted = true
 	result.new_max_hp = stats.max_hp
 	result.hp_after = clampi(_hp + delta, 1, stats.max_hp)
@@ -383,8 +387,9 @@ func _preview_stat_change(stats: StatBlock, result: StatChangeResult) -> void:
 
 func _commit_stat_change(new_level: int, stats: StatBlock, result: StatChangeResult,
 		replacement_primary: EffectivePrimarySnapshot = null,
-		replacement_mastery: W2MasteryCombatStamp = null) -> void:
-	_preview_stat_change(stats, result)
+		replacement_mastery: W2MasteryCombatStamp = null,
+		preserve_current_hp: bool = false) -> void:
+	_preview_stat_change(stats, result, preserve_current_hp)
 	if not result.accepted:
 		return
 	_level = new_level

@@ -158,18 +158,10 @@ func test_all_present_skill_numbers_fit_clear_of_glyph_after_layout() -> void:
 	assert_eq(passive.number_text, "+5% AGI")
 
 
-func test_cooldown_number_has_its_own_place_below_the_glyph() -> void:
-	var extent := Vector2.ONE * SkillBtn.DIAMETER
-	var cooling := SkillBtn.layout(extent, true)
-	var icon: Rect2 = cooling["icon"]
-	var number: Rect2 = cooling["number"]
-	assert_false(icon.intersects(number), "glyph %s and number %s" % [icon, number])
-	var bounds := Rect2(Vector2.ZERO, extent)
-	assert_true(bounds.encloses(icon) and bounds.encloses(number))
-	var font := ThemeDB.fallback_font
-	var widest := font.get_string_size("9.9", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 26)
-	assert_lte(widest.x, number.size.x, "the number fits its plate at its unchanged size")
-	assert_eq((SkillBtn.layout(extent, false)["icon"] as Rect2).size, Vector2.ONE * SkillBtn.ICON_EXTENT)
+func test_cooling_keeps_full_icon_and_has_no_number_plate() -> void:
+	var extent := Vector2(88, 88)
+	assert_eq(SkillBtn.layout(extent, true), SkillBtn.layout(extent, false))
+	assert_false(SkillBtn.layout(extent, true).has("number"))
 
 
 func test_auto_mark_stays_clear_of_glyph_number_and_key() -> void:
@@ -178,8 +170,8 @@ func test_auto_mark_stays_clear_of_glyph_number_and_key() -> void:
 		var parts := SkillBtn.layout(extent, cooling)
 		var auto: Rect2 = parts["auto"]
 		assert_true(Rect2(Vector2.ZERO, extent).encloses(auto))
-		for part: String in ["icon", "number", "key"]:
+		for part: String in ["icon", "key"]:
 			assert_false(auto.intersects(parts[part]), "%s cooling=%s" % [part, cooling])
 	var cooling_parts := SkillBtn.layout(extent, true)
-	for part: String in ["icon", "number"]:
+	for part: String in ["icon"]:
 		assert_false((cooling_parts["key"] as Rect2).intersects(cooling_parts[part]), part)

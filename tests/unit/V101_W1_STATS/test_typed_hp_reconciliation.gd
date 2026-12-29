@@ -48,6 +48,25 @@ func test_equip_and_remove_preserve_missing_hp_and_reapply_is_neutral() -> void:
 	assert_eq([state.max_hp(), state.hp()], [100, 60])
 
 
+func test_live_gear_clamps_hp_without_healing_on_repeated_swaps() -> void:
+	var rows: Array[TypedStatContribution] = [_row(&"item_chest", StatRegistry.MAX_HP, 100)]
+	var state := _spawn(rows)
+	var preview := state.preview_stat_inputs_v101(1, NO_TYPED, null, null, true)
+	assert_eq(preview.hp_after, 100)
+	assert_eq(state.hp(), 200)
+	assert_true(state.change_stat_inputs_v101(1, NO_TYPED, null, null, true).accepted)
+	assert_eq(state.hp(), preview.hp_after)
+	assert_eq(_hurt(state, 99).applied, 99)
+	for cycle: int in 3:
+		assert_eq(state.preview_stat_inputs_v101(1, rows, null, null, true).hp_after, 1)
+		assert_true(state.change_stat_inputs_v101(1, rows, null, null, true).accepted)
+		assert_eq([state.hp(), state.max_hp()], [1, 200])
+		assert_true(state.change_stat_inputs_v101(1, NO_TYPED, null, null, true).accepted)
+		assert_eq([state.hp(), state.max_hp()], [1, 100])
+	assert_true(state.change_stat_inputs_v101(2, NO_TYPED).accepted)
+	assert_eq([state.hp(), state.max_hp()], [6, 105])
+
+
 func test_level_and_attribute_and_item_rows_commit_in_one_reconcile() -> void:
 	var state := _spawn()
 	_hurt(state, 30)

@@ -12,9 +12,6 @@ const Style = preload("res://game/presentation/hud/hud_style.gd")
 
 const DIAMETER: float = 88.0
 const ICON_EXTENT: float = 50.0
-## While cooling, the glyph moves up and shrinks so the number has its own place below it.
-const COOL_ICON_EXTENT: float = 32.0
-const COOL_NUMBER_SIZE: Vector2 = Vector2(56.0, 28.0)
 const AUTO_SIZE: Vector2 = Vector2(42.0, 17.0)
 const KEY_HINT: String = "Q"
 const AUTO_MARK: String = "AUTO"
@@ -31,10 +28,9 @@ var _dim_tween: Tween
 var _flash_tween: Tween
 var _shown_tenths: int = -1
 var _shortcut_value: Shortcut
-var _cool_text: String = ""
-var _cool_text_origin: Vector2 = Vector2.ZERO
 var _sweep_fraction: float = -1.0
 var _sweep_points: PackedVector2Array = PackedVector2Array()
+
 
 
 func _init() -> void:
@@ -173,9 +169,6 @@ func _draw() -> void:
 		# Over the sweep, not under it, so the glyph stays readable while it recharges.
 		if _icon != null:
 			draw_texture_rect(_icon, parts["icon"], false, Style.COOLING_TINT)
-		var number: Rect2 = parts["number"]
-		draw_style_box(Style.pill(), number)
-		_draw_cooldown_text(number.get_center(), int(ceil(displayed_ticks())))
 	# Rim: state colour and keyboard focus.
 	var rim := VoidTokens.PANEL_EDGE
 	var rim_width := 3.0
@@ -196,17 +189,12 @@ func _draw() -> void:
 	_draw_marks(parts, state != Model.State.UNAVAILABLE)
 
 
-## Where the glyph, the number, the AUTO mark and the key hint go for a button of `extent`; they
-## never cover each other while cooling.
-static func layout(extent: Vector2, cooling: bool) -> Dictionary:
+static func layout(extent: Vector2, _cooling: bool) -> Dictionary:
 	var c := extent * 0.5
 	var radius := minf(extent.x, extent.y) * 0.5 - 4.0
-	var parts := {"icon": Rect2(c - Vector2.ONE * ICON_EXTENT * 0.5, Vector2.ONE * ICON_EXTENT), "number": Rect2(),
+	var parts := {"icon": Rect2(c - Vector2.ONE * ICON_EXTENT * 0.5, Vector2.ONE * ICON_EXTENT),
 		"auto": Rect2(c + Vector2(-AUTO_SIZE.x * 0.5, radius - 13.0), AUTO_SIZE),
-		"key": Rect2(c + Vector2(radius * 0.5, -radius - 2.0), Vector2(24.0, 20.0))}
-	if cooling:
-		parts["icon"] = Rect2(c + Vector2(-COOL_ICON_EXTENT * 0.5, -36.0), Vector2.ONE * COOL_ICON_EXTENT)
-		parts["number"] = Rect2(c + Vector2(-COOL_NUMBER_SIZE.x * 0.5, -2.0), COOL_NUMBER_SIZE)
+		"key": Rect2(c + Vector2(ICON_EXTENT * 0.5 + 1.0, -radius - 2.0), Vector2(24.0, 20.0))}
 	return parts
 
 
@@ -239,18 +227,6 @@ static func _wedge(remaining_fraction: float) -> PackedVector2Array:
 		var angle := start + (remaining_fraction * TAU) * float(step) / float(steps)
 		points.append(Vector2(cos(angle), sin(angle)))
 	return points
-
-
-func _draw_cooldown_text(c: Vector2, ticks: int) -> void:
-	var text := Model.seconds_text(ticks)
-	if text != _cool_text:
-		_cool_text = text
-		var text_size := get_theme_default_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.FONT_COOLDOWN)
-		_cool_text_origin = Vector2(-text_size.x * 0.5, text_size.y * 0.32)
-	var font := get_theme_default_font()
-	var origin := c + _cool_text_origin
-	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.FONT_COOLDOWN, 6, Style.TEXT_OUTLINE)
-	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.FONT_COOLDOWN, VoidTokens.INK)
 
 
 ## Q key hint (upper right) and a quiet AUTO mark (bottom centre): the skill fires by itself, Q is optional.

@@ -228,7 +228,8 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 		return {}
 	var primary: EffectivePrimarySnapshot = paired.primary if paired != null else null
 	var mastery: W2MasteryCombatStamp = paired.mastery if paired != null else null
-	var preview := state.preview_stat_inputs_v101(context.level, rows, primary, mastery)
+	var preserve_current_hp := operation == &"equip" or operation == &"unequip"
+	var preview := state.preview_stat_inputs_v101(context.level, rows, primary, mastery, preserve_current_hp)
 	diag.merge(preview.diagnostics)
 	if not preview.accepted:
 		return {}
@@ -247,7 +248,7 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 	diag.merge(saved.diagnostics)
 	if not saved.succeeded():
 		return {}
-	var change := state.change_stat_inputs_v101(context.level, rows, primary, mastery)
+	var change := state.change_stat_inputs_v101(context.level, rows, primary, mastery, preserve_current_hp)
 	# No fallible external work follows promotion. Invariant: application caller
 	# exclusively owns the boundary and storage hooks never mutate actor/profile.
 	assert(change.accepted and change.hp_after == preview.hp_after and change.new_max_hp == preview.new_max_hp)

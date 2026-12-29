@@ -42,7 +42,7 @@ func test_tree_shape_two_actives_and_mastery_milestones_from_rules() -> void:
 	for node: Dictionary in row["nodes"]:
 		kinds[node["kind"]] = int(kinds.get(node["kind"], 0)) + 1
 	assert_eq(kinds[&"active"], 2, "SKILL_HANDOFF: two class-active slots")
-	assert_eq(kinds[&"passive"], Model.PASSIVE_PLACEHOLDERS)
+	assert_eq(kinds[&"passive"], 2)
 	assert_eq(kinds[&"mastery"], 2)
 	assert_eq(_node(row, &"mastery_atk")["number"], str(Rules.ATTACK_MILESTONE_LEVEL))
 	assert_eq(_node(row, &"mastery_splash")["number"], str(Rules.SPLASH_MILESTONE_LEVEL))
@@ -61,8 +61,10 @@ func test_locked_nodes_show_gate_and_no_numbers() -> void:
 			assert_eq(node["number"], "", "no value on a locked node")
 			assert_eq(node["sub"], Model.LOCK_LABEL)
 			assert_true(String(node["tip"]).contains(Model.GATE_TEXT))
-			var visible := String(node["title"]) + String(node["tip"]).replace(Model.GATE_TEXT, "")
-			assert_null(digits.search(visible), "no invented number in '%s'" % visible)
+			assert_null(digits.search(String(node["title"])))
+			var skill := V101SkillCatalog.find(node.skill_id)
+			assert_not_null(skill)
+			assert_string_contains(node.tip, "Lv %d" % skill.min_character_level)
 
 
 func test_gate_flags_from_read_model() -> void:
@@ -127,11 +129,14 @@ func test_attack_milestone_icon_matches_damage_type_of_family() -> void:
 	assert_eq(_node(_profession(projection, &"warrior"), &"mastery_atk")["icon"], "stat_physical_atk")
 
 
-func test_locked_class_skills_do_not_promise_skills_to_every_profession() -> void:
+func test_each_preview_uses_four_distinct_catalog_skills() -> void:
 	for row: Dictionary in Model.project(_read())["professions"]:
-		for id: StringName in [&"active_0", &"passive_0"]:
-			assert_true(String(_node(row, id)["tip"]).contains("Only some professions have playable class skills so far."),
-				"%s %s" % [row["id"], id])
+		var seen := {}
+		for id: StringName in [&"active_0", &"active_1", &"passive_0", &"passive_1"]:
+			var node := _node(row, id)
+			assert_eq(V101SkillCatalog.find(node.skill_id).class_id, row.id)
+			seen[node.skill_id] = true
+		assert_eq(seen.size(), 4)
 
 
 func test_equipped_rank_i_mastery_does_not_replace_default_family() -> void:
@@ -141,3 +146,17 @@ func test_equipped_rank_i_mastery_does_not_replace_default_family() -> void:
 		assert_eq(row["family"], family)
 		assert_true(row["equipped"])
 		assert_true(_profession(Model.project(_read()), job)["family"] in V101ItemTemplate.TRIAL_FAMILIES)
+
+
+func test_free_core_previews_show_real_effects_without_charging_points() -> void:
+	var projection := Model.project(_read(21, "wand", {"foundation_state": "durable_clear"}))
+	for row: Dictionary in projection["professions"]:
+		var core := _node(row, &"passive_0")
+		assert_eq(core["skill_id"], V101ClassCatalog.core_passive_id(row["id"]))
+		var tip := String(core["tip"])
+		assert_true(tip.begins_with("Free at Rank I\n+"), tip)
+		assert_false(tip.contains("branch SP"))
+		if row["id"] == &"wizard":
+			assert_true(tip.contains("+5% Magic ATK"))
+		if row["id"] == &"assassin":
+			assert_true(tip.contains("+5% Agility"))

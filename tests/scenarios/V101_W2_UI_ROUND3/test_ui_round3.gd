@@ -36,6 +36,8 @@ class ProductMain extends "res://game/presentation/mvp/mvp_main.gd":
 
 
 func before_each() -> void:
+	if not Fixture._isolated_root().is_empty():
+		DirAccess.remove_absolute("user://pack_slot_layout.cfg")
 	_quit_policy = get_tree().auto_accept_quit
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_clear()
@@ -188,7 +190,9 @@ func test_every_live_template_has_a_player_name() -> void:
 func test_arrow_keys_walk_the_grid_and_reach_every_control() -> void:
 	await _open(_with_wands(14))
 	await _press("MenuInventory")
-	var cells: Array = _node("PackGrid").get_children().map(func(c: Node) -> String: return String(c.name))
+	var occupied: Array[Node] = _node("PackGrid").get_children().filter(
+		func(c: Node) -> bool: return c.has_meta("item_id"))
+	var cells: Array = occupied.map(func(c: Node) -> String: return String(c.name))
 	assert_gt(cells.size(), 12, "Three rows are needed.")
 	assert_eq(await _walk(cells[0], [KEY_RIGHT]), cells[1])
 	assert_eq(await _walk(cells[1], [KEY_LEFT]), cells[0])
@@ -218,10 +222,12 @@ func test_arrow_keys_walk_the_grid_and_reach_every_control() -> void:
 				queue.append(to)
 	for id: String in cells:
 		assert_true(seen.has(id), "reachable: " + id)
-	for id: String in ["PackClose", "Inspect_item_1", "Unequip_weapon"]:
+	for id: String in ["PackClose", "Slot_weapon", "Unequip_weapon"]:
 		if _node(id) != null:
 			assert_true(seen.has(id), "reachable: " + id)
-	assert_true(seen.keys().any(func(id: String) -> bool: return id.begins_with("Deposit_")), "Item actions.")
+	# Item-specific actions disappear when the breadth-first walk focuses another slot.
+	assert_eq(await _walk(cells[5], [KEY_RIGHT, KEY_RIGHT]), "MovePackItem")
+	assert_eq(await _walk(cells[5], [KEY_RIGHT, KEY_RIGHT, KEY_RIGHT]), "Deposit_" + cells[5].trim_prefix("Item_"))
 
 
 func test_full_pack_disables_unequip_with_a_reason() -> void:
@@ -231,11 +237,13 @@ func test_full_pack_disables_unequip_with_a_reason() -> void:
 	var first := String(_node("PackGrid").get_child(0).name)
 	await _press(first)
 	await _press("Equip_" + first.trim_prefix("Item_"))
+	await _press("Slot_weapon")
 	assert_false((_node("Unequip_weapon") as Button).disabled)
 	_main.free()
 	_view.free()
 	await _open(_with_wands(V101ProfileItems.PACK_CAPACITY - _runtime().inventory_ids().size()))
 	await _press("MenuInventory")
+	await _press("Slot_weapon")
 	var unequip := _node("Unequip_weapon") as Button
 	assert_true(unequip.disabled)
 	assert_eq(unequip.tooltip_text, "Pack is full. Free a slot to unequip.")
@@ -309,7 +317,7 @@ func test_model_message_expires_and_empty_gear_tiles_show_slot_glyphs() -> void:
 	assert_eq(status.text, "", "The expired message does not come back from the model.")
 	var copy := _node("PackGrid")
 	if copy != null and copy.get_child_count() > 0:
-		var cell := copy.get_child(0) as Control
+		var cell := copy.find_child("Item_*", false, false) as Control
 		assert_null(cell.find_child("ItemCopyNumber", false, false))
 		var icon := cell.find_child("ItemIcon", false, false) as Control
 		assert_true(cell.get_global_rect().grow(-4.0).encloses(icon.get_global_rect()))

@@ -243,6 +243,9 @@ func _add_audio_panel() -> void:
 
 
 func _apply_display_preferences() -> void:
+	preload("res://game/presentation/ui/shared/vietnamese.gd").apply(_display_prefs.language)
+	if v101_profile_runtime != null:
+		v101_profile_runtime.configure_pickup(_display_prefs.pickup_rules())
 	PlaytestTrace.event("display", {"enemy_motion": _display_prefs.enemy_motion,
 		"floor_items": _display_prefs.floor_items, "show_fps": _display_prefs.show_fps,
 		"kill_streak": _display_prefs.kill_streak, "reduced_effects": _display_prefs.reduced_effects})
@@ -547,7 +550,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_loop_panel.close_settings()
 		get_viewport().set_input_as_handled()
 		return
-	if PackPopup.cancel_preview(_pack_popup):
+	if PackPopup.cancel_arrangement(_pack_popup) or PackPopup.cancel_preview(_pack_popup):
 		get_viewport().set_input_as_handled()
 		return
 	if not _salvage_prompt.is_empty():
@@ -1231,9 +1234,9 @@ func _on_event(event: Dictionary) -> void:
 		_set_boss_enraged(true)
 	if _arena_view != null:
 		var shown := event
-		if event.get("loot_status") == "rejected" and _pack_refused(event):
+		if event.get("loot_status") == "rejected" and (_pack_refused(event) or event.get("loot_rejection_reason") == "manual_pickup"):
 			shown = event.duplicate()
-			shown["loot_quiet"] = true # The card and the Pack note say it once.
+			shown["loot_quiet"] = true # The floor tag or full pack card already covers it.
 		_arena_view.apply_published_event(shown)
 	if _audio != null: _audio.apply_reward(event)
 	if String(event.get("type", "")) == "enemy_reward":
@@ -1248,7 +1251,9 @@ func _on_event(event: Dictionary) -> void:
 		if loot == "admitted": earned += "  ·  FOUND " + _loot_name(String(event.get("loot_template_id", "ITEM"))).to_upper()
 		elif loot == "rejected":
 			var full: bool = event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL)
-			if event.has("loot_floor_id"):
+			if event.get("loot_rejection_reason") == "manual_pickup":
+				pass # Visible on the ground.
+			elif event.has("loot_floor_id"):
 				earned += "  ·  INVENTORY FULL — %s ON THE FLOOR" % _loot_name(String(event.get("loot_template_id", "LOOT"))).to_upper()
 			elif full or _last_model.get("w2_reward_mode") != "approved_trial":
 				earned += "  ·  INVENTORY FULL — %s LOST" % _loot_name(String(event.get("loot_template_id", "LOOT"))).to_upper()
@@ -1263,7 +1268,7 @@ func _on_event(event: Dictionary) -> void:
 			if int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0:
 				earned += "  ·  WALLET LIMIT"
 		_set_feedback(earned, true)
-		_toast_reward(event, loot)
+		_toast_reward(event, "" if event.get("loot_rejection_reason") == "manual_pickup" else loot)
 
 
 ## Reward chips: EXP, gold, cogs and the found weapon as icons in the fixed toast slot. Rapid kills
@@ -1298,6 +1303,8 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 
 ## A refused drop whose reason is a full Pack (the only reason the stock rules have).
 func _pack_refused(event: Dictionary) -> bool:
+	if event.get("loot_rejection_reason") == "manual_pickup":
+		return false
 	return event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
 		or _last_model.get("w2_reward_mode") != "approved_trial"
 
@@ -1408,6 +1415,8 @@ func _on_action_completed(action_id: int, command: StringName, succeeded: bool, 
 	if not _pending_actions.is_empty():
 		completion += "  ·  %d OTHER ACTION(S) PENDING" % _pending_actions.size()
 	_set_feedback(completion)
+	if command in [&"equip", &"unequip"]:
+		_show_pack_feedback(succeeded)
 
 
 ## Called by the row builder, never again at click time. Only this control
@@ -1791,6 +1800,7 @@ func _screen_actions() -> Dictionary:
 			"start": ignore_action, "toggle_menu_inventory": ignore_action}
 	var revision: int = int(_last_model.get("profile_revision", -1))
 	var character := StringName(_last_model.get("selected_character_id", ""))
+	var live := _game.capture_live_wearables() if _inventory_open and revision >= 0 else Callable()
 	var choose: Callable = _game.select_character
 	if revision >= 0:
 		choose = func(id: StringName): _game.select_character_id(id, revision)
@@ -1815,9 +1825,13 @@ func _screen_actions() -> Dictionary:
 		"return_to_menu": func(): _dispatch(_game.return_to_menu, "Returned to menu. Progress saved automatically."),
 		"leave": func(): _dispatch(_game.leave_run, "Returned to menu · progress saved"),
 		"stop": func(): _dispatch(_game.stop_run, "Returned to menu · progress saved"),
-		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id, revision), "Equipment updated", true),
+		"equip": func(item_id: String):
+			var action := live.bind(&"equip", StringName(item_id)) if live.is_valid() else _game.equip.bind(item_id, revision)
+			_dispatch(action, "Equipment updated", true),
 		"capture_live_weapon_swap": _capture_live_weapon_swap,
-		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot, revision), "Equipment updated", true),
+		"unequip": func(slot: StringName):
+			var action := live.bind(&"unequip", slot) if live.is_valid() else _game.unequip.bind(slot, revision)
+			_dispatch(action, "Equipment updated", true),
 		"transfer_stash": func(id: String, deposit: bool): _dispatch(
 			func(): return _game.transfer_stash(StringName(id), deposit, revision),
 			"Moved to Shared Stash" if deposit else "Moved to Pack", true),
@@ -2305,15 +2319,17 @@ func _confirm_pack_salvage(token: int) -> void:
 	_report_salvage(quote, accepted, StringName(result.get("reason", "")))
 
 
+func _focus_after_pack_salvage() -> void:
+	if is_instance_valid(_pack_popup):
+		PackPopup.focus_after_salvage(_pack_popup)
+
+
 func _report_salvage(quote: Dictionary, accepted: bool, reason: StringName) -> void:
 	if accepted:
-		# Nothing stays selected: a focused cell selects itself and would put its SALVAGE under
-		# the pointer, so focus waits on Close.
-		_restore_focus("PackClose")
+		call_deferred("_focus_after_pack_salvage")
 		if _audio != null:
 			_audio.play_ui(&"confirm")
-		_set_feedback("Salvaged #%s: +%d Gold, +%d Cogs." % [
-			String(quote["item_id"]).trim_prefix("item_"), quote["gold"], quote["cogs"]])
+		_set_feedback("Salvaged: +%d Gold, +%d Cogs." % [quote["gold"], quote["cogs"]])
 	elif reason == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
 		_set_feedback("Keep a weapon that a Base character can equip.")
 	elif reason == &"salvage_wallet_limit":
