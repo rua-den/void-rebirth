@@ -7,12 +7,12 @@ Planning checkpoint only. All runtime tasks below are open. The sequence and def
 
 - Source baseline on main `7cb61ba2da7d2ca5f4cc233389f7b638c592c33d`. [Windows session](../playtests/sessions/playtest-2026-12-29T03-52-51Z-39644.jsonl) at 221700 ms shows Area 02, wave 15, Wand, 3×, 30 items carried and 13 on the ground. Reproduce that state for the inventory pass. The session has no end marker. Use it as a sample only.
 - Planning branch `plan/w21-windows-feedback`, maintained by Codex until the plan lands. Keep implementation separate. Fetch main and the plan before resuming, check existing PRs and record the exact implementation base. Do not repeat work already verified on a newer head.
-- **Next action** A1. Reproduce the editor import in a clean checkout. Preserve the owner's staged logs and local work. Then follow the table. Do not wait on artwork to start inventory rules.
+- **Next action** A2 and A3. Verify A1 on a fresh Windows checkout during D.
 - At each stopping point commit the smallest coherent change and update this page on the working branch. Record task ID, branch, tested SHA, command and exit, passing/failing counts, screenshot or log, remaining blocker and the next concrete action. Push the checkpoint before switching tasks. Mark incomplete verification NOT RUN. Move the cursor only when the corresponding acceptance checks pass.
 
 | Order | Owner item | Deliverable | Depends on | Status |
 |---|---|---|---|---|
-| A1 | 1 | Clean Godot import | — | NEXT |
+| A1 | 1 | Clean Godot import | — | METADATA READY |
 | A2 | 2 | Actual Skill Tree preview and learned skills | — | TODO |
 | A3 | 3 | Cooldown without digits | — | TODO |
 | B1 | 5 | Language selector and translation keys | — | TODO |
@@ -89,3 +89,4 @@ Run the relevant Godot/GUT suites, then full CI on the implementation head and i
 | Date | Evidence | Result | Resume |
 |---|---|---|---|
 | 2026-12-29 | Owner screenshots, Windows JSONL and source spot checks at 7cb61ba | Plan recorded. Runtime changes and acceptance tests NOT RUN. | A1 clean import |
+| 2026-12-29 | A1 · 107 scripts and 26 textures missing metadata in the Git tree | Godot 4.8 isolated import exit 0. All 133 hashes stable on reimport. Windows editor NOT RUN. | A2 and A3 |
