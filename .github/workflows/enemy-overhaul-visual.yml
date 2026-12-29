@@ -1,0 +1,175 @@
+name: Enemy overhaul native visuals (no performance sampling)
+on:
+  push:
+    branches: ['work/enemy-overhaul-brute']
+permissions:
+  contents: read
+concurrency:
+  group: enemy-overhaul-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  visual:
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [original, primary, quarter, controls, wave]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      LANE: ${{ matrix.lane }}
+      SOURCE_SHA: ${{ matrix.lane == 'original' && '3c9107a84c88956bf02f78deeb91f588c9878821' || github.sha }}
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      GODOT_SILENCE_ROOT_WARNING: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Verify pinned source, dependencies and disposable Godot profile
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/proof"; mkdir -p "$out"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git rev-parse HEAD HEAD^{tree} > "$out/source.txt"
+          python tools/bootstrap/setup.py --engine
+          engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          printf 'ENGINE=%s\nOUT=%s\n' "$engine" "$out" >> "$GITHUB_ENV"
+          "$engine" --version > "$out/godot-version.txt"
+          printf '[application]\nconfig/custom_user_dir_name="void-rebirth-test-a03ca4e4a202"\n' > override.cfg
+          XDG_DATA_HOME="$RUNNER_TEMP/import-home" "$engine" --headless --editor --path . --import > "$out/import.log" 2>&1
+          ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/import.log" || exit 1
+          if ! command -v ffmpeg >/dev/null; then
+            timeout 150 sudo apt-get update
+            timeout 180 sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Native staged mirrored gait, impact, hurt and fade
+        if: matrix.lane != 'wave'
+        run: |
+          set -euo pipefail
+          flags=(); clip=()
+          case "$LANE" in
+            primary) clip=(--clip);;
+            quarter) flags=(--quarter); clip=(--clip);;
+            controls) flags=(--brute-controls);;
+          esac
+          for mode in stock clarity; do
+            dest="$OUT/$mode"; mkdir -p "$dest"; art=(--stock-actor-art)
+            if [ "$mode" = clarity ]; then art=(--enemy-clarity); fi
+            export XDG_DATA_HOME="$RUNNER_TEMP/$mode-home"
+            xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 600 "$ENGINE" \
+              --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
+              --resolution 1920x1080 --fixed-fps 30 --path . --script tools/visual/enemy_clarity_probe.gd \
+              -- "$dest" "${art[@]}" "${flags[@]}" "${clip[@]}" > "$OUT/$mode.log" 2>&1
+            grep -q 'ENEMY_CLARITY_NATIVE PASS' "$OUT/$mode.log"
+            ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$OUT/$mode.log" || exit 1
+            if [ "${#clip[@]}" -gt 0 ]; then
+              ffmpeg -hide_banner -loglevel error -framerate 30 -i "$dest/%05d.png" -c:v libx264 -pix_fmt yuv420p -crf 18 -an "$OUT/$mode-$LANE.mp4"
+              # Preserve all source frame hashes; retain representative raw PNGs with the full clip.
+              (cd "$dest"; sha256sum *.png > ALL_NATIVE_PNG_SHA256)
+              python - "$dest" "$LANE" <<'PY'
+          from pathlib import Path
+          import sys
+          folder = Path(sys.argv[1]); stride = 4 if sys.argv[2] == "quarter" else 1
+          frames = sorted(folder.glob("*.png"))
+          assert len(frames) == 150 * stride
+          keep = {n * stride for n in (0,25,46,60,65,70,84,88,104,105,112,118,134,149)}
+          for frame in frames[:-1]:
+              if int(frame.stem) not in keep: frame.unlink()
+          PY
+            fi
+          done
+          python tools/visual/compare_enemy_clarity.py "$OUT/stock" "$OUT/clarity" "${flags[@]}" | tee "$OUT/metrics.json"
+          for mode in stock clarity; do gzip "$OUT/$mode/motion.jsonl"; done
+      - name: Whole W29, native density frames and real contact/death clip
+        if: matrix.lane == 'wave'
+        run: |
+          set -euo pipefail
+          for mode in stock clarity; do
+            art=--stock-actor-art; if [ "$mode" = clarity ]; then art=--enemy-clarity; fi
+            for limit in 8000 200 1217 690; do
+              dest="$OUT/$mode-$limit"; mkdir -p "$dest"
+              export XDG_DATA_HOME="$RUNNER_TEMP/$mode-$limit-home"
+              export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/void-rebirth-test-a03ca4e4a202"
+              prefix=(); display=(--headless); kind=fixed; flags=()
+              if [ "$limit" != 8000 ]; then
+                prefix=(xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX')
+                display=(--display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1920x1080 --fixed-fps 60); kind=capture
+              fi
+              if [ "$limit" = 690 ]; then flags=(--brute-contact); fi
+              "${prefix[@]}" timeout 600 "$ENGINE" "${display[@]}" --path . --script tools/visual/grunt_modular_lab/live_game_probe.gd \
+                -- "$dest" "$kind" 29 "$limit" "$art" "${flags[@]}" > "$dest/run.log" 2>&1
+              grep -q 'GRUNT_LIVE_RESULT PASS' "$dest/run.log"
+              ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$dest/run.log" || exit 1
+              if [ "$limit" = 690 ]; then
+                (cd "$dest"; sha256sum 0*.png > ALL_NATIVE_PNG_SHA256)
+                # Same original 81 simulation frames; quarter rate is an explicitly retimed playback.
+                for rate in 60 15; do
+                  ffmpeg -hide_banner -loglevel error -framerate "$rate" -start_number 610 -i "$dest/%05d.png" \
+                    -c:v libx264 -pix_fmt yuv420p -crf 18 -an "$OUT/$mode-contact-${rate}fps.mp4"
+                  ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate,nb_frames -of json \
+                    "$OUT/$mode-contact-${rate}fps.mp4" > "$OUT/$mode-contact-${rate}fps.json"
+                done
+              fi
+            done
+          done
+          python - "$OUT" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          root=Path(sys.argv[1])
+          def read(folder, file): return json.loads((folder/file).read_text())
+          expected={"start.json":"a8e7813f00d93219f75da717112b9c25a9d83c650b14a5720e40254c42071e98","ticks.jsonl":"31ec07abbc370b5e9caa93e26a6b73a2a0d17685bb87e5dca4536c9547da330f","final.json":"3c07b520737dca624d61e24137f39d272092c9d769898f1d1497b60b4dbae0c6"}
+          for mode in ("stock","clarity"):
+              path=root/f"{mode}-8000"; route=read(path,"route.json")
+              assert route["tick"]==1871 and route["reward_count"]==35 and route["completed"] and not route["failure"]
+              for file,h in expected.items(): assert hashlib.sha256((path/file).read_bytes()).hexdigest()==h,(mode,file)
+              for tick in (200,1217,690):
+                  cell=root/f"{mode}-{tick}"; c=read(cell,"capture.json")
+                  assert c["tick"]==tick and c["physical"]==c["content"]=="(1920, 1080)"
+                  assert abs(c["camera_scale"]-.6646017)<1e-6
+                  if tick!=690:
+                      brutes=[v for v in c["views"] if v[0]=="brute"]
+                      assert len(brutes)==1 and brutes[0][-1]==(mode=="clarity"),(tick,brutes)
+                  else:
+                      assert sorted(int(f.stem) for f in cell.glob("0*.png"))==list(range(610,691))
+                      frames=[json.loads(line) for line in (cell/"contact-clock.jsonl").read_text().splitlines()]
+                      assert len(frames)==690
+                      for rate in (60,15):
+                          stream=read(root,f"{mode}-contact-{rate}fps.json")["streams"][0]
+                          assert (stream["width"],stream["height"],int(stream["nb_frames"]),stream["avg_frame_rate"])==(1920,1080,81,f"{rate}/1"),stream
+                      for index,row in enumerate(frames,1):
+                          tick,frame_count,dt,before,after,hero_before,hero_after,scale,pos=row
+                          assert tick==index and frame_count==1 and abs(dt-1/60)<1e-6
+                          assert -1e-6<=hero_after-hero_before<=1/60+1e-6
+                          for actor,v in after.items():
+                              assert actor in before
+                              prev=before[actor]
+                              delta=v[0]-prev[0]
+                              assert abs(delta-1/60)<1e-6 or ((prev[1] or v[1]) and abs(delta)<1e-6)
+                          assert abs(scale-.6646017)<1e-6
+                      assert frames[639][4]["6"][2]  # Brute's genuine contact action at snapshot 640.
+                      # Actual simulation DEATH is event651; view may hold until acknowledged contact.
+                      assert any("6" in row[4] and row[4]["6"][3] for row in frames[651:]), "Brute never presents death"
+                      events=[e for row in map(json.loads,(cell/"ticks.jsonl").read_text().splitlines()) for e in row[2]]
+                      assert any(e[3]==639 and e[4]=="attack_hit" and e[15]=="w1_brute_contact" and e[5]==[1,6] for e in events)
+                      assert any(e[3]==651 and e[4]=="actor_died" and e[5]==[1,6] for e in events)
+          golden=(root/"stock-8000"/"ticks.jsonl").read_bytes().splitlines(keepends=True)
+          for tick in (200,1217,690):
+              a=root/f"stock-{tick}";b=root/f"clarity-{tick}"
+              assert (a/"ticks.jsonl").read_bytes()==(b/"ticks.jsonl").read_bytes()==b"".join(golden[:tick])
+              assert (a/"dense-gameplay.png").read_bytes()!=(b/"dense-gameplay.png").read_bytes()
+          assert (root/"stock-690"/"contact-clock.jsonl").read_bytes()==(root/"clarity-690"/"contact-clock.jsonl").read_bytes()
+          PY
+      - name: Hash evidence
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/proof"; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: enemy-overhaul-${{ matrix.lane }}-${{ github.sha }}
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: error
+          retention-days: 14

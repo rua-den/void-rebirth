@@ -82,7 +82,7 @@ func set_enemy_motion(enabled: bool, clarity: bool = false) -> void:
 	_art_mode = next
 	_clarity = clarity
 	for view: EnemyView in _views.values():
-		if mode_changed or view.profile_id in [&"grunt", &"swarmer"]:
+		if mode_changed or EnemyView.supports_enemy_clarity(view.profile_id):
 			view.switch_body_art(next, clarity)
 	_bars.queue_redraw()
 

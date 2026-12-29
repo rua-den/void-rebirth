@@ -5,6 +5,7 @@ extends Node2D
 ## resolved event. Origin is the feet pivot; the body faces +X and is mirrored for -X.
 
 const GruntClarity := preload("res://game/presentation/enemies/rig/grunt_clarity.gd")
+const BruteClarity := preload("res://game/presentation/enemies/rig/brute_clarity.gd")
 const SwarmerClarity := preload("res://game/presentation/enemies/rig/swarmer_clarity.gd")
 const R01Motion := preload("res://game/presentation/review/r01/r01_motion.gd")
 const R01 := preload("res://game/presentation/review/r01/r01_skins.gd")
@@ -148,9 +149,15 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName, art_mode: R01Mot
 	_refresh_body()
 
 
+## Exact definition IDs only. Ranked enemies can share a skeleton without
+## sharing its paint, and an individual profile need not have a motion atlas.
+static func supports_enemy_clarity(id: StringName) -> bool:
+	return id in [&"grunt", &"swarmer", &"brute"]
+
+
 ## Reuse the rig and presentation clocks when changing the skin during a fight.
 func switch_body_art(mode: R01Motion.Mode, clarity: bool = false) -> void:
-	if _rig == null or profile_id not in R01Motion.IDS:
+	if _rig == null or (profile_id not in R01Motion.IDS and not supports_enemy_clarity(profile_id)):
 		return
 	if _r01 != null:
 		remove_child(_r01)
@@ -173,7 +180,9 @@ func _set_body_art(art_mode: R01Motion.Mode, clarity: bool) -> void:
 			clarity = true
 	if profile_id == &"swarmer":
 		SwarmerClarity.set_enabled(_rig, clarity)
-	if clarity and profile_id in [&"grunt", &"swarmer"]:
+	elif profile_id == &"brute":
+		BruteClarity.set_enabled(_rig, clarity)
+	if clarity and supports_enemy_clarity(profile_id):
 		_rig.show()
 		if profile_id == &"grunt":
 			var body := GruntClarity.new()

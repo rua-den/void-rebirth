@@ -219,15 +219,21 @@ func test_live_motion_preference_preserves_actor_and_rig() -> void:
 		assert_eq(view.has_node("R01Art"), enabled)
 
 
-func test_clarity_toggle_keeps_pose_and_only_replaces_two_exact_profiles() -> void:
+func test_clarity_toggle_keeps_pose_and_only_replaces_three_exact_profiles() -> void:
 	var layer := EnemyLayer.new()
 	add_child_autofree(layer)
 	layer.render(Support.snapshot([Support.actor(1, &"grunt", Vector2(100, 100)),
 		Support.actor(2, &"swarmer", Vector2(180, 100)),
-		Support.actor(3, &"brute", Vector2(240, 100)), Support.player()]))
+		Support.actor(3, &"brute", Vector2(240, 100)),
+		Support.actor(4, &"spitter", Vector2(300, 100)),
+		Support.actor(5, &"splitter_child", Vector2(360, 100)),
+		Support.actor(6, &"charger", Vector2(420, 100)), Support.player()]))
 	var grunt := layer.view_for(ActorRef.create(Support.GEN, 1))
 	var swarmer := layer.view_for(ActorRef.create(Support.GEN, 2))
 	var brute := layer.view_for(ActorRef.create(Support.GEN, 3))
+	var spitter := layer.view_for(ActorRef.create(Support.GEN, 4))
+	var child := layer.view_for(ActorRef.create(Support.GEN, 5))
+	var charger := layer.view_for(ActorRef.create(Support.GEN, 6))
 	var rig := grunt.rig()
 	var anchor := grunt.hp_bar_anchor()
 	assert_true(grunt.play_attack(grunt.actor_ref))
@@ -241,14 +247,29 @@ func test_clarity_toggle_keeps_pose_and_only_replaces_two_exact_profiles() -> vo
 		assert_eq(swarmer.rig().has_meta(&"_swarmer_original_paint"), enabled)
 		assert_true(brute.rig().visible)
 		assert_false(brute.has_node("GruntClarity"))
+		assert_eq(brute.rig().has_meta(&"_brute_original_paint"), enabled)
+		assert_false(child.rig().has_meta(&"_swarmer_original_paint"))
+		assert_false(charger.rig().has_meta(&"_brute_original_paint"))
+		assert_false(spitter.rig().has_meta(&"_brute_original_paint"))
 		assert_eq(grunt.hp_bar_anchor(), anchor)
 		assert_eq(grunt.foot_positions(), feet)
 		assert_true(grunt.is_attacking())
 	layer.set_enemy_motion(true, true)
 	assert_true(grunt.has_node("GruntClarity"))
 	assert_false(grunt.has_node("R01Art"))
-	assert_true(brute.has_node("R01Art"))
+	assert_false(brute.has_node("R01Art"))
+	assert_true(brute.rig().visible)
+	assert_true(brute.rig().has_meta(&"_brute_original_paint"))
+	assert_true(spitter.has_node("R01Art"), "unaffected motion skin stays active")
+	assert_false(child.rig().has_meta(&"_swarmer_original_paint"))
+	assert_false(charger.rig().has_meta(&"_brute_original_paint"))
 	layer.set_enemy_motion(true, false)
 	assert_true(grunt.has_node("R01Art"))
 	assert_false(grunt.has_node("GruntClarity"))
 	assert_false(swarmer.rig().has_meta(&"_swarmer_original_paint"))
+	assert_true(brute.has_node("R01Art"))
+	assert_false(brute.rig().visible)
+	assert_false(brute.rig().has_meta(&"_brute_original_paint"))
+	assert_true(spitter.has_node("R01Art"))
+	assert_false(child.rig().has_meta(&"_swarmer_original_paint"))
+	assert_false(charger.rig().has_meta(&"_brute_original_paint"))
