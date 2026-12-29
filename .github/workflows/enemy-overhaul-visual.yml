@@ -1,7 +1,7 @@
 name: Enemy overhaul native visuals (no performance sampling)
 on:
   push:
-    branches: ['work/enemy-overhaul-base-bosses']
+    branches: ['work/enemy-overhaul-base-bosses', 'work/enemy-roster']
 permissions:
   contents: read
 concurrency:
@@ -12,11 +12,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [primary, controls, new-targets, new-controls, wave, area02, area03,
+        lane: [primary, controls, new-targets, wave, area02, area03,
           boss-staged-a, boss-staged-a-quarter, boss-staged-b, boss-staged-b-quarter,
-          boss-controls, boss01, boss02, boss03]
+          boss01, boss02, boss03,
+          'stage-splitter,splitter_child', 'stage-cinder_bomber,ash_caller',
+          'stage-coal_warden,totem', stage-ember_khan, 'stage-bell_ringer,undertow',
+          'stage-drowned_prior,abbess_of_tides', 'stage-charger,riveter', 'stage-vent_keeper,turret',
+          stage-iron_bailiff, stage-gearwright, 'stage-caster,briar_hart', stage-weeping_stag,
+          'stage-phaser,rift_keeper', 'stage-lesson_rift,encounter_rift', stage-herald_of_the_void,
+          rank-4-10, rank-4-14, rank-4-21, rank-5-10, rank-5-14, rank-5-21,
+          rank-6-10, rank-6-14, rank-6-21, rank-7-10, rank-7-21, rank-8-10, rank-8-21]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: ${{ startsWith(matrix.lane,'rank-') && 85 || 45 }}
     env:
       LANE: ${{ matrix.lane }}
       SOURCE_SHA: ${{ github.sha }}
@@ -48,7 +55,7 @@ jobs:
             timeout 360 sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg
           fi
       - name: Native staged mirrored gait, impact, hurt and fade
-        if: ${{ matrix.lane != 'wave' && matrix.lane != 'area02' && matrix.lane != 'area03' && !startsWith(matrix.lane,'boss0') }}
+        if: ${{ matrix.lane != 'wave' && matrix.lane != 'area02' && matrix.lane != 'area03' && !startsWith(matrix.lane,'boss0') && !startsWith(matrix.lane,'rank-') }}
         run: |
           set -euo pipefail
           flags=(); targets=(); clip=()
@@ -56,12 +63,11 @@ jobs:
             primary) clip=(--clip);;
             new-targets) flags=(--profiles=spitter,shieldbearer); targets=(--targets=spitter,shieldbearer); clip=(--clip);;
             new-quarter) flags=(--profiles=spitter,shieldbearer --quarter); targets=(--targets=spitter,shieldbearer); clip=(--clip);;
-            new-controls) flags=(--profiles=vent_keeper,iron_bailiff); targets=(--targets=);;
+            stage-*) ids="${LANE#stage-}"; flags=("--profiles=$ids"); targets=("--targets=$ids"); clip=(--clip);;
             boss-staged-a) flags=(--profiles=hollow_warden,mire_matron); targets=(--targets=hollow_warden,mire_matron); clip=(--clip);;
             boss-staged-a-quarter) flags=(--profiles=hollow_warden,mire_matron --quarter); targets=(--targets=hollow_warden,mire_matron); clip=(--clip);;
             boss-staged-b) flags=(--profiles=quarry_colossus); targets=(--targets=quarry_colossus); clip=(--clip);;
             boss-staged-b-quarter) flags=(--profiles=quarry_colossus --quarter); targets=(--targets=quarry_colossus); clip=(--clip);;
-            boss-controls) flags=(--profiles=weeping_stag,briar_hart); targets=(--targets=);;
             controls) flags=(--brute-controls);;
           esac
           for mode in stock clarity; do
@@ -76,6 +82,9 @@ jobs:
             ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$OUT/$mode.log" || exit 1
             if [ "${#clip[@]}" -gt 0 ]; then
               ffmpeg -hide_banner -loglevel error -framerate 30 -i "$dest/%05d.png" -c:v libx264 -pix_fmt yuv420p -crf 18 -an "$OUT/$mode-$LANE.mp4"
+              if [[ "$LANE" == stage-* ]]; then
+                ffmpeg -hide_banner -loglevel error -framerate 15/2 -i "$dest/%05d.png" -c:v libx264 -pix_fmt yuv420p -crf 18 -an "$OUT/$mode-$LANE-quarter.mp4"
+              fi
               # Preserve all source frame hashes; retain representative raw PNGs with the full clip.
               (cd "$dest"; sha256sum *.png > ALL_NATIVE_PNG_SHA256)
               python - "$dest" "$LANE" <<'PY'
@@ -208,11 +217,16 @@ jobs:
             done
           done
           python "$checker" compare "$OUT" "$profile" --expected "$OUT/expected.json" --known | tee "$OUT/metrics.json"
-      - name: Full native legal boss lifecycle, phase gate, summons and real telegraphs
-        if: startsWith(matrix.lane,'boss0')
+      - name: Full native legal encounter lifecycle, phase gate, summons and real telegraphs
+        if: startsWith(matrix.lane,'boss0') || startsWith(matrix.lane,'rank-')
         run: |
           set -euo pipefail
           case "$LANE" in
+            rank-*)
+              profile="${LANE#rank-}"; area="area_0${profile%-*}"; wave="${profile#*-}"
+              level=80; strength=45
+              if [ "$profile" = 4-14 ]; then strength=50; fi
+              if [ "$profile" = 6-21 ]; then strength=65; fi;;
             boss01) area=area_01; level=10; wave=30; strength=50; profile=hollow_warden;;
             boss02) area=area_02; level=18; wave=21; strength=0; profile=mire_matron;;
             boss03) area=area_03; level=29; wave=21; strength=50; profile=quarry_colossus;;
@@ -220,7 +234,7 @@ jobs:
           fixture=("--area=$area" "--level=$level" "--strength-percent=$strength")
           engine_probe=tools/visual/grunt_modular_lab/live_game_probe.gd
           checker=tools/visual/compare_enemy_area.py
-          run_boss () {
+          run_encounter () {
             local name="$1" mode="$2" limit="$3" art="$4"; shift 4
             local dest="$OUT/$name"; mkdir -p "$dest"
             export XDG_DATA_HOME="$RUNNER_TEMP/$name-home"
@@ -228,19 +242,19 @@ jobs:
             if [ "$mode" = fixed ]; then
               timeout 600 "$ENGINE" --headless --path . --script "$engine_probe" -- "$dest" "$mode" "$wave" "$limit" "$art" "${fixture[@]}" > "$dest/run.log" 2>&1
             else
-              xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 600 "$ENGINE" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1920x1080 --fixed-fps 60 --path . --script "$engine_probe" -- "$dest" "$mode" "$wave" "$limit" "$art" "${fixture[@]}" "$@" > "$dest/run.log" 2>&1
+              xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 2100 "$ENGINE" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1920x1080 --fixed-fps 60 --path . --script "$engine_probe" -- "$dest" "$mode" "$wave" "$limit" "$art" "${fixture[@]}" "$@" > "$dest/run.log" 2>&1
             fi
             grep -q 'GRUNT_LIVE_RESULT PASS' "$dest/run.log"
             ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$dest/run.log" || exit 1
           }
-          run_boss stock fixed 16000 --stock-actor-art
+          run_encounter stock fixed 16000 --stock-actor-art
           python "$checker" boss-plan "$OUT/stock" "$profile" | tee "$OUT/expected.json"
           read -r limit segments < <(python -c 'import json,sys; f=json.load(open(sys.argv[1]))["expected"]; print(f["ticks"],",".join(f"{a}:{b}" for a,b in f["segments"]))' "$OUT/expected.json")
-          run_boss clarity fixed 16000 --enemy-clarity
+          run_encounter clarity fixed 16000 --enemy-clarity
           IFS=, read -ra ranges <<< "$segments"
           for mode in stock clarity; do
             art=--stock-actor-art; if [ "$mode" = clarity ]; then art=--enemy-clarity; fi
-            run_boss "capture-$mode" capture "$limit" "$art" "--contact-segments=$segments"
+            run_encounter "capture-$mode" capture "$limit" "$art" "--contact-segments=$segments"
             for index in "${!ranges[@]}"; do
               IFS=: read -r first last <<< "${ranges[$index]}"
               for fps in 60 15; do
@@ -259,6 +273,7 @@ jobs:
           root=Path(sys.argv[1])
           expected=json.loads((root/"expected.json").read_text())["expected"]
           keep={a for a,b in expected["segments"]}|{b for a,b in expected["segments"]}|{(a+b)//2 for a,b in expected["segments"]}
+          keep.update(expected.get("markers", []))
           keep|={r[0] for r in expected["phases"]}
           keep|={e[1]+1 for e in expected["abilities"]}|{e[2]+1 for e in expected["abilities"]}
           for mode in ("stock","clarity"):
@@ -270,6 +285,9 @@ jobs:
               for frame in frames:
                   if int(frame.stem) not in keep: frame.unlink()
           PY
+      - name: Compress long replay traces
+        if: startsWith(matrix.lane,'rank-')
+        run: find "$OUT" -name '*.jsonl' -type f -exec gzip -- {} +
       - name: Hash evidence
         if: always()
         run: |

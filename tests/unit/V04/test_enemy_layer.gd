@@ -334,7 +334,8 @@ func test_exact_brute_clarity_toggles_existing_and_new_without_repainting_rank_s
 	var anchor := brute.hp_bar_anchor()
 	for id: int in [2, 3, 4]:
 		var sibling := layer.view_for(ActorRef.create(GEN, id))
-		assert_false(EnemyView.supports_enemy_clarity(sibling.profile_id))
+		assert_true(EnemyView.supports_enemy_clarity(sibling.profile_id))
+		assert_true(sibling.rig().has_meta(&"_roster_original_paint"))
 		assert_false(sibling.rig().has_meta(&"_brute_original_paint"))
 		assert_false(sibling.rig().has_meta(&"_swarmer_original_paint"))
 	roster.append(Support.actor(5, &"brute", Vector2.ZERO))
@@ -374,14 +375,15 @@ func test_new_base_clarity_never_overwrites_shared_rig_variants() -> void:
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
 				paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
-			if index>=2 or not enabled:
+			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and index >= 2)
+			if not enabled:
 				assert_eq(paints, stock[index], "exact full-paint restoration: "+String(profiles[index]))
 			else:
 				assert_ne(paints, stock[index], "new target visible: "+String(profiles[index]))
 
 
 
-func test_boss_clarity_preserves_phase_and_untouched_shared_skeletons() -> void:
+func test_boss_clarity_preserves_phase_and_separates_shared_skeletons() -> void:
 	var layer := _layer()
 	var profiles := [&"hollow_warden", &"mire_matron", &"quarry_colossus", &"abbess_of_tides",
 		&"weeping_stag", &"briar_hart", &"gearwright", &"ember_khan", &"herald_of_the_void"]
@@ -420,7 +422,60 @@ func test_boss_clarity_preserves_phase_and_untouched_shared_skeletons() -> void:
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
 				paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
-			if i>=3 or not enabled:
+			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and i >= 3)
+			if not enabled:
 				assert_eq(paints,stock[i],"exact paint restoration: "+String(profiles[i]))
 			else:
 				assert_ne(paints,stock[i],"exact boss paint: "+String(profiles[i]))
+
+
+func _rig_paint(view: EnemyView) -> Array:
+	var paint := []
+	for part: EnemyPart in view.rig().parts():
+		paint.append([part.color, part.rim, part.shape, part.points, part.radius,
+			part.width, part.visible, part.in_silhouette])
+	return paint
+
+
+func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() -> void:
+	const IDS := [&"splitter", &"splitter_child", &"totem", &"charger", &"caster", &"phaser",
+		&"cinder_bomber", &"ash_caller", &"coal_warden", &"ember_khan", &"bell_ringer",
+		&"undertow", &"drowned_prior", &"abbess_of_tides", &"riveter", &"vent_keeper",
+		&"turret", &"iron_bailiff", &"gearwright", &"briar_hart", &"weeping_stag",
+		&"rift_keeper", &"lesson_rift", &"herald_of_the_void", &"encounter_rift"]
+	for id: StringName in IDS + [&"splitter_unregistered", &"lesson_rift_extra", &"unknown"]:
+		var supported := id in IDS
+		assert_eq(EnemyView.supports_enemy_clarity(id), supported, String(id))
+		var layer := _layer()
+		var actors: Array[CombatantSnapshot] = [Support.actor(1, id, Vector2.ZERO)]
+		layer.render(Support.snapshot(actors))
+		var view := layer.view_for(ActorRef.create(GEN, 1))
+		var rig := view.rig()
+		var stock := _rig_paint(view)
+		var anchor := view.hp_bar_anchor()
+		var enhanced := []
+		assert_false(rig.has_meta(&"_roster_original_paint"))
+		for enabled: bool in [true, false, true, false]:
+			layer.set_enemy_motion(false, enabled)
+			if actors.size() == 1:
+				actors.append(Support.actor(2, id, Vector2(180, 0)))
+				layer.render(Support.snapshot(actors, 2))
+			var spawned := layer.view_for(ActorRef.create(GEN, 2))
+			assert_eq(view.rig(), rig)
+			assert_eq(view.hp_bar_anchor(), anchor)
+			assert_eq(rig.has_meta(&"_roster_original_paint"), enabled and supported)
+			assert_eq(spawned.rig().has_meta(&"_roster_original_paint"), enabled and supported)
+			assert_eq(_rig_paint(spawned), _rig_paint(view), String(id))
+			if enabled and supported:
+				var current := _rig_paint(view)
+				assert_ne(current, stock, String(id))
+				var changed_polygon := false
+				for i in current.size():
+					if current[i][3] != stock[i][3]:
+						changed_polygon = true
+				assert_true(changed_polygon, String(id))
+				if enhanced.is_empty():
+					enhanced = _rig_paint(view)
+				assert_eq(_rig_paint(view), enhanced, String(id))
+			else:
+				assert_eq(_rig_paint(view), stock, String(id))

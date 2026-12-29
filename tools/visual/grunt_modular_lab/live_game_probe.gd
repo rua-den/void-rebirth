@@ -59,6 +59,10 @@ class MountObserver extends Node:
 			if explicit_pose:
 				view.advance(CombatConstants.DT)
 			var id := view.get_instance_id()
+			var variant := view.rig().has_meta(&"_roster_original_paint")
+			if variant != (integrated and EnemyView.RosterClarity.supports(view.profile_id)):
+				problem = "missing or stray roster paint: " + String(view.profile_id)
+				return
 			if integrated:
 				var equipped := view.has_node("GruntClarity") and not view.rig().visible
 				var painted := view.rig().has_meta(&"_swarmer_original_paint")
@@ -220,6 +224,33 @@ func free_main() -> void:
 		root.remove_child(main)
 		main.free()
 
+# Late-wave checkpoint uses normal item ownership and legal rolls from Area 06.
+func equip_frontier(candidate: Dictionary, hero: StringName, row: Dictionary) -> bool:
+	var diag := ValidationResult.new()
+	var catalog := V101W2PlaytestPolicy.create_reward_kit(diag, true).catalog(diag)
+	var items := V101ItemWireCodec.decode(candidate, catalog, diag)
+	if items == null:
+		return need(false, diag.summary())
+	for slot: StringName in [&"sword", &"helmet", &"chest", &"pants", &"gloves", &"boots", &"necklace", &"ring"]:
+		var template := V101RustEquipmentContent.template_id(slot, slot != &"sword")
+		var item: V101ItemTemplate = catalog[template]
+		var rolls: Array[ItemRolledValue] = []
+		for rule: ItemRollRule in item.main_roll_rules:
+			if rule.quality_id == &"bronze":
+				rolls.append(ItemRolledValue.create(&"", rule.stat_id, rule.kind, rule.maximum))
+		items = items.stage_admit(hero, template, &"bronze", rolls, [], diag)
+		if items == null:
+			return need(false, diag.summary())
+		items = items.stage_equip(hero, items.inventory(hero).back(), &"warrior", AttributeAllocation.RANK_1, fixture_level, true, diag)
+		if items == null:
+			return need(false, diag.summary())
+	candidate.merge(V101ItemWireCodec.encode_item_fields(items, diag), true)
+	row.merge(V101ItemWireCodec.encode_location(items, hero), true)
+	row.learned_skills = {"warrior_war_cry": 5, "warrior_iron_skin": 5, "warrior_whirl": 5}
+	row.skill_loadout = ["warrior_whirl", "warrior_war_cry"]
+	row.skill_points -= SkillPointLedger.spent_for(V101SkillCatalog.for_class(&"warrior"), row.learned_skills)
+	return need(diag.is_valid(), diag.summary())
+
 func setup() -> bool:
 	if not open_main():
 		return false
@@ -234,7 +265,11 @@ func setup() -> bool:
 	row.level=fixture_level
 	row.exp=0
 	row.run_seed=SEED
-	var points:=AttributeAllocation.earned_for(fixture_level,AttributeAllocation.BASE)
+	var rank := AttributeAllocation.RANK_1 if fixture_level > AttributeAllocation.BASE_CAP else AttributeAllocation.BASE
+	if rank == AttributeAllocation.RANK_1:
+		row.rank_id = String(rank)
+		row.class_id = "warrior"
+	var points:=AttributeAllocation.earned_for(fixture_level,rank)
 	var strength:=floori(float(points)*fixture_str_percent/100.0)
 	var vitality:=floori(float(points)*(100-fixture_str_percent)/100.0)
 	row.earned_attribute_points=points
@@ -245,7 +280,7 @@ func setup() -> bool:
 	# kills, items or rewards. Preserve the original W29 save byte-for-byte.
 	var catalog := AreaCatalog.live()
 	var selected_area := catalog.find(area_id)
-	if not need(selected_area != null and selected_area.populated and selected_area.meets_rank_gate(AttributeAllocation.BASE) and fixture_level >= selected_area.unlock_min_level, "valid Base-rank checkpoint area"):
+	if not need(selected_area != null and selected_area.populated and selected_area.meets_rank_gate(rank) and fixture_level >= selected_area.unlock_min_level, "valid checkpoint area and rank"):
 		return false
 	if area_id != AREA:
 		var state := WorldProgressionState.initial()
@@ -254,10 +289,15 @@ func setup() -> bool:
 			var prior := catalog.find(AreaCatalog.AREA_IDS[index])
 			if not need(state.record_boss_clear(prior.id, prior.boss_wave, catalog), "legal prerequisite checkpoint"):
 				return false
-			state.unlock_eligible(catalog, fixture_level, AttributeAllocation.BASE)
+			state.unlock_eligible(catalog, fixture_level, rank)
 		if not need(state.contains(area_id), "checkpoint unlocked exact area"):
 			return false
 		row.world_progress = state.wire_snapshot(catalog)
+		if rank == AttributeAllocation.RANK_1:
+			row.skill_points = SkillPointLedger.earned_for(fixture_level, rank, AreaCatalog.AREA_IDS.slice(0, selected_area.order))
+	var use_rust_gear := area_id in [&"area_07", &"area_08"] or (area_id == &"area_06" and wave > 10)
+	if use_rust_gear and not equip_frontier(candidate, runtime.selected_id(), row):
+		return false
 	row.world_progress.areas[String(area_id)].next_wave=wave
 	var saved:=game.profile_store.save_snapshot(SaveSnapshot.create(candidate))
 	if not need(saved.succeeded(),"typed fixture checkpoint "+saved.diagnostics.summary()):

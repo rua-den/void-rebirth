@@ -184,7 +184,95 @@ BOSSES = {
 }
 
 
+# Seed 11, Lv80 Warrior. Each row is (terminal tick, receipts, primary targets,
+# boss phase entry ticks). The observer reads the actual simulation snapshots.
+RANK_ROUTES = {
+    "4-10": (975, 20, "coal_warden", []),
+    "4-14": (1313, 29, "splitter splitter_child cinder_bomber ash_caller", []),
+    "4-21": (3141, 1, "ember_khan splitter splitter_child", [1, 1206]),
+    "5-10": (1069, 18, "drowned_prior", []),
+    "5-14": (1228, 24, "bell_ringer totem undertow", []),
+    "5-21": (4066, 1, "abbess_of_tides totem", [1, 2152]),
+    "6-10": (923, 16, "iron_bailiff", []),
+    "6-14": (1336, 23, "charger riveter vent_keeper turret", []),
+    "6-21": (4334, 1, "gearwright turret charger", [1, 1912]),
+    "7-10": (1035, 16, "briar_hart caster", []),
+    "7-21": (1186, 1, "weeping_stag caster", [1, 542, 870]),
+    "8-10": (1038, 16, "rift_keeper lesson_rift phaser", []),
+    "8-21": (2739, 1, "herald_of_the_void encounter_rift phaser caster", [1, 794, 2035]),
+}
+
+
+def rank_plan(folder, key):
+    end, rewards, roster, phases = RANK_ROUTES[key]
+    area, wave = map(int, key.split("-"))
+    start, route = read(folder, "start.json"), read(folder, "route.json")
+    assert (start["area"], start["wave"], start["level"], start["seed"]) == (f"area_0{area}", wave, 80, 11)
+    assert route["completed"] and not route["failure"] and route["tick"] == end
+    assert route["reward_count"] == len(read(folder, "final.json")["receipts"]) == rewards
+    # Find actors on this actual route, including children and summoned rifts.
+    # Anchor clips at their first attack, heal pulse or portal appearance.
+    actors, appearances, markers, deaths = {}, {}, {}, {}
+    ticks = rows(folder, "ticks.jsonl")
+    assert len(ticks) == end
+    for i, (step, snap, events, *_) in enumerate(ticks, 1):
+        assert step + 1 == snap[1] == i
+        for ref, name, *_ in snap[3]:
+            actors[ref[1]] = name
+            appearances.setdefault(name, (i, ref[1]))
+        for event in events:
+            actor = event[5][1]
+            name = actors.get(actor)
+            # Totems pulse without playing an attack. The first target in
+            # each route is an offensive actor whose attack pose is required.
+            marker = "friendly_heal_pulse" if name == "totem" else "action_started"
+            if event[4] == marker:
+                markers.setdefault(name, (i, actor))
+            elif event[4] == "actor_died":
+                deaths[actor] = i
+    targets = {}
+    for name in roster.split():
+        assert name in appearances, (key, "missing natural spawn", name)
+        if name in ("lesson_rift", "encounter_rift"):
+            tick, actor = appearances[name]
+        else:
+            assert name in markers, (key, "missing action", name)
+            tick, actor = markers[name]
+        targets[name] = [tick, actor]
+    if phases:
+        trace = rows(folder, "boss-state.jsonl")
+        assert len(trace) == end
+        entered = {}
+        for tick, body, adds, _, phase, *_ in trace:
+            if body:
+                entered.setdefault(phase, tick)
+        assert entered == dict(enumerate(phases, 1)), (key, entered)
+        assert targets[roster.split()[0]][1] in deaths
+    anchors = set(phases) | {t for t, _ in targets.values()}
+    primary = targets[roster.split()[0]][1]
+    assert primary in deaths, (key, "missing death")
+    anchors.add(deaths[primary])
+    if key == "5-14":
+        # Keep the stationary totem's whole pulse/death transition in addition
+        # to the Bell Ringer's attack and death, on their actual actor IDs.
+        pulse, totem = targets["totem"]
+        assert pulse < deaths[totem]
+        anchors.add(deaths[totem])
+    segments = []
+    for tick in sorted(anchors):
+        first, last = max(1, tick - 15), min(end, tick + 60)
+        if segments and first <= segments[-1][1] + 1:
+            segments[-1][1] = max(last, segments[-1][1])
+        else:
+            segments.append([first, last])
+    return dict(actor=primary, targets=targets, expected=dict(
+        ticks=end, segments=segments, phases=[[t] for t in phases],
+        markers=sorted(anchors), abilities=[], rewards=rewards))
+
+
 def boss_plan(folder, profile):
+    if profile in RANK_ROUTES:
+        return rank_plan(folder, profile)
     fixture = BOSSES[profile]
     start, route = read(folder,"start.json"), read(folder,"route.json")
     assert (start["area"],start["wave"],start["level"])==(fixture["area"],fixture["wave"],fixture["level"])
@@ -230,7 +318,10 @@ def boss_compare(root, profile):
     a,b=root/"stock",root/"clarity"
     oracle=boss_plan(a,profile)
     assert oracle==boss_plan(b,profile)
-    for name in ("start.json","ticks.jsonl","final.json","boss-state.jsonl"):
+    files = ["start.json", "ticks.jsonl", "final.json"]
+    if profile not in RANK_ROUTES or RANK_ROUTES[profile][3]:
+        files.append("boss-state.jsonl")
+    for name in files:
         assert (a/name).read_bytes()==(b/name).read_bytes(),("boss replay differs",name)
     fixture=oracle["expected"]
     full=fixture["ticks"]
@@ -238,7 +329,7 @@ def boss_compare(root, profile):
     actual_frames={i for first,last in fixture["segments"] for i in range(first,last+1)}
     for mode in ("stock","clarity"):
         folder=root/f"capture-{mode}"
-        for name in ("start.json","ticks.jsonl","final.json","boss-state.jsonl"):
+        for name in files:
             assert (folder/name).read_bytes()==(a/name).read_bytes(),("native data drift",profile,mode,name)
         info=read(folder,"capture.json")
         assert info["tick"]==full and info["physical"]==info["content"]=="(1920, 1080)"
@@ -253,6 +344,9 @@ def boss_compare(root, profile):
                 delta=v[0]-prev[0]
                 assert abs(delta-1/60)<1e-6 or ((prev[1] or v[1]) and abs(delta)<1e-6)
         assert any(actor in row[4] and row[4][actor][2] for row in clocks)
+        for name, (tick, identity) in oracle.get("targets", {}).items():
+            assert any(str(identity) in row[4] and row[4][str(identity)][6] == name
+                       for row in clocks[tick-1:tick+2]), ("missing live view", name, tick)
         if profile=="hollow_warden":
             assert any(actor in row[4] and row[4][actor][8][1] and row[4][actor][8][0]>0 for row in clocks[283:])
         if profile=="quarry_colossus":

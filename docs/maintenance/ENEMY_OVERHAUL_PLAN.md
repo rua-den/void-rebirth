@@ -52,3 +52,7 @@ These are visual cues, not new mechanics or mandatory geometry changes. Preserve
 
 ## Integration batching update (2026-12-29)
 Brute was isolated and merged after full gates. Subsequent logical slices may group independently prepared modules (Spitter + Shieldbearer next, bosses and their legitimate encounters, then source-related rank/frontier groups), as long as each exact ID receives its own coverage and final merge is on the exact reviewed tree. Pure module prep may occur in separate isolated worktrees while prior CI runs; no concurrent shared-path writers or remote branch races. Use reusable data-driven proof for authentic area/wave and per-profile checks. No performance until the entire roster is merged. Preserve old baseline ROI comparisons and file provenance, not just current-head controls.
+
+## Batch 4
+
+Codex rig and presentation workers prepared separate commits. The integration branch work/enemy-roster covers all remaining profiles together because they use a shared dressed-rig renderer. Verify individual IDs on 15 staged pages, 13 real area-wave routes and all legacy regressions. Retain unsupported-ID controls and independent review on the same SHA.

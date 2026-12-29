@@ -1,8 +1,12 @@
 # Enemy overhaul status
 
-Batch 1 checkpoint recorded 2026-12-29 19:24 ICT. Latest status update 19:37 ICT: main `5de8ae82795c9afd341a437ce8c110d0b5b72bbf`, PR45 merged exact reviewed head `b330ce7cb2d647fa03b360b783198e0eb7117ef6` tree `1e7b10fea6f6989f7d882b39d75d69d6797b2bb5`, no tree diff. Batch1 postmerge CI now 4/4 PASS. 5/33 reviewed/merged, all remaining source modules prepared; native/real encounters still required.
+Historical snapshot. Batch 1 checkpoint recorded 2026-12-29 19:24 ICT. Latest status update 19:37 ICT: main `5de8ae82795c9afd341a437ce8c110d0b5b72bbf`, PR45 merged exact reviewed head `b330ce7cb2d647fa03b360b783198e0eb7117ef6` tree `1e7b10fea6f6989f7d882b39d75d69d6797b2bb5`, no tree diff. Batch1 postmerge CI now 4/4 PASS. 5/33 reviewed/merged, all remaining source modules prepared; native/real encounters still required.
 
 Historical batch1: Main `f48a1c506f63567ed2a3e449e3d15dd6989ec52b` (PR #44). Exact reviewed candidate `2bb93e398a1474041b1c335af4c58e5dafeae215` tree `d818001d2d5c7ff15ce62826aaa7c7976b0be1ba`; merge has no tree diff. Required premerge [Phase00 4/4](https://github.com/rua-den/void-rebirth/actions/runs/52517843982) and [native visual 5/5](https://github.com/rua-den/void-rebirth/actions/runs/52517834103) SUCCESS; [postmerge Phase00](https://github.com/rua-den/void-rebirth/actions/runs/52519587240) IN_PROGRESS. No dedicated benchmark run.
+
+## Current checkpoint
+
+PR46 merged at 25d9ed6ab7a3e6f559975322143d34fb59b1cf4f with the reviewed tree from c63af9cf6ef2bdac43a42ed0253e60e4a7f71277. [Native 15/15](https://github.com/rua-den/void-rebirth/actions/runs/52556798491), [bootstrap 4/4](https://github.com/rua-den/void-rebirth/actions/runs/52556811203), [postmerge](https://github.com/rua-den/void-rebirth/actions/runs/52558652579). Independent QA, visual and code review passed. 8/33 merged. The 25 candidates on work/enemy-roster use one explicit profile table and reversible geometry on dressed rigs. The isolated runs checked 6030 part restorations each on headless and native Godot 4.8. V04 development run passed 71 tests and 4150 assertions. Awaiting exact-head QA and review.
 
 ## Authoritative 33-profile checklist
 
@@ -15,34 +19,34 @@ State definitions: MERGED means exact reviewed visual/functional native evidence
 | brute | MERGED | #44 f48a1c50 |
 | spitter | MERGED | PR45; actual A02 W3 golden |
 | shieldbearer | MERGED | PR45; actual A03 W6 golden |
-| hollow_warden | INTEGRATION_WIP | 32,250 isolated checks incl enrage |
-| mire_matron | INTEGRATION_WIP | 29,388 isolated checks incl 100/60/25 phase source |
-| quarry_colossus | INTEGRATION_WIP | 16,908 isolated checks incl wall/exposed |
-| splitter | MODULE_READY | 2,652 checks; natural child source proof pending |
-| splitter_child | MODULE_READY | 2,640 checks; exact independent profile |
-| totem | MODULE_READY | 3,204 checks; stationary shrine |
-| charger | MODULE_READY | 2,928 checks |
-| caster | MODULE_READY | 2,478 checks |
-| phaser | MODULE_READY | 2,376 checks |
-| cinder_bomber | MODULE_READY | Explicit rank/frontier profile |
-| ash_caller | MODULE_READY | Explicit rank/frontier profile |
-| coal_warden | MODULE_READY | Exact miniboss |
-| ember_khan | MODULE_READY | All source-defined phases/attachments |
-| bell_ringer | MODULE_READY | Explicit rank/frontier profile |
-| undertow | MODULE_READY | Explicit rank/frontier profile |
-| drowned_prior | MODULE_READY | Exact miniboss |
-| abbess_of_tides | MODULE_READY | All source-defined phases/attachments |
-| riveter | MODULE_READY | Explicit rank/frontier profile |
-| vent_keeper | MODULE_READY | Explicit rank/frontier profile |
-| turret | MODULE_READY | Stationary barrel/tripod |
-| iron_bailiff | MODULE_READY | Exact miniboss |
-| gearwright | MODULE_READY | All source-defined phases/attachments |
-| briar_hart | MODULE_READY | Exact miniboss |
-| weeping_stag | MODULE_READY | All source-defined phases/attachments |
-| rift_keeper | MODULE_READY | Natural lesson_rift threshold |
-| lesson_rift | MODULE_READY | Exact stationary portal |
-| herald_of_the_void | MODULE_READY | Natural encounter_rift phase |
-| encounter_rift | MODULE_READY | Exact stationary portal |
+| hollow_warden | MERGED | PR46, phase and paired native encounter verified |
+| mire_matron | MERGED | PR46, phase and paired native encounter verified |
+| quarry_colossus | MERGED | PR46, phase and paired native encounter verified |
+| splitter | INTEGRATION_WIP | Area-wave 4-14, 4-21 |
+| splitter_child | INTEGRATION_WIP | Area-wave 4-14, 4-21 |
+| totem | INTEGRATION_WIP | Area-wave 5-14, 5-21 |
+| charger | INTEGRATION_WIP | Area-wave 6-14, 6-21 |
+| caster | INTEGRATION_WIP | Area-wave 7-10, 7-21, 8-21 |
+| phaser | INTEGRATION_WIP | Area-wave 8-10, 8-21 |
+| cinder_bomber | INTEGRATION_WIP | Area-wave 4-14 |
+| ash_caller | INTEGRATION_WIP | Area-wave 4-14 |
+| coal_warden | INTEGRATION_WIP | Area-wave 4-10 |
+| ember_khan | INTEGRATION_WIP | Area-wave 4-21 |
+| bell_ringer | INTEGRATION_WIP | Area-wave 5-14 |
+| undertow | INTEGRATION_WIP | Area-wave 5-14 |
+| drowned_prior | INTEGRATION_WIP | Area-wave 5-10 |
+| abbess_of_tides | INTEGRATION_WIP | Area-wave 5-21 |
+| riveter | INTEGRATION_WIP | Area-wave 6-14 |
+| vent_keeper | INTEGRATION_WIP | Area-wave 6-14 |
+| turret | INTEGRATION_WIP | Area-wave 6-14, 6-21 |
+| iron_bailiff | INTEGRATION_WIP | Area-wave 6-10 |
+| gearwright | INTEGRATION_WIP | Area-wave 6-21 |
+| briar_hart | INTEGRATION_WIP | Area-wave 7-10 |
+| weeping_stag | INTEGRATION_WIP | Area-wave 7-21 |
+| rift_keeper | INTEGRATION_WIP | Area-wave 8-10 |
+| lesson_rift | INTEGRATION_WIP | Area-wave 8-10 |
+| herald_of_the_void | INTEGRATION_WIP | Area-wave 8-21 |
+| encounter_rift | INTEGRATION_WIP | Area-wave 8-21 |
 
 ## Batch 1 completed – Brute
 
@@ -70,6 +74,6 @@ New branch `work/enemy-overhaul-base-bosses` from 5de8ae82. Presentation develop
 - A01 W30 Lv10 Base Sword 50% STR clear T404, Warden natural enrage T284, four summoned Swarmers and six scheduled Grunts.
 - A02 W21 Lv18 Base Sword 0% STR/full earned VIT clear T953, Matron phase2 T473/2736HP (+4 Spitters), phase3 T713/1095HP, actual triple lob warnings301/601, five-lob warning841 impact886 five offsets.
 - A03 W21 Lv29 Base Sword 50% STR clear T1129, Colossus phase2 T589/4591HP (+2 shields), phase3 T889/1829HP; normal slam warnings362/722 impacts422/782 radius110, late warning1021 impact1081 radius140, 289 real exposed frames.
-Paired enhanced and synchronized segment proofs pending. New staged normal/quarter and legal boss phase evidence plus unchanged existing captures, A02/A03/W29 parity required. Exact independent QA/art/review + CI then merge. No timing benchmark.
+PR46 paired and synchronized proofs passed. The current checkpoint supersedes this historical batch plan.
 
-Remaining logical batches: splitter + child, totem, charger, caster, phaser; 19 exact rank/frontier group with individually validated legitimate encounters and boss phase/summon transitions. Must account for each row before final single consolidated benchmark.
+Batch 4 scope: splitter + child, totem, charger, caster, phaser; 19 exact rank/frontier group with individually validated legitimate encounters and boss phase/summon transitions. Must account for each row before final single consolidated benchmark.
