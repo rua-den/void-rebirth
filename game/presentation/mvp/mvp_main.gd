@@ -1234,9 +1234,9 @@ func _on_event(event: Dictionary) -> void:
 		_set_boss_enraged(true)
 	if _arena_view != null:
 		var shown := event
-		if event.get("loot_status") == "rejected" and _pack_refused(event):
+		if event.get("loot_status") == "rejected" and (_pack_refused(event) or event.get("loot_rejection_reason") == "manual_pickup"):
 			shown = event.duplicate()
-			shown["loot_quiet"] = true # The card and the Pack note say it once.
+			shown["loot_quiet"] = true # The floor tag or full pack card already covers it.
 		_arena_view.apply_published_event(shown)
 	if _audio != null: _audio.apply_reward(event)
 	if String(event.get("type", "")) == "enemy_reward":
@@ -1268,7 +1268,7 @@ func _on_event(event: Dictionary) -> void:
 			if int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0:
 				earned += "  ·  WALLET LIMIT"
 		_set_feedback(earned, true)
-		_toast_reward(event, loot)
+		_toast_reward(event, "" if event.get("loot_rejection_reason") == "manual_pickup" else loot)
 
 
 ## Reward chips: EXP, gold, cogs and the found weapon as icons in the fixed toast slot. Rapid kills

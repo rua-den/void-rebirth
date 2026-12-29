@@ -14,13 +14,13 @@ Implementation in PR #39 from 805c0ac84cfe6928b55bb4e5b495e47f61e62b56. Keep pri
 |---|---|---|---|---|
 | A1 | 1 | Clean Godot import | — | METADATA READY |
 | A2 | 2 | Actual Skill Tree preview and learned skills | — | VERIFY |
-| A3 | 3 | Cooldown without digits | — | VERIFY |
+| A3 | 3 | Cooldown without digits | — | LOCAL PASS |
 | B1 | 5 | Language selector and translation keys | — | VERIFY |
 | B2 | 6 | 50 slots and auto-pickup filters | B1 | LOCAL PASS |
 | B3 | 4 | All eight equipment slots during combat | B2 | VERIFY |
 | C1 | 7 | Live character and compact equipment slots | B3 | VERIFY |
-| C2 | 8 | Salvage and restore focus | B2 | VERIFY |
-| C3 | 9 | Drag to arrange the pack | B2, C2 | VERIFY |
+| C2 | 8 | Salvage and restore focus | B2 | LOCAL PASS |
+| C3 | 9 | Drag to arrange the pack | B2, C2 | LOCAL PASS |
 | D | 1–9 | Localization sweep and Windows regression | A1–C3 | IN PROGRESS |
 
 ## A · Editor and skills
@@ -100,3 +100,5 @@ Run the relevant Godot/GUT suites, then full CI on the implementation head and i
 | 2026-12-29 | 586cb9b · C1 · local Godot 4.8 headless assertion adapter | Rank button test attempted Unequip without selecting the worn slot. After selecting Slot_weapon, 9/9 wearable path tests passed, exit 0. Pack inspection 11/11, salvage 12/12, inventory acceptance 5/5, reward playtest 7/7 passed locally. | Run all four GUT shards on updated fixture. |
 | 2026-12-29 | 6ff2b30 · A2 B1 D · Godot 4.8 local assertion adapter and Mesa llvmpipe | UI round 3 passed 27/27. Rendered all five professions before and after promotion using preview and build fixtures. Filled the missing free core effects directly from class data. Local tree + settings tests 13/13 exit 0. Captured combat with three floor drops at 50/50 and 49/50 after salvage. | Check final CI. Windows F5, exact owner session performance replay and exhaustive localization remain unverified. |
 | 2026-12-29 | e6e2eb5 · independent review · C2 A3 | Forced a fresh loot projection between two trash clicks and reproduced a second loss (3 failed assertions). Carried the automatic selection ID through focus restoration. Same test now passes, exit 0. Godot 4.8 local class strip adapter 8/8, rendered ten weapon samples at 1×/3× including busy, 0.1 s and ready. Translated custom HUD titles and costs. | Final regression on PR head. Physical Windows and exhaustive phrase audit remain open. |
+| 2026-12-29 | 26a2c27 · C2 C3 · independent tester and reviewer | Verified GitHub Pack and floor blobs. Godot 4.8 headless pointer and keyboard, slot 50 visibility, layout reload and post-refresh repeated trash all passed in isolation. | Keep automatic selection inert until activated. |
+| 2026-12-29 | B2 D · reproduction against 26a2c27 | Controlled progression in an isolated run at level 21, Wand, Area 02 wave 15, 3×, 30 of 50 items and 13 drops. Found false full-pack text with auto pickup disabled. Suppressed the incorrect floating label and warning chip. After correction 10/10 isolated floor UI tests passed, exit 0. Godot framebuffer reproduced the counts with zero false full-pack chips. | CI on candidate. This is a scenario fixture with forced kills, not the original Windows timing trace. |

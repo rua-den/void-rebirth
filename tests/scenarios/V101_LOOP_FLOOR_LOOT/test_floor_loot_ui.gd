@@ -431,3 +431,19 @@ func test_an_area_change_claims_no_drops_on_the_empty_floor() -> void:
 		"advance")
 	await _settle()
 	_assert_no_floor_note("In the new area")
+
+
+func test_manual_pickup_with_room_keeps_the_floor_tag_without_full_pack_warnings() -> void:
+	if not _guard():
+		return
+	await _launch(SIZES[0], 30)
+	_game._v101.configure_pickup({"enabled": false})
+	await _drop_to(1)
+	assert_eq(_pack_size(), 30)
+	var row: Dictionary = _floor()[0]
+	assert_not_null(_tag(row))
+	var chips := _main.get("_toast_chips") as ToastChips
+	assert_false(chips.plain_text().contains("Pack full"))
+	assert_false(_feedback().contains("INVENTORY FULL"))
+	await _click("FloorItem_%d" % row["floor_id"])
+	assert_eq(_pack_size(), 31)

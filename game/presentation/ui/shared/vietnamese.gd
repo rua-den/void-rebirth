@@ -435,6 +435,7 @@ Bounty|Nhiệm vụ
 Bounty ready|Nhiệm vụ đã xong
 Reach wave|Đạt đợt
 First kill|Lần đầu hạ
+First clear|Lần đầu vượt
 Grunt|Lính
 Brute|Lực sĩ
 Runner|Lính xung kích
