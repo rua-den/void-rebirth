@@ -10,6 +10,7 @@ static var _glow: GradientTexture2D
 static var _vignette: GradientTexture2D
 static var _edge: GradientTexture2D
 static var _exterior_stone: ImageTexture
+static var _exterior_feather: Shader
 
 
 ## White soft round light; tint with Sprite2D.modulate and draw with additive blend.
@@ -56,7 +57,7 @@ static func _radial(offsets: Array, alphas: Array, tint: Color) -> GradientTextu
 ## Uses the same 90–200 × 56–100 world-unit flagstone dimensions, mortar,
 ## alternating rows and bevel language as EnvironmentLayout. One shared 512×320
 ## texture (no new asset, global RNG, viewport-sized image or new gameplay marks).
-## The area palette is applied via Sprite2D.modulate.
+## The shared exterior shader matches the neutral vignette at the floor boundary.
 static func exterior_stone() -> ImageTexture:
 	if _exterior_stone != null:
 		return _exterior_stone
@@ -86,3 +87,35 @@ static func _fill_tile_rect(image: Image, rect: Rect2i, color: Color) -> void:
 	var clipped := rect.intersection(Rect2i(Vector2i.ZERO, image.get_size()))
 	if clipped.has_area():
 		image.fill_rect(clipped, color)
+
+
+## Exterior only: match the old vignette's measured neutral dark edge. Texture
+## contrast stays nearly zero at the seam and gradually returns at a subtle
+## level outside the floor, without touching a pixel of the native floor.
+static func exterior_feather_shader() -> Shader:
+	if _exterior_feather == null:
+		_exterior_feather = Shader.new()
+		_exterior_feather.code = """
+shader_type canvas_item;
+render_mode unshaded;
+
+uniform vec2 exterior_origin;
+uniform vec2 floor_min;
+uniform vec2 floor_max;
+varying vec2 floor_local;
+
+void vertex() {
+	floor_local = VERTEX + exterior_origin;
+}
+
+void fragment() {
+	vec2 outside = max(max(floor_min - floor_local, floor_local - floor_max), vec2(0.0));
+	float fade = smoothstep(12.0, 160.0, length(outside));
+	float tile = texture(TEXTURE, UV).r - 0.75;
+	vec3 boundary = vec3(18.0, 19.0, 21.0) / 255.0;
+	vec3 outer = vec3(14.0, 16.0, 19.0) / 255.0;
+	vec3 stone = mix(boundary, outer, fade) + vec3(tile * mix(0.003, 0.042, fade));
+	COLOR = vec4(stone, 1.0);
+}
+"""
+	return _exterior_feather

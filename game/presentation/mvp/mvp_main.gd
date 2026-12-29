@@ -710,7 +710,8 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 		_camera_fit_area = &""
 		_boss_safe_fit = false
 		_arena_view.scale = Vector2.ONE
-		_arena_view.position = get_viewport_rect().size * 0.5
+		if is_inside_tree():
+			_arena_view.position = get_viewport_rect().size * 0.5
 	if _backdrop != null:
 		_backdrop.call("set_mode", MenuBackdrop.Mode.MENU if String(model.get("app_state", "MENU")) == "MENU" else MenuBackdrop.Mode.COMBAT)
 	var arena: ArenaDefinition = model.get("arena")
@@ -1038,11 +1039,12 @@ func _apply_arena_camera() -> void:
 		return
 	_arena_view.scale = Vector2.ONE * _camera.current_scale()
 	_arena_view.position = _camera.current_position()
-	var viewport := get_viewport_rect()
-	var view_scale := maxf(_arena_view.scale.x, 0.01)
-	_arena_view.set_camera_exterior(Rect2(
-		(viewport.position - _arena_view.position) / view_scale,
-		viewport.size / view_scale))
+	if is_inside_tree():
+		var viewport := get_viewport_rect()
+		var view_scale := maxf(_arena_view.scale.x, 0.01)
+		_arena_view.set_camera_exterior(Rect2(
+			(viewport.position - _arena_view.position) / view_scale,
+			viewport.size / view_scale))
 	_place_floor_loot()
 
 

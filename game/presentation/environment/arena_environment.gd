@@ -111,6 +111,9 @@ func _init() -> void:
 	_exterior.region_enabled = true
 	_exterior.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_exterior.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var exterior_material := ShaderMaterial.new()
+	exterior_material.shader = EnvironmentTextures.exterior_feather_shader()
+	_exterior.material = exterior_material
 	_exterior.hide()
 	add_child(_exterior)
 	_ground = _canvas("Ground", func(ci: CanvasItem) -> void: EnvironmentPainter.draw_ground(ci, _layout))
@@ -351,16 +354,15 @@ func _sync_exterior() -> void:
 		return
 	if _exterior.texture == null:
 		_exterior.texture = EnvironmentTextures.exterior_stone()
-	# Shade to the existing theme's masonry and outside-the-playfield
-	# silhouette; keep it subdued behind the original vignetted arena.
-	var masonry := _layout.mortar_color
-	if not _layout.stones.is_empty():
-		var stone := _layout.stones[0]
-		if not stone.cols.is_empty():
-			masonry = masonry.lerp(stone.cols[0], 0.42)
-	_exterior.modulate = masonry.darkened(0.24)
+	# The authored floor's perimeter already has a neutral dark vignette.
+	# Match that edge (not the warmer inner stone palette), then softly
+	# feather into dim architectural tiles in the surrounding space.
 	_exterior.position = _exterior_rect.position
 	_exterior.region_rect = _exterior_rect
+	var material := _exterior.material as ShaderMaterial
+	material.set_shader_parameter("exterior_origin", _exterior_rect.position)
+	material.set_shader_parameter("floor_min", _layout.ground.position)
+	material.set_shader_parameter("floor_max", _layout.ground.end)
 
 
 func back_layer_nodes() -> Array[Node]:
