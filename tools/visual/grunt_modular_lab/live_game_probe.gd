@@ -94,6 +94,17 @@ class MountObserver extends Node:
 	func _mark_drawn(id: int) -> void:
 		drawn[id] = true
 
+	func animation_clock_rows() -> Dictionary:
+		var rows := {}
+		for child: Node in layer.get_children():
+			var view := child as EnemyView
+			if view == null or view.is_queued_for_deletion():
+				continue
+			rows[String.num_int64(view.actor_ref.actor_id)] = [view.clock_time(),
+				view.death_waiting_for_contact(), view.is_attacking(), view.is_dying(),
+				view.hurt_amount(), view.modulate.a, String(view.profile_id)]
+		return rows
+
 	func profile_screen_rows() -> Array:
 		# Renderer-projected anchors on the actual game canvas, not lab sheet positions.
 		var rows := []
@@ -289,14 +300,31 @@ func explicit_pass(mode:String,limit:int) -> void:
 	var peak_tick:=0
 	var peak_all:=0
 	var completed:=false
+	var contact_clip := mode in ["capture", "contact-clock"] and OS.get_cmdline_user_args().has("--brute-contact")
+	var clocks: FileAccess
+	if contact_clip:
+		clocks = FileAccess.open(out.path_join("contact-clock.jsonl"), FileAccess.WRITE)
+		if not need(clocks!=null, "capture clock trace"):
+			return
+		# Fit once before the sequence. No extra settling frames inside the shot.
+		main.call("_refresh",game.get_read_model())
+		main.call("_fit_arena")
+		# setup() returns from process_frame (before process callbacks);
+		# start the first explicit step at the completed frame boundary.
+		await create_timer(0.0).timeout
+		if mode=="capture":
+			await RenderingServer.frame_post_draw
 	for i in limit:
 		if game.app_state!=MvpGame.AppState.RUNNING:
 			break
+		var before_frame := Engine.get_process_frames()
 		var result:=game.step()
 		if not need(result!=null and result.ran,"explicit legal step"):
 			break
 		arena.present_frame(1.0)
-		hook.scan(true)
+		# Contact sequence uses the actual game presentation clock, not the
+		# explicit pose stepping used by the long deterministic replay.
+		hook.scan(not contact_clip)
 		if not need(hook.problem.is_empty(),hook.problem):
 			break
 		var s:=game.snapshot()
@@ -320,15 +348,46 @@ func explicit_pass(mode:String,limit:int) -> void:
 				break
 		# This is deterministic explicit tick parity, not a timed workload.
 		# Let UI/deferred frees settle periodically; capture itself is isolated.
-		if mode=="capture" and OS.get_cmdline_user_args().has("--brute-contact") and s.tick>=610:
-			# A real combat step + native frame, never advance the simulation through the render loop.
-			await settled_frame()
-			await RenderingServer.frame_post_draw
-			var shot:=root.get_texture().get_image()
-			if not need(shot.get_size()==Vector2i(1920,1080) and shot.save_png(out.path_join("%05d.png" % s.tick))==OK,"native encounter clip"):
+		if contact_clip:
+			# The scene is already in the correct authoritative state. Let
+			# exactly one production presentation frame run at fixed 60 FPS.
+			# In headless mode the zero timer fires after node _process callbacks.
+			var before := hook.animation_clock_rows()
+			var hero: Node = arena.get("_player_rig")
+			var hero_before: float = hero.get("_clock")
+			await process_frame
+			await create_timer(0.0).timeout
+			if mode=="capture":
+				await RenderingServer.frame_post_draw
+			var after := hook.animation_clock_rows()
+			var elapsed_frames := Engine.get_process_frames()-before_frame
+			var dt := arena.get_process_delta_time()
+			if not need(elapsed_frames==1 and absf(dt-CombatConstants.DT)<0.000001 and game.snapshot().tick==s.tick, "one fixed process frame per step"):
 				break
+			for id: String in after:
+				if not before.has(id):
+					need(false, "untracked presentation spawn within a render frame")
+					continue
+				var delta: float = after[id][0]-before[id][0]
+				var held: bool = before[id][1] or after[id][1]
+				need(absf(delta-CombatConstants.DT)<0.000001 or (held and absf(delta)<0.000001),
+					"enemy %s advanced by %.8f instead of one tick" % [id,delta])
+			var hero_after: float = hero.get("_clock")
+			var hero_delta := hero_after-hero_before
+			need(hero_delta>=-0.000001 and hero_delta<=CombatConstants.DT+0.000001, "hero advanced beyond one fixed tick")
+			if failed:
+				break
+			clocks.store_line(JSON.stringify([s.tick, elapsed_frames, dt, before, after,
+				hero_before, hero_after, arena.scale.x, xy(arena.position)], "",true,true))
+			if mode=="capture" and s.tick>=610:
+				var shot:=root.get_texture().get_image()
+				if not need(shot.get_size()==Vector2i(1920,1080) and shot.save_png(out.path_join("%05d.png" % s.tick))==OK,"native encounter clip"):
+					break
 		elif i%20==19:
 			await process_frame
+	if clocks!=null:
+		clocks.close()
+
 	f.close()
 	var final:=terminal_summary()
 	write_json("final.json",final)
@@ -340,15 +399,16 @@ func explicit_pass(mode:String,limit:int) -> void:
 	if mode=="capture":
 		if not need(DisplayServer.get_name()!="headless","native full-scene capture only"):
 			return
-		await settled_frame()
-		await RenderingServer.frame_post_draw
+		if not contact_clip:
+			await settled_frame()
+			await RenderingServer.frame_post_draw
 		var img:=root.get_texture().get_image()
 		need(img.get_size()==Vector2i(1920,1080) and DisplayServer.window_get_size()==Vector2i(1920,1080),"actual 1080p framebuffer/client")
 		need(img.save_png(out.path_join("dense-gameplay.png"))==OK,"actual full scene PNG")
 		var c:=hook.counts()
 		need(c[7]==(c[1] if use_d or integrated else 0) and c[8]==c[7],"all live Grunts use correct actual draw mode")
 		write_json("capture.json",{"integrated":integrated,"clarity":use_e,"tick":game.snapshot().tick,"counts":c,"views":hook.profile_screen_rows(),"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
-	else:
+	elif not contact_clip:
 		need(completed and receipts.size()>0,"real completed wave with real reward receipts")
 		need(peak>0,"actual Grunts observed")
 		if use_d:
@@ -428,7 +488,7 @@ func run() -> void:
 		if args.has("--r01-speed4"):
 			need(game.set_time_scale(4).accepted,"game accepted 4x")
 		await timed_pass(limit)
-	elif args[1] in ["scout","fixed","capture"]:
+	elif args[1] in ["scout","fixed","capture","contact-clock"]:
 		await explicit_pass(args[1],limit)
 	else:
 		need(false,"unknown mode")

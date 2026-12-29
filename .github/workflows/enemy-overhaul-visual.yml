@@ -99,7 +99,7 @@ jobs:
                 display=(--display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1920x1080 --fixed-fps 60); kind=capture
               fi
               if [ "$limit" = 690 ]; then flags=(--brute-contact); fi
-              "${prefix[@]}" timeout 300 "$ENGINE" "${display[@]}" --path . --script tools/visual/grunt_modular_lab/live_game_probe.gd \
+              "${prefix[@]}" timeout 600 "$ENGINE" "${display[@]}" --path . --script tools/visual/grunt_modular_lab/live_game_probe.gd \
                 -- "$dest" "$kind" 29 "$limit" "$art" "${flags[@]}" > "$dest/run.log" 2>&1
               grep -q 'GRUNT_LIVE_RESULT PASS' "$dest/run.log"
               ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$dest/run.log" || exit 1
@@ -109,6 +109,8 @@ jobs:
                 for rate in 60 15; do
                   ffmpeg -hide_banner -loglevel error -framerate "$rate" -start_number 610 -i "$dest/%05d.png" \
                     -c:v libx264 -pix_fmt yuv420p -crf 18 -an "$OUT/$mode-contact-${rate}fps.mp4"
+                  ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate,nb_frames -of json \
+                    "$OUT/$mode-contact-${rate}fps.mp4" > "$OUT/$mode-contact-${rate}fps.json"
                 done
               fi
             done
@@ -130,11 +132,35 @@ jobs:
                   if tick!=690:
                       brutes=[v for v in c["views"] if v[0]=="brute"]
                       assert len(brutes)==1 and brutes[0][-1]==(mode=="clarity"),(tick,brutes)
-                  else: assert len(list(cell.glob("0*.png")))==81
+                  else:
+                      assert sorted(int(f.stem) for f in cell.glob("0*.png"))==list(range(610,691))
+                      frames=[json.loads(line) for line in (cell/"contact-clock.jsonl").read_text().splitlines()]
+                      assert len(frames)==690
+                      for rate in (60,15):
+                          stream=read(root,f"{mode}-contact-{rate}fps.json")["streams"][0]
+                          assert (stream["width"],stream["height"],int(stream["nb_frames"]),stream["avg_frame_rate"])==(1920,1080,81,f"{rate}/1"),stream
+                      for index,row in enumerate(frames,1):
+                          tick,frame_count,dt,before,after,hero_before,hero_after,scale,pos=row
+                          assert tick==index and frame_count==1 and abs(dt-1/60)<1e-6
+                          assert -1e-6<=hero_after-hero_before<=1/60+1e-6
+                          for actor,v in after.items():
+                              assert actor in before
+                              prev=before[actor]
+                              delta=v[0]-prev[0]
+                              assert abs(delta-1/60)<1e-6 or ((prev[1] or v[1]) and abs(delta)<1e-6)
+                          assert abs(scale-.6646017)<1e-6
+                      assert frames[639][4]["6"][2]  # Brute's genuine contact action at snapshot 640.
+                      # Actual simulation DEATH is event651; view may hold until acknowledged contact.
+                      assert any("6" in row[4] and row[4]["6"][3] for row in frames[651:]), "Brute never presents death"
+                      events=[e for row in map(json.loads,(cell/"ticks.jsonl").read_text().splitlines()) for e in row[2]]
+                      assert any(e[3]==639 and e[4]=="attack_hit" and e[15]=="w1_brute_contact" and e[5]==[1,6] for e in events)
+                      assert any(e[3]==651 and e[4]=="actor_died" and e[5]==[1,6] for e in events)
+          golden=(root/"stock-8000"/"ticks.jsonl").read_bytes().splitlines(keepends=True)
           for tick in (200,1217,690):
               a=root/f"stock-{tick}";b=root/f"clarity-{tick}"
-              assert (a/"ticks.jsonl").read_bytes()==(b/"ticks.jsonl").read_bytes()
+              assert (a/"ticks.jsonl").read_bytes()==(b/"ticks.jsonl").read_bytes()==b"".join(golden[:tick])
               assert (a/"dense-gameplay.png").read_bytes()!=(b/"dense-gameplay.png").read_bytes()
+          assert (root/"stock-690"/"contact-clock.jsonl").read_bytes()==(root/"clarity-690"/"contact-clock.jsonl").read_bytes()
           PY
       - name: Hash evidence
         if: always()
