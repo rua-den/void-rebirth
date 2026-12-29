@@ -950,9 +950,9 @@ func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_lock
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await _mouse_click(main, "CombatInventory")
-	assert_eq(runtime.inventory_ids().size(), 30)
+	assert_eq(runtime.inventory_ids().size(), 50)
 	var cap := main.find_child("CapacityChip", true, false)
-	assert_eq((cap.get_child(0) as Label).text, "30 / 30")
+	assert_eq((cap.get_child(0) as Label).text, "50 / 50")
 	var wand := _button(main, "Equip_item_2")
 	assert_false(wand.disabled, "Full Pack still swaps its occupied Weapon at the actual viewport pointer.")
 	assert_true(_button(main, "Unequip_weapon").disabled)
@@ -964,7 +964,7 @@ func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_lock
 	if outcomes.is_empty():
 		return
 	assert_true(outcomes[0].accepted)
-	assert_eq(runtime.inventory_ids().size(), 30)
+	assert_eq(runtime.inventory_ids().size(), 50)
 	assert_eq(runtime.inventory_ids()[0], &"item_1")
 	assert_eq(runtime.weapon_family(), &"wand")
 	assert_eq(runtime.snapshot().item_instances, filled.item_instances)

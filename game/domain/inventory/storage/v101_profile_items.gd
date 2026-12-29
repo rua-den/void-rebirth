@@ -6,7 +6,7 @@ extends RefCounted
 ## Application must serialize commands, validate the current profile/attempt context,
 ## reconcile complete stats and publish/checkpoint the accepted profile transaction.
 
-const PACK_CAPACITY: int = 30
+const PACK_CAPACITY: int = 50
 const SHARED_STASH_CAPACITY: int = 24
 const MAX_SAFE_COUNTER: int = 9007199254740991
 const CODE_FULL: StringName = &"inventory_full"
@@ -347,6 +347,18 @@ func _stage() -> V101ProfileItems:
 	out._stash = _stash.duplicate()
 	out._next_item_counter = _next_item_counter
 	return out
+
+
+func matches_pickup(id: StringName, quality: StringName, rules: Dictionary) -> bool:
+	if rules.is_empty():
+		return true
+	var template := _template(id)
+	if template == null or not rules.get("enabled", true):
+		return false
+	var grades := [&"bronze", &"silver", &"gold"]
+	var slot := StringName(rules.get("slot", ""))
+	return grades.find(quality) >= int(rules.get("grade", 0)) \
+		and template.tier >= int(rules.get("tier", 1)) and (slot == &"" or slot == template.slot_id)
 
 
 func _template(id: StringName) -> V101ItemTemplate:

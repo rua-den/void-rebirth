@@ -243,6 +243,8 @@ func _add_audio_panel() -> void:
 
 
 func _apply_display_preferences() -> void:
+	if v101_profile_runtime != null:
+		v101_profile_runtime.configure_pickup(_display_prefs.pickup_rules())
 	PlaytestTrace.event("display", {"enemy_motion": _display_prefs.enemy_motion,
 		"floor_items": _display_prefs.floor_items, "show_fps": _display_prefs.show_fps,
 		"kill_streak": _display_prefs.kill_streak, "reduced_effects": _display_prefs.reduced_effects})
@@ -1248,7 +1250,9 @@ func _on_event(event: Dictionary) -> void:
 		if loot == "admitted": earned += "  ·  FOUND " + _loot_name(String(event.get("loot_template_id", "ITEM"))).to_upper()
 		elif loot == "rejected":
 			var full: bool = event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL)
-			if event.has("loot_floor_id"):
+			if event.get("loot_rejection_reason") == "manual_pickup":
+				pass # Visible on the ground.
+			elif event.has("loot_floor_id"):
 				earned += "  ·  INVENTORY FULL — %s ON THE FLOOR" % _loot_name(String(event.get("loot_template_id", "LOOT"))).to_upper()
 			elif full or _last_model.get("w2_reward_mode") != "approved_trial":
 				earned += "  ·  INVENTORY FULL — %s LOST" % _loot_name(String(event.get("loot_template_id", "LOOT"))).to_upper()
@@ -1298,6 +1302,8 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 
 ## A refused drop whose reason is a full Pack (the only reason the stock rules have).
 func _pack_refused(event: Dictionary) -> bool:
+	if event.get("loot_rejection_reason") == "manual_pickup":
+		return false
 	return event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
 		or _last_model.get("w2_reward_mode") != "approved_trial"
 

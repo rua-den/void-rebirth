@@ -171,7 +171,7 @@ static func collect(step: StepResult, director: ConquestDirector,
 static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Dictionary],
 		table: LevelingTable, pilot: Pilot, rng: RandomNumberGenerator,
 		diag: ValidationResult, private_exp: W2ExpCapture = null,
-		lost: W2LostCapture = null) -> Dictionary:
+		lost: W2LostCapture = null, pickup_rules: Dictionary = {}) -> Dictionary:
 	if claims.is_empty() or diag == null:
 		return {}
 	if (items == null or pilot == null or rng == null or table == null
@@ -299,7 +299,8 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		elif dropped:
 			status = LootDelivery.STATUS_REJECTED
 			var filtered: V101ProfileItems
-			if equipment_offer != null and not first and equipment_offer.quality_id == &"bronze" \
+			var manual := equipment_offer != null and not items.matches_pickup(template_id, equipment_offer.quality_id, pickup_rules)
+			if not manual and equipment_offer != null and not first and equipment_offer.quality_id == &"bronze" \
 					and row.economy.filter and row.economy.gear.has(String(template_id)) \
 					and int(row.wallet.gold) < SaveWireNumbers.MAX_SAFE_INTEGER and int(row.wallet.cogs) < SaveWireNumbers.MAX_SAFE_INTEGER:
 				filtered = items.stage_filtered(selected, template_id, equipment_offer.main, equipment_offer.affixes)
@@ -309,8 +310,8 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 				status = &"filtered"
 				row.wallet.gold = str(int(row.wallet.gold) + 1)
 				row.wallet.cogs = str(int(row.wallet.cogs) + 1)
-			elif items.inventory(selected).size() >= V101ProfileItems.PACK_CAPACITY:
-				rejection = String(V101ProfileItems.CODE_FULL)
+			elif manual or items.inventory(selected).size() >= V101ProfileItems.PACK_CAPACITY:
+				rejection = "manual_pickup" if manual else String(V101ProfileItems.CODE_FULL)
 				if equipment_offer != null:
 					var offer := W2LostOffer.new()
 					offer.actor_id = actor_id

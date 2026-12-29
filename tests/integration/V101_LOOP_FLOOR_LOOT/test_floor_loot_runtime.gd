@@ -545,3 +545,18 @@ func test_a_confirmation_from_the_previous_area_is_refused() -> void:
 	assert_eq(game.confirm_pack_salvage(offer.action_id).reason, &"salvage_stale")
 	assert_true(game._v101.inventory_ids().has(&"item_2"))
 	game.return_to_menu()
+
+
+func test_disabled_auto_pickup_leaves_roll_for_manual_pickup_with_pack_space() -> void:
+	if not _guard():
+		return
+	var game := _boot()
+	game._v101.configure_pickup({"enabled": false})
+	var before := _pack(game).size()
+	_start(game)
+	_drop_to(game, 1)
+	assert_eq(_pack(game).size(), before)
+	var entry: Dictionary = _floor(game)[0]
+	assert_true(game.pick_up_floor_loot(entry.floor_id).accepted)
+	assert_eq(_pack(game).size(), before + 1)
+	assert_true(game.return_to_menu().accepted)

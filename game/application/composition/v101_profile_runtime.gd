@@ -51,7 +51,14 @@ class FirstAdvancementOffer extends RefCounted:
 			"reserve_released_x100": _plan.reserve_released_x100}
 
 
+func configure_pickup(rules: Dictionary) -> void:
+	if _w2_memory_rewards != null:
+		_w2_memory_rewards.pickup_rules = rules.duplicate()
+
+
 class MemoryRewardStager extends RefCounted:
+	var pickup_rules: Dictionary = {}
+
 	func stage(_profile_copy: Dictionary, _owner_copy: V101ProfileItems,
 			_claims_copy: Array[Dictionary], _table_copy: LevelingTable,
 			_draws: RandomNumberGenerator, diag: ValidationResult) -> MemoryRewardBatch:
@@ -800,7 +807,7 @@ func _drop_to_floor(lost: V101ConquestRewards.W2LostCapture, step: StepResult,
 				receipt = event
 		var template: V101ItemTemplate = _catalog.get(offer.template_id)
 		if (receipt.is_empty() or receipt.has("loot_floor_id") or template == null
-				or receipt.get("loot_rejection_reason") != String(V101ProfileItems.CODE_FULL)
+				or receipt.get("loot_rejection_reason") not in [String(V101ProfileItems.CODE_FULL), "manual_pickup"]
 				or V101ItemInstance.create(&"item_1", template, offer.quality_id, template.roll_schema_version,
 					offer.main, offer.affixes, ValidationResult.new()) == null):
 			continue
@@ -1584,7 +1591,7 @@ func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
 				event["loot_first_ordinary_offer"] = false
 		if status == LootDelivery.STATUS_REJECTED:
 			var rejection := _public_reward_id(draft.get("loot_rejection_reason"))
-			if rejection in [V101ProfileItems.CODE_FULL, &"item_counter_exhausted"]:
+			if rejection in [V101ProfileItems.CODE_FULL, &"manual_pickup", &"item_counter_exhausted"]:
 				event["loot_rejection_reason"] = String(rejection)
 		elif status == LootDelivery.STATUS_INVALID:
 			var loot_error := _public_reward_id(draft.get("loot_error"))

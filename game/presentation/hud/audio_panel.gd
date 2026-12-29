@@ -20,6 +20,8 @@ const DISPLAY_ROWS := [
 	["show_fps", "Show FPS", "Show frames per second above the Pack in combat."],
 	["kill_streak", "Show kill streak", "Show the consecutive kill counter during combat."],
 ]
+var _choices := {}
+var _pickup: Button
 var _display_buttons: Dictionary = {}
 signal display_changed
 signal closed
@@ -89,6 +91,7 @@ func open() -> void:
 		_show_value(key)
 	for key: String in _display_buttons:
 		_show_toggle(_display_buttons[key], _prefs.get(key))
+	_show_toggle(_pickup, _prefs.auto_pickup)
 	_show_toggle(_mute, _prefs.muted)
 	_show_toggle(_reduced, _prefs.reduced_effects or _reduced_forced)
 	show()
@@ -219,6 +222,16 @@ func _build() -> void:
 		button.tooltip_text = spec[2]
 		button.accessibility_name = spec[1]
 		_display_buttons[key] = button
+	column.add_child(_widgets.styled_label("LOOT", &"HeadingLabel"))
+	_pickup = _add_toggle(column, "AutoPickup", "Auto pickup", _set_pickup)
+	_pickup.tooltip_text = "Unmatched gear stays on the floor. Pick Up All ignores filters."
+	var filters := HBoxContainer.new()
+	filters.add_theme_constant_override("separation", 10)
+	column.add_child(filters)
+	_choice(filters, "loot_grade", ["All qualities", "Silver +", "Gold"])
+	_choice(filters, "loot_tier", ["All tiers", "Tier II +", "Tier III"])
+	_choice(filters, "loot_slot", ["All slots", "Weapon", "Helmet", "Chest", "Pants", "Gloves", "Boots", "Necklace", "Ring"])
+	filters.add_child(_widgets.hud_button("RESET", "", _reset_filters))
 	_close = _widgets.hud_button("CLOSE", "", close)
 	_close.name = "AudioClose"
 	var actions := HBoxContainer.new()
@@ -232,6 +245,38 @@ func _build() -> void:
 		actions.add_child(_logs)
 	_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(_close)
+
+
+func _choice(row: Container, key: String, labels: Array) -> void:
+	var options := OptionButton.new()
+	options.name = key
+	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options.custom_minimum_size.y = 44
+	for caption: String in labels:
+		options.add_item(caption)
+	options.select(int(_prefs.get(key)))
+	options.item_selected.connect(func(index: int) -> void:
+		_prefs.set(key, index)
+		_dirty = true
+		_save()
+		display_changed.emit())
+	row.add_child(options)
+	_choices[key] = options
+
+
+func _set_pickup(on: bool) -> void:
+	_prefs.auto_pickup = on
+	_show_toggle(_pickup, on)
+	_dirty = true
+	_save()
+	display_changed.emit()
+
+
+func _reset_filters() -> void:
+	for key: String in ["loot_grade", "loot_tier", "loot_slot"]:
+		_prefs.set(key, 0)
+		_choices[key].select(0)
+	_set_pickup(true)
 
 
 func _open_logs() -> void:
