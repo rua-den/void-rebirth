@@ -146,3 +146,17 @@ func test_equipped_rank_i_mastery_does_not_replace_default_family() -> void:
 		assert_eq(row["family"], family)
 		assert_true(row["equipped"])
 		assert_true(_profession(Model.project(_read()), job)["family"] in V101ItemTemplate.TRIAL_FAMILIES)
+
+
+func test_free_core_previews_show_real_effects_without_charging_points() -> void:
+	var projection := Model.project(_read(21, "wand", {"foundation_state": "durable_clear"}))
+	for row: Dictionary in projection["professions"]:
+		var core := _node(row, &"passive_0")
+		assert_eq(core["skill_id"], V101ClassCatalog.core_passive_id(row["id"]))
+		var tip := String(core["tip"])
+		assert_true(tip.begins_with("Free at Rank I\n+"), tip)
+		assert_false(tip.contains("branch SP"))
+		if row["id"] == &"wizard":
+			assert_true(tip.contains("+5% Magic ATK"))
+		if row["id"] == &"assassin":
+			assert_true(tip.contains("+5% Agility"))

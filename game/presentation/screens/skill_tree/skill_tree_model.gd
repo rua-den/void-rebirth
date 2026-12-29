@@ -103,8 +103,11 @@ static func _profession(row: Dictionary, banks: Variant, level: int, rank_id: St
 		var lane: StringName = &"active" if skill.kind == SkillNodeDef.ACTIVE else &"passive"
 		var index: int = counts[lane]
 		counts[lane] = index + 1
-		var tip := Build.effect_text(skill.skill_id, 1)
-		tip += "\nLv %d · %d branch SP" % [skill.min_character_level, skill.min_branch_sp]
+		var tip := _core_tip(row["id"]) if skill.kind == SkillNodeDef.CORE else Build.effect_text(skill.skill_id, 1)
+		if skill.kind == SkillNodeDef.CORE:
+			tip += "\nLv %d" % skill.min_character_level
+		else:
+			tip += "\nLv %d · %d branch SP" % [skill.min_character_level, skill.min_branch_sp]
 		var entry := _locked(StringName("%s_%d" % [lane, index]), lane, Build.skill_name(skill.skill_id),
 			"skill_%s_%s" % [family, lane], tip, index)
 		entry["skill_id"] = skill.skill_id
@@ -174,3 +177,15 @@ static func _mastery(banks: Variant, family: StringName, level: int, rank_id: St
 static func _percent(bps: int) -> String:
 	@warning_ignore("integer_division")
 	return "%d%%" % (bps / 100)
+
+
+static func _core_tip(profession: StringName) -> String:
+	var lines := PackedStringArray(["Free at Rank I"])
+	for contribution in V101ClassCatalog.core_contributions(profession):
+		var amount := Build._stat_value([contribution.stat_id, contribution.modifier_kind], contribution.value)
+		var label := String(contribution.stat_id).capitalize().replace("Hp", "HP").replace("Atk", "ATK")
+		lines.append("%s %s" % [amount, label])
+	for term in V101ClassCatalog.primary_core_terms(profession):
+		var attribute := "Agility" if term.attribute_id == &"agi" else String(term.attribute_id).capitalize()
+		lines.append("+%s %s" % [Build.percent(term.percent_bps), attribute])
+	return "\n".join(lines)

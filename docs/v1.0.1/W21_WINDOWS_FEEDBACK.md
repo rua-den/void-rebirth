@@ -7,21 +7,21 @@ Implementation in PR #39 from 805c0ac84cfe6928b55bb4e5b495e47f61e62b56. Keep pri
 
 - Source baseline on main `7cb61ba2da7d2ca5f4cc233389f7b638c592c33d`. [Windows session](../playtests/sessions/playtest-2026-12-29T03-52-51Z-39644.jsonl) at 221700 ms shows Area 02, wave 15, Wand, 3×, 30 items carried and 13 on the ground. Reproduce that state for the inventory pass. The session has no end marker. Use it as a sample only.
 - Planning branch `plan/w21-windows-feedback`, maintained by Codex until the plan lands. Keep implementation separate. Fetch main and the plan before resuming, check existing PRs and record the exact implementation base. Do not repeat work already verified on a newer head.
-- **Next action** Recheck failed inventory suites and finish B1 coverage. Verify A1 on a fresh Windows checkout during D.
+- **Next action** Check CI on the latest PR head, audit residual English in dynamic strings and verify Windows. Verify A1 on a fresh Windows checkout during D.
 - At each stopping point commit the smallest coherent change and update this page on the working branch. Record task ID, branch, tested SHA, command and exit, passing/failing counts, screenshot or log, remaining blocker and the next concrete action. Push the checkpoint before switching tasks. Mark incomplete verification NOT RUN. Move the cursor only when the corresponding acceptance checks pass.
 
 | Order | Owner item | Deliverable | Depends on | Status |
 |---|---|---|---|---|
 | A1 | 1 | Clean Godot import | — | METADATA READY |
-| A2 | 2 | Actual Skill Tree preview and learned skills | — | CI PENDING |
-| A3 | 3 | Cooldown without digits | — | CI PENDING |
+| A2 | 2 | Actual Skill Tree preview and learned skills | — | VERIFY |
+| A3 | 3 | Cooldown without digits | — | VERIFY |
 | B1 | 5 | Language selector and translation keys | — | VERIFY |
-| B2 | 6 | 50 slots and auto-pickup filters | B1 | CI PENDING |
+| B2 | 6 | 50 slots and auto-pickup filters | B1 | LOCAL PASS |
 | B3 | 4 | All eight equipment slots during combat | B2 | VERIFY |
 | C1 | 7 | Live character and compact equipment slots | B3 | VERIFY |
 | C2 | 8 | Salvage and restore focus | B2 | VERIFY |
 | C3 | 9 | Drag to arrange the pack | B2, C2 | VERIFY |
-| D | 1–9 | Localization sweep and Windows regression | A1–C3 | TODO |
+| D | 1–9 | Localization sweep and Windows regression | A1–C3 | IN PROGRESS |
 
 ## A · Editor and skills
 
@@ -98,3 +98,4 @@ Run the relevant Godot/GUT suites, then full CI on the implementation head and i
 | 2026-12-29 | 67f1b74 · [bootstrap](https://github.com/rua-den/void-rebirth/actions/runs/52451786989) | Field sign passed. Four bootstrap shards failed on layout carried between fixtures and outdated capacity or traversal assumptions. | Isolate fixture layouts and exercise saves 25–50, rejection at 51. |
 | 2026-12-29 | B1 C2 D · follow-up to 67f1b74 | Godot 4.8 headless local adapter exit 0, 9 floor UI tests + 2 preference tests. Mesa llvmpipe rendered menu, settings, level 21 Wizard with Wand mastery 17 and boss cleared, and pack in en/vi at 1280×720 and 1920×1061 windows (1886×1061 inner image). Fixed multiline translation and added skill names. | Recheck GUT, remaining dynamic phrases and physical Windows. |
 | 2026-12-29 | 586cb9b · C1 · local Godot 4.8 headless assertion adapter | Rank button test attempted Unequip without selecting the worn slot. After selecting Slot_weapon, 9/9 wearable path tests passed, exit 0. Pack inspection 11/11, salvage 12/12, inventory acceptance 5/5, reward playtest 7/7 passed locally. | Run all four GUT shards on updated fixture. |
+| 2026-12-29 | 6ff2b30 · A2 B1 D · Godot 4.8 local assertion adapter and Mesa llvmpipe | UI round 3 passed 27/27. Rendered all five professions before and after promotion using preview and build fixtures. Filled the missing free core effects directly from class data. Local tree + settings tests 13/13 exit 0. Captured combat with three floor drops at 50/50 and 49/50 after salvage. | Check final CI. Windows F5, exact owner session performance replay and exhaustive localization remain unverified. |

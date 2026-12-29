@@ -40,10 +40,15 @@ func _get_message(src_message: StringName, _context: StringName) -> StringName:
 	for part: RegExMatch in _parts.search_all(source):
 		var token := part.get_string()
 		if not _words.has(token):
-			continue
+			token = token.to_lower()
+			if not _words.has(token):
+				continue
 		result += source.substr(cursor, part.get_start() - cursor) + String(_words[token])
 		cursor = part.get_end()
-	return StringName(result + source.substr(cursor)) if cursor > 0 else &""
+	if cursor == 0:
+		return &""
+	var translated_line := result + source.substr(cursor)
+	return StringName(translated_line.replace("Cấp.", "Cấp ").replace("cấp.", "cấp ").replace("CẤP.", "CẤP "))
 
 
 const MESSAGES := """
@@ -233,7 +238,6 @@ Empty|Trống
 Equip|Trang bị
 Unequip|Tháo
 Swap|Đổi
-Swap weapons in battle.|Đổi vũ khí trong trận.
 Swap after the current action.|Đổi sau hành động hiện tại.
 Equip a weapon in the Pack to start.|Mở túi và trang bị vũ khí để bắt đầu.
 No weapon equipped|Chưa có vũ khí
@@ -338,7 +342,6 @@ Energy|Thể lực
 to Lv|đến cấp
 Coming in Rank I|Mở ở bậc I
 Progress shows after your first mastery gain.|Tiến độ hiện khi nhận điểm tinh thông đầu tiên.
-Boss cleared|Đã hạ trùm
 Boss not cleared|Chưa hạ trùm
 saving|Đang lưu
 Physical and Magic ATK|Công vật lý và phép
@@ -424,4 +427,128 @@ Claws Mastery|Tinh thông vuốt
 Curved Sword Mastery|Tinh thông kiếm cong
 Dual Blades Mastery|Tinh thông song đao
 Knuckle Dusters Mastery|Tinh thông tay gấu
+Free at Rank I|Miễn phí khi lên bậc I
+Max HP|Máu tối đa
+Projectile Speed|Tốc độ đạn
+Intermission|Nghỉ giữa đợt
+Bounty|Nhiệm vụ
+Bounty ready|Nhiệm vụ đã xong
+Reach wave|Đạt đợt
+First kill|Lần đầu hạ
+Grunt|Lính
+Brute|Lực sĩ
+Runner|Lính xung kích
+Caster|Pháp sư
+Tank|Lính chắn
+Farming next|Tiếp tục cày
+Area cleared|Đã vượt khu vực
+Defeated|Thất bại
+Rank up ready|Đủ điều kiện thăng bậc
+Choose your Rank I class|Chọn nghề bậc I
+Attribute points|Điểm thuộc tính
+Chest waiting|Rương chờ mở
+Chests waiting|Rương chờ mở
+Open it on the Bounty Board|Mở tại bảng nhiệm vụ
+Pack full: free a slot first|Túi đầy, cần một ô trống
+Pinned|Đã ghim
+Selected minus equipped|Chênh lệch so với đồ đang mặc
+Item rolls only|Chỉ tính chỉ số đồ
+Weapon skills change|Đổi kỹ năng vũ khí
+Equipped family|Loại đang dùng
+Physical|Vật lý
+Magic|Phép
+Select an item|Chọn một món
+Pack is full.|Túi đã đầy.
+Pack is full. Salvage an item, then pick it up.|Túi đầy. Phân giải một món rồi nhặt lại.
+Shared Stash is full.|Kho chung đã đầy.
+Keep last weapon|Giữ vũ khí cuối
+Keep a weapon that a Base character can equip.|Giữ lại một vũ khí cho nhân vật cơ bản.
+Swap queued.|Đang chờ đổi vũ khí.
+Your profession|Nghề của bạn
+Gate met|Đủ điều kiện
+Progress unknown|Chưa có tiến độ
+Your progress toward the gate|Tiến độ mở khóa
+Rank|Bậc
+Rank up|Nâng bậc
+Next rank|Bậc tiếp
+Cast Speed|Tốc độ thi triển
+Cooldown Reduction|Giảm hồi chiêu
+Physical DEF and Magic DEF|Thủ vật lý và kháng phép
+Timed Mana regeneration|Hồi năng lượng định kỳ
+Attack speed for|tốc độ đánh trong
+Attack speed per|tốc độ đánh mỗi
+Missing HP|máu đã mất
+Attack speed bonus is|Tốc độ đánh cộng thêm tăng
+Damage is|Sát thương tăng
+Stronger with a Sword equipped|khi dùng kiếm
+Stronger with a Wand equipped|khi dùng đũa phép
+Stronger with a Slingshot equipped|khi dùng ná
+Stronger with Gloves equipped|khi đeo găng
+Magic ATK x|công phép ×
+Physical ATK x|công vật lý ×
+Hits|đòn
+Line|đường thẳng
+Long|đơn vị
+Range around you|tầm quanh bạn
+Range|tầm
+Up to|tối đa
+Target|mục tiêu
+Targets|mục tiêu
+Cone|hình quạt
+Stun for|choáng trong
+Armor Break|phá giáp
+Physical DEF for|thủ vật lý trong
+Radius|bán kính
+Radius at target|bán kính tại mục tiêu
+Cast range|tầm thi triển
+Direct damage from behind|sát thương trực tiếp từ sau
+Mark one target within|Đánh dấu mục tiêu trong tầm
+Blink behind a target within|Dịch ra sau mục tiêu trong tầm
+To the first hit of your next normal within|cho đòn đầu của lần đánh thường kế trong
+To the first hit of your next normal|cho đòn đầu của lần đánh thường kế
+Kill|Hạ
+Earn|Nhận
+Collect|Thu thập
+Enhance gear|Cường hóa trang bị
+Times|lần
+Items|món
+Enemies with a weapon skill|quái bằng kỹ năng vũ khí
+Waves without dying|đợt liên tục không chết
+Gold from enemies|vàng từ quái
+Salvage for %d Gold and %d Cogs.|Phân giải để nhận %d vàng và %d bánh răng.
+Slot %d / %d|Ô %d / %d
+%s · Empty|%s · Trống
+Rank I|Bậc I
+Skill points|Điểm kỹ năng
+Core passive|Nội tại
+Always on|Luôn có hiệu lực
+Skill points can be refunded for gold in the menu|Dùng vàng để hoàn điểm trong menu
+Nothing to refund|Chưa có điểm để hoàn
+SP spent|điểm đã dùng
+Needs Lv|Cần cấp
+Needs|Cần
+SP spent in this branch|điểm đã dùng ở nhánh này
+You have|bạn có
+Defeat Gearwright for a Skill Book|Hạ Thợ Máy để nhận sách kỹ năng
+Capstone|Tuyệt kỹ
+s cooldown| giây hồi chiêu
+Learn it before slotting|Học trước khi gán vào ô
+Passives are always on once learned|Nội tại luôn có hiệu lực sau khi học
+First|Trước
+Clear|Gỡ
+Vanguard|Tiên phong
+Berserker|Cuồng chiến
+Earthbreaker|Phá địa
+Hunter|Thợ săn
+Ranger|Xạ thủ
+Arbalist|Nỏ thủ
+Arcanist|Pháp thuật
+Elementalist|Nguyên tố
+Scholar|Học giả
+Pugilist|Quyền sư
+Iron Fist|Thiết quyền
+Beast|Mãnh thú
+Shadow|Bóng đêm
+Duelist|Kiếm khách
+Reaper|Tử thần
 """
