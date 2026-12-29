@@ -3,6 +3,7 @@ extends Control
 ## menu; it owns no navigation or save state and issues no command. The projection is taken once on
 ## open; the node graph is laid out on open and on resize only, never per frame.
 
+const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
 const Model = preload("res://game/presentation/screens/skill_tree/skill_tree_model.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
@@ -189,7 +190,7 @@ func _header() -> Control:
 	row.add_child(_widgets.icon_rect("skill_tree", 36.0))
 	row.add_child(_widgets.styled_label("SKILL TREE", &"HeadingLabel"))
 	var preview := _widgets.chip("RANK I PREVIEW", &"ChipGold")
-	preview.tooltip_text = "Only some professions have playable Rank I skills so far."
+	preview.tooltip_text = "Preview the equipped branch before choosing Rank I."
 	preview.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(preview)
 	var spacer := Control.new()
@@ -373,7 +374,7 @@ func _add_node(node: Dictionary) -> void:
 	var button := Button.new()
 	button.name = "Node_%s" % id
 	button.focus_mode = Control.FOCUS_ALL
-	button.icon = Widgets.icon(String(node["icon"]))
+	button.icon = Glyphs.texture(node.skill_id) if node.has("skill_id") else Widgets.icon(String(node["icon"]))
 	button.expand_icon = true
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -385,6 +386,7 @@ func _add_node(node: Dictionary) -> void:
 		button.add_theme_stylebox_override(slot, _node_style(slot, edge_color, locked))
 	button.pressed.connect(_select_node.bind(id))
 	button.focus_entered.connect(_select_node.bind(id))
+	button.mouse_entered.connect(_select_node.bind(id))
 	_canvas.add_child(button)
 	_buttons[id] = button
 	if locked:
@@ -562,7 +564,9 @@ func _node_block(node: Dictionary) -> Control:
 	var locked: bool = node["state"] == Model.State.LOCKED
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
-	head.add_child(_widgets.icon_rect(String(node["icon"]), 32.0, VoidTokens.INK_MUTED if locked else Color.WHITE))
+	var glyph := _widgets.icon_rect(String(node["icon"]), 32.0, VoidTokens.INK_MUTED if locked else Color.WHITE)
+	glyph.texture = (_buttons[node["id"]] as Button).icon
+	head.add_child(glyph)
 	head.add_child(_widgets.styled_label(String(node["title"]), &"HeadingLabel"))
 	block.add_child(head)
 	var status := "LOCKED" if locked else ("REACHED" if node["state"] == Model.State.REACHED else (

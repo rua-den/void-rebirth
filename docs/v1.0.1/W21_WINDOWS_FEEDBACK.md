@@ -13,8 +13,8 @@ Planning checkpoint only. All runtime tasks below are open. The sequence and def
 | Order | Owner item | Deliverable | Depends on | Status |
 |---|---|---|---|---|
 | A1 | 1 | Clean Godot import | — | METADATA READY |
-| A2 | 2 | Actual Skill Tree preview and learned skills | — | TODO |
-| A3 | 3 | Cooldown without digits | — | TODO |
+| A2 | 2 | Actual Skill Tree preview and learned skills | — | CI PENDING |
+| A3 | 3 | Cooldown without digits | — | CI PENDING |
 | B1 | 5 | Language selector and translation keys | — | TODO |
 | B2 | 6 | 50 slots and auto-pickup filters | B1 | TODO |
 | B3 | 4 | All eight equipment slots during combat | B2 | TODO |
@@ -90,3 +90,4 @@ Run the relevant Godot/GUT suites, then full CI on the implementation head and i
 |---|---|---|---|
 | 2026-12-29 | Owner screenshots, Windows JSONL and source spot checks at 7cb61ba | Plan recorded. Runtime changes and acceptance tests NOT RUN. | A1 clean import |
 | 2026-12-29 | A1 · 107 scripts and 26 textures missing metadata in the Git tree | Godot 4.8 isolated import exit 0. All 133 hashes stable on reimport. Windows editor NOT RUN. | A2 and A3 |
+| 2026-12-29 | A2 A3 | Godot 4.8 rendered the level 21 Wizard preview with four catalog skills. Removed numeric overlays and updated HUD and tree tests. | B1 language settings and B2 loot. |

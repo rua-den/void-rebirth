@@ -209,7 +209,7 @@ static func _slot_view(index: int, class_slots: Array, amount_x100: int, resourc
 	var fraction := 0.0
 	if remaining > 0:
 		state = COOLDOWN
-		detail = "%ss" % CooldownModel.seconds_text(remaining)
+		detail = ""
 		fraction = clampf(float(remaining) / float(maxi(1, total)), 0.0, 1.0)
 	elif not affordable:
 		state = NO_RESOURCE
