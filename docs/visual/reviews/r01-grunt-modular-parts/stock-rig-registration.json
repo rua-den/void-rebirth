@@ -1,0 +1,1205 @@
+{
+	"cycle_length": 30.0,
+	"drawable_parts": 26,
+	"duty": 0.6,
+	"entries": 544,
+	"feet": [
+		"Body/Pelvis/BackThigh/BackCalf/BackFoot",
+		"Body/Pelvis/FrontThigh/FrontCalf/FrontFoot"
+	],
+	"lift": 6.0,
+	"parts": [
+		{
+			"behind_parent": false,
+			"bounds": [],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0
+			],
+			"parent": ".",
+			"path": "Body",
+			"shape": 0,
+			"tree_index": 0,
+			"world_rest_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-8.0,
+					-3.0
+				],
+				[
+					10.0,
+					-3.0
+				],
+				[
+					12.0,
+					12.0
+				],
+				[
+					2.0,
+					9.0
+				],
+				[
+					-3.0,
+					14.0
+				],
+				[
+					-9.0,
+					8.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				-3.0,
+				-29.0
+			],
+			"parent": "Body",
+			"path": "Body/Pelvis",
+			"shape": 1,
+			"tree_index": 0,
+			"world_rest_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				-3.0,
+				-29.0
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-4.25,
+					-4.25
+				],
+				[
+					4.25,
+					-4.25
+				],
+				[
+					-3.5,
+					19.5
+				],
+				[
+					3.5,
+					19.5
+				]
+			],
+			"in_silhouette": true,
+			"length": 16.0,
+			"local_transform": [
+				0.782023787498474,
+				-0.62324857711792,
+				0.62324857711792,
+				0.782023787498474,
+				0.0,
+				1.0
+			],
+			"parent": "Body/Pelvis",
+			"path": "Body/Pelvis/BackThigh",
+			"shape": 2,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.782023787498474,
+				-0.62324857711792,
+				0.62324857711792,
+				0.782023787498474,
+				-3.0,
+				-28.0
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-3.5,
+					-3.5
+				],
+				[
+					3.5,
+					-3.5
+				],
+				[
+					-3.0,
+					20.0
+				],
+				[
+					3.0,
+					20.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 17.0,
+			"local_transform": [
+				0.0298713874071836,
+				0.999553740024567,
+				-0.999553740024567,
+				0.0298713874071836,
+				0.0,
+				16.0
+			],
+			"parent": "Body/Pelvis/BackThigh",
+			"path": "Body/Pelvis/BackThigh/BackCalf",
+			"shape": 2,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.646330595016479,
+				0.7630575299263,
+				-0.7630575299263,
+				0.646330595016479,
+				6.97197723388672,
+				-15.4876194000244
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-5.0,
+					-2.0
+				],
+				[
+					3.0,
+					-3.0
+				],
+				[
+					10.0,
+					1.0
+				],
+				[
+					9.0,
+					4.5
+				],
+				[
+					-5.0,
+					4.5
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				0.646330595016479,
+				-0.7630575299263,
+				0.7630575299263,
+				0.646330595016479,
+				0.0,
+				17.0
+			],
+			"parent": "Body/Pelvis/BackThigh/BackCalf",
+			"path": "Body/Pelvis/BackThigh/BackCalf/BackFoot",
+			"shape": 1,
+			"tree_index": 0,
+			"world_rest_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				-6.0,
+				-4.49999809265137
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-4.25,
+					-4.25
+				],
+				[
+					4.25,
+					-4.25
+				],
+				[
+					-3.5,
+					19.5
+				],
+				[
+					3.5,
+					19.5
+				]
+			],
+			"in_silhouette": true,
+			"length": 16.0,
+			"local_transform": [
+				0.600367665290833,
+				-0.799724102020264,
+				0.799724102020264,
+				0.600367665290833,
+				0.0,
+				1.0
+			],
+			"parent": "Body/Pelvis",
+			"path": "Body/Pelvis/FrontThigh",
+			"shape": 2,
+			"tree_index": 1,
+			"world_rest_transform": [
+				0.600367665290833,
+				-0.799724102020264,
+				0.799724102020264,
+				0.600367665290833,
+				-3.0,
+				-28.0
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-3.5,
+					-3.5
+				],
+				[
+					3.5,
+					-3.5
+				],
+				[
+					-3.0,
+					20.0
+				],
+				[
+					3.0,
+					20.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 17.0,
+			"local_transform": [
+				0.0298713874071836,
+				0.999553740024567,
+				-0.999553740024567,
+				0.0298713874071836,
+				0.0,
+				16.0
+			],
+			"parent": "Body/Pelvis/FrontThigh",
+			"path": "Body/Pelvis/FrontThigh/FrontCalf",
+			"shape": 2,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.817301034927368,
+				0.576210856437683,
+				-0.576210856437683,
+				0.817301034927368,
+				9.79558563232422,
+				-18.3941173553467
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-5.0,
+					-2.0
+				],
+				[
+					3.0,
+					-3.0
+				],
+				[
+					10.0,
+					1.0
+				],
+				[
+					9.0,
+					4.5
+				],
+				[
+					-5.0,
+					4.5
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				0.817301034927368,
+				-0.576210975646973,
+				0.576210975646973,
+				0.817301034927368,
+				0.0,
+				17.0
+			],
+			"parent": "Body/Pelvis/FrontThigh/FrontCalf",
+			"path": "Body/Pelvis/FrontThigh/FrontCalf/FrontFoot",
+			"shape": 1,
+			"tree_index": 0,
+			"world_rest_transform": [
+				1.0,
+				-0.0000000894069671630859,
+				0.0000000894069671630859,
+				1.0,
+				0.00000095367431640625,
+				-4.5
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-8.0,
+					1.0
+				],
+				[
+					-8.0,
+					-9.0
+				],
+				[
+					-5.0,
+					-24.0
+				],
+				[
+					4.0,
+					-32.0
+				],
+				[
+					17.0,
+					-30.0
+				],
+				[
+					22.0,
+					-22.0
+				],
+				[
+					21.0,
+					-9.0
+				],
+				[
+					11.0,
+					-1.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				0.0,
+				0.0
+			],
+			"parent": "Body/Pelvis",
+			"path": "Body/Pelvis/Torso",
+			"shape": 1,
+			"tree_index": 2,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				-3.0,
+				-29.0
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				12.0,
+				-23.0
+			],
+			"parent": "Body/Pelvis/Torso",
+			"path": "Body/Pelvis/Torso/Shoulders",
+			"shape": 0,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				10.1345243453979,
+				-51.3715057373047
+			]
+		},
+		{
+			"behind_parent": true,
+			"bounds": [
+				[
+					-3.59999990463257,
+					-3.59999990463257
+				],
+				[
+					3.59999990463257,
+					-3.59999990463257
+				],
+				[
+					-3.20000004768372,
+					20.2000007629395
+				],
+				[
+					3.20000004768372,
+					20.2000007629395
+				]
+			],
+			"in_silhouette": true,
+			"length": 17.0,
+			"local_transform": [
+				0.891207337379456,
+				-0.453596115112305,
+				0.453596115112305,
+				0.891207337379456,
+				-5.0,
+				1.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders",
+			"path": "Body/Pelvis/Torso/Shoulders/BackArm",
+			"shape": 2,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.912763893604279,
+				-0.408487439155579,
+				0.408487439155579,
+				0.912763893604279,
+				5.09079360961914,
+				-50.6226501464844
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-3.20000004768372,
+					-3.20000004768372
+				],
+				[
+					3.20000004768372,
+					-3.20000004768372
+				],
+				[
+					-2.79999995231628,
+					20.7999992370605
+				],
+				[
+					2.79999995231628,
+					20.7999992370605
+				]
+			],
+			"in_silhouette": true,
+			"length": 18.0,
+			"local_transform": [
+				0.696706712245941,
+				0.717356085777283,
+				-0.717356085777283,
+				0.696706712245941,
+				0.0,
+				17.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/BackArm",
+			"path": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore",
+			"shape": 2,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.928959667682648,
+				0.370180785655975,
+				-0.370180785655975,
+				0.928959667682648,
+				12.0350799560547,
+				-35.1056671142578
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-3.0,
+					-3.0
+				],
+				[
+					4.0,
+					-2.0
+				],
+				[
+					5.0,
+					5.0
+				],
+				[
+					-2.0,
+					5.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				18.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore",
+			"path": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore/BackFist",
+			"shape": 1,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.928959667682648,
+				0.370180785655975,
+				-0.370180785655975,
+				0.928959667682648,
+				5.371826171875,
+				-18.3843898773193
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					0.0,
+					0.0
+				],
+				[
+					-7.0,
+					-9.0
+				],
+				[
+					2.0,
+					-3.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				-16.0,
+				3.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders",
+			"path": "Body/Pelvis/Torso/Shoulders/Spike0",
+			"shape": 1,
+			"tree_index": 1,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				-5.99541759490967,
+				-49.1749229431152
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					0.0,
+					0.0
+				],
+				[
+					-7.0,
+					-10.0
+				],
+				[
+					2.0,
+					-3.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				-8.5,
+				-2.5
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders",
+			"path": "Body/Pelvis/Torso/Shoulders/Spike1",
+			"shape": 1,
+			"tree_index": 2,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				1.770094871521,
+				-54.2932052612305
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					0.0,
+					0.0
+				],
+				[
+					-7.0,
+					-11.0
+				],
+				[
+					2.0,
+					-3.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				-1.0,
+				-8.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders",
+			"path": "Body/Pelvis/Torso/Shoulders/Spike2",
+			"shape": 1,
+			"tree_index": 3,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				9.53560733795166,
+				-59.4114875793457
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-8.19999980926514,
+					-8.19999980926514
+				],
+				[
+					8.19999980926514,
+					8.19999980926514
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				10.0,
+				-5.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders",
+			"path": "Body/Pelvis/Torso/Shoulders/Head",
+			"shape": 3,
+			"tree_index": 4,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				20.3719215393066,
+				-55.8654670715332
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-1.0,
+					3.0
+				],
+				[
+					8.0,
+					2.0
+				],
+				[
+					10.0,
+					9.0
+				],
+				[
+					3.0,
+					10.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/Head",
+			"path": "Body/Pelvis/Torso/Shoulders/Head/Jaw",
+			"shape": 1,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				20.3719215393066,
+				-55.8654670715332
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					1.5,
+					7.0
+				],
+				[
+					3.0,
+					3.5
+				],
+				[
+					4.5,
+					7.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/Head",
+			"path": "Body/Pelvis/Torso/Shoulders/Head/Tooth",
+			"shape": 1,
+			"tree_index": 1,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				20.3719215393066,
+				-55.8654670715332
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-3.0,
+					-6.0
+				],
+				[
+					-1.0,
+					-14.0
+				],
+				[
+					3.0,
+					-7.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/Head",
+			"path": "Body/Pelvis/Torso/Shoulders/Head/Horn",
+			"shape": 1,
+			"tree_index": 2,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				20.3719215393066,
+				-55.8654670715332
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-3.0,
+					-3.0
+				],
+				[
+					3.0,
+					3.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				4.0,
+				-2.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/Head",
+			"path": "Body/Pelvis/Torso/Shoulders/Head/Eye",
+			"shape": 4,
+			"tree_index": 3,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				24.4668807983398,
+				-57.6630477905273
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					0.5,
+					-5.80000019073486
+				],
+				[
+					7.5,
+					-3.5
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/Head",
+			"path": "Body/Pelvis/Torso/Shoulders/Head/Brow",
+			"shape": 5,
+			"tree_index": 4,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				20.3719215393066,
+				-55.8654670715332
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-3.59999990463257,
+					-3.59999990463257
+				],
+				[
+					3.59999990463257,
+					-3.59999990463257
+				],
+				[
+					-3.20000004768372,
+					20.2000007629395
+				],
+				[
+					3.20000004768372,
+					20.2000007629395
+				]
+			],
+			"in_silhouette": true,
+			"length": 17.0,
+			"local_transform": [
+				0.912763953208923,
+				-0.408487439155579,
+				0.408487439155579,
+				0.912763953208923,
+				2.0,
+				2.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders",
+			"path": "Body/Pelvis/Torso/Shoulders/FrontArm",
+			"shape": 2,
+			"tree_index": 5,
+			"world_rest_transform": [
+				0.932039082050323,
+				-0.36235773563385,
+				0.36235773563385,
+				0.932039082050323,
+				12.0320663452148,
+				-49.2740478515625
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-3.20000004768372,
+					-3.20000004768372
+				],
+				[
+					3.20000004768372,
+					-3.20000004768372
+				],
+				[
+					-2.79999995231628,
+					20.7999992370605
+				],
+				[
+					2.79999995231628,
+					20.7999992370605
+				]
+			],
+			"in_silhouette": true,
+			"length": 18.0,
+			"local_transform": [
+				0.731688857078552,
+				0.681638777256012,
+				-0.681638777256012,
+				0.731688857078552,
+				0.0,
+				17.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/FrontArm",
+			"path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore",
+			"shape": 2,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.928959727287292,
+				0.37018084526062,
+				-0.37018084526062,
+				0.928959727287292,
+				18.1921482086182,
+				-33.4293823242188
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				0.852524518966675,
+				0.522687256336212,
+				-0.522687256336212,
+				0.852524518966675,
+				0.0,
+				18.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore",
+			"path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver",
+			"shape": 0,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.598472118377686,
+				0.801143646240234,
+				-0.801143646240234,
+				0.598472118377686,
+				11.5288925170898,
+				-16.7081069946289
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-1.79999995231628,
+					-1.79999995231628
+				],
+				[
+					1.79999995231628,
+					-1.79999995231628
+				],
+				[
+					-1.79999995231628,
+					14.8000001907349
+				],
+				[
+					1.79999995231628,
+					14.8000001907349
+				]
+			],
+			"in_silhouette": true,
+			"length": 13.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				-3.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver",
+			"path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver/Handle",
+			"shape": 2,
+			"tree_index": 0,
+			"world_rest_transform": [
+				0.598472118377686,
+				0.801143646240234,
+				-0.801143646240234,
+				0.598472118377686,
+				13.9323253631592,
+				-18.5035247802734
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					3.0,
+					7.0
+				],
+				[
+					6.0,
+					14.0
+				],
+				[
+					7.0,
+					26.0
+				],
+				[
+					-2.0,
+					28.0
+				],
+				[
+					-6.0,
+					23.0
+				],
+				[
+					-3.5,
+					18.0
+				],
+				[
+					-6.5,
+					12.5
+				],
+				[
+					-3.5,
+					7.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver",
+			"path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver/Blade",
+			"shape": 1,
+			"tree_index": 1,
+			"world_rest_transform": [
+				0.598472118377686,
+				0.801143646240234,
+				-0.801143646240234,
+				0.598472118377686,
+				11.5288925170898,
+				-16.7081069946289
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					4.0,
+					15.0
+				],
+				[
+					5.0,
+					25.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0
+			],
+			"parent": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver",
+			"path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver/Edge",
+			"shape": 5,
+			"tree_index": 2,
+			"world_rest_transform": [
+				0.598472118377686,
+				0.801143646240234,
+				-0.801143646240234,
+				0.598472118377686,
+				11.5288925170898,
+				-16.7081069946289
+			]
+		},
+		{
+			"behind_parent": false,
+			"bounds": [
+				[
+					-2.0,
+					-15.0
+				],
+				[
+					10.0,
+					-11.0
+				],
+				[
+					19.0,
+					-21.0
+				]
+			],
+			"in_silhouette": true,
+			"length": 20.0,
+			"local_transform": [
+				1.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0
+			],
+			"parent": "Body/Pelvis/Torso",
+			"path": "Body/Pelvis/Torso/Ribs",
+			"shape": 5,
+			"tree_index": 1,
+			"world_rest_transform": [
+				0.998750269412994,
+				0.0499791689217091,
+				-0.0499791689217091,
+				0.998750269412994,
+				-3.0,
+				-29.0
+			]
+		}
+	],
+	"scale": 2,
+	"scene": "res://game/presentation/enemies/scenes/grunt.tscn",
+	"status": "stock control only",
+	"texture": "(2048, 1312)"
+}

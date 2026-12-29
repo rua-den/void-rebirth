@@ -266,3 +266,68 @@ func test_floating_loot_cue_uses_the_readable_wearable_name() -> void:
 	var texts: Array = arena.get("_fx_layer").call("live_effects").map(func(row: Dictionary) -> String: return row["text"])
 	assert_has(texts, "Chest Armor")
 	assert_eq(event["loot_template_id"], "w2_wear_t1_chest", "The published row is not mutated.")
+
+
+func test_pack_try_on_changes_only_the_private_portrait_and_restores_on_selection() -> void:
+	const Pack = preload("res://game/presentation/screens/inventory/pack_popup.gd")
+	const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+	ClassPreview.force_live = true
+	var chest := _row("chest")
+	var helmet := _row("helmet")
+	var gloves := _row("gloves")
+	var swap := _row("helmet")
+	swap.merge({"template_id":"w2_wear_t2_helmet", "tier":2, "item_instance_id":"item_new_helmet"}, true)
+	var invalid := _row("boots")
+	invalid["tier"] = 3
+	var model := {"app_state": "MENU", "selected_character_id": "char_1",
+		"pack_layout_path": "user://try-on-test.json",
+		"equipment": {"helmet": helmet}, "inventory": [chest, _row("ring"), invalid, swap],
+		"stash": [gloves]}
+	var before := model.duplicate(true)
+	var commands: Array[String] = []
+	var built := Pack.build(model, true, Widgets.new(), {
+		"equip": func(id: String): commands.append(id),
+		"transfer_stash": func(id: String, _deposit: bool): commands.append(id)})
+	var popup: Control = built["root"]
+	add_child_autofree(popup)
+	var portrait := popup.find_child("EquippedKane", true, false) as ClassPreview
+	var rig := portrait.rig as LiveRig
+	var button := popup.find_child("PackTryOn", true, false) as Button
+	var inspect: Callable = built["inspect"]
+	assert_false(button.visible)
+	inspect.call({"selected": chest})
+	assert_true(button.visible)
+	assert_eq(_visible_names(rig), ["helmet_cap"])
+	button.pressed.emit()
+	assert_eq(_visible_names(rig), ["helmet_cap", "chest_shell"])
+	assert_eq(portrait.viewport.render_target_update_mode, SubViewport.UPDATE_ONCE)
+	assert_eq(Pack.selection(popup)["equipped"], {})
+	assert_eq((popup.find_child("Slot_chest", true, false) as Button).get_meta("item_id"), "")
+	button.pressed.emit()
+	assert_eq(_visible_names(rig), ["helmet_cap"])
+	inspect.call({"selected": swap, "equipped": helmet})
+	button.pressed.emit()
+	assert_eq(rig.gear_entry(&"helmet").tier, 2)
+	assert_eq(Pack.selection(popup)["equipped"], helmet)
+	assert_eq((popup.find_child("Slot_helmet", true, false) as Button).get_meta("item_id"), "item_helmet")
+	inspect.call({"selected": gloves})
+	assert_eq(rig.gear_entry(&"helmet").tier, 1)
+	assert_true(button.visible)
+	button.pressed.emit()
+	assert_has(_visible_names(rig), "bracer_r")
+	for row: Dictionary in [_row("ring"), invalid, helmet]:
+		inspect.call({"selected": row})
+		assert_false(button.visible)
+		assert_eq(_visible_names(rig), ["helmet_cap"])
+	inspect.call({"selected": chest})
+	button.pressed.emit()
+	inspect.call({})
+	assert_false(button.visible)
+	assert_eq(_visible_names(rig), ["helmet_cap"])
+	assert_eq(model, before)
+	assert_true(commands.is_empty())
+	inspect.call({"selected": chest})
+	button.pressed.emit()
+	(popup.find_child("Equip_item_chest", true, false) as Button).pressed.emit()
+	assert_eq(commands, ["item_chest"])
+	await get_tree().process_frame

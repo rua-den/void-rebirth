@@ -11,6 +11,7 @@ extends RefCounted
 ## one or two action buttons; styleboxes, label settings and icon textures are shared; nothing
 ## runs per frame (layout reacts to the root's `resized` only).
 const PackSlotLayout = preload("res://game/presentation/screens/inventory/pack_slot_layout.gd")
+const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const GearPreview = preload("res://game/presentation/screens/inventory/gear_preview.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Chrome = preload("res://game/presentation/ui/inventory/pack_chrome.gd")
@@ -650,6 +651,10 @@ class View extends RefCounted:
 	var slot_rows: Array = []
 	var panel: Control
 	var equipment_column: Control
+	var outfit_heading: Label
+	var outfit_preview: ClassPreview
+	var try_on: Button
+	var trying_on := false
 	var grids: Array = []
 	var backdrops: Array = []
 	var geometry: Dictionary = {}
@@ -924,11 +929,46 @@ class View extends RefCounted:
 		passive_hint.text = "\n".join(lines)
 		passive_hint.visible = not lines.is_empty()
 
+	## Only an inspected Pack or Stash wearable can replace one slot on the
+	## private portrait. The action buttons and equipped slots remain committed.
+	func _try_on_row() -> Dictionary:
+		var row: Dictionary = packed.get(selected_id, stashed.get(selected_id, {}))
+		var slot := StringName(row.get("slot_id", ""))
+		if not Wearables.WORN_SLOTS.has(slot) or not Wearables.matches_row(row, slot):
+			return {}
+		if equipment.get(String(slot), {}).get("item_instance_id", "") == selected_id:
+			return {}
+		return row
+
+	func _toggle_try_on() -> void:
+		if try_on.is_visible_in_tree() and confirmation == null:
+			_show_outfit(not trying_on)
+
+	func _show_outfit(preview_item: bool) -> void:
+		var row := _try_on_row() if outfit_preview.live else {}
+		try_on.visible = not row.is_empty()
+		var active := preview_item and try_on.visible
+		if not active and not trying_on:
+			return
+		trying_on = active
+		var shown := equipment.duplicate(true)
+		if active:
+			shown[String(row["slot_id"])] = row.duplicate(true)
+		outfit_preview.rig.apply_equipment(shown)
+		outfit_preview.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		outfit_heading.text = "PREVIEW ONLY" if active else "EQUIPPED"
+		if active:
+			outfit_heading.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
+		else:
+			outfit_heading.remove_theme_color_override("font_color")
+		try_on.text = "SHOW EQUIPPED" if active else "TRY ON"
+
 	func _apply_selection(id: String) -> void:
 		var previous: CellButton = cells.get(selected_id)
 		if previous != null:
 			previous.set_selected(false)
 		selected_id = id
+		_show_outfit(false)
 		var current: CellButton = cells.get(id)
 		if current != null:
 			current.set_selected(true)
@@ -1173,7 +1213,7 @@ class View extends RefCounted:
 		return found
 
 	func _equipment_rows() -> Array:
-		return slot_rows
+		return slot_rows + [[try_on]] if try_on.is_visible_in_tree() else slot_rows
 
 	## Tab stops once per grid, then visits each comparison, item and equipment control.
 	func zone_input(event: InputEvent, source: Control) -> void:
@@ -1731,8 +1771,14 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.equipment_column = right
 	body.add_child(right)
-	right.add_child(_heading(widgets, "EQUIPPED", "EquipmentHeading"))
+	view.outfit_heading = _heading(widgets, "EQUIPPED", "EquipmentHeading")
+	right.add_child(view.outfit_heading)
 	right.add_child(_outfit(view, model))
+	view.try_on = widgets._button("TRY ON", view._toggle_try_on)
+	view.try_on.name = "PackTryOn"
+	View._compact(view.try_on)
+	view.try_on.gui_input.connect(view.zone_input.bind(view.try_on))
+	right.add_child(view.try_on)
 	view.present({})
 	root.resized.connect(view.on_root_resized.bind(root))
 	view.relayout(Vector2(1920.0, 1080.0))
@@ -2018,7 +2064,10 @@ static func _outfit(view: View, model: Dictionary) -> Control:
 		column.add_theme_constant_override("separation", 6)
 		column.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(left)
+	# Rank I retains the locked Base body. The model supplies the active
+	# character's equipment and typed family on each Pack rebuild.
 	var kane := ClassPreview.create(&"base", view.equipment, 256.0, false, true)
+	view.outfit_preview = kane
 	kane.name = "EquippedKane"
 	kane.custom_minimum_size = Vector2(84.0, 168.0)
 	kane.size_flags_horizontal = Control.SIZE_EXPAND_FILL

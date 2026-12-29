@@ -265,3 +265,55 @@ func test_clip_blend_priority_death_overrides_attack() -> void:
 	assert_false(v.is_attacking(), "death cancels the attack")
 	v.advance(v.clip_length(&"death"))
 	assert_true(v.death_finished())
+
+
+const SwarmerClarity := preload("res://game/presentation/enemies/rig/swarmer_clarity.gd")
+
+
+func _paint_state(rig: EnemyRig) -> Array:
+	var result := []
+	for part: EnemyPart in rig.parts():
+		result.append([part.name, part.transform, part.color, part.points, part.width, part.radius])
+	return result
+
+
+func test_swarmer_clarity_is_reversible_during_a_bite_and_preserves_the_rig() -> void:
+	var v := Support.view(&"swarmer", 3)
+	add_child_autofree(v)
+	v.play_attack(ActorRef.create(Support.GEN, 3))
+	v.advance(0.15)
+	var rig := v.rig()
+	var stock := _paint_state(rig)
+	var feet := v.foot_positions()
+	var hp := v.hp_bar_anchor()
+	var wing := rig.find_child("FrontWing") as EnemyPart
+	var cold := wing.color
+	SwarmerClarity.set_enabled(rig, true)
+	var painted := _paint_state(rig)
+	assert_ne(wing.color, cold)
+	assert_gt(wing.color.get_luminance(), (rig.find_child("BackWing") as EnemyPart).color.get_luminance())
+	assert_eq(painted.size(), stock.size())
+	for i in stock.size():
+		assert_eq(painted[i][1], stock[i][1], "joint %s" % stock[i][0])
+	for p: EnemyPart in rig.parts():
+		if p.name in [&"FrontWing", &"Fangs", &"Stinger"]:
+			assert_false(Geometry2D.triangulate_polygon(p.points).is_empty())
+	SwarmerClarity.set_enabled(rig, true)
+	assert_eq(_paint_state(rig), painted)
+	assert_eq(v.foot_positions(), feet)
+	assert_eq(v.hp_bar_anchor(), hp)
+	assert_true(v.is_attacking())
+	assert_almost_eq(v.clip_length(&"attack"), 0.3, 0.001)
+	SwarmerClarity.set_enabled(rig, false)
+	SwarmerClarity.set_enabled(rig, false)
+	assert_eq(_paint_state(rig), stock)
+	assert_true(v.is_attacking())
+
+
+func test_swarmer_clarity_never_repaints_a_shared_skeleton_variant() -> void:
+	for profile: StringName in [&"splitter_child", &"grunt", &"brute"]:
+		var v := Support.view(profile, 3)
+		add_child_autofree(v)
+		var before := _paint_state(v.rig())
+		SwarmerClarity.set_enabled(v.rig(), true)
+		assert_eq(_paint_state(v.rig()), before, String(profile))

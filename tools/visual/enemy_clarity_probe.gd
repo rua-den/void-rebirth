@@ -1,0 +1,142 @@
+extends SceneTree
+## Presentation-only native regression. No profile, arena or simulation writes.
+## Godot --resolution 1920x1080 --fixed-fps 30 --script tools/visual/enemy_clarity_probe.gd -- OUT [--enemy-clarity] [--clip]
+## After capturing both, run python tools/visual/compare_enemy_clarity.py STOCK_OUT CLARITY_OUT.
+
+const IDS: Array[StringName] = [&"grunt", &"swarmer", &"brute"]
+const RATE := 30
+const COUNT := 150
+const SAMPLES := [0, 25, 46, 60, 65, 70, 84, 88, 104, 105, 112, 118, 134, 149]
+const CAMERA := 0.664601743221283
+const SIZE := Vector2i(1920, 1080)
+const XS := [425, 925, 1315, 1695]
+const YS := [294, 535, 1010]
+const HEIGHTS := [100, 374, 664, 1080]
+const EDGES := [230, 675, 1120, 1505, 1920]
+var views: Array[EnemyView] = []
+var trace: FileAccess
+var hashes: FileAccess
+var phase: Label
+var failed := false
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _check(ok: bool, why: String) -> void:
+	if not ok:
+		failed = true
+		push_error("CLARITY_PROBE " + why)
+
+
+func _caption(value: String, x: int, y: int, size: int) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.position = Vector2(x, y)
+	label.add_theme_font_size_override("font_size", size)
+	root.add_child(label)
+	return label
+
+
+func _stage(clarity: bool) -> void:
+	RenderingServer.set_default_clear_color(Color("#252533"))
+	_caption("CLARITY" if clarity else "STOCK", 50, 36, 25)
+	_caption("1.8x   /   RIGHT", 385, 36, 22)
+	_caption("1.8x   /   LEFT", 827, 36, 22)
+	_caption("0.6646x   /   RIGHT", 1225, 36, 22)
+	_caption("0.6646x   /   LEFT", 1585, 36, 22)
+	phase = _caption("", 50, 78, 18)
+	for row in IDS.size():
+		_caption(String(IDS[row]).to_upper(), 50, YS[row] - 76, 23)
+		for col in XS.size():
+			var stage := Node2D.new()
+			stage.position = Vector2(XS[col], YS[row])
+			stage.scale = Vector2.ONE * (1.8 if col < 2 else CAMERA)
+			root.add_child(stage)
+			var view := EnemyView.new()
+			stage.add_child(view)
+			# Same actor tone and gait on both sides, independently instantiated.
+			view.configure(ActorRef.create(1, 5 + 16 * views.size()), IDS[row])
+			view.set_process(false)
+			view.facing = 1.0 if col % 2 == 0 else -1.0
+			views.append(view)
+
+
+func _pose(i: int, frame: int) -> void:
+	var view := views[i]
+	var direction := 1.0 if i % 2 == 0 else -1.0
+	var pos := Vector2(direction * clampi(frame - 15, 0, 45), 0.0)
+	var hp := 100 if frame < 84 else (70 if frame < 105 else 0)
+	var snap := ActorSnapshot.create(view.actor_ref, view.profile_id, &"", pos, hp, 100, 30.0)
+	var copy := snap.duplicate_snapshot()
+	_check(view.observe_snapshot(snap, 1, frame) and snap.equals(copy), "snapshot")
+	if frame == 60:
+		_check(view.play_attack(view.actor_ref), "attack")
+	elif frame == 84:
+		_check(view.play_hurt(view.actor_ref), "hurt")
+	elif frame == 105:
+		_check(view.play_death(view.actor_ref), "death")
+	view.advance(1.0 / RATE)
+	var rig := view.rig()
+	_check(view.position == pos and view.facing == direction and rig.scale.x == direction, "root or facing")
+	_check(rig.enemy_id == view.profile_id, "wrong rig")
+	_check(frame != COUNT - 1 or view.modulate.a == 0.0, "death fade")
+	var feet := []
+	for foot in view.foot_positions().size():
+		var p := view.foot_positions()[foot]
+		feet.append([p.x, p.y, view.foot_is_planted(foot)])
+	var parts := []
+	for part: EnemyPart in rig.parts():
+		var t := part.global_transform
+		parts.append([String(rig.get_path_to(part)), t.x.x, t.x.y, t.y.x, t.y.y, t.origin.x, t.origin.y])
+	var bar := view.hp_bar_anchor()
+	trace.store_line(JSON.stringify([frame, i, view.profile_id, pos.x, view.facing, view.walk_distance(),
+		view.clock_time(), view.hp_fraction, bar.x, bar.y, view.is_attacking(), view.hurt_amount(),
+		view.is_dying(), rig.flash, view.modulate.a, feet, parts], "", true, true))
+
+
+func _record(image: Image, frame: int) -> void:
+	var regions := []
+	for row in IDS.size():
+		for col in XS.size():
+			var rect := Rect2i(EDGES[col], HEIGHTS[row], EDGES[col+1]-EDGES[col], HEIGHTS[row+1]-HEIGHTS[row])
+			var digest := HashingContext.new()
+			digest.start(HashingContext.HASH_SHA256)
+			digest.update(image.get_region(rect).get_data())
+			regions.append(digest.finish().hex_encode())
+	hashes.store_line(JSON.stringify([frame, regions]))
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty() or DisplayServer.get_name() == "headless":
+		push_error("Native display and output directory required")
+		quit(2)
+		return
+	var out := args[0]
+	DirAccess.make_dir_recursive_absolute(out)
+	trace = FileAccess.open(out.path_join("motion.jsonl"), FileAccess.WRITE)
+	hashes = FileAccess.open(out.path_join("regions.jsonl"), FileAccess.WRITE)
+	if not trace or not hashes:
+		push_error("Cannot write evidence")
+		quit(2)
+		return
+	_stage(args.has("--enemy-clarity"))
+	for frame in COUNT:
+		phase.text = "%03d   %s" % [frame, "IDLE" if frame < 15 else "WALK" if frame < 60 else "ATTACK" if frame < 84 else "HURT" if frame < 105 else "DEATH"]
+		for i in views.size():
+			_pose(i, frame)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		_check(DisplayServer.window_get_size() == SIZE and image.get_size() == SIZE, "expected native 1080p")
+		if failed:
+			break
+		_record(image, frame)
+		if args.has("--clip") or frame in SAMPLES:
+			_check(image.save_png(out.path_join("%05d.png" % frame)) == OK, "frame write")
+	trace.close()
+	hashes.close()
+	print("ENEMY_CLARITY_NATIVE ", "FAIL" if failed else "PASS", " clarity=", args.has("--enemy-clarity"))
+	quit(2 if failed else 0)
