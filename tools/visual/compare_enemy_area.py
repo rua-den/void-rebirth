@@ -191,7 +191,7 @@ RANK_ROUTES = {
     "4-14": (1313, 29, "splitter splitter_child cinder_bomber ash_caller", []),
     "4-21": (3141, 1, "ember_khan splitter splitter_child", [1, 1206]),
     "5-10": (1069, 18, "drowned_prior", []),
-    "5-14": (1228, 24, "totem bell_ringer undertow", []),
+    "5-14": (1228, 24, "bell_ringer totem undertow", []),
     "5-21": (4066, 1, "abbess_of_tides totem", [1, 2152]),
     "6-10": (923, 16, "iron_bailiff", []),
     "6-14": (1336, 23, "charger riveter vent_keeper turret", []),
@@ -223,7 +223,10 @@ def rank_plan(folder, key):
         for event in events:
             actor = event[5][1]
             name = actors.get(actor)
-            if event[4] in ("action_started", "friendly_heal_pulse"):
+            # Totems pulse without playing an attack. The first target in
+            # each route is an offensive actor whose attack pose is required.
+            marker = "friendly_heal_pulse" if name == "totem" else "action_started"
+            if event[4] == marker:
                 markers.setdefault(name, (i, actor))
             elif event[4] == "actor_died":
                 deaths[actor] = i
@@ -249,6 +252,12 @@ def rank_plan(folder, key):
     primary = targets[roster.split()[0]][1]
     assert primary in deaths, (key, "missing death")
     anchors.add(deaths[primary])
+    if key == "5-14":
+        # Keep the stationary totem's whole pulse/death transition in addition
+        # to the Bell Ringer's attack and death, on their actual actor IDs.
+        pulse, totem = targets["totem"]
+        assert pulse < deaths[totem]
+        anchors.add(deaths[totem])
     segments = []
     for tick in sorted(anchors):
         first, last = max(1, tick - 15), min(end, tick + 60)
