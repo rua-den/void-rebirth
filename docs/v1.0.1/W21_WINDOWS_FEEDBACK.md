@@ -1,0 +1,91 @@
+# W21 · Windows playtest follow-up
+
+29 December 2026 · Owner feedback after [W20 #37](https://github.com/rua-den/void-rebirth/pull/37).
+Planning checkpoint only. All runtime tasks below are open. The sequence and defaults are proposals. Keep prior progression, saves, combat timing and loot rolls intact except for the specific changes listed here.
+
+## Resume here
+
+- Source baseline on main `7cb61ba2da7d2ca5f4cc233389f7b638c592c33d`. [Windows session](../playtests/sessions/playtest-2026-12-29T03-52-51Z-39644.jsonl) at 221700 ms shows Area 02, wave 15, Wand, 3×, 30 items carried and 13 on the ground. Reproduce that state for the inventory pass. The session has no end marker. Use it as a sample only.
+- Planning branch `plan/w21-windows-feedback`, maintained by Codex until the plan lands. Keep implementation separate. Fetch main and the plan before resuming, check existing PRs and record the exact implementation base. Do not repeat work already verified on a newer head.
+- **Next action** A1. Reproduce the editor import in a clean checkout. Preserve the owner's staged logs and local work. Then follow the table. Do not wait on artwork to start inventory rules.
+- At each stopping point commit the smallest coherent change and update this page on the working branch. Record task ID, branch, tested SHA, command and exit, passing/failing counts, screenshot or log, remaining blocker and the next concrete action. Push the checkpoint before switching tasks. Mark incomplete verification NOT RUN. Move the cursor only when the corresponding acceptance checks pass.
+
+| Order | Owner item | Deliverable | Depends on | Status |
+|---|---|---|---|---|
+| A1 | 1 | Clean Godot import | — | NEXT |
+| A2 | 2 | Actual Skill Tree preview and learned skills | — | TODO |
+| A3 | 3 | Cooldown without digits | — | TODO |
+| B1 | 5 | Language selector and translation keys | — | TODO |
+| B2 | 6 | 50 slots and auto-pickup filters | B1 | TODO |
+| B3 | 4 | All eight equipment slots during combat | B2 | TODO |
+| C1 | 7 | Live character and compact equipment slots | B3 | TODO |
+| C2 | 8 | Salvage and restore focus | B2 | TODO |
+| C3 | 9 | Drag to arrange the pack | B2, C2 | TODO |
+| D | 1–9 | Localization sweep and Windows regression | A1–C3 | TODO |
+
+## A · Editor and skills
+
+### A1 · Keep the checkout clean
+
+The screenshot shows 134 unstaged entries, including script UIDs and two asset directories. The baseline tracks `game/application/composition/v101_codex.gd` but fetching its sibling .uid returns 404. Verify the other paths individually.
+
+1. In an isolated clone run `git status --short --untracked-files=all`, then `godot --headless --editor --path . --import` with pinned Godot 4.8, then repeat status. Check the actual editor on Windows too.
+2. Commit missing stable script UIDs and required runtime import metadata with their sources. Check for duplicate IDs, broken resource references, case-only differences and import churn. Exclude confirmed review-only content from import narrowly. Preserve authored settings. Avoid global UID/import ignores and destructive cleanup.
+3. Re-clone the candidate, import twice and open the editor. Require zero unexpected changes. After F5 and normal quit allow only the intentional session JSONL. If old local sidecars collide on pull, back them up and compare with the tracked versions before reconciling them.
+
+### A2 · Change the screen in the screenshot
+
+Open Skill Tree at Base level 21, Boss cleared, Wizard selected, Wand mastery 17. Trace the Rank I preview route separately from `screens/skill_build/skill_build_screen.gd` and the three combat HUD tiles updated in W20.
+
+- Bind the actual profession, active, passive and mastery nodes to catalog identities. Reuse `ui/icons/skill_glyphs.gd` for the correct skill. Replace repeated bolts, question marks and generic arrows where data exists. If a choice is genuinely undecided, show a labeled locked choice with its prerequisite. Never invent a learned skill.
+- Keep locked artwork recognizable with a small lock. Show name, effect, unlock requirement and mastery progress on hover, keyboard focus or selection. Use the right panel for the selected node and reduce repeated profession text. Keep the connected progression and distinguish selected, available, learned and equipped states.
+- Capture all five professions before unlock and after Rank I. Verify preview spends no points, does not reveal hidden rolls and keeps level 30 plus boss requirements. Check point spend and both active slots after unlock.
+
+### A3 · Remove numeric countdowns
+
+In `hud/skill_button.gd` remove the countdown text and its backing plate. Check `hud/class_skill_strip.gd` for the same behavior. Keep the radial sweep, ready cue, key prompt, AUTO status and non-timer stat bonuses. Preserve cooldown authority and input gating. Check ready, busy, 0.1 seconds remaining and ready again at 1× and 3×. No digits should cover the icon.
+
+## B · Player options and inventory rules
+
+### B1 · English and Vietnamese
+
+Add Settings → Language with English (en) and Tiếng Việt (vi). Default existing installs to English and persist the selection locally. Apply immediately without resetting a run or losing selection. Use translation keys and parameterized strings for all visible menus, combat HUD, results, Settings, Skill Tree, item names, help, warnings, confirmations and tooltips. Keep saved IDs and telemetry stable. Check English fallback, missing-key parity, Vietnamese diacritics, wrapping and restart persistence. Add both languages to each subsequent slice.
+
+### B2 · Pack size and automatic pickup
+
+- Raise personal capacity from 30 to **50** consistently in domain checks, projections, pickup, unequip, rewards, save validation and counters. Keep shared stash at 24. Load a full old save, fill slots 31–50, reject item 51 safely, reload and compare IDs, rolls, upgrades and locks.
+- Proposed Settings → Loot controls: automatic pickup on/off, minimum quality, tier and equipment slot filters. Default to all eligible items. Persist choices and apply them before automatic transfer. Combine enabled filters with AND. Show the active filter and a reset action.
+- Keep rejected drops on the floor under existing lifetime and overflow rules. Manual pickup and Pick Up All deliberately bypass filters, still respecting capacity. Keep visibility, currency and quest rewards independent. Test mixed qualities, disabled auto-pickup, full bag, hidden floor art, partial bulk pickup and reopening Settings during combat. Never auto-salvage rejected gear.
+
+### B3 · Equip, swap and remove in combat
+
+Replace the weapon-only restriction in both the authoritative transaction and the UI, including `screens/inventory/pack_popup.gd`. Support Weapon, Helmet, Chest, Pants, Gloves, Boots, Necklace and Ring in menu and battle. Preserve eligibility, existing weapon rules, mastery and class skills.
+
+- Validate the complete exchange before mutation. A full pack may swap into an occupied slot by returning the old item to the source cell. Reject unequip into a full pack without loss. Explain failures next to the action.
+- Recompute stats and appearance once. Clamp current HP to a reduced maximum and prevent healing by repeated swaps. Keep active timers and buffs intact. Exercise all eight slots at speed, invalid equipment, rapid input and save/reload. Assert item conservation and no duplicate bonuses.
+
+## C · Pack and equipment layout
+
+### C1 · Replace the right-hand list
+
+Keep the pack and shared stash accessible on the left and comparison in the middle. Replace the long right-hand list with Kane wearing the current equipment and eight compact slots around him. Reuse gameplay layers and actual mount points. Show jewelry or missing visual layers in their slot icons. Update immediately after a successful exchange. Keep the equipped appearance stable while inspecting another item.
+
+Selecting a slot opens its details and actions in the comparison panel. Hover/focus exposes name, quality, stats and lock state. Keep the stat icons and hide instance numbers. Test empty, partial and full outfits, all 50 items and access to stash without clipping. Use scrolling or tabs at smaller sizes.
+
+### C2 · Trash icon and focus
+
+Replace the red X on Salvage with a trash can and localized action tooltip. Preserve salvage rewards, confirmation and locked/equipped safeguards. After successful removal rebuild the grid, scroll to the first occupied cell, select it and move actual keyboard focus there. Clear stale comparison when empty and focus a safe navigation action. Cancel or failure keeps the original selection. Test first, middle, last and only item, plus repeated Enter so focus cannot trigger another salvage.
+
+### C3 · Drag and drop
+
+Drag a pack item by instance ID. Show a ghost and destination highlight. Move into an empty cell or exchange two occupied cells. Preserve gaps and positions on reopen and reload using stable slot data compatible with older compact saves. Auto-pickup fills the first free cell. Keep the selected item and its comparison attached to its ID.
+
+Cancel on Escape, outside drop, stale item or invalid destination. Keep click inspection and provide a keyboard move action. Do not turn an accidental drop into stash transfer, equip or salvage. Test scroll edges, slot 50, duplicate-looking items, locked items, pickup during drag and save round-trip. Compare the full item set before and after each operation.
+
+## D · Exit checks and checkpoint log
+
+Run the relevant Godot/GUT suites, then full CI on the implementation head and independent review. Capture the actual F5 game at 1920×1061 and 1280×720 in both languages. Cover the level-21 preview, cooldown, 50/50 pack, outfit, filtered floor, drag and post-salvage focus. Replay the baseline combat scenario and compare frame times with similar enemy and drop counts. Keep Windows results separate from software renders.
+
+| Date | Evidence | Result | Resume |
+|---|---|---|---|
+| 2026-12-29 | Owner screenshots, Windows JSONL and source spot checks at 7cb61ba | Plan recorded. Runtime changes and acceptance tests NOT RUN. | A1 clean import |
