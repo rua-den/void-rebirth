@@ -212,7 +212,9 @@ func test_the_arena_stays_put_when_a_rank_one_run_fails() -> void:
 	assert_eq(footer.custom_minimum_size.y, 0.0, "the menu footer is its own height")
 
 
-func test_a_base_defeat_holds_no_footer_height() -> void:
+## Base also loses controls on defeat; preserve the published running frame
+## even without a class strip, including a forced rebuild and retry.
+func test_a_base_defeat_retains_running_footer_and_arena() -> void:
 	if not _guard():
 		return
 	_seed_base(&"warrior")
@@ -220,5 +222,25 @@ func test_a_base_defeat_holds_no_footer_height() -> void:
 		return
 	await _click("StartRun")
 	_game.loop = null # No automatic command may leave the death screen, however slow the frames.
+	assert_null(_control("ClassSkillStrip"), "Base has no class strip")
+	var running: Array = await _arena_frame()
+	var footer: Control = _main.get("_footer")
+	var running_height := footer.size.y
+	assert_gt(running_height, 0.0, "published running footer")
 	await _fall()
-	assert_eq((_main.get("_footer") as Control).custom_minimum_size.y, 0.0)
+	assert_null(_control("ClassSkillStrip"))
+	assert_eq(await _arena_frame(), running, "Base FAILED")
+	assert_eq(footer.size.y, running_height, "Base footer keeps running height")
+	assert_eq(footer.custom_minimum_size.y, running_height, "the reserve survives defeat")
+	assert_eq(_game.app_state, MvpGame.AppState.FAILED)
+	_main.call("_refresh", _game.get_read_model(), true)
+	assert_eq(await _arena_frame(), running, "Base rebuilt while FAILED")
+	assert_eq(footer.size.y, running_height)
+	await _click("RetryWave")
+	assert_eq(await _arena_frame(), running, "Base retried")
+	assert_eq(footer.size.y, running_height)
+	assert_eq(_game.app_state, MvpGame.AppState.RUNNING)
+	await _fall()
+	await _click("ReturnToMenu")
+	assert_eq(_game.app_state, MvpGame.AppState.MENU)
+	assert_eq(footer.custom_minimum_size.y, 0.0, "the menu footer resets its reserve")

@@ -129,6 +129,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	title_row.add_child(state_chip)
 	var hostiles_row := HBoxContainer.new()
 	hostiles_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hostiles_row.custom_minimum_size.x = 54.0
 	hostiles_row.add_theme_constant_override("separation", 6)
 	title_row.add_child(hostiles_row)
 	var hostiles_icon := widgets.icon_rect("enemy", 20.0)
@@ -139,24 +140,35 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	hostiles_row.add_child(hostiles_label)
 	# The track and the boss bar share one fixed slot, so the boss arriving never grows the plate.
 	var slot := VBoxContainer.new()
-	slot.custom_minimum_size.y = 22.0
+	slot.custom_minimum_size.y = 52.0
 	slot.alignment = BoxContainer.ALIGNMENT_CENTER
 	wave_plate.add_child(slot)
 	var wave_track: Control = ProgressTrack.new()
 	wave_track.name = "WaveTrack"
 	slot.add_child(wave_track)
+	# Status cues get their own reserved line: a long localized mechanic
+	# must not compete with the boss name or the health bar for width.
+	var boss_stack := VBoxContainer.new()
+	boss_stack.add_theme_constant_override("separation", 0)
+	slot.add_child(boss_stack)
 	var boss_box := HBoxContainer.new()
 	boss_box.add_theme_constant_override("separation", 8)
 	boss_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	slot.add_child(boss_box)
+	boss_stack.add_child(boss_box)
 	boss_box.add_child(widgets.icon_rect("boss", 20.0))
 	var boss_hp_label := widgets.styled_label("", &"BossLabel")
 	boss_box.add_child(boss_hp_label)
 	var boss_hp_bar := widgets._bar(0.0, VoidTokens.DANGER, 12.0)
 	boss_hp_bar.name = "BossHpBar"
+	boss_hp_bar.custom_minimum_size.x = 120.0
 	boss_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	boss_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	boss_box.add_child(boss_hp_bar)
+	var boss_warning_label := widgets.styled_label("", &"BossLabel")
+	boss_warning_label.name = "BossWarning"
+	boss_warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_warning_label.custom_minimum_size.y = 23.0
+	boss_stack.add_child(boss_warning_label)
 
 	# --- Right: FPS (quiet), wallet, Pack -------------------------------------------------------
 	var side_plate := Plate.new()
@@ -197,7 +209,8 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		"boss_hp_label": boss_hp_label, "boss_hp_bar": boss_hp_bar, "hostiles_label": hostiles_label,
 		"hostiles_icon": hostiles_icon,
 		"inventory_toggle_button": inventory_toggle_button, "level_chip": level_chip, "wave_label": wave_label,
-		"wave_track": wave_track, "state_chip": state_chip, "boss_box": boss_box,
+		"wave_track": wave_track, "state_chip": state_chip, "boss_box": boss_stack,
+		"boss_warning_label": boss_warning_label,
 		"portrait_frame": frame, "portrait_family": StringName(model.get("weapon_family", "")),
 		"render_fps": render_fps, "stat_values": stat_values,
 		"player_plate": player_plate, "wave_plate": wave_plate,
@@ -319,7 +332,11 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		retry.add_theme_constant_override("icon_max_width", RETRY_ICON_EXTENT)
 		retry.tooltip_text = "Retry this wave"
 		row.add_child(retry)
-		row.add_child(_exit_button(widgets, commands, typed, true))
+		var back := _exit_button(widgets, commands, typed, true)
+		if typed:
+			_place_detached_exit(content, back)
+		else:
+			row.add_child(back)
 		controls["retry_button"] = retry
 		return controls
 	if not typed:
@@ -342,15 +359,8 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 	if typed:
 		# Keep the save-and-return action away from repeated speed taps. The run
 		# plate must remain last so the class strip can wrap it in RunColumn.
-		back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		# The preceding footer is queued for deletion for one frame. Scope the
-		# button name locally so Godot never renames ReturnToMenu on rebuild.
-		var exit_slot := CenterContainer.new()
-		exit_slot.add_child(back)
-		content.add_child(exit_slot)
-		content.move_child(exit_slot, 0)
-		_watch_size(back, func(compact: bool) -> void:
-			back.custom_minimum_size = Vector2(92, 84) if compact else Vector2(64, 56)
+		_place_detached_exit(content, back)
+		_watch_size(cycle, func(compact: bool) -> void:
 			cycle.custom_minimum_size = Vector2(146, 84) if compact else Vector2(112, 52)
 			cycle.add_theme_font_size_override("font_size", 30 if compact else 22)
 		)
@@ -359,6 +369,18 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 	controls["speed_button"] = cycle
 	_show_speed(cycle, model)
 	return controls
+
+
+## Keep the exit target in exactly the same left slot in combat and defeat.
+static func _place_detached_exit(content: HBoxContainer, back: Button) -> void:
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var exit_slot := CenterContainer.new()
+	exit_slot.add_child(back)
+	content.add_child(exit_slot)
+	content.move_child(exit_slot, 0)
+	_watch_size(back, func(compact: bool) -> void:
+		back.custom_minimum_size = Vector2(92, 84) if compact else Vector2(64, 56)
+	)
 
 
 ## Canvas stretch keeps logical width near 1920 even on a phone. Use window
@@ -408,6 +430,7 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	var player_hp_label: Label = controls.get("player_hp_label")
 	var player_hp_bar: ProgressBar = controls.get("player_hp_bar")
 	var boss_hp_label: Label = controls.get("boss_hp_label")
+	var boss_warning_label: Label = controls.get("boss_warning_label")
 	var boss_hp_bar: ProgressBar = controls.get("boss_hp_bar")
 	var hostiles_label: Label = controls.get("hostiles_label")
 	var hostiles_icon: Control = controls.get("hostiles_icon")
@@ -495,8 +518,18 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	elif boss_present and boss.get("overheat_bonus_ready", false):
 		warning = (warning + " · " if not warning.is_empty() else "") + "VENT +1s"
 	if _changed(seen, "boss_name", [boss_name, enraged, warning]) and boss_hp_label != null:
-		boss_hp_label.text = "%s%s%s" % [boss_name.to_upper(),
-			"  ·  " + warning.to_upper() if not warning.is_empty() else "", "  ·  ENRAGED" if enraged else ""]
+		var cues := warning.to_upper()
+		if enraged:
+			cues += ("  ·  " if not cues.is_empty() else "") + "ENRAGED"
+		boss_hp_label.text = boss_name.to_upper()
+		if boss_warning_label != null:
+			boss_warning_label.text = cues
+			boss_warning_label.tooltip_text = cues
+		elif not cues.is_empty():
+			# Standalone presentation consumers with no warning slot still get
+			# the complete readout (e.g. the compact campaign fixtures).
+			boss_hp_label.text += "  ·  " + cues
+		boss_hp_label.tooltip_text = boss_hp_label.text
 	if boss_hp_bar != null and boss_present:
 		if _changed(seen, "boss_hp", [int(boss.get("hp", 0)), int(boss.get("max_hp", 1))]):
 			boss_hp_bar.value = float(boss.get("hp", 0)) / maxf(1.0, float(boss.get("max_hp", 1)))

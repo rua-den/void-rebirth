@@ -324,7 +324,8 @@ func _shot(label: String) -> void:
 			wanted = "ABBESS OF TIDES" if label == "phase1" else "TIDAL WAVE"
 		if rust:
 			wanted = "EXPOSED +30%" if label == "exposed" else ("OVERHEAT" if label == "phase2" else "GEARWRIGHT")
-		if boss_label == null or not boss_label.text.contains(wanted):
+		var warning_label: Label = main.get("_hud_controls").get("boss_warning_label")
+		if boss_label == null or not (boss_label.text.contains(wanted) or (warning_label != null and warning_label.text.contains(wanted))):
 			push_error("Missing live boss warning: " + wanted)
 			return
 	if label == "miniboss":
