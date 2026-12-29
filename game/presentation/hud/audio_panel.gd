@@ -16,7 +16,7 @@ const OPENER_WIDTH: float = 56.0
 
 const DISPLAY_ROWS := [
 	["enemy_motion", "Animated enemies (R01)", "Use new animations for the eight supported enemies and bosses."],
-	["enemy_clarity", "High-detail enemies", "Use sharper Grunt and Swarmer art even when new animations are on."],
+	["enemy_clarity", "High-detail enemies", "Use sharper artwork for supported enemies, even with new animations on."],
 	["floor_items", "Show floor items", "Hide individual drops and keep Pick Up All."],
 	["show_fps", "Show FPS", "Show frames per second above the Pack in combat."],
 	["kill_streak", "Show kill streak", "Show the consecutive kill counter during combat."],

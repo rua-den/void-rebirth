@@ -341,3 +341,17 @@ func test_vi_runtime_combat_tips_and_bounty_controls_round_trip() -> void:
 		assert_eq(tr(single), "Túi đầy  ·  Mất 1 món" if choice == 1 else single)
 		assert_eq(tr(multiple), "Túi đầy  ·  Mất 2 món" if choice == 1 else multiple)
 	TranslationServer.set_locale(prior)
+
+
+
+func test_enemy_clarity_copy_translates_without_stale_roster_list() -> void:
+	var language = preload("res://game/presentation/ui/shared/vietnamese.gd")
+	var panel = preload("res://game/presentation/hud/audio_panel.gd")
+	var row: Array = panel.DISPLAY_ROWS[1]
+	assert_eq(row[0], "enemy_clarity")
+	var prior := TranslationServer.get_locale()
+	language.apply(1)
+	assert_eq(tr(row[2]), "Hiển thị hình rõ nét hơn cho quái được hỗ trợ, kể cả khi bật hoạt ảnh mới.")
+	language.apply(0)
+	assert_eq(tr(row[2]), "Use sharper artwork for supported enemies, even with new animations on.")
+	TranslationServer.set_locale(prior)

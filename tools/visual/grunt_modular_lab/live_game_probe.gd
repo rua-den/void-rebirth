@@ -51,7 +51,8 @@ class MountObserver extends Node:
 			if integrated:
 				var equipped := view.has_node("GruntClarity") and not view.rig().visible
 				var painted := view.rig().has_meta(&"_swarmer_original_paint")
-				if equipped != (view.profile_id == &"grunt") or painted != (view.profile_id == &"swarmer"):
+				var forged := view.rig().has_meta(&"_brute_original_paint")
+				if equipped != (view.profile_id == &"grunt") or painted != (view.profile_id == &"swarmer") or forged != (view.profile_id == &"brute"):
 					problem = "integrated enemy art coverage mismatch"
 					return
 				if equipped:
@@ -92,6 +93,15 @@ class MountObserver extends Node:
 
 	func _mark_drawn(id: int) -> void:
 		drawn[id] = true
+
+	func profile_screen_rows() -> Array:
+		# Renderer-projected anchors on the actual game canvas, not lab sheet positions.
+		var rows := []
+		for view: EnemyView in layer.get("_views").values():
+			var point := view.get_global_transform_with_canvas().origin
+			rows.append([String(view.profile_id), view.actor_ref.actor_id, point.x, point.y,
+				view.rig().has_meta(&"_brute_original_paint")])
+		return rows
 
 	func counts() -> Array:
 		var live: int=layer.live_count()
@@ -310,7 +320,14 @@ func explicit_pass(mode:String,limit:int) -> void:
 				break
 		# This is deterministic explicit tick parity, not a timed workload.
 		# Let UI/deferred frees settle periodically; capture itself is isolated.
-		if i%20==19:
+		if mode=="capture" and OS.get_cmdline_user_args().has("--brute-contact") and s.tick>=610:
+			# A real combat step + native frame, never advance the simulation through the render loop.
+			await settled_frame()
+			await RenderingServer.frame_post_draw
+			var shot:=root.get_texture().get_image()
+			if not need(shot.get_size()==Vector2i(1920,1080) and shot.save_png(out.path_join("%05d.png" % s.tick))==OK,"native encounter clip"):
+				break
+		elif i%20==19:
 			await process_frame
 	f.close()
 	var final:=terminal_summary()
@@ -330,7 +347,7 @@ func explicit_pass(mode:String,limit:int) -> void:
 		need(img.save_png(out.path_join("dense-gameplay.png"))==OK,"actual full scene PNG")
 		var c:=hook.counts()
 		need(c[7]==(c[1] if use_d or integrated else 0) and c[8]==c[7],"all live Grunts use correct actual draw mode")
-		write_json("capture.json",{"integrated":integrated,"clarity":use_e,"tick":game.snapshot().tick,"counts":c,"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
+		write_json("capture.json",{"integrated":integrated,"clarity":use_e,"tick":game.snapshot().tick,"counts":c,"views":hook.profile_screen_rows(),"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
 	else:
 		need(completed and receipts.size()>0,"real completed wave with real reward receipts")
 		need(peak>0,"actual Grunts observed")

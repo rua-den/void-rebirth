@@ -3,7 +3,11 @@ extends SceneTree
 ## Godot --resolution 1920x1080 --fixed-fps 30 --script tools/visual/enemy_clarity_probe.gd -- OUT [--enemy-clarity] [--clip]
 ## After capturing both, run python tools/visual/compare_enemy_clarity.py STOCK_OUT CLARITY_OUT.
 
-const IDS: Array[StringName] = [&"grunt", &"swarmer", &"brute"]
+const PRIMARY: Array[StringName] = [&"grunt", &"swarmer", &"brute"]
+# Children and rank IDs deliberately share base skeletons, not enhancement selection.
+const CONTROLS: Array[StringName] = [&"splitter_child", &"charger", &"splitter"]
+var profiles: Array[StringName] = PRIMARY
+var stride := 1
 const RATE := 30
 const COUNT := 150
 const SAMPLES := [0, 25, 46, 60, 65, 70, 84, 88, 104, 105, 112, 118, 134, 149]
@@ -47,8 +51,8 @@ func _stage(clarity: bool) -> void:
 	_caption("0.6646x   /   RIGHT", 1225, 36, 22)
 	_caption("0.6646x   /   LEFT", 1585, 36, 22)
 	phase = _caption("", 50, 78, 18)
-	for row in IDS.size():
-		_caption(String(IDS[row]).to_upper(), 50, YS[row] - 76, 23)
+	for row in profiles.size():
+		_caption(String(profiles[row]).to_upper(), 50, YS[row] - 76, 23)
 		for col in XS.size():
 			var stage := Node2D.new()
 			stage.position = Vector2(XS[col], YS[row])
@@ -57,7 +61,7 @@ func _stage(clarity: bool) -> void:
 			var view := EnemyView.new()
 			stage.add_child(view)
 			# Same actor tone and gait on both sides, independently instantiated.
-			view.configure(ActorRef.create(1, 5 + 16 * views.size()), IDS[row])
+			view.configure(ActorRef.create(1, 5 + 16 * views.size()), profiles[row])
 			view.set_process(false)
 			view.facing = 1.0 if col % 2 == 0 else -1.0
 			views.append(view)
@@ -66,22 +70,23 @@ func _stage(clarity: bool) -> void:
 func _pose(i: int, frame: int) -> void:
 	var view := views[i]
 	var direction := 1.0 if i % 2 == 0 else -1.0
-	var pos := Vector2(direction * clampi(frame - 15, 0, 45), 0.0)
-	var hp := 100 if frame < 84 else (70 if frame < 105 else 0)
+	var time_tick := float(frame) / float(stride)
+	var pos := Vector2(direction * clampf(time_tick - 15.0, 0.0, 45.0), 0.0)
+	var hp := 100 if time_tick < 84 else (70 if time_tick < 105 else 0)
 	var snap := ActorSnapshot.create(view.actor_ref, view.profile_id, &"", pos, hp, 100, 30.0)
 	var copy := snap.duplicate_snapshot()
 	_check(view.observe_snapshot(snap, 1, frame) and snap.equals(copy), "snapshot")
-	if frame == 60:
+	if frame == 60 * stride:
 		_check(view.play_attack(view.actor_ref), "attack")
-	elif frame == 84:
+	elif frame == 84 * stride:
 		_check(view.play_hurt(view.actor_ref), "hurt")
-	elif frame == 105:
+	elif frame == 105 * stride:
 		_check(view.play_death(view.actor_ref), "death")
-	view.advance(1.0 / RATE)
+	view.advance(1.0 / (RATE * stride))
 	var rig := view.rig()
 	_check(view.position == pos and view.facing == direction and rig.scale.x == direction, "root or facing")
 	_check(rig.enemy_id == view.profile_id, "wrong rig")
-	_check(frame != COUNT - 1 or view.modulate.a == 0.0, "death fade")
+	_check(frame != COUNT * stride - 1 or view.modulate.a == 0.0, "death fade")
 	var feet := []
 	for foot in view.foot_positions().size():
 		var p := view.foot_positions()[foot]
@@ -98,7 +103,7 @@ func _pose(i: int, frame: int) -> void:
 
 func _record(image: Image, frame: int) -> void:
 	var regions := []
-	for row in IDS.size():
+	for row in profiles.size():
 		for col in XS.size():
 			var rect := Rect2i(EDGES[col], HEIGHTS[row], EDGES[col+1]-EDGES[col], HEIGHTS[row+1]-HEIGHTS[row])
 			var digest := HashingContext.new()
@@ -122,9 +127,12 @@ func _run() -> void:
 		push_error("Cannot write evidence")
 		quit(2)
 		return
+	profiles = CONTROLS if args.has("--brute-controls") else PRIMARY
+	stride = 4 if args.has("--quarter") else 1
 	_stage(args.has("--enemy-clarity"))
-	for frame in COUNT:
-		phase.text = "%03d   %s" % [frame, "IDLE" if frame < 15 else "WALK" if frame < 60 else "ATTACK" if frame < 84 else "HURT" if frame < 105 else "DEATH"]
+	for frame in COUNT * stride:
+		var tick := float(frame) / float(stride)
+		phase.text = "%03d   %s" % [frame, "IDLE" if tick < 15 else "WALK" if tick < 60 else "ATTACK" if tick < 84 else "HURT" if tick < 105 else "DEATH"]
 		for i in views.size():
 			_pose(i, frame)
 		await process_frame
@@ -134,7 +142,7 @@ func _run() -> void:
 		if failed:
 			break
 		_record(image, frame)
-		if args.has("--clip") or frame in SAMPLES:
+		if args.has("--clip") or frame in [COUNT * stride - 1] or (frame % stride == 0 and int(frame / stride) in SAMPLES):
 			_check(image.save_png(out.path_join("%05d.png" % frame)) == OK, "frame write")
 	trace.close()
 	hashes.close()

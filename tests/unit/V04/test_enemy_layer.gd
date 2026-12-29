@@ -315,3 +315,34 @@ func test_reduced_cosmetic_corpse_cap_keeps_bodies_waiting_for_contact() -> void
 	layer.release_death_contact(GEN, 1)
 	assert_eq(layer.dying_count(), EnemyLayer.MAX_RELEASED_DYING_REDUCED)
 	assert_false(held.is_queued_for_deletion(), "the newest visible collapse gets priority")
+
+
+func test_exact_brute_clarity_toggles_existing_and_new_without_repainting_rank_siblings() -> void:
+	var layer := _layer()
+	var roster := _acts([
+		Support.actor(1, &"brute", Vector2.ZERO), Support.actor(2, &"splitter", Vector2.ZERO),
+		Support.actor(3, &"splitter_child", Vector2.ZERO), Support.actor(4, &"charger", Vector2.ZERO)])
+	layer.render(Support.snapshot(roster))
+	var brute := layer.view_for(ActorRef.create(GEN, 1))
+	var fist := brute.rig().find_child("NearFist", true, false) as EnemyPart
+	var stock := [fist.shape, fist.points, fist.color, fist.radius, fist.width]
+	assert_false(brute.rig().has_meta(&"_brute_original_paint"))
+	assert_false(EnemyView.supports_enemy_clarity(&"unknown"))
+	layer.set_enemy_motion(false, true)
+	assert_true(brute.rig().has_meta(&"_brute_original_paint"))
+	assert_ne(fist.color, stock[2])
+	var anchor := brute.hp_bar_anchor()
+	for id: int in [2, 3, 4]:
+		var sibling := layer.view_for(ActorRef.create(GEN, id))
+		assert_false(EnemyView.supports_enemy_clarity(sibling.profile_id))
+		assert_false(sibling.rig().has_meta(&"_brute_original_paint"))
+		assert_false(sibling.rig().has_meta(&"_swarmer_original_paint"))
+	roster.append(Support.actor(5, &"brute", Vector2.ZERO))
+	layer.render(Support.snapshot(roster, 2))
+	var spawned := layer.view_for(ActorRef.create(GEN, 5))
+	assert_true(spawned.rig().has_meta(&"_brute_original_paint"))
+	layer.set_enemy_motion(false, false)
+	assert_false(brute.rig().has_meta(&"_brute_original_paint"))
+	assert_false(spawned.rig().has_meta(&"_brute_original_paint"))
+	assert_eq([fist.shape, fist.points, fist.color, fist.radius, fist.width], stock)
+	assert_eq(brute.hp_bar_anchor(), anchor)
