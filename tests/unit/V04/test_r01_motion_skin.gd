@@ -217,3 +217,38 @@ func test_live_motion_preference_preserves_actor_and_rig() -> void:
 		assert_eq(view.position, pos)
 		assert_eq(rig.visible, not enabled)
 		assert_eq(view.has_node("R01Art"), enabled)
+
+
+func test_clarity_toggle_keeps_pose_and_only_replaces_two_exact_profiles() -> void:
+	var layer := EnemyLayer.new()
+	add_child_autofree(layer)
+	layer.render(Support.snapshot([Support.actor(1, &"grunt", Vector2(100, 100)),
+		Support.actor(2, &"swarmer", Vector2(180, 100)),
+		Support.actor(3, &"brute", Vector2(240, 100)), Support.player()]))
+	var grunt := layer.view_for(ActorRef.create(Support.GEN, 1))
+	var swarmer := layer.view_for(ActorRef.create(Support.GEN, 2))
+	var brute := layer.view_for(ActorRef.create(Support.GEN, 3))
+	var rig := grunt.rig()
+	var anchor := grunt.hp_bar_anchor()
+	assert_true(grunt.play_attack(grunt.actor_ref))
+	grunt.advance(0.08)
+	var feet := grunt.foot_positions()
+	for enabled: bool in [true, false, true, false]:
+		layer.set_enemy_motion(false, enabled)
+		assert_eq(grunt.rig(), rig)
+		assert_eq(rig.visible, not enabled)
+		assert_eq(grunt.has_node("GruntClarity"), enabled)
+		assert_eq(swarmer.rig().has_meta(&"_swarmer_original_paint"), enabled)
+		assert_true(brute.rig().visible)
+		assert_false(brute.has_node("GruntClarity"))
+		assert_eq(grunt.hp_bar_anchor(), anchor)
+		assert_eq(grunt.foot_positions(), feet)
+		assert_true(grunt.is_attacking())
+	layer.set_enemy_motion(true, true)
+	assert_true(grunt.has_node("GruntClarity"))
+	assert_false(grunt.has_node("R01Art"))
+	assert_true(brute.has_node("R01Art"))
+	layer.set_enemy_motion(true, false)
+	assert_true(grunt.has_node("R01Art"))
+	assert_false(grunt.has_node("GruntClarity"))
+	assert_false(swarmer.rig().has_meta(&"_swarmer_original_paint"))

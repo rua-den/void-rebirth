@@ -261,7 +261,7 @@ func _apply_display_preferences() -> void:
 	PlaytestTrace.event("display", {"enemy_motion": _display_prefs.enemy_motion,
 		"floor_items": _display_prefs.floor_items, "show_fps": _display_prefs.show_fps,
 		"kill_streak": _display_prefs.kill_streak, "reduced_effects": _display_prefs.reduced_effects})
-	_arena_view.enemy_layer().set_enemy_motion(_display_prefs.enemy_motion)
+	_arena_view.enemy_layer().set_enemy_motion(_display_prefs.enemy_motion, _display_prefs.enemy_clarity)
 	_floor_loot.set_show_drops(_display_prefs.floor_items)
 	_kill_streak_view.modulate.a = 1.0 if _display_prefs.kill_streak else 0.0
 	var fps: Label = _hud_controls.get("render_fps")

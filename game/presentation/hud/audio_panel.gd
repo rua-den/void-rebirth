@@ -16,6 +16,7 @@ const OPENER_WIDTH: float = 56.0
 
 const DISPLAY_ROWS := [
 	["enemy_motion", "Animated enemies (R01)", "Use new animations for the eight supported enemies and bosses."],
+	["enemy_clarity", "High-detail enemies", "Use sharper Grunt and Swarmer art even when new animations are on."],
 	["floor_items", "Show floor items", "Hide individual drops and keep Pick Up All."],
 	["show_fps", "Show FPS", "Show frames per second above the Pack in combat."],
 	["kill_streak", "Show kill streak", "Show the consecutive kill counter during combat."],
@@ -201,7 +202,7 @@ func _build() -> void:
 	card.custom_minimum_size.x = 620.0
 	holder.add_child(card)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 9)
+	column.add_theme_constant_override("separation", 6)
 	card.add_child(column)
 	column.add_child(_widgets.styled_label("SETTINGS", &"HeadingLabel"))
 	var language := HBoxContainer.new()
@@ -300,7 +301,7 @@ func _add_toggle(column: VBoxContainer, node_name: String, caption: String, chan
 	var toggle := _widgets.hud_button("OFF", "", func() -> void: pass)
 	toggle.name = node_name
 	toggle.toggle_mode = true
-	toggle.custom_minimum_size.x = 90.0
+	toggle.custom_minimum_size = Vector2(94.0, 54.0)
 	toggle.toggled.connect(changed)
 	row.add_child(toggle)
 	return toggle

@@ -15,6 +15,7 @@ var hook: MountObserver
 var out := ""
 var use_d := false
 var use_e := false
+var integrated := false
 var wave := 29
 var failed := false
 var receipts: Array[Dictionary] = []
@@ -23,10 +24,12 @@ var progression: Array[Dictionary] = []
 class MountObserver extends Node:
 	var layer: EnemyLayer
 	var candidate := false
+	var integrated := false
 	var bound: Dictionary = {}
 	var problem := ""
 	var seen := {}
 	var mounted_total := 0
+	var drawn := {}
 	var max_anchor_error := 0.0
 
 	func _process(_delta: float) -> void:
@@ -45,6 +48,19 @@ class MountObserver extends Node:
 			if explicit_pose:
 				view.advance(CombatConstants.DT)
 			var id := view.get_instance_id()
+			if integrated:
+				var equipped := view.has_node("GruntClarity") and not view.rig().visible
+				var painted := view.rig().has_meta(&"_swarmer_original_paint")
+				if equipped != (view.profile_id == &"grunt") or painted != (view.profile_id == &"swarmer"):
+					problem = "integrated enemy art coverage mismatch"
+					return
+				if equipped:
+					present[id] = true
+					if not seen.has(id):
+						mounted_total += 1
+						var paint := view.get_node("GruntClarity") as Node2D
+						bound[id] = paint
+						paint.draw.connect(_mark_drawn.bind(id), CONNECT_ONE_SHOT)
 			if view.profile_id!=&"grunt":
 				if view.get_node_or_null("R01ModularLabBody")!=null:
 					problem="non-Grunt art changed"
@@ -72,6 +88,10 @@ class MountObserver extends Node:
 		for id: int in bound.keys():
 			if not present.has(id):
 				bound.erase(id)
+				drawn.erase(id)
+
+	func _mark_drawn(id: int) -> void:
+		drawn[id] = true
 
 	func counts() -> Array:
 		var live: int=layer.live_count()
@@ -85,6 +105,13 @@ class MountObserver extends Node:
 			max_detail=maxi(max_detail,entry.rig().detail)
 			if entry.profile_id==&"grunt":
 				grunt+=1
+				if integrated:
+					var id := entry.get_instance_id()
+					if bound.has(id) and not entry.rig().visible:
+						mounted_live += 1
+						if drawn.has(id):
+							drawn_live += 1
+					continue
 				var body:=entry.get_node_or_null("R01ModularLabBody") as Mounted
 				if body!=null and not entry.rig().visible:
 					mounted_live+=1
@@ -185,6 +212,7 @@ func setup() -> bool:
 	hook=MountObserver.new()
 	hook.layer=arena.enemy_layer()
 	hook.candidate=use_d
+	hook.integrated=integrated
 	hook.process_priority=1000
 	root.add_child(hook)
 	hook.set_process(false)
@@ -287,9 +315,9 @@ func explicit_pass(mode:String,limit:int) -> void:
 	f.close()
 	var final:=terminal_summary()
 	write_json("final.json",final)
-	write_json("route.json",{"clarity":use_e,"start_wave":wave,"completed":completed,"tick":game.snapshot().tick,"peak_grunts":peak,
+	write_json("route.json",{"integrated":integrated,"clarity":use_e,"start_wave":wave,"completed":completed,"tick":game.snapshot().tick,"peak_grunts":peak,
 		"peak_grunt_tick":peak_tick,"peak_all_enemies":peak_all,"reward_count":receipts.size(),"seen_grunt_views":hook.seen.size(),
-		"mounted_total":hook.mounted_total,"max_anchor_error":hook.max_anchor_error,
+		"mounted_total":hook.mounted_total,"max_anchor_error":null if integrated else hook.max_anchor_error,
 		"failure":game.app_state==MvpGame.AppState.FAILED,"camera_scale":arena.scale.x})
 	print("GRUNT_LIVE_ROUTE mode=",mode," wave=",wave," completed=",completed," tick=",game.snapshot().tick," peak_grunt=",peak," peak_tick=",peak_tick," peak_all=",peak_all," rewards=",receipts.size()," mounted=",hook.mounted_total)
 	if mode=="capture":
@@ -301,8 +329,8 @@ func explicit_pass(mode:String,limit:int) -> void:
 		need(img.get_size()==Vector2i(1920,1080) and DisplayServer.window_get_size()==Vector2i(1920,1080),"actual 1080p framebuffer/client")
 		need(img.save_png(out.path_join("dense-gameplay.png"))==OK,"actual full scene PNG")
 		var c:=hook.counts()
-		need(c[7]==(c[1] if use_d else 0) and c[8]==c[7],"all live Grunts use correct actual draw mode")
-		write_json("capture.json",{"clarity":use_e,"tick":game.snapshot().tick,"counts":c,"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
+		need(c[7]==(c[1] if use_d or integrated else 0) and c[8]==c[7],"all live Grunts use correct actual draw mode")
+		write_json("capture.json",{"integrated":integrated,"clarity":use_e,"tick":game.snapshot().tick,"counts":c,"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
 	else:
 		need(completed and receipts.size()>0,"real completed wave with real reward receipts")
 		need(peak>0,"actual Grunts observed")
@@ -332,7 +360,7 @@ func timed_pass(target_tick:int) -> void:
 				started=true
 			var c:=hook.counts()
 			var clock:=game.clock()
-			need(c[7]==(c[1] if use_d else 0) and c[8]==c[7],"all real live Grunts use same selected mode after actual native draw")
+			need(c[7]==(c[1] if use_d or integrated else 0) and c[8]==c[7],"all real live Grunts use same selected mode after actual native draw")
 			rows.append("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d"%[now-previous,tick,game.director.run.wave,c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7],c[8],
 				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 				int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
@@ -349,7 +377,7 @@ func timed_pass(target_tick:int) -> void:
 		f.store_string("\n".join(rows)+"\n")
 		f.close()
 	write_json("perf-meta.json",{"start_tick":first_tick,"last_tick":game.snapshot().tick,"target_tick":target_tick,
-		"clarity":use_e,"speed":game.time_scale,"candidate":use_d,"frames":rows.size()-1,"window":str(DisplayServer.window_get_size()),
+		"clarity":use_e,"speed":game.time_scale,"integrated":integrated,"candidate":use_d or integrated,"frames":rows.size()-1,"window":str(DisplayServer.window_get_size()),
 		"renderer":RenderingServer.get_video_adapter_name(),"fps_cap":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode(),
 		"arena_scale":arena.scale.x,"cache":arena.static_environment_cache_active(),"mounted_total":hook.mounted_total,
 		"reward_count":receipts.size(),"state":int(game.app_state)})
@@ -359,8 +387,9 @@ func timed_pass(target_tick:int) -> void:
 
 func run() -> void:
 	var args:=OS.get_cmdline_user_args()
-	if args.size()<4 or not args.has("--stock-actor-art"):
-		push_error("Usage: -- output [scout|fixed|capture|timed] wave tick_limit --stock-actor-art [--r01-mounted|--r01-clarity] [--r01-speed4]")
+	integrated = args.has("--enemy-clarity")
+	if args.size()<4 or integrated == args.has("--stock-actor-art") or (integrated and (args.has("--r01-mounted") or args.has("--r01-clarity"))):
+		push_error("Usage: -- output [scout|fixed|capture|timed] wave tick_limit (--enemy-clarity | --stock-actor-art) [--r01-mounted|--r01-clarity] [--r01-speed4]")
 		quit(2)
 		return
 	out=args[0]

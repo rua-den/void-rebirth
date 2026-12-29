@@ -53,6 +53,7 @@ var _reduced_cosmetics: bool = false
 var _bars: Bars
 var _lod: int = 0
 var _art_mode: R01Motion.Mode
+var _clarity := false
 
 
 func _init(art_mode: R01Motion.Mode = R01Motion.Mode.COMMAND_LINE) -> void:
@@ -70,16 +71,19 @@ func _init(art_mode: R01Motion.Mode = R01Motion.Mode.COMMAND_LINE) -> void:
 
 
 ## Explicit launch flags and test fixtures take precedence over the local preference.
-func set_enemy_motion(enabled: bool) -> void:
+func set_enemy_motion(enabled: bool, clarity: bool = false) -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.has("--stock-actor-art") or args.has("--r01-enemy-motion") or args.has("--r01-actor-art"):
+	if args.has("--enemy-clarity") or args.has("--stock-actor-art") or args.has("--r01-enemy-motion") or args.has("--r01-actor-art"):
 		return
 	var next := R01Motion.Mode.MOTION if enabled else R01Motion.Mode.COMMAND_LINE
-	if _art_mode == next or _art_mode in [R01Motion.Mode.STILL, R01Motion.Mode.STOCK]:
+	if (_art_mode == next and _clarity == clarity) or _art_mode in [R01Motion.Mode.STILL, R01Motion.Mode.STOCK]:
 		return
+	var mode_changed := _art_mode != next
 	_art_mode = next
+	_clarity = clarity
 	for view: EnemyView in _views.values():
-		view.switch_body_art(next)
+		if mode_changed or view.profile_id in [&"grunt", &"swarmer"]:
+			view.switch_body_art(next, clarity)
 	_bars.queue_redraw()
 
 
@@ -155,7 +159,7 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 func _spawn_view(entry: CombatantSnapshot) -> EnemyView:
 	var view := EnemyView.new()
 	view.name = "Enemy_%d_%d" % [entry.actor.actor.generation, entry.actor.actor.actor_id]
-	view.configure(entry.actor.actor, entry.actor.definition_id, _art_mode)
+	view.configure(entry.actor.actor, entry.actor.definition_id, _art_mode, _clarity)
 	view.set_presentation_clock(_paused, _speed)
 	view.set_reduced_cosmetics(_reduced_cosmetics)
 	view.set_enraged(_enraged, false)

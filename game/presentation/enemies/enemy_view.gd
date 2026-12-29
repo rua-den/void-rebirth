@@ -4,6 +4,8 @@ extends Node2D
 ## derives locomotion from displacement, and plays attack / hurt / death only when told to by a
 ## resolved event. Origin is the feet pivot; the body faces +X and is mirrored for -X.
 
+const GruntClarity := preload("res://game/presentation/enemies/rig/grunt_clarity.gd")
+const SwarmerClarity := preload("res://game/presentation/enemies/rig/swarmer_clarity.gd")
 const R01Motion := preload("res://game/presentation/review/r01/r01_motion.gd")
 const R01 := preload("res://game/presentation/review/r01/r01_skins.gd")
 const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
@@ -61,6 +63,7 @@ var facing: float = 1.0
 var enraged: bool = false
 var elite_affix: StringName = &""
 
+var _clarity_body: GruntClarity
 var _r01: Node2D
 var _r01_motion: AnimatedSprite2D
 var _r01_prepare_remaining: float = -1.0
@@ -109,13 +112,14 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
-func configure(p_actor_ref: ActorRef, p_profile_id: StringName, art_mode: R01Motion.Mode = R01Motion.Mode.COMMAND_LINE) -> void:
+func configure(p_actor_ref: ActorRef, p_profile_id: StringName, art_mode: R01Motion.Mode = R01Motion.Mode.COMMAND_LINE, clarity: bool = false) -> void:
 	if _rig != null:
 		# Detach the entire previous presentation before adding the replacement body.
-		for node: Node2D in [_rig, _overlay, _r01]:
+		for node: Node2D in [_rig, _overlay, _r01, _clarity_body]:
 			if node != null:
 				remove_child(node)
 				node.queue_free()
+		_clarity_body = null
 		_reset_pose_state()
 	actor_ref = p_actor_ref.duplicate_ref()
 	profile_id = p_profile_id
@@ -126,7 +130,6 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName, art_mode: R01Mot
 	_heal_flash = 0.0
 	RankArt.dress(_rig, p_profile_id)
 	add_child(_rig)
-	_set_body_art(art_mode)
 	_overlay = Overlay.new()
 	_overlay.name = "Overlay"
 	_overlay.view = self
@@ -134,6 +137,7 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName, art_mode: R01Mot
 	_anim = EnemyAnimator.bind(_rig)
 	_rig.tone = _TONES[absi(actor_ref.actor_id) % 4]
 	_rig.hue = _HUES[(absi(actor_ref.actor_id) / 4) % 4]
+	_set_body_art(art_mode, clarity)
 	_windup_t = -1.0
 	_flash_t = 0.0
 	_flash_wait = 0.0
@@ -145,21 +149,42 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName, art_mode: R01Mot
 
 
 ## Reuse the rig and presentation clocks when changing the skin during a fight.
-func switch_body_art(mode: R01Motion.Mode) -> void:
+func switch_body_art(mode: R01Motion.Mode, clarity: bool = false) -> void:
 	if _rig == null or profile_id not in R01Motion.IDS:
 		return
 	if _r01 != null:
 		remove_child(_r01)
 		_r01.queue_free()
-	_set_body_art(mode)
+	if _clarity_body != null:
+		remove_child(_clarity_body)
+		_clarity_body.queue_free()
+		_clarity_body = null
+	_set_body_art(mode, clarity)
 	_refresh_body()
 
 
-func _set_body_art(art_mode: R01Motion.Mode) -> void:
+func _set_body_art(art_mode: R01Motion.Mode, clarity: bool) -> void:
 	_r01 = null
 	_r01_motion = null
 	if art_mode == R01Motion.Mode.COMMAND_LINE:
-		art_mode = R01Motion.mode_for(OS.get_cmdline_user_args())
+		var args := OS.get_cmdline_user_args()
+		art_mode = R01Motion.mode_for(args)
+		if args.has("--enemy-clarity") and not args.has("--stock-actor-art"):
+			clarity = true
+	if profile_id == &"swarmer":
+		SwarmerClarity.set_enabled(_rig, clarity)
+	if clarity and profile_id in [&"grunt", &"swarmer"]:
+		_rig.show()
+		if profile_id == &"grunt":
+			var body := GruntClarity.new()
+			if body.bind(_rig):
+				_clarity_body = body
+				add_child(body)
+				move_child(body, _overlay.get_index())
+				_rig.hide()
+			else:
+				body.free()
+		return
 	if art_mode == R01Motion.Mode.MOTION and profile_id in R01Motion.IDS:
 		_r01_motion = R01Motion.create(profile_id)
 		_r01 = _r01_motion
@@ -638,6 +663,8 @@ func _apply_pose() -> void:
 		flash = roundf(flash * 6.0) / 6.0
 	_rig.set_look(flash, _enrage_blend, _rig.tone, _rig.hue)
 	_rig.scale = Vector2(facing, 1.0)
+	if _clarity_body != null:
+		_clarity_body.sync_pose()
 	if _r01_motion != null and not _death_waiting:
 		# Once hurt has masked contact, only the remainder of the settle can show.
 		var motion_attack := maxf(_attack_t, R01Motion.CONTACT_END) if _attack_t >= 0.0 and _r01_contact_masked else _attack_t

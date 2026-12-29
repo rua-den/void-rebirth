@@ -131,6 +131,8 @@ Fewer lights and no camera shake. On by launch option.|Giảm ánh sáng và t�
 Combat & Display|Chiến đấu và hiển thị
 Animated enemies (R01)|Hoạt ảnh quái mới (R01)
 Use new animations for the eight supported enemies and bosses.|Dùng hoạt ảnh mới cho 8 loại quái và trùm.
+High-detail enemies|Quái rõ nét
+Use sharper Grunt and Swarmer art even when new animations are on.|Ưu tiên hình rõ nét cho Lính và Quái bầy đàn, kể cả khi bật hoạt ảnh mới.
 Show floor items|Hiện đồ rơi
 Hide individual drops and keep Pick Up All.|Ẩn đồ trên sân, vẫn có thể nhặt tất cả.
 Show FPS|Hiện FPS
@@ -285,6 +287,9 @@ On the floor|Trên sân
 Oldest lost|Món cũ đã mất
 Selected|Đã chọn
 Equipped|Đang mặc
+TRY ON|MẶC THỬ
+SHOW EQUIPPED|XEM ĐỒ ĐANG MẶC
+PREVIEW ONLY|ĐANG MẶC THỬ
 Equipped Weapon|Vũ khí đang dùng
 Empty slot|Ô trống
 Empty|Trống

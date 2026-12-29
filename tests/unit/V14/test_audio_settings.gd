@@ -149,11 +149,11 @@ func test_keyboard_focus_moves_within_the_card_and_arrows_change_the_slider() ->
 	_panel.open()
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"))
 	var seen: Array[String] = []
-	for step: int in 16:
+	for step: int in 17:
 		var owner := get_viewport().gui_get_focus_owner()
 		seen.append(String(owner.name))
 		owner.find_valid_focus_neighbor(SIDE_BOTTOM).grab_focus()
-	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "enemy_motion", "floor_items", "show_fps", "kill_streak",
+	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "enemy_motion", "enemy_clarity", "floor_items", "show_fps", "kill_streak",
 		"AutoPickup", "loot_grade", "loot_tier", "loot_slot", "ResetLoot", "AudioClose", "language"] as Array[String])
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"), "wraps")
 	var press := InputEventKey.new()
@@ -204,6 +204,7 @@ func test_display_options_persist_independently() -> void:
 	_panel.close()
 	var saved := AudioPrefs.load_from(PATH)
 	assert_true(saved.enemy_motion)
+	assert_true(saved.enemy_clarity)
 	assert_false(saved.floor_items)
 	assert_true(saved.show_fps)
 	assert_false(saved.kill_streak)
