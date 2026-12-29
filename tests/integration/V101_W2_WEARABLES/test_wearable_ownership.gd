@@ -144,7 +144,7 @@ func test_equip_all_seven_changes_stats_coexists_with_weapon_gloves_reloads_and_
 	runtime = reopened.runtime
 	assert_eq(runtime.snapshot(), saved, "Cold reload keeps every worn row and roll.")
 	assert_eq(_stats(runtime), expected)
-	# A live actor carries the same stats; menu-only commands stay closed in combat.
+	# A live actor carries the same stats. Armor changes commit at a simulation boundary.
 	assert_true(game.start_run(runtime.revision()).accepted)
 	game.clock().set_process(false)
 	game.clock().process_window_frame(0.0, false)
@@ -153,10 +153,27 @@ func test_equip_all_seven_changes_stats_coexists_with_weapon_gloves_reloads_and_
 	for id: StringName in StatRegistry.INTEGER_IDS:
 		assert_eq(live.get_integer(id), expected[id], String(id))
 	var during := runtime.snapshot()
-	assert_false(game.unequip(&"helmet", runtime.revision()).accepted)
+	assert_false(game.unequip(&"weapon", runtime.revision()).accepted)
 	assert_false(game.equip("item_1", runtime.revision()).accepted)
-	assert_false(runtime.can_swap_live_weapon(&"item_9", &"item_6"), "No live wearable swap.")
+	assert_false(runtime.can_swap_live_weapon(&"item_9", &"item_6"), "Armor cannot use the weapon swap path.")
 	assert_eq(runtime.snapshot(), during)
+	for slot: StringName in SLOTS:
+		var id := StringName(gear[slot])
+		assert_true(game.unequip(slot, runtime.revision()).accepted, String(slot))
+		assert_false(game.unequip(slot, runtime.revision()).accepted, "Only one change may be pending.")
+		for tick: int in 180:
+			game.step()
+			if not runtime.equipped_items().has(slot):
+				break
+		assert_true(runtime.inventory_ids().has(id), String(slot))
+		assert_true(game.equip(String(id), runtime.revision()).accepted, String(slot))
+		for tick: int in 180:
+			game.step()
+			if runtime.equipped_items().get(slot) == id:
+				break
+		assert_eq(runtime.equipped_items(), gear)
+		assert_false(runtime.inventory_ids().has(id))
+		assert_eq(_stats(runtime), expected)
 	assert_true(game.return_to_menu().accepted)
 	for slot: StringName in SLOTS:
 		var result := game.unequip(slot, runtime.revision())
