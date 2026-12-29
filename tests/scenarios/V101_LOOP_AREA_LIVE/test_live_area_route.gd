@@ -168,7 +168,18 @@ func test_quarry_boss_reveal_defeat_auto_retry_and_pack_keep_camera_stable() -> 
 	assert_eq(game.get_read_model().boss.display_name,"Quarry Colossus")
 	assert_eq(game.director.run.wave,21)
 	var boss := await _settled_arena(main)
-	await _capture_quarry("03-boss21")
+	await _capture_quarry("03-boss21-pack")
+	# Same boss phase: the test clock is paused, only the real Pack toggle
+	# changes presentation. The owner can now inspect the revealed boss.
+	var boss_tick: int = game.snapshot().tick
+	main.call("_toggle_inventory")
+	var closed_boss := await _settled_arena(main)
+	await _capture_quarry("03b-boss21-closed")
+	assert_eq(game.snapshot().tick,boss_tick,"same boss combat phase")
+	assert_eq(closed_boss.scale,boss.scale,"closing Pack does not change camera")
+	assert_eq(closed_boss.position,boss.position,"closing Pack does not move camera")
+	main.call("_toggle_inventory") # preserve the original Pack-open defeat route
+	await _settled_arena(main)
 	print("QUARRY_CAMERA ordinary=",ordinary," boss=",boss)
 	assert_eq(boss.scale,ordinary.scale,"boss reveal must not change zoom")
 	assert_eq(boss.position,ordinary.position,"boss reveal must not move arena")

@@ -476,6 +476,12 @@ func static_environment_cache_revision() -> int:
 	return _floor_art.static_cache_revision()
 
 
+## Camera-only exterior dressing. This does not change ArenaDefinition or
+## the authoritative spawn rectangle; the floor keeps its original bounds.
+func set_camera_exterior(rect: Rect2) -> void:
+	_floor_art.set_viewport_exterior(rect)
+
+
 func environment_draw_op_estimate() -> int:
 	return _floor_art.draw_object_count()
 

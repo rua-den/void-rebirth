@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
@@ -59,7 +59,7 @@ jobs:
           export VOID_BOSS_CAPTURE_DIR="$out/candidate"
           xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 240 .tools/godot/Godot_v4.8-stable_linux.x86_64 --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution "$VOID_BOSS_CAPTURE_DIMS" --path . -s addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tests/scenarios/V101_LOOP_AREA_LIVE/test_live_area_route.gd -gunit_test_name=test_quarry_boss_reveal_defeat_auto_retry_and_pack_keep_camera_stable -gopacity=0 -gdisable_colors -gexit | tee "$out/candidate.log"
           grep -q 'All tests passed' "$out/candidate.log"
-          test "$(find "$out/candidate" -name '*.png' | wc -l)" = 5
+          test "$(find "$out/candidate" -name '*.png' | wc -l)" = 6
       - name: Same fixture against original parent presentation
         run: |
           set -euo pipefail
@@ -70,6 +70,9 @@ jobs:
           echo "$base" > "$out/baseline.txt"
           git show "$base:game/presentation/mvp/mvp_main.gd" > game/presentation/mvp/mvp_main.gd
           git show "$base:game/presentation/hud/combat_hud.gd" > game/presentation/hud/combat_hud.gd
+          for path in game/presentation/arena/arena_view.gd game/presentation/environment/arena_environment.gd game/presentation/environment/environment_textures.gd; do
+            git show "$base:$path" > "$path"
+          done
           export XDG_DATA_HOME="$RUNNER_TEMP/baseline-user"
           export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/void-rebirth-test-a03ca4e4a202"
           export VOID_BOSS_CAPTURE_DIR="$out/baseline"
@@ -79,7 +82,7 @@ jobs:
           set -e
           test "$status" = 1
           grep -Eq 'boss reveal must not change zoom|failed auto-retry keeps zoom|retry keeps zoom' "$out/baseline.log"
-          test "$(find "$out/baseline" -name '*.png' | wc -l)" = 5
+          test "$(find "$out/baseline" -name '*.png' | wc -l)" = 6
           (cd "$out"; sha256sum candidate/*.png baseline/*.png > SHA256SUMS)
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()

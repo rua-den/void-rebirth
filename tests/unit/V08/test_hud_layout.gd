@@ -253,3 +253,17 @@ func test_closed_pack_loot_updates_count_and_first_open_and_equip_use_committed_
 		await wait_process_frames(2)
 		assert_false(is_instance_valid(panel), "closing frees the actual refreshed pack")
 	game.stop_run()
+
+
+func test_camera_fit_connection_is_destroyed_with_the_scene() -> void:
+	var main: Control = await _running_main()
+	if main == null:
+		return
+	main.call("_request_arena_fit")
+	assert_true(bool(main.get("_arena_fit_queued")))
+	assert_true(get_tree().process_frame.is_connected(Callable(main,"_fit_after_layout")))
+	# Actual immediate destruction before the scheduled frame is intentional:
+	# the old suspended await used to resume an already-destroyed script.
+	main.free()
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(main))

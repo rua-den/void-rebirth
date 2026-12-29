@@ -980,18 +980,19 @@ func _debug_labels() -> bool:
 ## Coalesce resize/rebuild requests after containers have settled. In particular,
 ## do not retarget from an intermediate minimum size produced by reparenting.
 func _request_arena_fit() -> void:
-	if _arena_fit_queued:
+	if _arena_fit_queued or not is_inside_tree():
 		return
 	_arena_fit_queued = true
-	_fit_after_layout.call_deferred()
+	# A one-shot signal connected directly to this instance is automatically
+	# disconnected on destruction. A suspended await could resume after the
+	# scene had been freed (cold re-open/quit and integration fixtures).
+	get_tree().process_frame.connect(_fit_after_layout, CONNECT_ONE_SHOT)
 
 
 func _fit_after_layout() -> void:
-	# The Godot container sort can enqueue another parent sort. Wait until the
-	# next process boundary rather than applying intermediate geometry.
-	await get_tree().process_frame
 	_arena_fit_queued = false
-	_fit_arena()
+	if is_inside_tree():
+		_fit_arena()
 
 
 ## Scales the arena to the free area between the top HUD bar and the footer, so combat reads at
@@ -1037,6 +1038,11 @@ func _apply_arena_camera() -> void:
 		return
 	_arena_view.scale = Vector2.ONE * _camera.current_scale()
 	_arena_view.position = _camera.current_position()
+	var viewport := get_viewport_rect()
+	var view_scale := maxf(_arena_view.scale.x, 0.01)
+	_arena_view.set_camera_exterior(Rect2(
+		(viewport.position - _arena_view.position) / view_scale,
+		viewport.size / view_scale))
 	_place_floor_loot()
 
 

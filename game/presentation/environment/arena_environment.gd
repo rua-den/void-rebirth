@@ -83,6 +83,8 @@ var _time: float = 0.0
 var _boss_enraged: bool = false
 var _enrage_toggles: int = 0
 var _enrage_amount: float = 0.0
+var _exterior: Sprite2D
+var _exterior_rect := Rect2()
 var _ground: EnvironmentCanvas
 var _props: EnvironmentCanvas
 var _glow_root: Node2D
@@ -101,6 +103,16 @@ var _builds: int = 0
 
 func _init() -> void:
 	_additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	# A single bounded texture draw behind both uncached and cached native art.
+	# It never replaces or moves the authored stones, props, ring or vignette.
+	_exterior = Sprite2D.new()
+	_exterior.name = "ExteriorStone"
+	_exterior.centered = false
+	_exterior.region_enabled = true
+	_exterior.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_exterior.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_exterior.hide()
+	add_child(_exterior)
 	_ground = _canvas("Ground", func(ci: CanvasItem) -> void: EnvironmentPainter.draw_ground(ci, _layout))
 	_props = _canvas("Props", func(ci: CanvasItem) -> void: EnvironmentPainter.draw_props(ci, _layout.props, _layout.low))
 	_glow_root = Node2D.new()
@@ -319,7 +331,36 @@ func bounds() -> Rect2:
 
 ## Draw commands plus light sprites; the number the quality switch lowers.
 func draw_object_count() -> int:
-	return _layout.draw_op_estimate() + _glow_sprites.size() + 2
+	return _layout.draw_op_estimate() + _glow_sprites.size() + 2 + int(_exterior.visible)
+
+
+## World-space viewport supplied only by the live camera. At 1x, the original
+## floor already covers it and the layer is hidden. Zoom changes update one
+## quad, not the seeded layout or its static-cache targets.
+func set_viewport_exterior(rect: Rect2) -> void:
+	if rect == _exterior_rect:
+		return
+	_exterior_rect = rect
+	_sync_exterior()
+
+
+func _sync_exterior() -> void:
+	var show := _exterior_rect.has_area() and not _layout.is_empty() and not _layout.ground.encloses(_exterior_rect)
+	_exterior.visible = show
+	if not show:
+		return
+	if _exterior.texture == null:
+		_exterior.texture = EnvironmentTextures.exterior_stone()
+	# Shade to the existing theme's masonry and outside-the-playfield
+	# silhouette; keep it subdued behind the original vignetted arena.
+	var masonry := _layout.mortar_color
+	if not _layout.stones.is_empty():
+		var stone := _layout.stones[0]
+		if not stone.cols.is_empty():
+			masonry = masonry.lerp(stone.cols[0], 0.42)
+	_exterior.modulate = masonry.darkened(0.24)
+	_exterior.position = _exterior_rect.position
+	_exterior.region_rect = _exterior_rect
 
 
 func back_layer_nodes() -> Array[Node]:
@@ -403,6 +444,7 @@ func _rebuild() -> void:
 			s.visible = true
 			s.position = ctr
 			s.scale = sc
+	_sync_exterior()
 	_apply_ambient()
 	_ground.queue_redraw()
 	_props.queue_redraw()
