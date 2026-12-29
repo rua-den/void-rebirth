@@ -29,7 +29,7 @@ func after_each() -> void:
 	_view = null
 
 
-func _open(build: Dictionary, size: Vector2i = SIZES[0]) -> Control:
+func _open(build: Dictionary, size: Vector2i = SIZES[0], reduced: bool = false) -> Control:
 	after_each()
 	_view = SubViewport.new()
 	_view.size = size
@@ -37,7 +37,9 @@ func _open(build: Dictionary, size: Vector2i = SIZES[0]) -> Control:
 	add_child(_view)
 	_opener = Button.new()
 	_view.add_child(_opener)
-	var layer := Screen.open(_opener, build, Widgets.new())
+	var widgets := Widgets.new()
+	widgets.reduced_skill_effects = reduced
+	var layer := Screen.open(_opener, build, widgets)
 	var screen := Screen.screen_of(layer)
 	screen.skill_command.connect(func(operation: StringName, id: StringName, slot: int) -> void:
 		_commands.append([operation, id, slot]))
@@ -671,10 +673,12 @@ func test_diagram_and_next_rank_are_detached_and_upgrade_cue_requires_confirmati
 
 
 func test_diagram_previews_capstone_without_mutating_authored_shape_and_respects_reduced_motion() -> void:
-	var screen := await _open(_warrior_50())
+	var screen := await _open(Fixtures.build("warrior", 31, 1), SIZES[0], true)
 	var diagram := _find(screen, "SkillDiagram") as Screen.Diagram
-	var old := Widgets.Motion.reduced
-	Widgets.Motion.reduced = true
+	var icon := _find(screen, "Card_warrior_war_cry").get_node("SkillIcon") as TextureRect
+	screen.show_build(Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}))
+	assert_eq(icon.self_modulate, Color.WHITE)
+	assert_eq(diagram.tooltip_text, "")
 	var base := V101SkillCombatCatalog.definition(&"warrior_whirl")
 	diagram.preview(&"warrior_maelstrom")
 	assert_eq(diagram._shape.radius, V101SkillCombatCatalog.upgrade_for_skill(&"warrior_whirl").radius)
@@ -682,4 +686,3 @@ func test_diagram_previews_capstone_without_mutating_authored_shape_and_respects
 	diagram.preview(&"warrior_whirl")
 	assert_eq(diagram._shape, base.shape)
 	assert_eq(V101SkillCombatCatalog.definition(&"warrior_whirl"), base)
-	Widgets.Motion.reduced = old

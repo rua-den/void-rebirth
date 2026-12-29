@@ -51,6 +51,8 @@ class SurfaceStack extends VBoxContainer:
 		draw_polyline(PackedVector2Array([Vector2(a.x, b.y - span), Vector2(a.x, b.y), Vector2(a.x + span, b.y)]), edge, 2.0)
 		draw_polyline(PackedVector2Array([Vector2(b.x - span, b.y), b, Vector2(b.x, b.y - span)]), edge, 2.0)
 
+## The menu follows the player preference, separate from the live HUD's cheap tint mode.
+var reduced_skill_effects: bool = false
 var _button_serial: int = 0
 
 

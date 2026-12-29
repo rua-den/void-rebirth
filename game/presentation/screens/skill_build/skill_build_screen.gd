@@ -148,7 +148,7 @@ func show_build(skill_build: Dictionary) -> void:
 		_focus_default.call_deferred()
 	_refresh()
 	for id in upgraded:
-		if not Widgets.Motion.reduced:
+		if not _widgets.reduced_skill_effects:
 			var icon: TextureRect = _cards[id].get_node("SkillIcon")
 			icon.self_modulate = Color(1.85, 1.64, 1.2)
 			icon.create_tween().tween_property(icon, "self_modulate", Color.WHITE, 0.38)
@@ -425,7 +425,7 @@ func _build_detail_text() -> ScrollContainer:
 	_detail_effect = _wrapped(text, "SkillEffect", &"BodyLabel", 17)
 	_comparison = _wrapped(text, "NextRank", &"BodyLabel", 17)
 	_comparison.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
-	_diagram = Diagram.new()
+	_diagram = Diagram.new(_widgets)
 	text.add_child(_diagram)
 	return _detail_scroll
 

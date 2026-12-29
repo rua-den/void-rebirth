@@ -541,7 +541,7 @@ func _refresh_detail() -> void:
 	_detail.add_child(_arsenal_block() if _arsenal_buttons.has(_selected_node) else _node_block(_node_row(_selected_node)))
 	var node := _node_row(_selected_node)
 	if node.has("skill_id"):
-		var diagram := Diagram.new()
+		var diagram := Diagram.new(_widgets)
 		_detail.add_child(diagram)
 		diagram.preview(node.skill_id)
 	else:

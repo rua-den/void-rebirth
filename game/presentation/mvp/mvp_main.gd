@@ -255,6 +255,7 @@ func _add_audio_panel() -> void:
 
 
 func _apply_display_preferences() -> void:
+	_widgets.reduced_skill_effects = _launch_user_args().has("--reduced-effects") or _display_prefs.reduced_effects
 	preload("res://game/presentation/ui/shared/vietnamese.gd").apply(_display_prefs.language)
 	if v101_profile_runtime != null:
 		v101_profile_runtime.configure_pickup(_display_prefs.pickup_rules())

@@ -2,8 +2,9 @@ extends Control
 ## A symbolic, normalized footprint. This view never executes the skill or samples combat.
 ## Uses leftover detail space, so reading the effect and unlocking always take priority.
 const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
-const Motion = preload("res://game/presentation/ui/shared/ui_motion.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 
+var _widgets: Widgets
 var _icon: Texture2D
 var _shape: Dictionary
 var _at_source := true
@@ -13,13 +14,12 @@ var _progress := 1.0
 var _pulse: Tween
 
 
-func _init() -> void:
+func _init(widgets: Widgets) -> void:
+	_widgets = widgets
 	name = "SkillDiagram"
 	size_flags_vertical = SIZE_EXPAND_FILL
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	mouse_filter = MOUSE_FILTER_PASS
-	mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	tooltip_text = "Illustration only · Click to replay"
 	clip_contents = true
 
 
@@ -52,9 +52,13 @@ func _gui_input(event: InputEvent) -> void:
 func replay() -> void:
 	if _pulse != null and _pulse.is_valid():
 		_pulse.kill()
-	if Motion.reduced:
+	if _widgets.reduced_skill_effects:
+		mouse_default_cursor_shape = CURSOR_ARROW
+		tooltip_text = ""
 		_animate(1.0)
 		return
+	mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	tooltip_text = "Illustration only · Click to replay"
 	_pulse = create_tween()
 	_pulse.tween_method(_animate, 0.0, 1.0, 0.95).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
@@ -82,7 +86,7 @@ func _draw() -> void:
 	var wash := Color(_color, 0.15)
 	# Muted range rings sit behind the moving footprint, with sample targets
 	# inside it. Their number is illustrative and bounded by the skill's cap.
-	for band in [0.6, 1.0, 1.4]:
+	for band in [0.6, 1.0, 1.3]:
 		draw_arc(center, float(band) * r, 0.0, TAU, 64, Color(_color, 0.12), 1.0, true)
 	if forward:
 		var reach := minf(size.x * 0.5, h * 1.2) * lerpf(0.60, 1.0, _progress)
@@ -122,8 +126,9 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	draw_string(font, panel.position + Vector2(8, 17), tr("Skill preview"), HORIZONTAL_ALIGNMENT_LEFT,
 		size.x * 0.45, 14, VoidTokens.INK_MUTED)
-	draw_string(font, panel.end - Vector2(82, 7), tr("Replay"), HORIZONTAL_ALIGNMENT_RIGHT,
-		74, 14, light)
+	if not _widgets.reduced_skill_effects:
+		draw_string(font, panel.end - Vector2(82, 7), tr("Replay"), HORIZONTAL_ALIGNMENT_RIGHT,
+			74, 14, light)
 
 
 func _marker(at: Vector2) -> void:
