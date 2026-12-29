@@ -161,7 +161,7 @@ class Slot extends Node2D:
 			Batch.stroke(base, leaf, false, 5.0, DARK)
 			Batch.stroke(base, leaf, false, 2.6, SHELTER_EDGE)
 		if shelter_tip:
-			var caption := "Hollow leaf · shelter inside"
+			var caption := base.tr("Hollow leaf · shelter inside")
 			var font := ThemeDB.fallback_font
 			var pos := Vector2(-110, radius + 27.0)
 			base.draw_string_outline(font, pos, caption, HORIZONTAL_ALIGNMENT_CENTER, 220, 17, 5, DARK)

@@ -236,3 +236,107 @@ func test_locale_and_loot_filters_persist_and_reset_independently() -> void:
 	language.apply(0)
 	assert_eq(tr("SETTINGS"), "SETTINGS")
 	TranslationServer.set_locale(previous)
+
+
+func test_vietnamese_dynamic_labels_and_tooltips_follow_live_locale() -> void:
+	var language = preload("res://game/presentation/ui/shared/vietnamese.gd")
+	var previous := TranslationServer.get_locale()
+	language.apply(1)
+	assert_eq(tr("Rank I progress"), "Tiến độ bậc I")
+	assert_eq(tr("Weapon   /   Inactive · Empty slot"), "Vũ khí   /   Chưa dùng · Ô trống")
+	assert_eq(tr("Arcane Nova is still cooling down."), "Bùng nổ phép đang hồi chiêu.")
+	assert_eq(tr("Tier 2 · Tideward Helm and Drowned Rosary favored"),
+		"Bậc 2 · Ưu tiên Mũ Hộ Triều và Tràng hạt Đắm Chìm")
+	assert_eq(tr("LEVEL 2  ·  24 XP to go\nOPEN HOLLOW MARSH"),
+		"CẤP 2  ·  Còn thiếu 24 KN\nMỞ ĐẦM LẦY HOANG")
+	assert_eq(tr("Salvage for 17 Gold and 2 Cogs."), "Phân giải để nhận 17 vàng và 2 bánh răng.")
+	assert_eq(tr("Slot %d / %d") % [2, 5], "Ô 2 / 5")
+	assert_eq(tr("1 point to spend"), "Còn 1 điểm chưa dùng")
+	assert_eq(tr("3 points to spend"), "Còn 3 điểm chưa dùng")
+	assert_eq(tr("AUTO"), "TỰ ĐỘNG")
+	assert_eq(tr("Hollow leaf · shelter inside"), "Nấp trong lá rỗng")
+	language.apply(0)
+	assert_eq(tr("Rank I progress"), "Rank I progress")
+	assert_eq(tr("Arcane Nova is still cooling down."), "Arcane Nova is still cooling down.")
+	TranslationServer.set_locale(previous)
+
+
+func test_localized_combat_plates_and_mastered_codex_percentages() -> void:
+	var language = preload("res://game/presentation/ui/shared/vietnamese.gd")
+	var codex = preload("res://game/application/composition/v101_codex.gd")
+	var previous := TranslationServer.get_locale()
+	var row := {"economy": codex.initial(), "equipment": {}, "world_progress": {"area_unlocks": []}}
+	row.economy.kills.grunt = 500
+	var page_text := ""
+	for page: Dictionary in codex.project(row, null, {}, "").pages:
+		if page.id == "grunt":
+			page_text = page.detail
+	language.apply(1)
+	assert_true(tr(page_text).begins_with("Quái · Đã tinh thông"))
+	assert_true(tr(page_text).contains("Tỉ lệ rơi cơ bản"))
+	assert_true(tr(page_text).contains("Tiền tuyến"))
+	assert_eq(tr(page_text).count("%"), 2)
+	assert_eq(tr("Hasted Grunt"), "Lính nhanh nhẹn")
+	assert_eq(tr("Pack full: Sword on the floor"), "Túi đầy, Kiếm ở trên sân")
+	assert_eq(tr("Pack full: Sword lost"), "Túi đầy, mất Kiếm")
+	assert_eq(tr("LAMENT · SHELTER INSIDE"), "AI OÁN · NẤP BÊN TRONG")
+	assert_eq(tr("area_02"), "area_02")
+	language.apply(0)
+	assert_eq(tr(page_text), page_text)
+	assert_eq(tr("Hasted Grunt"), "Hasted Grunt")
+	TranslationServer.set_locale(previous)
+
+
+func test_rank_panel_allows_translation_of_its_readout() -> void:
+	var scene := preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_status.tscn")
+	var panel := scene.instantiate()
+	add_child_autofree(panel)
+	assert_true(panel.get_node("Readout/Title").can_auto_translate())
+	assert_true(panel.get_node("Readout/StatusLine").can_auto_translate())
+
+
+func test_vi_runtime_combat_tips_and_bounty_controls_round_trip() -> void:
+	var language = preload("res://game/presentation/ui/shared/vietnamese.gd")
+	var facts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
+	var screen = autofree(preload("res://game/presentation/screens/bounty/bounty_screen.gd").new())
+	screen._widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd").new()
+	screen._body = VBoxContainer.new()
+	screen.add_child(screen._body)
+	var chests: Array = []
+	for i: int in 17:
+		chests.append({"chest_id": str(i), "label": ""})
+	screen._render_bounties({}, {"cards": [], "chests": chests, "claimed_total": 0,
+		"pack_full": false, "first_clear_waiting": [], "pending_chests": 0})
+	var prior := TranslationServer.get_locale()
+	var expected := {
+		"gloves": ["passive", "Nội tại Găng · +5% VIT, +3% STR khi trang bị"],
+		"bow": ["passive", "Nội tại Cung · +5% TỐC ĐỘ ĐẠN, +3% Công khi trang bị"],
+		"curved_sword": ["passive", "Nội tại Kiếm cong · +5% AGI, +4 TỐC CHẠY khi trang bị"],
+		"claws": ["normal", "Đòn thường của vuốt · 35% sát thương × 3 đòn"],
+		"knuckle_dusters": ["normal", "Đòn thường của tay gấu · 36% sát thương × 2 đòn"],
+		"dual_blades": ["normal", "Đòn thường của song đao · 30% sát thương × 2 đòn"],
+		"spellbook": ["normal", "Đòn thường của sách phép · 60% sát thương × 2 đòn"],
+		"dagger": ["active", "Chiêu chủ động của dao găm · Tổng 160% qua 3 đòn + 10% AGI sát thương · hồi chiêu 4s"],
+		"rod": ["normal", "Đòn thường của trượng · 95% sát thương + 47.5% lên tối đa 3 mục tiêu khác"],
+	}
+	var toast = preload("res://game/presentation/hud/toast_chips.gd").new()
+	toast.push_reward(0, 0, 1, {}, 0, 0, toast.WARN_FULL)
+	var single: String = toast.pack_loss_text()
+	toast.push_reward(1, 0, 1, {}, 0, 0, toast.WARN_FULL)
+	var multiple: String = toast.pack_loss_text()
+	for choice: int in [1, 0]:
+		language.apply(choice)
+		for id: String in expected:
+			var tip: String = facts.for_family(StringName(id))[expected[id][0]].tip
+			assert_eq(tr(tip), expected[id][1] if choice == 1 else tip, id)
+		for index: int in [0, 16]:
+			var button := screen._body.get_node("ChestQueue/Chest_%s" % index) as Button
+			var expected_text := ("MỞ RƯƠNG %d" if choice == 1 else "OPEN CHEST %d") % (index + 1)
+			assert_eq(tr(button.text), expected_text)
+		assert_eq(tr("Chest"), "Áo" if choice == 1 else "Chest")
+		assert_eq(tr("Picked up 3. Pack full: 2 left on the floor."),
+			"Đã nhặt 3. Túi đầy, còn 2 món trên sân." if choice == 1 else "Picked up 3. Pack full: 2 left on the floor.")
+		assert_eq(tr("Swap weapons in battle."), "Trong trận, hãy đổi sang vũ khí khác." if choice == 1 else "Swap weapons in battle.")
+		assert_eq(tr(single), "Túi đầy  ·  Mất 1 món" if choice == 1 else single)
+		assert_eq(tr(multiple), "Túi đầy  ·  Mất 2 món" if choice == 1 else multiple)
+	TranslationServer.set_locale(prior)

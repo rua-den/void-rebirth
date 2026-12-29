@@ -130,7 +130,7 @@ static func project(row: Dictionary, owner: V101ProfileItems, catalog: Dictionar
 			detail += "\nStudy after %d kills" % studied
 		if count >= mastered:
 			var group := V101W2EquipmentRewards.group_for_enemy(enemy)
-			detail += "\nBase drop chance · %g%%   Frontier · %g%%" % [
+			detail += "\nBase drop chance · %.2f%%   Frontier · %.2f%%" % [
 				V101W2EquipmentRewards.drop_chance_bps(group) / 100.0,
 				V101W2EquipmentRewards.drop_chance_bps(group, true) / 100.0]
 		pages.append(_page(key, "enemy", name, detail))

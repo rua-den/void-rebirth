@@ -394,6 +394,8 @@ static func _arcane(canvas: CanvasItem, e: FxEffect, reduced: bool) -> void:
 # --- text ------------------------------------------------------------------------------------
 
 static func _centered(canvas: CanvasItem, font: Font, at: Vector2, text: String, size: int, color: Color, scale: float, plate: float = 0.0) -> void:
+	if not text.is_valid_int():
+		text = canvas.tr(text)
 	if font == null:
 		return
 	canvas.draw_set_transform(at, 0.0, Vector2(scale, scale))
