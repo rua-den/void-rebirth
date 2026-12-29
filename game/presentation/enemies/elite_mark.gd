@@ -42,6 +42,7 @@ static func draw_plate(canvas: CanvasItem, bar: Rect2, affix: StringName, label:
 	var color := MINIBOSS_COLOR if affix == &"miniboss" else accent(affix)
 	var frame := bar.grow(3.0)
 	canvas.draw_rect(frame, color, false, 2.0)
+	label = canvas.tr(label)
 	var plate := plate_rect(bar, label)
 	canvas.draw_rect(plate.grow(1.5), color)
 	canvas.draw_rect(plate, DARK)

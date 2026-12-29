@@ -236,3 +236,26 @@ func test_locale_and_loot_filters_persist_and_reset_independently() -> void:
 	language.apply(0)
 	assert_eq(tr("SETTINGS"), "SETTINGS")
 	TranslationServer.set_locale(previous)
+
+
+func test_vietnamese_dynamic_labels_and_tooltips_follow_live_locale() -> void:
+	var language = preload("res://game/presentation/ui/shared/vietnamese.gd")
+	var previous := TranslationServer.get_locale()
+	language.apply(1)
+	assert_eq(tr("Rank I progress"), "Tiến độ bậc I")
+	assert_eq(tr("Weapon   /   Inactive · Empty slot"), "Vũ khí   /   Chưa dùng · Ô trống")
+	assert_eq(tr("Arcane Nova is still cooling down."), "Bùng nổ phép đang hồi chiêu.")
+	assert_eq(tr("Tier 2 · Tideward Helm and Drowned Rosary favored"),
+		"Bậc 2 · Ưu tiên Mũ Hộ Triều và Tràng hạt Đắm Chìm")
+	assert_eq(tr("LEVEL 2  ·  24 XP to go\nOPEN HOLLOW MARSH"),
+		"CẤP 2  ·  Còn thiếu 24 KN\nMỞ ĐẦM LẦY HOANG")
+	assert_eq(tr("Salvage for 17 Gold and 2 Cogs."), "Phân giải để nhận 17 vàng và 2 bánh răng.")
+	assert_eq(tr("Slot %d / %d") % [2, 5], "Ô 2 / 5")
+	assert_eq(tr("1 point to spend"), "Còn 1 điểm chưa dùng")
+	assert_eq(tr("3 points to spend"), "Còn 3 điểm chưa dùng")
+	assert_eq(tr("AUTO"), "TỰ ĐỘNG")
+	assert_eq(tr("Hollow leaf · shelter inside"), "Nấp trong lá rỗng")
+	language.apply(0)
+	assert_eq(tr("Rank I progress"), "Rank I progress")
+	assert_eq(tr("Arcane Nova is still cooling down."), "Arcane Nova is still cooling down.")
+	TranslationServer.set_locale(previous)

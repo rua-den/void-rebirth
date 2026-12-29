@@ -237,5 +237,9 @@ func _draw_marks(parts: Dictionary, show_auto: bool) -> void:
 	draw_string(font, key_badge.position + Vector2(0.0, 14.5), KEY_HINT, HORIZONTAL_ALIGNMENT_CENTER, key_badge.size.x, Style.FONT_KEY, VoidTokens.INK)
 	if show_auto:
 		var auto_badge: Rect2 = parts["auto"]
+		var mark := tr(AUTO_MARK)
+		var width := font.get_string_size(mark, HORIZONTAL_ALIGNMENT_LEFT, -1, Style.FONT_AUTO).x + 6.0
+		var padding := maxf(0, width - auto_badge.size.x) * 0.5
+		auto_badge = auto_badge.grow_individual(padding, 0, padding, 0)
 		draw_style_box(Style.pill(), auto_badge)
-		draw_string(font, auto_badge.position + Vector2(0.0, 13.0), AUTO_MARK, HORIZONTAL_ALIGNMENT_CENTER, auto_badge.size.x, Style.FONT_AUTO, VoidTokens.INK_MUTED)
+		draw_string(font, auto_badge.position + Vector2(0.0, 13.0), mark, HORIZONTAL_ALIGNMENT_CENTER, auto_badge.size.x, Style.FONT_AUTO, VoidTokens.INK_MUTED)
