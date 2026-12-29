@@ -1,5 +1,7 @@
 # VOID REBIRTH — agent entry point
 
+**Art generation and integration** · Start with the [art intake guide](docs/art/README.md). Use the exact skill ID and offline gallery for skill tiles. Use the production art skill for registered game assets.
+
 ## Language
 Write repository documentation, specifications, decisions, handoffs and reviews in English. Use Vietnamese for conversation with the owner unless requested otherwise.
 

@@ -1,0 +1,63 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Void Rebirth · Thư viện kỹ năng</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1440px;padding:32px 4%;background:#0b1018;color:#ebe9db;font:15px/1.5 system-ui}
+small{font:600 12px monospace;letter-spacing:2px;color:#ebbd77}h1{font:normal clamp(28px,4vw,46px) Georgia;margin:8px 0}p{color:#afbbcc}
+main{border-top:1px solid #304050;padding-top:22px;display:grid;grid-template-columns:1fr minmax(300px,34%);gap:30px}
+input,select,button,a{font:inherit;border:1px solid #34435a;border-radius:8px;background:#131c29;color:inherit;padding:10px;cursor:pointer}
+input{flex:1;min-width:120px;cursor:text}nav{display:flex;gap:8px;flex-wrap:wrap}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:9px}
+button:hover,a:hover,button[aria-pressed=true]{background:#273044;border-color:#f6c07b}
+button img{display:block;margin:0 auto 8px;width:74px}#grid button{font-size:12px;color:#c1cfe1;overflow-wrap:anywhere}
+aside{align-self:start;position:sticky;top:15px;background:#121a26;border:1px solid #2b394c;padding:22px;border-radius:14px}
+aside img{display:block;margin:auto}h2{font-size:19px;overflow-wrap:anywhere}a{text-decoration:none}
+#copy{background:#e6bd77;color:#151a22;font-weight:bold}
+textarea{width:100%;height:190px;border:0;border-radius:6px;background:#0b1018;color:#d8e4f5;padding:12px;font:14px/1.45 system-ui}
+code{color:#8fd5d6;overflow-wrap:anywhere}#status{color:#89e3c5}
+@media(max-width:800px){main{display:flex;flex-direction:column-reverse}aside{position:static;width:100%}}
+</style>
+<small>VOID REBIRTH · ART / 01</small><h1>Thư viện kỹ năng</h1>
+<p>Chọn biểu tượng, tải ảnh mẫu rồi dán yêu cầu vào phiên tạo ảnh. Giữ nguyên ID khi trả file về game.</p>
+<main><section><nav><input type="search" id="q" placeholder="Tìm tên hoặc ID…" aria-label="Tìm tên hoặc ID"><select id="filter" aria-label="Nhóm"><option value="">Tất cả</option><option value="skill">Vũ khí</option></select></nav><p id="count"></p><div id="grid"></div></section>
+<aside><img id="sample" width="108" alt=""><h2 id="name"></h2>
+<nav><button id="copy">Chép yêu cầu</button><a id="ref">Tải ảnh mẫu</a></nav><p id="status" role="status"></p>
+<textarea readonly id="brief" aria-label="Yêu cầu tạo ảnh"></textarea>
+<p>Ảnh mẫu đã có viền. Ảnh mới cần để trống phần viền để game tự thêm.</p>
+<p>File nguồn sau khi duyệt</p><code id="path"></code><p>Trong repo chạy <code>python tools/art/skill_art.py bake</code> rồi kiểm tra trong game.</p></aside></main>
+<script>
+const items=/*ENTRIES*/;
+const el=id=>document.getElementById(id);
+for(const key of ['warrior','archer','wizard','assassin','brawler'])el('filter').add(new Option(key.toUpperCase(),key))
+function select(item){
+ el('name').textContent=item.id
+ el('sample').src=el('ref').href="data:image/png;base64,"+item.image
+ el('ref').download='ref_'+item.id+'.png'
+ el('brief').value=item.prompt+' Return the single PNG as '+item.id+'.png.'
+ el('path').textContent=item.deliver
+ el('status').textContent=''
+ for(const b of el('grid').children)b.setAttribute('aria-pressed',b.title===item.id)
+}
+function render(){
+ const list=items.filter(x=>x.id.includes(el('q').value.trim().toLowerCase().replaceAll(' ','_'))&&x.id.startsWith(el('filter').value))
+ el('count').textContent=list.length+' / '+items.length+' biểu tượng'
+ el('grid').replaceChildren()
+ for(const x of list){
+  const b=document.createElement('button'),img=new Image()
+  img.src='data:image/png;base64,'+x.image
+  img.alt=''
+  b.append(img,x.id.split('_').slice(1).join(' '))
+  b.title=x.id
+  b.onclick=()=>select(x)
+  el('grid').append(b)
+ }
+ document.querySelector('aside').hidden=!list.length
+ if(list.length)select(list[0])
+}
+el('q').oninput=el('filter').onchange=render
+el('copy').onclick=async()=>{
+ const t=el('brief')
+ try{await navigator.clipboard.writeText(t.value);el('status').textContent='Đã sao chép'}
+ catch{t.select();el('status').textContent=document.execCommand('copy')?'Đã sao chép':'Nhấn Ctrl+C để sao chép'}
+}
+render()
+</script></html>

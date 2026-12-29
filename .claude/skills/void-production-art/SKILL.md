@@ -5,6 +5,8 @@ description: Convert a user drawing, generated image or visual reference into or
 
 # VOID Production Art v3.4
 
+Read the [project art intake guide](../../../docs/art/README.md) first. For a skill tile in the tree, build, tactics or combat HUD, use the exact ID and `python tools/art/skill_art.py brief ID` from the repository root. Follow that guide's skill bake workflow. A weapon ability icon is a skill tile. Inventory icons and equipped parts follow the registration rules below.
+
 Mandatory weapon preflight: read [weapon registration gate](references/weapon-registration.md) before generating or revising any weapon. Declare `handoff.weapon_geometry` for every weapon; the publication validator checks the selected route. Run `scripts/check_weapon_lock.py` against the exact pinned legacy lock and actual template pixels before claiming legacy compatibility. Do not silently substitute a new pivot/scale or use a self-authored lock as authority.
 
 Read [asset contract](references/asset-contract.md), [style gate](references/visual-style.md), [delivery](references/delivery.md) and [acceptance](references/acceptance.md). Follow current repo AGENTS.md, docs/REVIEW_HANDOFF.md, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and applicable decision/data/reuse contracts for game constraints. This v3.4 workflow supersedes the old v3.2 per-asset branch and pre-push style/native gate for review-only art. Preserve 15 bones, 17 mounts, motion library and combat authority. Do not change rig, timing, collision, stats or renderer to fit art.

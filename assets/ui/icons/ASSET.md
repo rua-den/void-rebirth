@@ -11,10 +11,10 @@
 
 ## Icon registry and placeholder convention (owner-swappable art)
 
-All gameplay UI icons are looked up by semantic id through one registry, `game/presentation/ui/icons/ui_icon_registry.gd`. Nothing else hard-codes an icon path.
+For skill tiles follow the [art intake guide](../../../docs/art/README.md). Class and weapon skill icons use the shared skill texture cache. Ordinary icons and weapon fallback chains use the UI registry.
 
 - Replace a placeholder by dropping a file into this folder named after the id: `<id>.png`, `<id>.webp` or `<id>.svg` (the `icon_<id>.*` form works too). Lookup order is png, then webp, then svg, and an exact-id file always wins over a placeholder. No code change is needed; Godot imports the file on the next editor open.
-- Skill icons use `skill_<family>_<role>` with family in sword, slingshot, wand, gloves, dagger and role in normal, active, passive, for example `skill_dagger_active.png`.
+- Weapon skill IDs use `skill_<family>_<role>` across all 15 families. Files in this folder are legacy fallbacks.
 - Weapon glyphs use `weapon_<family>` (shown on item chips, Pack cells and as the fallback for a missing skill icon). All five weapon IDs reuse their existing typed Base item icon textures instead of the utility glyph art; no duplicates on disk.
 - Fallback chain for a missing id: exact id, family glyph, role glyph (`role_normal`, `role_active`, `role_passive`), then `generic`. An unknown id therefore always shows `icon_generic.svg`, never a blank.
 - Other ids in use: hp, exp, enemy, boss, wave, chest (Pack), item, warning, points, play, leave, retry, speed, lock, currency_gold, currency_cogs, attr_str, attr_agi, attr_vit, attr_int, stat_* (max_hp, physical_atk, magic_atk, physical_def, magic_def, attack_speed).
