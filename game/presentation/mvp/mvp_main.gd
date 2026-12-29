@@ -869,7 +869,8 @@ func _update_loop_panel(model: Dictionary) -> void:
 func _build_presentation(model: Dictionary) -> void:
 	_performance.note_ui_rebuild()
 	_widgets.reset()
-	_hold_footer_height(String(model.get("app_state", "MENU")))
+	var mode := String(model.get("app_state", "MENU"))
+	_hold_footer_height(mode)
 	var pack_focus := PackPopup.focus_anchor(_pack_popup)
 	var carried := CombatHud.carry(_hud_controls)
 	_hud_controls = {}
@@ -883,11 +884,15 @@ func _build_presentation(model: Dictionary) -> void:
 	# temporarily doubled the free-zone width while rebuilding an open Pack
 	# or changing RUNNING/FAILED. Detach immediately; defer actual destruction
 	# until signal callbacks have returned, preserving safe activation semantics.
+	# The menu has no visible arena to fit. Keep its published controls alive
+	# until the frame boundary as before, so a synchronous profile refresh
+	# (e.g. equip) does not hand input an unlaid replacement StartRun control.
 	for holder: Control in [_header, _top_hud, _content, _footer]:
 		for child: Node in holder.get_children():
 			if child == _status_toast:
 				continue
-			holder.remove_child(child)
+			if mode != "MENU":
+				holder.remove_child(child)
 			child.queue_free()
 	_inventory_scroll = null
 	_inventory_panel = null
@@ -895,7 +900,6 @@ func _build_presentation(model: Dictionary) -> void:
 	_inventory_inspection = Callable()
 	_inventory_toggle_button = null
 	_menu_inventory_button = null
-	var mode := String(model.get("app_state", "MENU"))
 	# Reserve space for the detached exit button and class skills.
 	var split_controls := bool(model.get("v101", false)) and mode == "RUNNING"
 	_footer.add_theme_constant_override("separation", 16 if split_controls else 28)
