@@ -124,7 +124,7 @@ static func load_candidate() -> bool:
 	_sheet=ImageTexture.create_from_image(img)
 	_data=parsed
 	_shader=Shader.new()
-	_shader.code="""
+	var source := """
 shader_type canvas_item;
 render_mode unshaded;
 uniform float tone;
@@ -155,6 +155,19 @@ void fragment(){
 	COLOR=vec4(rgb,px.a*draw_mod.a);
 }
 """
+	# Compile a separate lab variant per process. D keeps its original shader.
+	# Preserve the original coverage sample (including death fade). Only the
+	# 1024-wide body atlas gets a second RGB lookup, never the 480-wide prop.
+	if OS.get_cmdline_user_args().has("--r01-clarity"):
+		source=source.replace("vec3 rgb=px.rgb*draw_mod.rgb;", """
+	if (textureSize(TEXTURE,0).x == 1024) {
+		vec3 detail=texture(TEXTURE,UV,-0.55).rgb;
+		float y=dot(detail,vec3(0.2126,0.7152,0.0722));
+		float lift=0.17*smoothstep(0.055,0.38,y)*(1.0-smoothstep(0.46,0.96,y));
+		px.rgb=min(detail+lift,vec3(1.0));
+	}
+	vec3 rgb=px.rgb*draw_mod.rgb;""")
+	_shader.code=source
 	return true
 
 func bind(view: EnemyView) -> bool:

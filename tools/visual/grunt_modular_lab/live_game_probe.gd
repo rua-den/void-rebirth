@@ -14,6 +14,7 @@ var arena: ArenaView
 var hook: MountObserver
 var out := ""
 var use_d := false
+var use_e := false
 var wave := 29
 var failed := false
 var receipts: Array[Dictionary] = []
@@ -286,7 +287,7 @@ func explicit_pass(mode:String,limit:int) -> void:
 	f.close()
 	var final:=terminal_summary()
 	write_json("final.json",final)
-	write_json("route.json",{"start_wave":wave,"completed":completed,"tick":game.snapshot().tick,"peak_grunts":peak,
+	write_json("route.json",{"clarity":use_e,"start_wave":wave,"completed":completed,"tick":game.snapshot().tick,"peak_grunts":peak,
 		"peak_grunt_tick":peak_tick,"peak_all_enemies":peak_all,"reward_count":receipts.size(),"seen_grunt_views":hook.seen.size(),
 		"mounted_total":hook.mounted_total,"max_anchor_error":hook.max_anchor_error,
 		"failure":game.app_state==MvpGame.AppState.FAILED,"camera_scale":arena.scale.x})
@@ -301,7 +302,7 @@ func explicit_pass(mode:String,limit:int) -> void:
 		need(img.save_png(out.path_join("dense-gameplay.png"))==OK,"actual full scene PNG")
 		var c:=hook.counts()
 		need(c[7]==(c[1] if use_d else 0) and c[8]==c[7],"all live Grunts use correct actual draw mode")
-		write_json("capture.json",{"tick":game.snapshot().tick,"counts":c,"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
+		write_json("capture.json",{"clarity":use_e,"tick":game.snapshot().tick,"counts":c,"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
 	else:
 		need(completed and receipts.size()>0,"real completed wave with real reward receipts")
 		need(peak>0,"actual Grunts observed")
@@ -348,7 +349,7 @@ func timed_pass(target_tick:int) -> void:
 		f.store_string("\n".join(rows)+"\n")
 		f.close()
 	write_json("perf-meta.json",{"start_tick":first_tick,"last_tick":game.snapshot().tick,"target_tick":target_tick,
-		"candidate":use_d,"frames":rows.size()-1,"window":str(DisplayServer.window_get_size()),
+		"clarity":use_e,"speed":game.time_scale,"candidate":use_d,"frames":rows.size()-1,"window":str(DisplayServer.window_get_size()),
 		"renderer":RenderingServer.get_video_adapter_name(),"fps_cap":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode(),
 		"arena_scale":arena.scale.x,"cache":arena.static_environment_cache_active(),"mounted_total":hook.mounted_total,
 		"reward_count":receipts.size(),"state":int(game.app_state)})
@@ -359,13 +360,14 @@ func timed_pass(target_tick:int) -> void:
 func run() -> void:
 	var args:=OS.get_cmdline_user_args()
 	if args.size()<4 or not args.has("--stock-actor-art"):
-		push_error("Usage: -- output [scout|fixed|capture|timed] wave tick_limit --stock-actor-art [--r01-mounted]")
+		push_error("Usage: -- output [scout|fixed|capture|timed] wave tick_limit --stock-actor-art [--r01-mounted|--r01-clarity] [--r01-speed4]")
 		quit(2)
 		return
 	out=args[0]
 	wave=int(args[2])
 	var limit:=int(args[3])
-	use_d=args.has("--r01-mounted")
+	use_e=args.has("--r01-clarity")
+	use_d=use_e or args.has("--r01-mounted")
 	DirAccess.make_dir_recursive_absolute(out)
 	if not disposable() or not need(wave>=1 and wave<=29 and limit>0,"legal fixture parameters"):
 		quit(2)
@@ -377,6 +379,8 @@ func run() -> void:
 		quit(2)
 		return
 	if args[1]=="timed":
+		if args.has("--r01-speed4"):
+			need(game.set_time_scale(4).accepted,"game accepted 4x")
 		await timed_pass(limit)
 	elif args[1] in ["scout","fixed","capture"]:
 		await explicit_pass(args[1],limit)

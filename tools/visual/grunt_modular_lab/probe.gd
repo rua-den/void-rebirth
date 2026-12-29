@@ -84,7 +84,7 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	use_atlas = args.has("--grunt-part-atlas")
 	partial_prop = args.has("--r01-prop-only")
-	full_candidate = args.has("--r01-mounted") or args.has("--require-r01")
+	full_candidate = args.has("--r01-clarity") or args.has("--r01-mounted") or args.has("--require-r01")
 	if not need(int(use_atlas)+int(partial_prop)+int(full_candidate)<=1, "choose exactly one comparison renderer"):
 		quit(2)
 		return
@@ -260,10 +260,13 @@ func poses(time_sec: float, dt: float, tick: int, event_scale: int, trace: Array
 			actor.clock_time(),actor.is_attacking(),actor.hurt_amount(),actor.is_dying(),rig.flash,rig.modulate.a,joints])
 
 func sequence(slow: int, capture: bool) -> void:
+	var native := OS.get_cmdline_user_args().has("--r01-1080")
+	var client := Vector2i(1920,1080) if native else Vector2i(1280,720)
+	var zooms := [2.2,1.0,0.664601743221283] if native else ZOOMS
 	if capture:
 		need(Vector2i(root.get_visible_rect().size) == Vector2i(1920,1080), "logical design canvas changed")
-		need(DisplayServer.window_get_size() == Vector2i(1280,720), "client is not 1280x720")
-		label("GRUNT MODULAR LAB  |  " + ("R01 SUPPLIED CUTOUTS — REVIEW ONLY" if full_candidate else ("STOCK + EXISTING R01 PROP ONLY" if partial_prop else ("STOCK BAKED ATLAS" if use_atlas else "STOCK VECTOR"))),Vector2(54,36),26)
+		need(DisplayServer.window_get_size() == client, "unexpected client dimensions")
+		label("GRUNT MODULAR LAB  |  " + ("E CLARITY" if OS.get_cmdline_user_args().has("--r01-clarity") else "R01 SUPPLIED CUTOUTS — REVIEW ONLY" if full_candidate else ("STOCK + EXISTING R01 PROP ONLY" if partial_prop else ("STOCK BAKED ATLAS" if use_atlas else "STOCK VECTOR"))),Vector2(54,36),26)
 		label("Matching stock snapshots, rig, events and nominal HP anchors.",Vector2(54,80),20)
 		label("FACING RIGHT",Vector2(530,133),22)
 		label("FACING LEFT",Vector2(1250,133),22)
@@ -271,14 +274,14 @@ func sequence(slow: int, capture: bool) -> void:
 	for row in ZOOMS.size():
 		var baseline := 405.0 + float(row)*270.0
 		if capture:
-			label(["CLOSE 2.2x","WORLD 1.0x","GAME FIT 0.72x"][row], Vector2(54,baseline-55),20)
+			label(["CLOSE 2.2x","WORLD 1.0x","GAME 0.6646x" if native else "GAME FIT 0.72x"][row], Vector2(54,baseline-55),20)
 			var line := Line2D.new()
 			line.points = PackedVector2Array([Vector2(305,baseline),Vector2(1705,baseline)])
 			line.width = 1.0
 			line.default_color = Color("#585263")
 			stage.add_child(line)
-		make_actor(5, Vector2(630,baseline), ZOOMS[row], 1.0)
-		make_actor(6, Vector2(1290,baseline), ZOOMS[row], -1.0)
+		make_actor(5, Vector2(630,baseline), zooms[row], 1.0)
+		make_actor(6, Vector2(1290,baseline), zooms[row], -1.0)
 	# Upper pair ids differ by facing/tone; the 16-tone coverage is in atlas inspection.
 	if capture:
 		bar_oracle=LabBars.new()
@@ -302,7 +305,7 @@ func sequence(slow: int, capture: bool) -> void:
 				for body: Mounted in bodies:
 					need(body._draw_count==17,"actual candidate region draw count")
 			var image := root.get_texture().get_image()
-			if not need(image.get_size() == Vector2i(1280,720), "actual framebuffer dimensions"):
+			if not need(image.get_size() == client, "actual framebuffer dimensions"):
 				return
 			if not need(image.save_png(out.path_join("%05d.png" % i)) == OK, "frame capture"):
 				return
