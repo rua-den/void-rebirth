@@ -272,6 +272,7 @@ func test_localized_combat_plates_and_mastered_codex_percentages() -> void:
 		if page.id == "grunt":
 			page_text = page.detail
 	language.apply(1)
+	assert_true(tr(page_text).begins_with("Quái · Đã tinh thông"))
 	assert_true(tr(page_text).contains("Tỉ lệ rơi cơ bản"))
 	assert_true(tr(page_text).contains("Tiền tuyến"))
 	assert_eq(tr(page_text).count("%"), 2)
@@ -284,3 +285,11 @@ func test_localized_combat_plates_and_mastered_codex_percentages() -> void:
 	assert_eq(tr(page_text), page_text)
 	assert_eq(tr("Hasted Grunt"), "Hasted Grunt")
 	TranslationServer.set_locale(previous)
+
+
+func test_rank_panel_allows_translation_of_its_readout() -> void:
+	var scene := preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_status.tscn")
+	var panel := scene.instantiate()
+	add_child_autofree(panel)
+	assert_true(panel.get_node("Readout/Title").can_auto_translate())
+	assert_true(panel.get_node("Readout/StatusLine").can_auto_translate())

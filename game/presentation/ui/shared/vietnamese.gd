@@ -1265,6 +1265,7 @@ Mastered|Đã tinh thông
 Studied|Đã nghiên cứu
 Seen|Đã gặp
 Miniboss|Trùm phụ
+Enemy|Quái
 Credited kills · %d|Số lần hạ được tính · %d
 Study after %d kills|Nghiên cứu sau %d lần hạ
 Base drop chance · %.2f%%   Frontier · %.2f%%|Tỉ lệ rơi cơ bản · %.2f%%   Tiền tuyến · %.2f%%
