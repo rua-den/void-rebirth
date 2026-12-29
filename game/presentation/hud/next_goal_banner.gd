@@ -45,7 +45,12 @@ func _init() -> void:
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(text)
 	_title = _line("GoalTitle", TITLE_SIZE, VoidTokens.GOLD_BRIGHT)
-	text.add_child(_title)
+	# Share only the heading line. Long bounty descriptions need the entire second line.
+	var heading := HBoxContainer.new()
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_child(heading)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(_title)
 	_detail = _line("GoalDetail", DETAIL_SIZE, VoidTokens.INK)
 	text.add_child(_detail)
 	_badge = _glyph("GoalClaimBadge", 24.0)
@@ -58,7 +63,7 @@ func _init() -> void:
 	_menu_hint.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_menu_hint.text = "IN MENU"
 	_menu_hint.visible = false
-	row.add_child(_menu_hint)
+	heading.add_child(_menu_hint)
 
 
 ## `view` is NextGoalModel.view(); empty hides the chip.
