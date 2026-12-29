@@ -1,0 +1,426 @@
+{
+  "version": 1,
+  "status": "HOLD_FULL_R01_BODY_MISSING",
+  "actor": "grunt",
+  "approved_reference": {
+    "path": "assets/review/r01/motion/grunt/atlas.png",
+    "sha256": "87603c7183c6890aef6c4867ccc9502326d4048b76d92da7d0c622a6e37ed02d"
+  },
+  "stock_scene": {
+    "path": "game/presentation/enemies/scenes/grunt.tscn",
+    "sha256": "a895e6cbe8a599c2798c89528a5a24ff63dc96d8d5c08a58512e96a844d6aa09"
+  },
+  "sheet_size": [
+    1024,
+    1024
+  ],
+  "cell_size": [
+    256,
+    256
+  ],
+  "px_per_world_unit": 4,
+  "alpha_margin_min_px": 4,
+  "mirror": "only stock rig root x; far/near identity and registered sockets preserved",
+  "groups": [
+    {
+      "key": "hood_head",
+      "region": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        128
+      ],
+      "distal_endpoint_pixel": null,
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/Torso/Shoulders/Head",
+      "stock_replaces": [
+        "Body/Pelvis/Torso/Shoulders/Head",
+        "Body/Pelvis/Torso/Shoulders/Head/Jaw",
+        "Body/Pelvis/Torso/Shoulders/Head/Tooth",
+        "Body/Pelvis/Torso/Shoulders/Head/Horn",
+        "Body/Pelvis/Torso/Shoulders/Head/Eye",
+        "Body/Pelvis/Torso/Shoulders/Head/Brow"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "head above torso; behind near arm",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "torso",
+      "region": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        104,
+        192
+      ],
+      "distal_endpoint_pixel": null,
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/Torso",
+      "stock_replaces": [
+        "Body/Pelvis/Torso",
+        "Body/Pelvis/Torso/Ribs",
+        "Body/Pelvis/Torso/Shoulders/Spike0",
+        "Body/Pelvis/Torso/Shoulders/Spike1",
+        "Body/Pelvis/Torso/Shoulders/Spike2"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "torso plus fixed shoulders details, behind near arm/head",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "pelvis",
+      "region": [
+        512,
+        0,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        96
+      ],
+      "distal_endpoint_pixel": null,
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis",
+      "stock_replaces": [
+        "Body/Pelvis"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "belt/rag; existing hip parent",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "cape_back",
+      "region": [
+        768,
+        0,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        172,
+        120
+      ],
+      "distal_endpoint_pixel": null,
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/Torso",
+      "stock_replaces": [],
+      "local_art_px_per_world_unit": 4,
+      "depth": "separate Torso-following underlay behind all legs and torso; no extra animation",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "far_upperarm",
+      "region": [
+        0,
+        256,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        72
+      ],
+      "distal_endpoint_pixel": [
+        128,
+        140
+      ],
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/Torso/Shoulders/BackArm",
+      "stock_replaces": [
+        "Body/Pelvis/Torso/Shoulders/BackArm"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "far arm behind shoulder/body",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "far_forearm",
+      "region": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        72
+      ],
+      "distal_endpoint_pixel": [
+        128,
+        144
+      ],
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore",
+      "stock_replaces": [
+        "Body/Pelvis/Torso/Shoulders/BackArm/BackFore"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "far forearm follows its existing elbow",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "far_fist",
+      "region": [
+        512,
+        256,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        128
+      ],
+      "distal_endpoint_pixel": null,
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore/BackFist",
+      "stock_replaces": [
+        "Body/Pelvis/Torso/Shoulders/BackArm/BackFore/BackFist"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "far fist at wrist",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "far_thigh",
+      "region": [
+        768,
+        256,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        72
+      ],
+      "distal_endpoint_pixel": [
+        128,
+        136
+      ],
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/BackThigh",
+      "stock_replaces": [
+        "Body/Pelvis/BackThigh"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "far leg behind near leg",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "far_calf",
+      "region": [
+        0,
+        512,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        72
+      ],
+      "distal_endpoint_pixel": [
+        128,
+        140
+      ],
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/BackThigh/BackCalf",
+      "stock_replaces": [
+        "Body/Pelvis/BackThigh/BackCalf"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "far calf at knee",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "far_foot",
+      "region": [
+        256,
+        512,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        100
+      ],
+      "distal_endpoint_pixel": null,
+      "sole_pixel_y": 118,
+      "anchor": "Body/Pelvis/BackThigh/BackCalf/BackFoot",
+      "stock_replaces": [
+        "Body/Pelvis/BackThigh/BackCalf/BackFoot"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "far foot; sole y118",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "near_upperarm",
+      "region": [
+        512,
+        512,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        72
+      ],
+      "distal_endpoint_pixel": [
+        128,
+        140
+      ],
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/Torso/Shoulders/FrontArm",
+      "stock_replaces": [
+        "Body/Pelvis/Torso/Shoulders/FrontArm"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "near arm above torso",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "near_forearm",
+      "region": [
+        768,
+        512,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        72
+      ],
+      "distal_endpoint_pixel": [
+        128,
+        144
+      ],
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore",
+      "stock_replaces": [
+        "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "near forearm at elbow",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "near_fist",
+      "region": [
+        0,
+        768,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        128
+      ],
+      "distal_endpoint_pixel": null,
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver",
+      "stock_replaces": [],
+      "local_art_px_per_world_unit": 4,
+      "depth": "near fist locked to existing Cleaver wrist joint, separate prop behind hand",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "near_thigh",
+      "region": [
+        256,
+        768,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        72
+      ],
+      "distal_endpoint_pixel": [
+        128,
+        136
+      ],
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/FrontThigh",
+      "stock_replaces": [
+        "Body/Pelvis/FrontThigh"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "near leg in front of far leg",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "near_calf",
+      "region": [
+        512,
+        768,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        72
+      ],
+      "distal_endpoint_pixel": [
+        128,
+        140
+      ],
+      "sole_pixel_y": null,
+      "anchor": "Body/Pelvis/FrontThigh/FrontCalf",
+      "stock_replaces": [
+        "Body/Pelvis/FrontThigh/FrontCalf"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "near calf at knee",
+      "status": "MISSING_R01_CUTOUT"
+    },
+    {
+      "key": "near_foot",
+      "region": [
+        768,
+        768,
+        256,
+        256
+      ],
+      "pivot_pixel": [
+        128,
+        100
+      ],
+      "distal_endpoint_pixel": null,
+      "sole_pixel_y": 118,
+      "anchor": "Body/Pelvis/FrontThigh/FrontCalf/FrontFoot",
+      "stock_replaces": [
+        "Body/Pelvis/FrontThigh/FrontCalf/FrontFoot"
+      ],
+      "local_art_px_per_world_unit": 4,
+      "depth": "near foot; sole y118",
+      "status": "MISSING_R01_CUTOUT"
+    }
+  ],
+  "prop": {
+    "source_path": "assets/review/r01/motion/equipment/grunt-cleaver.png",
+    "source_sha256": "64035c6e484ee6e70cca4478c2a7ef782f57b8b629339a998d2788830d27060f",
+    "source_grip": [
+      110,
+      166
+    ],
+    "anchor": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver",
+    "stock_replaces": [
+      "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver/Handle",
+      "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver/Blade",
+      "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver/Edge"
+    ],
+    "depth": "behind near fist; socket follows existing tracks, do not reuse frame-specific R01 angles",
+    "status": "COMPLETE_EXISTING_ART; partial proof only"
+  },
+  "intake": "all 16 transparent separated cutouts and source provenance required together. Any failure HOLD; never per-part fallback. Structural validity is NOT visual acceptance.",
+  "future_flash": "combined body identity remains identical through flash; no fallback to stock fragments",
+  "design_note": "Ribs/spikes can combine with Torso only if relative matrices remain fixed on production baked tracks; independent validator measures fixed grouping, not aesthetic overlap."
+}
