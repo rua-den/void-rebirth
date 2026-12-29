@@ -480,7 +480,8 @@ func get_read_model() -> Dictionary:
 			model.area_name = "Void Rift"
 		elif loop != null and loop.active():
 			model["loop"] = loop.read_model(session.attempt_id())
-		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_playable()
+		model["equipment_editable"] = (app_state == AppState.MENU and _v101.has_selected_playable()) \
+			or (_has_live_weapon_scope() and _v101.uses_w2_playtest() and _v101_live_swap.is_empty())
 		model["live_weapon_enabled"] = _has_live_weapon_scope()
 		model["live_weapon_pending_item"] = String(_live_weapon_id(_v101_live_swap.get("view", {}), "incoming"))
 		model["live_weapon_epoch"] = _v101_weapon_epoch
@@ -880,6 +881,22 @@ func request_live_weapon_swap(view: Dictionary) -> Dictionary:
 		return _reject(&"live_weapon_swap", &"stale_weapon_view")
 	if not _v101_live_swap.is_empty():
 		return _reject(&"live_weapon_swap", &"weapon_swap_pending")
+	return _queue_loadout(view)
+
+
+func _request_wearable(operation: StringName, id: StringName, expected: int) -> Dictionary:
+	if _external_checkpoint_busy() or not _has_live_weapon_scope() or not _v101_live_swap.is_empty():
+		return _reject(operation, &"run_transition_busy")
+	if expected != _v101.revision():
+		return _reject(operation, &"stale_revision")
+	var gear := _v101.live_wearable(operation, id)
+	if gear.is_empty():
+		return _reject(operation, &"invalid_state")
+	return _queue_loadout({"guard": _v101_weapon_view_guard, "gear": gear,
+		"incoming": id, "outgoing": gear.outgoing})
+
+
+func _queue_loadout(view: Dictionary) -> Dictionary:
 	var id := _next_action()
 	_v101_live_swap = {"id": id, "view": view.duplicate()}
 	var rejected := _queue_live_weapon_boundary()
@@ -966,7 +983,12 @@ func _commit_live_weapon_swap(id: int) -> Dictionary:
 		return {"accepted": false, "reason": &"run_transition_busy"}
 	var view: Dictionary = _v101_live_swap.view
 	var incoming := _live_weapon_id(view, "incoming")
-	if view != live_weapon_swap_view(incoming):
+	var gear: Dictionary = view.get("gear", {})
+	if not gear.is_empty():
+		if not _has_live_weapon_scope() or view.guard != _v101_weapon_view_guard \
+				or gear != _v101.live_wearable(gear.operation, incoming):
+			return {"accepted": false, "reason": &"stale_weapon_view"}
+	elif view != live_weapon_swap_view(incoming):
 		return {"accepted": false, "reason": &"stale_weapon_view"}
 	if not session.host().can_prepare_weapon_rebind(_player):
 		return {"waiting": true}
@@ -976,7 +998,7 @@ func _commit_live_weapon_swap(id: int) -> Dictionary:
 	var prepare: Callable = _prepare_live_playtest_binding.bind(previous) if _v101.uses_w2_playtest() \
 		else _prepare_live_weapon_binding.bind(previous)
 	var saved := _v101.checkpoint_live_weapon(_live_weapon_id(view, "outgoing"), incoming,
-		session.host(), _player, prepare, diag)
+		session.host(), _player, prepare, diag, gear)
 	_v101_checkpoint_in_progress = false
 	if not saved:
 		return {"accepted": false, "reason": &"weapon_swap_failed"}
@@ -1042,6 +1064,7 @@ func _take_live_weapon_outcome(ending: bool) -> Dictionary:
 			return {}  # Recovery was not complete; ask again on the next phase 0.
 		_v101_live_swap_outcome = {"accepted": false, "reason": rejection}
 	var result := _v101_live_swap_outcome
+	result["command"] = _v101_live_swap.view.get("gear", {}).get("operation", &"live_weapon_swap")
 	result["id"] = _v101_live_swap.id
 	_v101_live_swap_outcome = {}
 	_v101_live_swap.clear()
@@ -1052,8 +1075,8 @@ func _announce_live_weapon_swap(result: Dictionary) -> void:
 	if result.is_empty():
 		return
 	if not result.accepted:
-		action_rejected.emit(int(result.id), &"live_weapon_swap", result.reason)
-	action_completed.emit(int(result.id), &"live_weapon_swap", bool(result.accepted), result.reason)
+		action_rejected.emit(int(result.id), result.command, result.reason)
+	action_completed.emit(int(result.id), result.command, bool(result.accepted), result.reason)
 
 
 func unequip(slot: StringName, expected_revision: int = -1) -> Dictionary:
@@ -1080,6 +1103,8 @@ func transfer_stash(item_id: StringName, deposit: bool, expected_revision: int) 
 func _v101_menu_loadout(operation: StringName, id: StringName, expected_revision: int) -> Dictionary:
 	if not _require_initialized(operation):
 		return _last_rejection()
+	if app_state == AppState.RUNNING and _v101.uses_w2_playtest() and operation in [&"equip", &"unequip"]:
+		return _request_wearable(operation, id, expected_revision)
 	var diag := ValidationResult.new()
 	if not _v101.menu_loadout(operation, id, expected_revision, app_state == AppState.MENU, diag):
 		return _v101_rejection(operation, diag)

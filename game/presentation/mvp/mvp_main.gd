@@ -549,7 +549,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_loop_panel.close_settings()
 		get_viewport().set_input_as_handled()
 		return
-	if PackPopup.cancel_preview(_pack_popup):
+	if PackPopup.cancel_arrangement(_pack_popup) or PackPopup.cancel_preview(_pack_popup):
 		get_viewport().set_input_as_handled()
 		return
 	if not _salvage_prompt.is_empty():
@@ -2311,15 +2311,17 @@ func _confirm_pack_salvage(token: int) -> void:
 	_report_salvage(quote, accepted, StringName(result.get("reason", "")))
 
 
+func _focus_after_pack_salvage() -> void:
+	if is_instance_valid(_pack_popup):
+		PackPopup.focus_after_salvage(_pack_popup)
+
+
 func _report_salvage(quote: Dictionary, accepted: bool, reason: StringName) -> void:
 	if accepted:
-		# Nothing stays selected: a focused cell selects itself and would put its SALVAGE under
-		# the pointer, so focus waits on Close.
-		_restore_focus("PackClose")
+		call_deferred("_focus_after_pack_salvage")
 		if _audio != null:
 			_audio.play_ui(&"confirm")
-		_set_feedback("Salvaged #%s: +%d Gold, +%d Cogs." % [
-			String(quote["item_id"]).trim_prefix("item_"), quote["gold"], quote["cogs"]])
+		_set_feedback("Salvaged: +%d Gold, +%d Cogs." % [quote["gold"], quote["cogs"]])
 	elif reason == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
 		_set_feedback("Keep a weapon that a Base character can equip.")
 	elif reason == &"salvage_wallet_limit":

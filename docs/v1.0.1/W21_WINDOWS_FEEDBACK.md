@@ -17,10 +17,10 @@ Planning checkpoint only. All runtime tasks below are open. The sequence and def
 | A3 | 3 | Cooldown without digits | — | CI PENDING |
 | B1 | 5 | Language selector and translation keys | — | TODO |
 | B2 | 6 | 50 slots and auto-pickup filters | B1 | CI PENDING |
-| B3 | 4 | All eight equipment slots during combat | B2 | TODO |
-| C1 | 7 | Live character and compact equipment slots | B3 | TODO |
-| C2 | 8 | Salvage and restore focus | B2 | TODO |
-| C3 | 9 | Drag to arrange the pack | B2, C2 | TODO |
+| B3 | 4 | All eight equipment slots during combat | B2 | VERIFY |
+| C1 | 7 | Live character and compact equipment slots | B3 | VERIFY |
+| C2 | 8 | Salvage and restore focus | B2 | VERIFY |
+| C3 | 9 | Drag to arrange the pack | B2, C2 | VERIFY |
 | D | 1–9 | Localization sweep and Windows regression | A1–C3 | TODO |
 
 ## A · Editor and skills
@@ -92,3 +92,4 @@ Run the relevant Godot/GUT suites, then full CI on the implementation head and i
 | 2026-12-29 | A1 · 107 scripts and 26 textures missing metadata in the Git tree | Godot 4.8 isolated import exit 0. All 133 hashes stable on reimport. Windows editor NOT RUN. | A2 and A3 |
 | 2026-12-29 | A2 A3 | Godot 4.8 rendered the level 21 Wizard preview with four catalog skills. Removed numeric overlays and updated HUD and tree tests. | B1 language settings and B2 loot. |
 | 2026-12-29 | B2 | 50 slots, quality, tier and slot filters plus manual pickup. Godot 4.8 main scene smoke exit 0. | Finish B1 and B3. |
+| 2026-12-29 | B3 C1 C2 C3 | Live armor uses the existing guarded commit. Local isolated Godot runner passed both new floor and wearable transaction scenarios. Pack view and arrangement hooks wired. CI and UI checks pending. | B1 language and D regression. |

@@ -560,3 +560,29 @@ func test_disabled_auto_pickup_leaves_roll_for_manual_pickup_with_pack_space() -
 	assert_true(game.pick_up_floor_loot(entry.floor_id).accepted)
 	assert_eq(_pack(game).size(), before + 1)
 	assert_true(game.return_to_menu().accepted)
+
+
+func test_live_wearable_round_trip_uses_the_same_instance_and_weapon() -> void:
+	if not _guard():
+		return
+	var game := _boot()
+	_start(game)
+	var find_gear := func() -> Dictionary:
+		for row: Dictionary in game.get_read_model().inventory:
+			if row.slot_id != "weapon":
+				return row
+		return {}
+	assert_true(_win_until(game, func() -> bool: return not find_gear.call().is_empty(), 20000))
+	var gear: Dictionary = find_gear.call()
+	if gear.is_empty():
+		return
+	var weapon := game._v101.weapon_family()
+	var slot := StringName(gear.slot_id)
+	assert_true(game.equip(gear.item_instance_id, game._v101.revision()).accepted)
+	assert_true(_win_until(game, func() -> bool: return game._v101.equipped_items().has(slot), 300))
+	assert_eq(String(game._v101.equipped_items().get(slot, "")), gear.item_instance_id)
+	assert_true(game.unequip(slot, game._v101.revision()).accepted)
+	assert_true(_win_until(game, func() -> bool: return not game._v101.equipped_items().has(slot), 300))
+	assert_true(game._v101.inventory_ids().has(StringName(gear.item_instance_id)))
+	assert_eq(game._v101.weapon_family(), weapon)
+	assert_true(game.return_to_menu().accepted)

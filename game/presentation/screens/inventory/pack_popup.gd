@@ -1,11 +1,8 @@
 extends RefCounted
 ## Typed (V1.0.1 / W2) Pack and Shared Stash as one centred modal popup.
 ##
-## Pack is a fixed 6 x 5 grid (exactly 30 cells, filled or empty) and the menu-only Shared
-## Stash a fixed 6 x 4 grid (24 cells). The popup takes about 88% x 90% of the viewport and sizes
-## its square cells from that space (target 80-96 px; smaller only when the viewport is small),
-## so the item icons stay large. Each filled cell is one focusable button that draws its own
-## frame; empty cells are bare placeholders and one backdrop draws all slot outlines at once.
+## Pack and Shared Stash scroll independently in six columns. One backdrop draws the slot
+## outlines and highlights. Pack positions are a local projection of committed item IDs.
 ## Selecting a cell shows the existing read-only same-slot comparison plus the actions for that
 ## exact item. The builder consumes committed data only; every command, confirmation and rule
 ## stays outside, in the `actions` the composition root passes in.
@@ -13,6 +10,7 @@ extends RefCounted
 ## Cost rules: widgets are built once; selection restyles two cells in place and rebuilds only the
 ## one or two action buttons; styleboxes, label settings and icon textures are shared; nothing
 ## runs per frame (layout reacts to the root's `resized` only).
+const PackSlotLayout = preload("res://game/presentation/screens/inventory/pack_slot_layout.gd")
 const GearPreview = preload("res://game/presentation/screens/inventory/gear_preview.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Chrome = preload("res://game/presentation/ui/inventory/pack_chrome.gd")
@@ -21,9 +19,8 @@ const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 
 const COLUMNS: int = 6
-const PACK_ROWS: int = 5
 const STASH_ROWS: int = 4
-const PACK_CELLS: int = COLUMNS * PACK_ROWS
+const PACK_CELLS: int = V101ProfileItems.PACK_CAPACITY
 const STASH_CELLS: int = COLUMNS * STASH_ROWS
 ## Cell edge before the first layout and its bounds afterwards (logical px).
 const CELL_DEFAULT: float = 88.0
@@ -37,10 +34,13 @@ const SURFACE_BLEED: Vector2 = Vector2(22.0, 16.0)
 const COLUMN_GAP: float = 24.0
 const HEADER_HEIGHT: float = 56.0
 const MIDDLE_MIN_WIDTH: float = 300.0
-const EQUIPMENT_MIN_WIDTH: float = 260.0
+const EQUIPMENT_MIN_WIDTH: float = 230.0
+const EQUIPMENT_PAIRS: Array = [["helmet", "necklace"], ["chest", "weapon"],
+	["gloves", "ring"], ["pants", "boots"]]
 const EQUIPMENT_MAX_WIDTH: float = 520.0
 const DETAIL_GAP: int = 14
 const UNEQUIP_FULL_HINT := "Pack is full. Free a slot to unequip."
+const MOVE_HELP := "Use arrows to choose a slot. Enter to place. Escape to cancel."
 ## Compare marker (better/worse triangle), drawn in its own gutter between glyph and text.
 const MARK_WIDTH: float = 10.0
 ## Stat names that plain capitalising gets wrong.
@@ -65,23 +65,14 @@ class Layout extends RefCounted:
 	static func compute(viewport: Vector2, with_stash: bool) -> Dictionary:
 		var surface := Vector2(viewport.x * PANEL_WIDTH_RATIO, viewport.y * PANEL_HEIGHT_RATIO)
 		var inner := surface - SURFACE_BLEED * 2.0
-		var rows := PACK_ROWS + (STASH_ROWS if with_stash else 0)
-		var headings := 2 if with_stash else 1
-		var chrome := HEADER_HEIGHT + 10.0 + headings * 34.0
-		var cell := CELL_MIN
-		var gap := 5
-		var edge := int(CELL_MAX)
-		while edge >= int(CELL_MIN):
-			gap = 8 if edge >= 72 else 5
-			var tall := chrome + rows * edge + (rows - headings) * gap
-			var wide := COLUMNS * edge + (COLUMNS - 1) * gap + 2.0 * COLUMN_GAP + MIDDLE_MIN_WIDTH + EQUIPMENT_MIN_WIDTH
-			if tall <= inner.y and wide <= inner.x:
-				cell = float(edge)
-				break
-			edge -= 1
-		gap = 8 if cell >= 72.0 else 5
+		var visible_rows := 7 if with_stash else 8
+		var usable_width := inner.x - 2.0 * COLUMN_GAP - MIDDLE_MIN_WIDTH - EQUIPMENT_MIN_WIDTH - 18.0
+		var usable_height := inner.y - HEADER_HEIGHT - (90.0 if with_stash else 52.0)
+		var cell := clampf(floorf(minf((usable_width - 40.0) / COLUMNS,
+			usable_height / visible_rows - 8.0)), CELL_MIN, CELL_MAX)
+		var gap := 8 if cell >= 72 else 5
 		var grid_width := COLUMNS * cell + (COLUMNS - 1) * gap
-		var rest := inner.x - grid_width - 2.0 * COLUMN_GAP
+		var rest := inner.x - grid_width - 18.0 - 2.0 * COLUMN_GAP
 		var equipment := clampf(rest * 0.48, EQUIPMENT_MIN_WIDTH, EQUIPMENT_MAX_WIDTH)
 		return {"surface": surface, "content": inner, "cell": cell, "gap": gap, "grid_width": grid_width,
 			"equipment_width": equipment, "scale": clampf(viewport.y / 1080.0, 0.67, 1.0)}
@@ -92,6 +83,18 @@ class Look extends RefCounted:
 	static var _icons: Dictionary = {}
 	static var _settings: Dictionary = {}
 	static var _empty: StyleBoxEmpty
+	static var _trash: Texture2D
+
+	static func slot_skin(filled: bool) -> StyleBoxTexture:
+		return frame(Color("221d12") if filled else Color("17202b"),
+			VoidTokens.GOLD if filled else VoidTokens.PANEL_EDGE, 2 if filled else 1)
+
+	static func trash() -> Texture2D:
+		if _trash == null:
+			var pixels := Image.new()
+			pixels.load_svg_from_string("""<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f3b49d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6"/></svg>""")
+			_trash = ImageTexture.create_from_image(pixels)
+		return _trash
 
 	static func icon(icon_name: String) -> Texture2D:
 		if not _icons.has(icon_name):
@@ -174,6 +177,18 @@ class SlotBackdrop extends Control:
 	var frames: Dictionary = {}
 	var states: Dictionary = {}
 	var focus_index: int = -1
+	var drop_index: int = -1
+
+	func set_drop(index: int) -> void:
+		if drop_index != index:
+			drop_index = index
+			queue_redraw()
+
+	func clear_cell(index: int) -> void:
+		frames.erase(index)
+		states.erase(index)
+		set_focus(index, false)
+		queue_redraw()
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -208,6 +223,10 @@ class SlotBackdrop extends Control:
 			draw_style_box(Chrome.box(state), _slot_rect(index))
 		if focus_index >= 0:
 			draw_style_box(Chrome.box(Chrome.State.FOCUS), _slot_rect(focus_index))
+		if drop_index >= 0:
+			var target := _slot_rect(drop_index).grow(-2.0)
+			draw_rect(target, Color(0.31, 0.72, 0.52, 0.28))
+			draw_rect(target, GOOD, false, 2.0)
 
 	@warning_ignore("integer_division")
 	func _slot_rect(index: int) -> Rect2:
@@ -289,6 +308,34 @@ class CellButton extends Button:
 	var icon_node: Control
 	var backdrop: SlotBackdrop
 	var slot_index: int = -1
+	var arrangement: View
+
+	func _get_drag_data(_at_position: Vector2) -> Variant:
+		if arrangement == null:
+			return null
+		var id := String(get_meta("item_id", ""))
+		if not arrangement.begin_drag(id):
+			return null
+		var entry: Dictionary = arrangement.packed[id]
+		var look := View._typed_look(entry, String(entry.get("slot_id", "")))
+		var ghost: Control = GearIcon.create(look, size.x * 0.75, look.tier == 0)
+		ghost.modulate.a = 0.75
+		set_drag_preview(ghost)
+		return {"pack_character": arrangement.character, "pack_item": id}
+
+	func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+		if arrangement == null or not arrangement.accepts_drop(data, slot_index):
+			return false
+		backdrop.set_drop(slot_index)
+		return true
+
+	func _drop_data(_at_position: Vector2, data: Variant) -> void:
+		if arrangement != null and arrangement.accepts_drop(data, slot_index):
+			arrangement.place_item(data["pack_item"], slot_index)
+
+	func _clear_hover_drop() -> void:
+		if arrangement != null and arrangement.move_source.is_empty() and backdrop.drop_index == slot_index:
+			backdrop.set_drop(-1)
 
 	func _init() -> void:
 		flat = true
@@ -299,6 +346,7 @@ class CellButton extends Button:
 		add_theme_stylebox_override(&"focus", Look.empty())
 		mouse_entered.connect(sync_frame)
 		mouse_exited.connect(sync_frame)
+		mouse_exited.connect(_clear_hover_drop)
 		button_down.connect(sync_frame)
 		button_up.connect(sync_frame)
 		focus_entered.connect(_on_focus.bind(true))
@@ -319,7 +367,7 @@ class CellButton extends Button:
 			backdrop.set_focus(slot_index, focused)
 
 	func sync_frame() -> void:
-		if backdrop == null:
+		if backdrop == null or not has_meta("item_id"):
 			return
 		var hot := is_hovered() or is_pressed()
 		var box: StyleBox
@@ -356,6 +404,30 @@ class CellButton extends Button:
 			icon_node.set_anchor(SIDE_RIGHT, (side + edge) / extent, false, true)
 			icon_node.set_anchor(SIDE_TOP, top, false, true)
 			icon_node.set_anchor(SIDE_BOTTOM, top + share, false, true)
+
+
+class PackScroll extends ScrollContainer:
+	var backdrop: SlotBackdrop
+
+	func _ready() -> void:
+		set_process(false)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_DRAG_BEGIN:
+			var data: Variant = get_viewport().gui_get_drag_data()
+			set_process(data is Dictionary and data.has("pack_item"))
+		elif what == NOTIFICATION_DRAG_END:
+			set_process(false)
+			backdrop.set_drop(-1)
+
+	func _process(delta: float) -> void:
+		var pointer := get_local_mouse_position()
+		if not Rect2(Vector2.ZERO, size).has_point(pointer):
+			return
+		var edge := 28.0
+		var direction := -1.0 if pointer.y < edge else (1.0 if pointer.y > size.y - edge else 0.0)
+		if direction != 0.0:
+			get_v_scroll_bar().value += direction * 420.0 * delta
 
 
 ## A fixed item header or a scrollable side of the original roll list. The Label
@@ -527,6 +599,15 @@ class View extends RefCounted:
 	var pack_full: bool = false
 	var lock_hint: String = ""
 	var equipment: Dictionary = {}
+	var worn: Dictionary = {}
+	var character: String
+	var pack_layout: PackSlotLayout
+	var pack_scroll: PackScroll
+	var pack_grid: GridContainer
+	var move_source: String = ""
+	var move_destination: int = -1
+	var move_hint: Label
+	var prompt_caption: Label
 	## id -> {selected, equipped} with roll rows (the inspect_item shape), read once per build.
 	var compared: Dictionary = {}
 	var packed: Dictionary = {}
@@ -553,7 +634,7 @@ class View extends RefCounted:
 	var passive_hint: Label
 	var action_hint: Label
 	var action_row: HBoxContainer
-	var action_box: HBoxContainer
+	var action_box: HFlowContainer
 	var popup: Control
 	var gear_row: HBoxContainer
 	var gear_summary: Label
@@ -564,12 +645,12 @@ class View extends RefCounted:
 	var salvage_button: Button
 	var salvage_quote: Dictionary = {}
 	var close_button: Button
-	var slot_list: Control
+	var slot_buttons: Array = []
+	var slot_rows: Array = []
 	var panel: Control
 	var equipment_column: Control
 	var grids: Array = []
 	var backdrops: Array = []
-	var slot_icons: Array = []
 	var geometry: Dictionary = {}
 
 	## User gesture (click, Enter or focus). Same-item repeats are ignored, so the
@@ -577,14 +658,105 @@ class View extends RefCounted:
 	func select(id: String) -> void:
 		if id.is_empty() or id == selected_id:
 			return
+		if not move_source.is_empty():
+			clear_move()
 		if inspect.is_valid():
 			inspect.call(id)
 		else:
-			var entry: Dictionary = packed.get(id, stashed.get(id, {}))
+			var entry: Dictionary = packed.get(id, stashed.get(id, worn.get(id, {})))
 			var detail: Dictionary = compared.get(id, {})
 			if detail.is_empty() and not entry.is_empty():
 				detail = {"selected": entry, "equipped": equipment.get(entry.get("slot_id", ""), {})}
 			present(detail)
+
+	func select_slot(slot: String, id: String) -> void:
+		if not id.is_empty():
+			select(id)
+			return
+		if not move_source.is_empty():
+			clear_move()
+		if inspect.is_valid():
+			inspect.call("")
+		present({})
+		prompt_caption.text = popup.tr("%s · Empty") % popup.tr(Widgets.humanize(slot))
+
+	func begin_drag(id: String) -> bool:
+		if not profile_can_arrange(id) or not move_source.is_empty():
+			return false
+		select(id)
+		return true
+
+	func profile_can_arrange(id: String) -> bool:
+		return confirmation == null and packed.has(id)
+
+	func accepts_drop(data: Variant, destination: int) -> bool:
+		return (data is Dictionary and data.get("pack_character") == character
+			and data.get("pack_item") is String and profile_can_arrange(data["pack_item"])
+			and destination >= 0 and destination < pack_layout.slots.size()
+			and pack_layout.slots[destination] != data["pack_item"])
+
+	func place_item(id: String, destination: int) -> void:
+		var origin := pack_layout.slots.find(id)
+		clear_move()
+		if not profile_can_arrange(id) or origin < 0 or not pack_layout.arrange(id, destination):
+			return
+		var moving := pack_grid.get_child(origin) as CellButton
+		var target := pack_grid.get_child(destination) as CellButton
+		var backdrop: SlotBackdrop = backdrops[0]
+		backdrop.clear_cell(origin)
+		backdrop.clear_cell(destination)
+		pack_grid.move_child(moving, destination)
+		pack_grid.move_child(target, origin)
+		moving.bind(backdrop, destination)
+		target.bind(backdrop, origin)
+		select(id)
+		moving.grab_focus()
+		backdrop.set_focus(destination, moving.has_focus())
+		pack_scroll.ensure_control_visible.call_deferred(moving)
+
+	func start_move(id: String) -> void:
+		if not profile_can_arrange(id):
+			return
+		move_source = id
+		move_destination = pack_layout.slots.find(id)
+		move_hint.show()
+		_choose_destination(move_destination)
+		(cells[id] as Control).grab_focus()
+
+	func clear_move() -> void:
+		move_source = ""
+		move_destination = -1
+		move_hint.hide()
+		backdrops[0].set_drop(-1)
+
+	func _choose_destination(index: int) -> void:
+		move_destination = clampi(index, 0, pack_layout.slots.size() - 1)
+		backdrops[0].set_drop(move_destination)
+		pack_scroll.ensure_control_visible(pack_grid.get_child(move_destination))
+		move_hint.text = popup.tr("Slot %d / %d") % [move_destination + 1, PACK_CELLS] + "\n" + popup.tr(MOVE_HELP)
+
+	func keyboard_move_input(event: InputEvent, source: Control) -> bool:
+		if move_source.is_empty():
+			return false
+		if event.is_action_pressed(&"ui_cancel"):
+			clear_move()
+		elif event.is_action_pressed(&"ui_accept") and not event.is_echo():
+			place_item(move_source, move_destination)
+		else:
+			var next := move_destination
+			if event.is_action_pressed(&"ui_left", true):
+				next -= 1
+			elif event.is_action_pressed(&"ui_right", true):
+				next += 1
+			elif event.is_action_pressed(&"ui_up", true):
+				next -= COLUMNS
+			elif event.is_action_pressed(&"ui_down", true):
+				next += COLUMNS
+			elif not (event.is_action(&"ui_focus_next") or event.is_action(&"ui_focus_prev")):
+				return false
+			_choose_destination(next)
+		source.accept_event()
+		return true
 
 	## Detached read-only detail from the composition root; empty clears the selection.
 	func present(detail: Dictionary) -> void:
@@ -595,12 +767,12 @@ class View extends RefCounted:
 				salvage_quote = {}
 			var guarded := bool(salvage_quote.get("keep_weapon", false))
 			salvage_button.visible = not salvage_quote.is_empty()
-			salvage_button.text = "KEEP LAST WEAPON" if guarded else "SALVAGE"
-			var offer := "Break this item down for Gold and Cogs."
+			salvage_button.text = popup.tr("KEEP LAST WEAPON") if guarded else ""
+			var offer := popup.tr("Salvage for Gold and Cogs.")
 			if salvage_quote.has("needs_confirmation"):
-				offer = ("Break down for %d Gold and %d Cogs. Asks first." if salvage_quote["needs_confirmation"]
-					else "Break down now for %d Gold and %d Cogs.") % [salvage_quote["gold"], salvage_quote["cogs"]]
-			salvage_button.tooltip_text = "Keep a weapon that a Base character can equip." if guarded else offer
+				offer = popup.tr("Salvage for %d Gold and %d Cogs.") % [salvage_quote["gold"], salvage_quote["cogs"]]
+			salvage_button.tooltip_text = popup.tr("Keep a weapon that a Base character can equip.") if guarded else offer
+			salvage_button.accessibility_name = salvage_button.tooltip_text
 			Widgets.set_disabled(salvage_button, guarded)
 		preview.visible = not gear_quote.is_empty() and actions.has("commit_gear") and can_act
 		protect.visible = preview.visible
@@ -622,10 +794,12 @@ class View extends RefCounted:
 			preview.text = "ENHANCE…" if preview.tooltip_text.is_empty() else "DETAILS…"
 			if gear_row.visible and not preview.tooltip_text.is_empty():
 				gear_summary.text += "\n" + preview.tooltip_text
+		prompt_caption.text = popup.tr("Select an item")
 		prompt.visible = detail.is_empty()
 		columns.visible = not detail.is_empty()
 		current_selection = {}
 		action_hint.text = ""
+		action_hint.name = "PackItemLockReason"
 		action_hint.hide()
 		if detail.is_empty():
 			_apply_selection("")
@@ -757,6 +931,13 @@ class View extends RefCounted:
 			_add_pack_actions(id, packed[id])
 		elif stashed.has(id) and show_stash:
 			_add_withdraw(id)
+		elif worn.has(id):
+			_add_unequip(String(worn[id].get("slot_id", "")))
+		for button: Button in slot_buttons:
+			var worn_id := String(button.get_meta("item_id", ""))
+			var active := worn_id == id and not id.is_empty()
+			button.add_theme_stylebox_override("normal", Look.frame(Color("2a3342"), VoidTokens.GOLD_BRIGHT, 2)
+				if active else Look.slot_skin(not worn_id.is_empty()))
 		action_box.visible = action_box.get_child_count() > 0
 		action_row.visible = action_box.visible or (salvage_button != null and salvage_button.visible)
 
@@ -769,13 +950,15 @@ class View extends RefCounted:
 		# Built here, never at click time: the control owns the exact detached view it showed.
 		if is_live_weapon and queued_id.is_empty() and capture.is_valid():
 			live_action = capture.call(id)
-		var equip: Callable = actions["equip"]
-		var act := live_action if live_action.is_valid() else func(): equip.call(id)
+		var equip: Callable = actions.get("equip", Callable())
+		var act := live_action if live_action.is_valid() else func():
+			if equip.is_valid():
+				equip.call(id)
 		var queued := is_live_weapon and queued_id == id
 		var button := widgets._button("QUEUED" if queued else ("SWAP" if replaces else "EQUIP"), act, true)
 		button.name = "Equip_%s" % id
 		var eligible := bool(current_selection.get("selected", {}).get("equip_eligible", true))
-		var available := (can_act and eligible) or live_action.is_valid()
+		var available := live_action.is_valid() if is_live_weapon else (can_act and eligible and equip.is_valid())
 		var tip := "Replace equipped gear and return it to Pack." if replaces else "Equip in the empty slot."
 		if not available:
 			tip = lock_hint
@@ -791,6 +974,11 @@ class View extends RefCounted:
 		View._compact(button, "equip")
 		Widgets.set_disabled(button, not available)
 		_add_action(button)
+		var move := widgets._button(popup.tr("MOVE"), start_move.bind(id))
+		move.name = "MovePackItem"
+		move.tooltip_text = popup.tr(MOVE_HELP)
+		View._compact(move)
+		_add_action(move)
 		var transfer: Callable = actions.get("transfer_stash", Callable())
 		if show_stash and transfer.is_valid():
 			var store := View._stash_button(widgets, transfer, id, true, can_act and not stash_full)
@@ -798,6 +986,21 @@ class View extends RefCounted:
 				store.tooltip_text = lock_hint if not can_act else "Shared Stash is full."
 				_block_action(store.tooltip_text)
 			_add_action(store)
+
+	func _add_unequip(slot: String) -> void:
+		var request: Callable = actions.get("unequip", Callable())
+		if not request.is_valid():
+			return
+		var button := widgets._button(popup.tr("UNEQUIP"), func(): request.call(StringName(slot)))
+		button.name = "Unequip_%s" % slot
+		View._compact(button)
+		var reason := lock_hint if not can_act else (popup.tr(UNEQUIP_FULL_HINT) if pack_full else "")
+		Widgets.set_disabled(button, not reason.is_empty())
+		button.tooltip_text = reason
+		if not reason.is_empty():
+			action_hint.name = "UnequipFullHint" if pack_full else "PackItemLockReason"
+			_block_action(reason)
+		_add_action(button)
 
 	func _add_withdraw(id: String) -> void:
 		var transfer: Callable = actions.get("transfer_stash", Callable())
@@ -876,31 +1079,48 @@ class View extends RefCounted:
 	@warning_ignore("integer_division")
 	func _cell_neighbor(cell: CellButton, step: Vector2i) -> Control:
 		var grid := cell.get_parent()
-		var count := grid.get_child_count()
 		var index := cell.get_index()
 		var column := index % COLUMNS
 		var row := index / COLUMNS
 		var in_stash: bool = grids.size() > 1 and grid == grids[1]
-		if step == Vector2i.LEFT:
-			return grid.get_child(index - 1) if column > 0 else null
-		if step == Vector2i.RIGHT:
-			if column + 1 < COLUMNS and index + 1 < count:
-				return grid.get_child(index + 1)
-			return _side_entry()
+		var jump := step.x + step.y * COLUMNS
+		var next := index + jump
+		while next >= 0 and next < grid.get_child_count():
+			if step.y == 0 and next / COLUMNS != row:
+				break
+			var candidate := grid.get_child(next) as CellButton
+			if candidate.focus_mode != Control.FOCUS_NONE:
+				return candidate
+			next += jump
 		if step == Vector2i.UP:
-			if row > 0:
-				return grid.get_child(index - COLUMNS)
-			if not in_stash or grids[0].get_child_count() == 0:
-				return close_button
-			var last: int = grids[0].get_child_count() - 1
-			return grids[0].get_child(mini(last - last % COLUMNS + column, last))
-		if index + COLUMNS < count:
-			return grid.get_child(index + COLUMNS)
-		if (count - 1) / COLUMNS > row:
-			return grid.get_child(count - 1)
-		if not in_stash and grids.size() > 1 and grids[1].get_child_count() > 0:
-			return grids[1].get_child(mini(column, grids[1].get_child_count() - 1))
-		return _side_entry()
+			if in_stash:
+				var last := _occupied(grids[0], true)
+				if last != null:
+					return last
+			return close_button
+		if step == Vector2i.DOWN:
+			var row_start := (row + 1) * COLUMNS
+			for index_in_row: int in range(mini(row_start + COLUMNS - 1, grid.get_child_count() - 1), row_start - 1, -1):
+				var short_row_cell := grid.get_child(index_in_row) as CellButton
+				if short_row_cell.focus_mode != Control.FOCUS_NONE:
+					return short_row_cell
+		if step == Vector2i.DOWN and not in_stash and grids.size() > 1:
+			var stash_cell := _occupied(grids[1], false, column)
+			if stash_cell != null:
+				return stash_cell
+		return _side_entry() if step.x >= 0 and step != Vector2i.UP else null
+
+	func _occupied(grid: Control, reverse: bool = false, start: int = 0) -> Control:
+		var children: Array[Node] = grid.get_children()
+		if reverse:
+			children.reverse()
+		for index: int in range(start, children.size()):
+			var cell := children[index] as Control
+			if cell.focus_mode != Control.FOCUS_NONE:
+				return cell
+		if start > 0:
+			return _occupied(grid, reverse)
+		return null
 
 	## Where the Right and Down edges of a grid lead.
 	func _side_entry() -> Control:
@@ -914,9 +1134,10 @@ class View extends RefCounted:
 	func _grid_entry() -> Control:
 		if cells.has(selected_id):
 			return cells[selected_id]
-		for grid: Node in grids:
-			if grid.get_child_count() > 0:
-				return grid.get_child(0)
+		for grid: Control in grids:
+			var first := _occupied(grid)
+			if first != null:
+				return first
 		return null
 
 	func _focusable_actions() -> Array:
@@ -932,16 +1153,12 @@ class View extends RefCounted:
 		return found
 
 	func _equipment_rows() -> Array:
-		var rows: Array = []
-		for plate: Node in slot_list.get_children():
-			var row: Array = plate.find_children("*", "Button", true, false).filter(
-				func(node: Node) -> bool: return (node as Button).focus_mode != Control.FOCUS_NONE)
-			if not row.is_empty():
-				rows.append(row)
-		return rows
+		return slot_rows
 
 	## Tab stops once per grid, then visits each comparison, item and equipment control.
 	func zone_input(event: InputEvent, source: Control) -> void:
+		if keyboard_move_input(event, source):
+			return
 		if source == compare_scroll:
 			if _scroll_input(event, compare_scroll):
 				return
@@ -954,12 +1171,11 @@ class View extends RefCounted:
 			return
 		var order: Array = [close_button]
 		for grid: Control in grids:
-			if grid.get_child_count() > 0:
-				var cell: Control = cells.get(selected_id)
-				if cell != null and cell.get_parent() == grid:
-					order.append(cell)
-				else:
-					order.append(grid.get_child(0))
+			var cell: Control = cells.get(selected_id)
+			if cell == null or cell.get_parent() != grid:
+				cell = _occupied(grid)
+			if cell != null:
+				order.append(cell)
 		if columns.is_visible_in_tree():
 			if comparison_modes.visible:
 				order.append_array([changes_button, rolls_button])
@@ -1061,9 +1277,9 @@ class View extends RefCounted:
 				COLUMNS * cell + (COLUMNS - 1) * gap, ceili(float(backdrop_slots) / COLUMNS) * (cell + gap) - gap)
 		equipment_column.custom_minimum_size.x = next["equipment_width"]
 		var scale_factor: float = next["scale"]
-		for icon: Control in slot_icons:
-			var edge := roundf(52.0 * scale_factor)
-			icon.custom_minimum_size = Vector2(edge, edge)
+		for button: Control in slot_buttons:
+			var edge := maxf(56.0, roundf(68.0 * scale_factor))
+			button.custom_minimum_size = Vector2(edge, edge)
 		selected_rolls.fit(scale_factor)
 		equipped_rolls.fit(scale_factor)
 		selected_header.fit(scale_factor)
@@ -1131,17 +1347,15 @@ class View extends RefCounted:
 		var slot := String(row["slot_id"])
 		var look := View._typed_look(row, slot)
 		var quality := String(row["quality_id"])
-		var number := String(row["item_instance_id"]).trim_prefix("item_")
-		var text_value := "%s · %s\n%s #%s · %s" % [
-			caption, Widgets.humanize(slot), look.display_name, number, quality.capitalize()]
+		var text_value := "%s · %s\n%s · %s" % [
+			caption, Widgets.humanize(slot), look.display_name, quality.capitalize()]
 		var shown := [] if column.header_only else View._roll_entries(row)
 		if not column.header_only:
 			text_value = View._roll_text(caption, row)
-		# Keep exact copy identity in the screen reader transcript, never on the painted card.
 		column.configure(text_value, 2, caption, look.display_name,
 			"%s · %s" % [quality.capitalize(), GearIcon.tier_name(look.tier)],
 			QUALITY_TINTS.get(quality, GearIcon.tier_color(look.tier)).lerp(Color.WHITE, 0.15), shown)
-		column.tooltip_text = text_value.replace(" #" + number, "")
+		column.tooltip_text = text_value
 		View._show_icon(column, row)
 
 	static func _show_icon(column: RollColumn, row: Dictionary) -> void:
@@ -1157,9 +1371,8 @@ class View extends RefCounted:
 			return caption + "\nEmpty slot"
 		var slot := String(row["slot_id"])
 		var look := View._typed_look(row, slot)
-		var id := String(row["item_instance_id"]).trim_prefix("item_")
 		var lines := PackedStringArray([caption + " · " + Widgets.humanize(slot),
-			"%s #%s · %s" % [look.display_name, id, String(row["quality_id"]).capitalize()]])
+			"%s · %s" % [look.display_name, String(row["quality_id"]).capitalize()]])
 		for group: String in ["main_rolls", "affixes"]:
 			for roll: Dictionary in row.get(group, []):
 				var amount: int = int(roll["value"])
@@ -1273,7 +1486,7 @@ static func layout_for(viewport: Vector2, with_stash: bool) -> Dictionary:
 
 
 ## Returns {"root": modal Control to mount over the whole screen, "panel": PackAndEquipment,
-## "scroll": equipment slot scroll, "loadout_feedback": Label, "inspect": Callable(detail)}.
+## "scroll": Pack grid scroll, "loadout_feedback": Label, "inspect": Callable(detail)}.
 static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, actions: Dictionary,
 		new_pack_item: String = "") -> Dictionary:
 	var state := String(model.get("app_state", ""))
@@ -1292,8 +1505,6 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	var equipment: Dictionary = model.get("equipment", {})
 	var lock_hint: String = (InventoryScreen.LOADOUT_LOCK_MESSAGE if state != "MENU"
 		else "Select an available Base character to change gear.")
-	if live:
-		lock_hint = InventoryScreen.LIVE_WEAPON_ONLY
 
 	var view := View.new()
 	view.widgets = widgets
@@ -1307,14 +1518,24 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	view.pack_full = full
 	view.lock_hint = lock_hint
 	view.equipment = equipment
+	view.character = String(model.get("selected_character_id", ""))
+	var equipped_ids := {}
+	for slot: String in equipment:
+		var row: Dictionary = equipment[slot]
+		var id := String(row.get("item_instance_id", ""))
+		equipped_ids[slot] = id
+		view.worn[id] = row
 	var compare: Callable = actions.get("compare_rows", Callable())
 	if compare.is_valid():
-		view.compared = compare.call((inventory + stash).map(
+		view.compared = compare.call((inventory + stash + equipment.values()).map(
 			func(entry: Dictionary) -> String: return String(entry.get("item_instance_id", ""))))
 	for entry: Dictionary in inventory:
 		view.packed[String(entry.get("item_instance_id", ""))] = entry
 	for entry: Dictionary in stash:
 		view.stashed[String(entry.get("item_instance_id", ""))] = entry
+	view.pack_layout = PackSlotLayout.new(view.character, PACK_CELLS,
+		String(model.get("pack_layout_path", PackSlotLayout.PATH)))
+	view.pack_layout.reconcile(PackedStringArray(view.packed.keys()), equipped_ids)
 
 	var root := Control.new()
 	root.name = "PackPopup"
@@ -1406,10 +1627,21 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	var left := VBoxContainer.new()
 	left.name = "PackColumn"
 	left.add_theme_constant_override("separation", 6)
-	left.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(left)
 	left.add_child(_heading(widgets, "PACK", "PackHeading"))
-	left.add_child(_grid(view, "PackGrid", inventory, PACK_CELLS, "Item_", new_pack_item))
+	var pack_items: Array = []
+	for id: String in view.pack_layout.slots:
+		pack_items.append(view.packed.get(id, {}))
+	var pack_scroll := PackScroll.new()
+	pack_scroll.name = "PackScroll"
+	_setup_grid_scroll(pack_scroll)
+	pack_scroll.size_flags_stretch_ratio = 2.25
+	pack_scroll.add_child(_grid(view, "PackGrid", pack_items, PACK_CELLS, "Item_", new_pack_item))
+	pack_scroll.backdrop = view.backdrops[0]
+	view.pack_grid = view.grids[0]
+	view.pack_scroll = pack_scroll
+	left.add_child(pack_scroll)
 	if show_stash:
 		_add_stash_section(left, stash, view, widgets)
 
@@ -1432,7 +1664,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 			else "Shared Stash is full. Take an item to make space.")
 		middle.add_child(_notice(message, tip, true, "bag", "SharedStashFullHint"))
 	if full:
-		var how := (" Salvage an item to make room. Weapon SWAP still works in place." if live
+		var how := (" Salvage an item to make room. Equipped gear can still be swapped." if live
 			else " Store an item in Shared Stash or salvage one to make room." if show_stash and not stash_full
 			else " Shared Stash is also full." if show_stash else " Salvage an item to make room.")
 		middle.add_child(_notice("Pack full. Drops stay on the floor.",
@@ -1443,9 +1675,6 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	if not queued_id.is_empty():
 		guide_text = "Swap queued."
 		guide_tip = InventoryScreen.LIVE_SWAP_QUEUED
-	elif live:
-		guide_text = "Only Weapon swaps in battle."
-		guide_tip = InventoryScreen.LIVE_WEAPON_ONLY
 	elif not can_act:
 		guide_text = "Gear is locked during a run." if state != "MENU" else "Pick an available Base character."
 		guide_tip = lock_hint
@@ -1460,7 +1689,6 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	loadout_feedback.hide()
 	middle.add_child(loadout_feedback)
 
-	# Not tied to can_act: gear is locked during a run, salvage is not.
 	var request_salvage: Callable = actions.get("request_pack_salvage", Callable()) \
 		if profile_ready and not failed else Callable()
 	var detail_box := _detail_card(view, widgets, request_salvage.is_valid())
@@ -1489,28 +1717,11 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 		full_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		full_hint.custom_minimum_size.x = 60.0
 		right.add_child(full_hint)
-	var slot_scroll := ScrollContainer.new()
-	slot_scroll.name = "EquipmentSlotsScroll"
-	slot_scroll.custom_minimum_size.y = 120.0
-	slot_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	slot_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	slot_scroll.follow_focus = true
-	right.add_child(slot_scroll)
-	var slot_list := VBoxContainer.new()
-	slot_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slot_list.add_theme_constant_override("separation", 6)
-	slot_scroll.add_child(slot_list)
-	var request_unequip: Callable = actions["unequip"]
-	var inspect: Callable = view.inspect
-	for slot_key: Variant in model.get("equipment_slots", []):
-		var slot := String(slot_key)
-		var equipped: Dictionary = equipment.get(slot, {})
-		slot_list.add_child(_slot_card(view, widgets, slot, equipped, can_act, lock_hint, inspect, request_unequip))
-	view.slot_list = slot_list
+	right.add_child(_outfit(view, model))
 	view.present({})
 	root.resized.connect(view.on_root_resized.bind(root))
 	view.relayout(Vector2(1920.0, 1080.0))
-	return {"root": root, "panel": panel, "scroll": slot_scroll, "loadout_feedback": loadout_feedback,
+	return {"root": root, "panel": panel, "scroll": pack_scroll, "loadout_feedback": loadout_feedback,
 		"inspect": view.present}
 
 
@@ -1533,7 +1744,8 @@ static func focus_anchor(root: Control) -> Dictionary:
 	return {"id": view.selected_id, "grid": view.grids.find(cell.get_parent()) if cell != null else -1,
 		"index": cell.get_index() if cell != null else -1,
 		"equipped": view.current_selection.get("equipped", {}).get("item_instance_id", ""),
-		"show_changes": view.changes.visible, "scroll": view.compare_scroll.scroll_vertical}
+		"show_changes": view.changes.visible, "scroll": view.compare_scroll.scroll_vertical,
+		"move_source": view.move_source, "move_destination": view.move_destination}
 
 
 static func set_focus_anchor(root: Control, anchor: Dictionary) -> void:
@@ -1544,6 +1756,10 @@ static func set_focus_anchor(root: Control, anchor: Dictionary) -> void:
 		if anchor.get("id") == view.selected_id and anchor.get("equipped") == equipped.get("item_instance_id", ""):
 			view._set_changes(bool(anchor["show_changes"]))
 			view.compare_scroll.set_deferred(&"scroll_vertical", int(anchor["scroll"]))
+		var moving_id := String(anchor.get("move_source", ""))
+		if not moving_id.is_empty() and view.profile_can_arrange(moving_id):
+			view.start_move(moving_id)
+			view._choose_destination(int(anchor.get("move_destination", -1)))
 
 
 static func cancel_preview(root: Control) -> bool:
@@ -1551,6 +1767,40 @@ static func cancel_preview(root: Control) -> bool:
 		return false
 	var view: View = root.get_meta("pack_view", null)
 	return view != null and view.cancel_preview()
+
+
+static func cancel_arrangement(root: Control) -> bool:
+	if not is_instance_valid(root):
+		return false
+	var view: View = root.get_meta("pack_view", null)
+	if view == null:
+		return false
+	if not view.move_source.is_empty():
+		view.clear_move()
+		return true
+	var viewport := root.get_viewport()
+	var data: Variant = viewport.gui_get_drag_data()
+	if data is Dictionary and data.has("pack_item"):
+		viewport.gui_cancel_drag()
+		return true
+	return false
+
+
+static func focus_after_salvage(root: Control) -> void:
+	if not is_instance_valid(root):
+		return
+	var view: View = root.get_meta("pack_view")
+	if view.confirmation != null:
+		return
+	var first := view._occupied(view.pack_grid)
+	if first != null:
+		first.grab_focus()
+		view.select(String(first.get_meta("item_id", "")))
+		view.pack_scroll.ensure_control_visible.call_deferred(first)
+	else:
+		view.present({})
+		view.pack_scroll.scroll_vertical = 0
+		view.close_button.grab_focus()
 
 
 static func allows_focus(root: Control, target: Control) -> bool:
@@ -1573,14 +1823,15 @@ static func default_focus(root: Control) -> Control:
 		if view.cells.has(id):
 			return view.cells[id]
 		if not id.is_empty():
-			var inspect := root.find_child("Inspect_" + id, true, false) as Control
-			if inspect != null:
-				return inspect
+			for button: Button in view.slot_buttons:
+				if button.get_meta("item_id", "") == id:
+					return button
 		var grid_index := int(view.focus_fallback.get("grid", -1))
 		if grid_index >= 0 and grid_index < view.grids.size():
 			var grid: Control = view.grids[grid_index]
-			if grid.get_child_count() > 0:
-				return grid.get_child(clampi(int(view.focus_fallback["index"]), 0, grid.get_child_count() - 1))
+			var nearest := view._occupied(grid, false, maxi(0, int(view.focus_fallback["index"])))
+			if nearest != null:
+				return nearest
 		return view._grid_entry() if view._grid_entry() != null else view.close_button
 	return root.find_child("PackClose", true, false) as Control
 
@@ -1618,6 +1869,14 @@ static func _notice(text: String, tip: String, warn: bool, glyph: String, node_n
 	return box
 
 
+static func _setup_grid_scroll(scroll: ScrollContainer) -> void:
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	scroll.follow_focus = true
+	scroll.get_v_scroll_bar().focus_mode = Control.FOCUS_NONE
+
+
 static func _grid(view: View, grid_name: String, items: Array, slots: int, item_prefix: String,
 		new_item: String) -> Control:
 	var holder := StackBox.new()
@@ -1638,18 +1897,24 @@ static func _grid(view: View, grid_name: String, items: Array, slots: int, item_
 	return holder
 
 
-## Filled cells only. The grid always shows `slots` frames (the backdrop draws every outline, meta
-## "slots" records the count), so the 30/24 shape needs no placeholder nodes: the grid fills in order.
+## Personal gaps are real drop targets. Stash is compact and only its occupied slots need nodes.
 static func _fill_grid(grid: GridContainer, backdrop: SlotBackdrop, items: Array, slots: int,
 		item_prefix: String, view: View, new_item: String) -> void:
 	grid.set_meta("slots", maxi(slots, items.size()))
 	for index: int in items.size():
 		var entry: Dictionary = items[index]
 		var id := String(entry.get("item_instance_id", ""))
-		var cell := _item_cell(entry, id, item_prefix, view, id == new_item)
+		var cell := CellButton.new() if entry.is_empty() else _item_cell(entry, id, item_prefix, view, id == new_item)
+		if entry.is_empty():
+			cell.name = "EmptyPackCell_%d" % (index + 1)
+			cell.focus_mode = Control.FOCUS_NONE
+			cell.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		else:
+			view.cells[id] = cell
+		if item_prefix == "Item_":
+			cell.arrangement = view
 		grid.add_child(cell)
 		cell.bind(backdrop, index)
-		view.cells[id] = cell
 
 
 static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View, is_new: bool) -> CellButton:
@@ -1714,89 +1979,91 @@ static func _add_stash_section(left: VBoxContainer, stash: Array, view: View, wi
 		stash.size(), V101ProfileItems.SHARED_STASH_CAPACITY], &"MutedLabel")
 	heading.name = "SharedStashHeading"
 	left.add_child(heading)
-	left.add_child(_grid(view, "StashGrid", stash, STASH_CELLS, "StashItem_", ""))
+	var scroll := ScrollContainer.new()
+	scroll.name = "StashScroll"
+	_setup_grid_scroll(scroll)
+	scroll.add_child(_grid(view, "StashGrid", stash, STASH_CELLS, "StashItem_", ""))
+	left.add_child(scroll)
 
 
-static func _inspect_button(widgets: Widgets, inspect: Callable, id: String) -> Button:
-	var button := widgets._button("VIEW", func(): inspect.call(id))
-	button.name = "Inspect_" + id
-	button.tooltip_text = "View this exact item's rolls and compare with its equipped slot."
-	View._compact(button)
-	return button
+static func _outfit(view: View, model: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "EquippedOutfit"
+	row.add_theme_constant_override("separation", 6)
+	var left := VBoxContainer.new()
+	var right := VBoxContainer.new()
+	for column: VBoxContainer in [left, right]:
+		column.add_theme_constant_override("separation", 6)
+		column.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(left)
+	var kane := ClassPreview.create(&"base", view.equipment, 256.0, false, true)
+	kane.name = "EquippedKane"
+	kane.custom_minimum_size = Vector2(84.0, 168.0)
+	kane.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if kane.live:
+		kane.rig.call("set_typed_weapon_family", StringName(model.get("weapon_family", "")))
+		if not view.equipment.has("weapon"):
+			kane.ready.connect(func() -> void:
+				var body := (kane.rig as ClassPreview.LiveRig).body_renderer()
+				if body != null:
+					body.weapon_node().modulate = Color.TRANSPARENT,
+				CONNECT_ONE_SHOT)
+	row.add_child(kane)
+	row.add_child(right)
+	var slots: Array = model.get("equipment_slots", V101ItemTemplate.SLOT_ORDER)
+	for pair: Array in EQUIPMENT_PAIRS:
+		var buttons: Array = []
+		for i: int in pair.size():
+			var slot: String = pair[i]
+			if not slots.has(slot):
+				continue
+			var button := _slot_button(view, slot, view.equipment.get(slot, {}))
+			(left if i == 0 else right).add_child(button)
+			buttons.append(button)
+		if not buttons.is_empty():
+			view.slot_rows.append(buttons)
+	return row
 
 
-## One equipment slot: large item icon, short name, and the two actions of an equipped
-## item. The plate keeps the legacy shape (panel > row > icon) and shares its stylebox.
-static func _slot_card(view: View, widgets: Widgets, slot: String, equipped: Dictionary, can_act: bool,
-		lock_hint: String, inspect: Callable, request_unequip: Callable) -> PanelContainer:
+static func _slot_button(view: View, slot: String, equipped: Dictionary) -> Button:
 	var look := View._typed_look(equipped, slot)
-	var filled := not equipped.is_empty()
-	var plate := PanelContainer.new()
-	plate.name = "Slot_%s" % slot
-	plate.tooltip_text = "%s: %s" % [Widgets.humanize(slot), look.display_name if filled else "empty"]
-	plate.add_theme_stylebox_override(&"panel", _slot_skin(filled))
-	var line := HFlowContainer.new()
-	line.add_theme_constant_override("h_separation", 10)
-	line.add_theme_constant_override("v_separation", 4)
-	plate.add_child(line)
+	var id := String(equipped.get("item_instance_id", ""))
+	var caption := view.popup.tr(Widgets.humanize(slot))
+	var filled := not id.is_empty()
+	var button := view.widgets._button("", view.select_slot.bind(slot, id))
+	button.name = "Slot_%s" % slot
+	button.set_meta("item_id", id)
+	button.add_theme_stylebox_override("normal", Look.slot_skin(filled))
+	button.add_theme_stylebox_override("pressed", Look.frame(Color("2a3342"), VoidTokens.GOLD_BRIGHT, 2))
+	button.custom_minimum_size = Vector2(64.0, 64.0)
+	button.tooltip_text = view.popup.tr("%s · Empty") % caption
+	if filled:
+		var detail: Dictionary = view.compared.get(id, {}).get("selected", equipped)
+		var summary := PackedStringArray([caption, look.display_name,
+			view.popup.tr(String(equipped.get("quality_id", "")).capitalize()),
+			view.popup.tr("Locked" if detail.get("locked", false) else "Unlocked")])
+		for roll: Dictionary in View._roll_entries(detail):
+			summary.append("%s %s" % [view.popup.tr(View._stat_name(roll["stat"])),
+				View._stat_amount(roll["stat"], roll["kind"], roll["value"])])
+		button.tooltip_text = "\n".join(summary)
+	button.accessibility_name = button.tooltip_text
+	button.focus_entered.connect(view.select_slot.bind(slot, id))
+	button.gui_input.connect(view.zone_input.bind(button))
 	var icon: Control
 	if filled:
-		icon = GearIcon.create(look, 52.0, look.tier == 0 and not filled)
+		icon = GearIcon.create(look, 48.0, false)
 	else:
 		icon = SlotGhost.new()
 		(icon as SlotGhost).glyph = "slot_" + slot
 	icon.name = "ItemIcon"
-	icon.custom_minimum_size = Vector2(52.0, 52.0)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	view.slot_icons.append(icon)
-	line.add_child(icon)
-	var text := VBoxContainer.new()
-	text.add_theme_constant_override("separation", 0)
-	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var slot_label := Label.new()
-	slot_label.theme_type_variation = &"MutedLabel"
-	slot_label.text = Widgets.humanize(slot).to_upper()
-	slot_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.add_child(slot_label)
-	if filled:
-		var name_label := Label.new()
-		name_label.text = look.display_name
-		name_label.label_settings = Look.settings("slot_name", 20, VoidTokens.INK)
-		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		text.add_child(name_label)
-		plate.set_meta("item_id", String(equipped["item_instance_id"]))
-	line.add_child(text)
-	if filled:
-		var side := HBoxContainer.new()
-		side.add_theme_constant_override("separation", 6)
-		side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		if inspect.is_valid():
-			var inspect_button := _inspect_button(widgets, inspect, String(equipped["item_instance_id"]))
-			inspect_button.gui_input.connect(view.zone_input.bind(inspect_button))
-			side.add_child(inspect_button)
-		var unequip := widgets._button("UNEQUIP", func(): request_unequip.call(StringName(slot)))
-		unequip.name = "Unequip_%s" % slot
-		View._compact(unequip)
-		Widgets.set_disabled(unequip, not can_act or view.pack_full)
-		unequip.gui_input.connect(view.zone_input.bind(unequip))
-		if not can_act:
-			unequip.tooltip_text = lock_hint
-		elif view.pack_full:
-			unequip.tooltip_text = UNEQUIP_FULL_HINT
-		side.add_child(unequip)
-		line.add_child(side)
-	return plate
-
-
-## Shared plate look for filled and empty slots (one cached box per state).
-static func _slot_skin(filled: bool) -> StyleBoxTexture:
-	var skin := Look.frame(Color("221d12") if filled else Color("17202b"),
-		VoidTokens.GOLD if filled else VoidTokens.PANEL_EDGE, 2 if filled else 1)
-	skin.content_margin_left = 10.0
-	skin.content_margin_right = 10.0
-	skin.content_margin_top = 6.0
-	skin.content_margin_bottom = 6.0
-	return skin
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(icon)
+	icon.custom_minimum_size = Vector2.ZERO
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		icon.set_offset(side, 8.0 if side == SIDE_TOP or side == SIDE_LEFT else -8.0)
+	view.slot_buttons.append(button)
+	return button
 
 
 ## V2 slot and tier come from the committed projection; family labels use exact template IDs.
@@ -1855,6 +2122,7 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 	prompt.add_child(hint)
 	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view.prompt = prompt
+	view.prompt_caption = hint
 	root.add_child(prompt)
 	view.columns = VBoxContainer.new()
 	view.columns.name = "ItemComparison"
@@ -1867,23 +2135,28 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 	view.action_hint.add_theme_color_override(&"font_color", VoidTokens.INK_MUTED)
 	view.action_hint.hide()
 	root.add_child(view.action_hint)
+	view.move_hint = View._detail_label(view.popup.tr(MOVE_HELP))
+	view.move_hint.name = "PackMoveHint"
+	view.move_hint.hide()
+	root.add_child(view.move_hint)
 	view.action_row = HBoxContainer.new()
 	view.action_row.name = "ItemActions"
 	view.action_row.add_theme_constant_override("separation", 8)
 	root.add_child(view.action_row)
-	view.action_box = HBoxContainer.new()
+	view.action_box = HFlowContainer.new()
 	view.action_box.name = "ItemActionButtons"
-	view.action_box.add_theme_constant_override("separation", 8)
+	view.action_box.add_theme_constant_override("h_separation", 8)
+	view.action_box.add_theme_constant_override("v_separation", 4)
+	view.action_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	view.action_row.add_child(view.action_box)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	view.action_row.add_child(spacer)
 	if with_salvage:
-		view.salvage_button = widgets._button("SALVAGE", view._on_salvage_pressed)
+		view.salvage_button = widgets._button("", view._on_salvage_pressed)
 		view.salvage_button.name = "OpenPackSalvage"
 		view.salvage_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-		View._compact(view.salvage_button, "discard")
+		View._compact(view.salvage_button)
+		view.salvage_button.icon = Look.trash()
+		view.salvage_button.custom_minimum_size.x = 44.0
+		view.salvage_button.add_theme_constant_override(&"icon_max_width", 22)
 		view.salvage_button.gui_input.connect(view.zone_input.bind(view.salvage_button))
 		view.action_row.add_child(view.salvage_button)
 		view.salvage_button.hide()

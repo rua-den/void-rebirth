@@ -194,7 +194,7 @@ static func layout(extent: Vector2, _cooling: bool) -> Dictionary:
 	var radius := minf(extent.x, extent.y) * 0.5 - 4.0
 	var parts := {"icon": Rect2(c - Vector2.ONE * ICON_EXTENT * 0.5, Vector2.ONE * ICON_EXTENT),
 		"auto": Rect2(c + Vector2(-AUTO_SIZE.x * 0.5, radius - 13.0), AUTO_SIZE),
-		"key": Rect2(c + Vector2(radius * 0.5, -radius - 2.0), Vector2(24.0, 20.0))}
+		"key": Rect2(c + Vector2(ICON_EXTENT * 0.5 + 1.0, -radius - 2.0), Vector2(24.0, 20.0))}
 	return parts
 
 
