@@ -51,5 +51,14 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	assert(speed.get_global_rect().position.x - back.get_global_rect().end.x >= toast.size.x)
+	for child: Node in footer.get_children():
+		if child != toast:
+			child.queue_free()
+	Hud.build_controls(footer, model, Widgets.new(), actions)
+	await process_frame
+	var rebuilt := footer.find_child("ReturnToMenu", true, false) as Button
+	assert(rebuilt != null)
+	rebuilt.pressed.emit()
+	assert(calls == [2, 4, 1, -1, -1])
 	print("W19_HUD_SMOKE PASS")
 	quit(0)

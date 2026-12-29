@@ -98,7 +98,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		_label_stat_chips(stat_grid)
 		var stats := widgets.hud_button("STATS", "", func(): pass)
 		stats.name = "ToggleCombatStats"
-		stats.custom_minimum_size = Vector2(108, 80)
+		stats.custom_minimum_size = Vector2(104, 72)
 		stats.toggle_mode = true
 		stats.tooltip_text = "Show or hide attack and defence"
 		stats.toggled.connect(func(on: bool) -> void: stat_grid.visible = on)
@@ -106,7 +106,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		_watch_size(stats, func(compact: bool) -> void:
 			stats.visible = compact
 			stat_grid.visible = not compact or stats.button_pressed
-			info.custom_minimum_size.x = 400 if compact else 340
+			info.custom_minimum_size.x = 360 if compact else 340
 			player_hp_label.add_theme_font_size_override("font_size", 28 if compact else 22)
 		)
 
@@ -189,7 +189,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	inventory_toggle_button.tooltip_text = "Pack"
 	side_plate.add_child(inventory_toggle_button)
 	_watch_size(inventory_toggle_button, func(compact: bool) -> void:
-		inventory_toggle_button.custom_minimum_size.y = 80 if compact else 48
+		inventory_toggle_button.custom_minimum_size.y = 56 if compact else 48
 		inventory_toggle_button.add_theme_font_size_override("font_size", 26 if compact else 20)
 	)
 
@@ -364,8 +364,12 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		# Keep the save-and-return action away from repeated speed taps. The run
 		# plate must remain last so the class strip can wrap it in RunColumn.
 		back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		content.add_child(back)
-		content.move_child(back, 0)
+		# The preceding footer is queued for deletion for one frame. Scope the
+		# button name locally so Godot never renames ReturnToMenu on rebuild.
+		var exit_slot := CenterContainer.new()
+		exit_slot.add_child(back)
+		content.add_child(exit_slot)
+		content.move_child(exit_slot, 0)
 		_watch_size(back, func(compact: bool) -> void:
 			back.custom_minimum_size = Vector2(92, 84) if compact else Vector2(64, 56)
 			cycle.custom_minimum_size = Vector2(146, 84) if compact else Vector2(112, 52)
