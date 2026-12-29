@@ -7,6 +7,10 @@ const PRIMARY: Array[StringName] = [&"grunt", &"swarmer", &"brute"]
 # Children and rank IDs deliberately share base skeletons, not enhancement selection.
 const CONTROLS: Array[StringName] = [&"splitter_child", &"charger", &"splitter"]
 var profiles: Array[StringName] = PRIMARY
+var row_floors: Array = [294,535,1010]
+var row_edges: Array = [100,374,664,1080]
+var large_scale := 1.8
+var custom_page := false
 var stride := 1
 const RATE := 30
 const COUNT := 150
@@ -46,17 +50,17 @@ func _caption(value: String, x: int, y: int, size: int) -> Label:
 func _stage(clarity: bool) -> void:
 	RenderingServer.set_default_clear_color(Color("#252533"))
 	_caption("CLARITY" if clarity else "STOCK", 50, 36, 25)
-	_caption("1.8x   /   RIGHT", 385, 36, 22)
-	_caption("1.8x   /   LEFT", 827, 36, 22)
+	_caption("%.1fx   /   RIGHT" % large_scale, 385, 36, 22)
+	_caption("%.1fx   /   LEFT" % large_scale, 827, 36, 22)
 	_caption("0.6646x   /   RIGHT", 1225, 36, 22)
 	_caption("0.6646x   /   LEFT", 1585, 36, 22)
 	phase = _caption("", 50, 78, 18)
 	for row in profiles.size():
-		_caption(String(profiles[row]).to_upper(), 50, YS[row] - 76, 23)
+		_caption(String(profiles[row]).to_upper(), 50, row_floors[row] - 76, 23)
 		for col in XS.size():
 			var stage := Node2D.new()
-			stage.position = Vector2(XS[col], YS[row])
-			stage.scale = Vector2.ONE * (1.8 if col < 2 else CAMERA)
+			stage.position = Vector2(XS[col], row_floors[row])
+			stage.scale = Vector2.ONE * (large_scale if col < 2 else CAMERA)
 			root.add_child(stage)
 			var view := EnemyView.new()
 			stage.add_child(view)
@@ -75,6 +79,8 @@ func _pose(i: int, frame: int) -> void:
 	var hp := 100 if time_tick < 84 else (70 if time_tick < 105 else 0)
 	var snap := ActorSnapshot.create(view.actor_ref, view.profile_id, &"", pos, hp, 100, 30.0)
 	var copy := snap.duplicate_snapshot()
+	if custom_page and view.is_guarded_kind():
+		view.observe_facing(Vector2(direction,0),frame)
 	_check(view.observe_snapshot(snap, 1, frame) and snap.equals(copy), "snapshot")
 	if frame == 60 * stride:
 		_check(view.play_attack(view.actor_ref), "attack")
@@ -96,16 +102,19 @@ func _pose(i: int, frame: int) -> void:
 		var t := part.global_transform
 		parts.append([String(rig.get_path_to(part)), t.x.x, t.x.y, t.y.x, t.y.y, t.origin.x, t.origin.y])
 	var bar := view.hp_bar_anchor()
-	trace.store_line(JSON.stringify([frame, i, view.profile_id, pos.x, view.facing, view.walk_distance(),
+	var row := [frame, i, view.profile_id, pos.x, view.facing, view.walk_distance(),
 		view.clock_time(), view.hp_fraction, bar.x, bar.y, view.is_attacking(), view.hurt_amount(),
-		view.is_dying(), rig.flash, view.modulate.a, feet, parts], "", true, true))
+		view.is_dying(), rig.flash, view.modulate.a, feet, parts]
+	if custom_page:
+		row.append([view.is_guarded_kind(), view.guard_visible(), view.guard_angle() if view.is_guarded_kind() else null])
+	trace.store_line(JSON.stringify(row, "", true, true))
 
 
 func _record(image: Image, frame: int) -> void:
 	var regions := []
 	for row in profiles.size():
 		for col in XS.size():
-			var rect := Rect2i(EDGES[col], HEIGHTS[row], EDGES[col+1]-EDGES[col], HEIGHTS[row+1]-HEIGHTS[row])
+			var rect := Rect2i(EDGES[col], row_edges[row], EDGES[col+1]-EDGES[col], row_edges[row+1]-row_edges[row])
 			var digest := HashingContext.new()
 			digest.start(HashingContext.HASH_SHA256)
 			digest.update(image.get_region(rect).get_data())
@@ -128,6 +137,21 @@ func _run() -> void:
 		quit(2)
 		return
 	profiles = CONTROLS if args.has("--brute-controls") else PRIMARY
+	for arg in args:
+		if not arg.begins_with("--profiles="):
+			continue
+		custom_page = true
+		profiles = []
+		for id in arg.trim_prefix("--profiles=").split(",",false):
+			profiles.append(StringName(id))
+		# 1–2 rows only for new pages so neighboring closeups never touch.
+		if profiles.size()<1 or profiles.size()>2:
+			push_error("Custom page requires one or two exact IDs")
+			quit(2)
+			return
+		row_floors = [440,950] if profiles.size()==2 else [780]
+		row_edges = [100,555,1080] if profiles.size()==2 else [100,1080]
+		large_scale = 1.4
 	stride = 4 if args.has("--quarter") else 1
 	_stage(args.has("--enemy-clarity"))
 	for frame in COUNT * stride:
