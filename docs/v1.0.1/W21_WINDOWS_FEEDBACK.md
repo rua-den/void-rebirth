@@ -1,13 +1,13 @@
 # W21 · Windows playtest follow-up
 
 29 December 2026 · Owner feedback after [W20 #37](https://github.com/rua-den/void-rebirth/pull/37).
-Planning checkpoint only. All runtime tasks below are open. The sequence and defaults are proposals. Keep prior progression, saves, combat timing and loot rolls intact except for the specific changes listed here.
+Implementation in PR #39 from 805c0ac84cfe6928b55bb4e5b495e47f61e62b56. Keep prior progression, saves, combat timing and loot rolls intact except for the specific changes listed here.
 
 ## Resume here
 
 - Source baseline on main `7cb61ba2da7d2ca5f4cc233389f7b638c592c33d`. [Windows session](../playtests/sessions/playtest-2026-12-29T03-52-51Z-39644.jsonl) at 221700 ms shows Area 02, wave 15, Wand, 3×, 30 items carried and 13 on the ground. Reproduce that state for the inventory pass. The session has no end marker. Use it as a sample only.
 - Planning branch `plan/w21-windows-feedback`, maintained by Codex until the plan lands. Keep implementation separate. Fetch main and the plan before resuming, check existing PRs and record the exact implementation base. Do not repeat work already verified on a newer head.
-- **Next action** A2 and A3. Verify A1 on a fresh Windows checkout during D.
+- **Next action** Recheck failed inventory suites and finish B1 coverage. Verify A1 on a fresh Windows checkout during D.
 - At each stopping point commit the smallest coherent change and update this page on the working branch. Record task ID, branch, tested SHA, command and exit, passing/failing counts, screenshot or log, remaining blocker and the next concrete action. Push the checkpoint before switching tasks. Mark incomplete verification NOT RUN. Move the cursor only when the corresponding acceptance checks pass.
 
 | Order | Owner item | Deliverable | Depends on | Status |
@@ -15,7 +15,7 @@ Planning checkpoint only. All runtime tasks below are open. The sequence and def
 | A1 | 1 | Clean Godot import | — | METADATA READY |
 | A2 | 2 | Actual Skill Tree preview and learned skills | — | CI PENDING |
 | A3 | 3 | Cooldown without digits | — | CI PENDING |
-| B1 | 5 | Language selector and translation keys | — | TODO |
+| B1 | 5 | Language selector and translation keys | — | VERIFY |
 | B2 | 6 | 50 slots and auto-pickup filters | B1 | CI PENDING |
 | B3 | 4 | All eight equipment slots during combat | B2 | VERIFY |
 | C1 | 7 | Live character and compact equipment slots | B3 | VERIFY |
@@ -93,3 +93,5 @@ Run the relevant Godot/GUT suites, then full CI on the implementation head and i
 | 2026-12-29 | A2 A3 | Godot 4.8 rendered the level 21 Wizard preview with four catalog skills. Removed numeric overlays and updated HUD and tree tests. | B1 language settings and B2 loot. |
 | 2026-12-29 | B2 | 50 slots, quality, tier and slot filters plus manual pickup. Godot 4.8 main scene smoke exit 0. | Finish B1 and B3. |
 | 2026-12-29 | B3 C1 C2 C3 | Live armor uses the existing guarded commit. Local isolated Godot runner passed both new floor and wearable transaction scenarios. Pack view and arrangement hooks wired. CI and UI checks pending. | B1 language and D regression. |
+| 2026-12-29 | feature/w21-windows-feedback · 9452ed4 · [bootstrap](https://github.com/rua-den/void-rebirth/actions/runs/52449153625) | 0/4 shards passed. Floor salvage focus, full bag goal, live gear and inventory fixtures failed. Field sign passed. | Update interaction tests and guard live swaps against XP and healing. |
+| 2026-12-29 | B1 B3 C1–3 · local follow-up | Added locale selector, translated pack headers and guarded automatic selection. Godot 4.8 isolated assertion adapters passed 9 HP and 2 runtime cases, exit 0. Full phrase coverage, Windows and final CI NOT RUN. | Render both locales and recheck bootstrap. |

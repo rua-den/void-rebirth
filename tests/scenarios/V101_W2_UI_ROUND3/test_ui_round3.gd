@@ -188,7 +188,9 @@ func test_every_live_template_has_a_player_name() -> void:
 func test_arrow_keys_walk_the_grid_and_reach_every_control() -> void:
 	await _open(_with_wands(14))
 	await _press("MenuInventory")
-	var cells: Array = _node("PackGrid").get_children().map(func(c: Node) -> String: return String(c.name))
+	var occupied: Array[Node] = _node("PackGrid").get_children().filter(
+		func(c: Node) -> bool: return c.has_meta("item_id"))
+	var cells: Array = occupied.map(func(c: Node) -> String: return String(c.name))
 	assert_gt(cells.size(), 12, "Three rows are needed.")
 	assert_eq(await _walk(cells[0], [KEY_RIGHT]), cells[1])
 	assert_eq(await _walk(cells[1], [KEY_LEFT]), cells[0])
@@ -218,7 +220,7 @@ func test_arrow_keys_walk_the_grid_and_reach_every_control() -> void:
 				queue.append(to)
 	for id: String in cells:
 		assert_true(seen.has(id), "reachable: " + id)
-	for id: String in ["PackClose", "Inspect_item_1", "Unequip_weapon"]:
+	for id: String in ["PackClose", "Slot_weapon", "Unequip_weapon"]:
 		if _node(id) != null:
 			assert_true(seen.has(id), "reachable: " + id)
 	assert_true(seen.keys().any(func(id: String) -> bool: return id.begins_with("Deposit_")), "Item actions.")
@@ -231,11 +233,13 @@ func test_full_pack_disables_unequip_with_a_reason() -> void:
 	var first := String(_node("PackGrid").get_child(0).name)
 	await _press(first)
 	await _press("Equip_" + first.trim_prefix("Item_"))
+	await _press("Slot_weapon")
 	assert_false((_node("Unequip_weapon") as Button).disabled)
 	_main.free()
 	_view.free()
 	await _open(_with_wands(V101ProfileItems.PACK_CAPACITY - _runtime().inventory_ids().size()))
 	await _press("MenuInventory")
+	await _press("Slot_weapon")
 	var unequip := _node("Unequip_weapon") as Button
 	assert_true(unequip.disabled)
 	assert_eq(unequip.tooltip_text, "Pack is full. Free a slot to unequip.")

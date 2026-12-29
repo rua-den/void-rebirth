@@ -243,6 +243,7 @@ func _add_audio_panel() -> void:
 
 
 func _apply_display_preferences() -> void:
+	preload("res://game/presentation/ui/shared/vietnamese.gd").apply(_display_prefs.language)
 	if v101_profile_runtime != null:
 		v101_profile_runtime.configure_pickup(_display_prefs.pickup_rules())
 	PlaytestTrace.event("display", {"enemy_motion": _display_prefs.enemy_motion,
@@ -1414,6 +1415,8 @@ func _on_action_completed(action_id: int, command: StringName, succeeded: bool, 
 	if not _pending_actions.is_empty():
 		completion += "  ·  %d OTHER ACTION(S) PENDING" % _pending_actions.size()
 	_set_feedback(completion)
+	if command in [&"equip", &"unequip"]:
+		_show_pack_feedback(succeeded)
 
 
 ## Called by the row builder, never again at click time. Only this control
@@ -1797,6 +1800,7 @@ func _screen_actions() -> Dictionary:
 			"start": ignore_action, "toggle_menu_inventory": ignore_action}
 	var revision: int = int(_last_model.get("profile_revision", -1))
 	var character := StringName(_last_model.get("selected_character_id", ""))
+	var live := _game.capture_live_wearables() if _inventory_open and revision >= 0 else Callable()
 	var choose: Callable = _game.select_character
 	if revision >= 0:
 		choose = func(id: StringName): _game.select_character_id(id, revision)
@@ -1821,9 +1825,13 @@ func _screen_actions() -> Dictionary:
 		"return_to_menu": func(): _dispatch(_game.return_to_menu, "Returned to menu. Progress saved automatically."),
 		"leave": func(): _dispatch(_game.leave_run, "Returned to menu · progress saved"),
 		"stop": func(): _dispatch(_game.stop_run, "Returned to menu · progress saved"),
-		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id, revision), "Equipment updated", true),
+		"equip": func(item_id: String):
+			var action := live.bind(&"equip", StringName(item_id)) if live.is_valid() else _game.equip.bind(item_id, revision)
+			_dispatch(action, "Equipment updated", true),
 		"capture_live_weapon_swap": _capture_live_weapon_swap,
-		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot, revision), "Equipment updated", true),
+		"unequip": func(slot: StringName):
+			var action := live.bind(&"unequip", slot) if live.is_valid() else _game.unequip.bind(slot, revision)
+			_dispatch(action, "Equipment updated", true),
 		"transfer_stash": func(id: String, deposit: bool): _dispatch(
 			func(): return _game.transfer_stash(StringName(id), deposit, revision),
 			"Moved to Shared Stash" if deposit else "Moved to Pack", true),

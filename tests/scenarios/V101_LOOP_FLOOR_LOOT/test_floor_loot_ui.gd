@@ -160,11 +160,18 @@ func _bronze() -> Array[StringName]:
 	return out
 
 
-func _assert_nothing_selected() -> void:
-	var button := _control("OpenPackSalvage")
-	assert_false(button != null and button.is_visible_in_tree(), "No SALVAGE is offered.")
-	var view: Object = (_main.get("_pack_popup") as Control).get_meta("pack_view")
-	assert_eq(String(view.get("selected_id")), "", "No item is selected.")
+func _assert_first_item_focused() -> void:
+	var grid := _control("PackGrid")
+	for cell: Control in grid.get_children():
+		if not cell.has_meta("item_id"):
+			continue
+		var id := String(cell.get_meta("item_id"))
+		var view: Object = (_main.get("_pack_popup") as Control).get_meta("pack_view")
+		assert_true(_game._v101.inventory_ids().has(StringName(id)))
+		assert_eq(String(view.get("selected_id")), id, "Inspect the first occupied cell after salvage.")
+		assert_eq(_view.gui_get_focus_owner(), cell, "Keyboard focus must leave the destructive action.")
+		return
+	fail_test("Expected a surviving Pack item.")
 
 
 ## Every tag and the pick-up-all button: on screen, apart from each other and clear of the HUD.
@@ -235,10 +242,11 @@ func test_click_on_a_floor_item_picks_it_up_after_a_one_click_bronze_salvage() -
 	assert_null(_control("PackSalvageConfirmation"))
 	assert_false(_game._v101.inventory_ids().has(victim))
 	assert_eq(_pack_size(), PACK - 1)
-	_assert_nothing_selected()
+	_assert_first_item_focused()
 	assert_gte(_gold(_game), gold + 1)
 	assert_string_contains(_feedback(), "+1 Gold, +1 Cogs")
-	assert_true((_control("Unequip_weapon") as Button).disabled, "Gear stays locked in a run.")
+	await _click("Slot_weapon")
+	assert_true((_control("Unequip_weapon") as Button).disabled, "A live weapon can only be replaced.")
 	await _click("PackClose")
 	await _click("FloorItem_%d" % row["floor_id"])
 	assert_eq(_pack_size(), PACK)
@@ -307,7 +315,7 @@ func test_silver_asks_first_in_a_run_and_survives_kills_while_it_asks() -> void:
 	assert_not_null(_control("PackSalvageConfirmation"), "Kills move the revision, not the offer.")
 	var gold := _gold(_game)
 	await _click("ConfirmPackSalvage")
-	_assert_nothing_selected()
+	_assert_first_item_focused()
 	assert_false(_game._v101.inventory_ids().has(silver))
 	assert_gte(_gold(_game), gold + 2)
 	assert_string_contains(_feedback(), "+2 Gold, +2 Cogs")
@@ -332,12 +340,13 @@ func test_closing_the_pack_drops_the_offer_and_a_double_click_salvages_one_item(
 	var held := _pack_size()
 	await _tap(point)
 	assert_eq(_pack_size(), held - 1)
-	_assert_nothing_selected()
+	_assert_first_item_focused()
+	var remaining := _game._v101.inventory_ids()
 	await _tap(point, true)
-	assert_eq(_pack_size(), held - 1, "The second half of a double click salvages nothing.")
+	assert_eq(_game._v101.inventory_ids(), remaining, "The second half of a double click salvages nothing.")
 	await _tap(point)
 	await _tap(point)
-	assert_eq(_pack_size(), held - 1, "Nor do slower clicks: the player picked nothing else.")
+	assert_eq(_game._v101.inventory_ids(), remaining, "Slower clicks cannot salvage the automatic selection.")
 
 
 func test_tags_hide_on_defeat_return_on_retry_and_never_claim_a_loss() -> void:

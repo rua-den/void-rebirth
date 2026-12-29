@@ -204,6 +204,10 @@ func _build() -> void:
 	column.add_theme_constant_override("separation", 9)
 	card.add_child(column)
 	column.add_child(_widgets.styled_label("SETTINGS", &"HeadingLabel"))
+	var language := HBoxContainer.new()
+	column.add_child(language)
+	language.add_child(_widgets.styled_label("Language", &"BodyLabel"))
+	_choice(language, "language", ["English", "Tiếng Việt"])
 	for row: Array in ROWS:
 		_add_slider(column, row[0], row[1])
 	_mute = _add_toggle(column, "AudioMute", "Mute all sound", _toggle_mute)

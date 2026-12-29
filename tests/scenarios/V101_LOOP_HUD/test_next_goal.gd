@@ -207,7 +207,7 @@ func test_the_new_area_is_not_announced_while_fighting_in_it() -> void:
 func test_one_chest_one_point_and_a_full_pack() -> void:
 	var nothing := {"level": {}, "mastery": {}, "area_gate": {}, "attribute_points": 1}
 	var pack: Array = []
-	pack.resize(30)
+	pack.resize(50)
 	var menu := _model(_facts(nothing), {"unopened_chests": 1}, {"app_state": "MENU", "inventory": pack})
 	var goals := Model.new().goals(menu)
 	assert_eq([goals[0]["title"], goals[0]["detail"]], ["CHEST WAITING", "Pack full: free a slot first"])

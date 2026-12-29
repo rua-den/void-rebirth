@@ -465,9 +465,9 @@ class RollColumn extends Label:
 			return 0.0
 		var font := get_theme_font(&"font", &"Label")
 		var room := _header_room()
-		var name_height := font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, room,
+		var name_height := font.get_multiline_string_size(tr(title), HORIZONTAL_ALIGNMENT_LEFT, room,
 			title_px, -1, ROW_BREAKS).y
-		var meta_height := font.get_multiline_string_size(subtitle, HORIZONTAL_ALIGNMENT_LEFT, room,
+		var meta_height := font.get_multiline_string_size(tr(subtitle), HORIZONTAL_ALIGNMENT_LEFT, room,
 			sub_px, -1, ROW_BREAKS).y if not subtitle.is_empty() else 0.0
 		return 22.0 + maxf(icon_edge, name_height + meta_height + 4.0) + 8.0
 
@@ -530,16 +530,16 @@ class RollColumn extends Label:
 			draw_texture_rect(glyph, Rect2(Vector2(0.0, y + (get_line_height() - row_icon) * 0.5), Vector2(row_icon, row_icon)), false)
 
 	func _draw_header(font: Font) -> void:
-		draw_string(font, Vector2(0.0, 16.0), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, VoidTokens.INK_MUTED)
+		draw_string(font, Vector2(0.0, 16.0), tr(caption), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, VoidTokens.INK_MUTED)
 		var text_x := icon_edge + 10.0
 		var room := _header_room()
-		var name_height := font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, room,
+		var name_height := font.get_multiline_string_size(tr(title), HORIZONTAL_ALIGNMENT_LEFT, room,
 			title_px, -1, ROW_BREAKS).y
-		draw_multiline_string(font, Vector2(text_x, 22.0 + font.get_ascent(title_px)), title,
+		draw_multiline_string(font, Vector2(text_x, 22.0 + font.get_ascent(title_px)), tr(title),
 			HORIZONTAL_ALIGNMENT_LEFT, room, title_px, -1, title_color, ROW_BREAKS)
 		if not subtitle.is_empty():
 			draw_multiline_string(font, Vector2(text_x, 26.0 + name_height + font.get_ascent(sub_px)),
-				subtitle, HORIZONTAL_ALIGNMENT_LEFT, room, sub_px, -1, VoidTokens.INK_MUTED, ROW_BREAKS)
+				tr(subtitle), HORIZONTAL_ALIGNMENT_LEFT, room, sub_px, -1, VoidTokens.INK_MUTED, ROW_BREAKS)
 		if not empty_slot.is_empty():
 			var plate := Rect2(0.0, 22.0, icon_edge, icon_edge)
 			draw_style_box(GearIcon.plate_box(GearIcon.PLATE_GHOST_EDGE), plate)
@@ -644,6 +644,7 @@ class View extends RefCounted:
 	var source_button: Button
 	var salvage_button: Button
 	var salvage_quote: Dictionary = {}
+	var automatic_selection := ""
 	var close_button: Button
 	var slot_buttons: Array = []
 	var slot_rows: Array = []
@@ -655,6 +656,13 @@ class View extends RefCounted:
 
 	## User gesture (click, Enter or focus). Same-item repeats are ignored, so the
 	## focus + press of one pointer click asks the read-only inspection once.
+	func activate_item(id: String) -> void:
+		if not id.is_empty() and automatic_selection == id:
+			automatic_selection = ""
+			if salvage_button != null and not salvage_quote.is_empty():
+				Widgets.set_disabled(salvage_button, bool(salvage_quote.get("keep_weapon", false)))
+		select(id)
+
 	func select(id: String) -> void:
 		if id.is_empty() or id == selected_id:
 			return
@@ -773,7 +781,7 @@ class View extends RefCounted:
 				offer = popup.tr("Salvage for %d Gold and %d Cogs.") % [salvage_quote["gold"], salvage_quote["cogs"]]
 			salvage_button.tooltip_text = popup.tr("Keep a weapon that a Base character can equip.") if guarded else offer
 			salvage_button.accessibility_name = salvage_button.tooltip_text
-			Widgets.set_disabled(salvage_button, guarded)
+			Widgets.set_disabled(salvage_button, guarded or automatic_selection == String(detail.get("selected", {}).get("item_instance_id", "-")))
 		preview.visible = not gear_quote.is_empty() and actions.has("commit_gear") and can_act
 		protect.visible = preview.visible
 		source_button.visible = actions.has("open_codex") and detail.has("selected")
@@ -994,11 +1002,16 @@ class View extends RefCounted:
 		var button := widgets._button(popup.tr("UNEQUIP"), func(): request.call(StringName(slot)))
 		button.name = "Unequip_%s" % slot
 		View._compact(button)
-		var reason := lock_hint if not can_act else (popup.tr(UNEQUIP_FULL_HINT) if pack_full else "")
+		var reason := lock_hint if not can_act else ""
+		if live and slot == "weapon":
+			reason = popup.tr("Swap weapons in battle.")
+		elif can_act and pack_full:
+			reason = popup.tr(UNEQUIP_FULL_HINT)
 		Widgets.set_disabled(button, not reason.is_empty())
 		button.tooltip_text = reason
 		if not reason.is_empty():
-			action_hint.name = "UnequipFullHint" if pack_full else "PackItemLockReason"
+			if pack_full and (not live or slot != "weapon"):
+				action_hint.name = "UnequipFullHint"
 			_block_action(reason)
 		_add_action(button)
 
@@ -1060,13 +1073,20 @@ class View extends RefCounted:
 			if step == Vector2i.RIGHT:
 				if at + 1 < actions_now.size():
 					return actions_now[at + 1]
-				return rows[0][0] if not rows.is_empty() else close_button
+				if not rows.is_empty():
+					for button: Button in slot_buttons:
+						if not selected_id.is_empty() and button.get_meta("item_id", "") == selected_id:
+							return button
+					return rows[0][0]
+				return close_button
 			return _grid_entry() if step == Vector2i.UP else null
 		for row: int in rows.size():
 			var column: int = rows[row].find(source)
 			if column < 0:
 				continue
 			if step == Vector2i.LEFT:
+				if not actions_now.is_empty():
+					return actions_now[0]
 				return rows[row][column - 1] if column > 0 else _grid_entry()
 			if step == Vector2i.RIGHT:
 				return rows[row][column + 1] if column + 1 < rows[row].size() else null
@@ -1250,7 +1270,7 @@ class View extends RefCounted:
 
 	func _on_salvage_pressed() -> void:
 		var request: Callable = actions.get("request_pack_salvage", Callable())
-		if request.is_valid() and not salvage_quote.is_empty():
+		if request.is_valid() and not salvage_quote.is_empty() and automatic_selection != selected_id:
 			request.call(salvage_quote.duplicate(), salvage_button.get_global_rect())
 
 	## Applies the viewport-derived geometry. Runs on the root's `resized` only; no per-frame work.
@@ -1675,6 +1695,8 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	if not queued_id.is_empty():
 		guide_text = "Swap queued."
 		guide_tip = InventoryScreen.LIVE_SWAP_QUEUED
+	elif live and not can_act:
+		guide_text = "Swap weapons in battle."
 	elif not can_act:
 		guide_text = "Gear is locked during a run." if state != "MENU" else "Pick an available Base character."
 		guide_tip = lock_hint
@@ -1710,13 +1732,6 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	view.equipment_column = right
 	body.add_child(right)
 	right.add_child(_heading(widgets, "EQUIPPED", "EquipmentHeading"))
-	if full and can_act and not equipment.is_empty():
-		var full_hint := widgets.styled_label(UNEQUIP_FULL_HINT, &"MutedLabel")
-		full_hint.name = "UnequipFullHint"
-		full_hint.add_theme_color_override("font_color", VoidTokens.DANGER)
-		full_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		full_hint.custom_minimum_size.x = 60.0
-		right.add_child(full_hint)
 	right.add_child(_outfit(view, model))
 	view.present({})
 	root.resized.connect(view.on_root_resized.bind(root))
@@ -1796,6 +1811,9 @@ static func focus_after_salvage(root: Control) -> void:
 	if first != null:
 		first.grab_focus()
 		view.select(String(first.get_meta("item_id", "")))
+		view.automatic_selection = view.selected_id
+		if view.salvage_button != null:
+			Widgets.set_disabled(view.salvage_button, true)
 		view.pack_scroll.ensure_control_visible.call_deferred(first)
 	else:
 		view.present({})
@@ -1959,7 +1977,7 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 		cell.accessibility_description += " Upgrade: no stat lower than equipped."
 	cell.place(CELL_DEFAULT)
 	cell.focus_entered.connect(view.select.bind(id))
-	cell.pressed.connect(view.select.bind(id))
+	cell.pressed.connect(view.activate_item.bind(id))
 	cell.gui_input.connect(view.zone_input.bind(cell))
 	return cell
 

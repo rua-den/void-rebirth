@@ -20,6 +20,8 @@ static func click_plan(root: Node, name: String) -> Array[String]:
 		cell = "Item_" + name.substr(name.find("_") + 1)
 	elif name.begins_with("Withdraw_"):
 		cell = "StashItem_" + name.trim_prefix("Withdraw_")
+	elif name.begins_with("Unequip_"):
+		cell = "Slot_" + name.trim_prefix("Unequip_")
 	if not cell.is_empty() and popup.find_child(cell, true, false) != null:
 		return [cell, name]
 	return [name]

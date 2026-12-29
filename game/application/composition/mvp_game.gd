@@ -884,6 +884,24 @@ func request_live_weapon_swap(view: Dictionary) -> Dictionary:
 	return _queue_loadout(view)
 
 
+## Pack stays open while kills change the profile revision. Bind the attempt and
+## equipment generation plus the IDs shown, and recheck the exchange on click.
+func capture_live_wearables() -> Callable:
+	if not _has_live_weapon_scope() or not _v101.uses_w2_playtest():
+		return Callable()
+	var guard := _v101_weapon_view_guard
+	var owned := _v101.inventory_ids().duplicate()
+	var worn := _v101.equipped_items().duplicate()
+	return func(operation: StringName, id: StringName) -> Dictionary:
+		if guard != _v101_weapon_view_guard or not _has_live_weapon_scope():
+			return _reject(operation, &"stale_revision")
+		var gear := _v101.live_wearable(operation, id)
+		if gear.is_empty() or (operation == &"equip" and not owned.has(id)) \
+				or gear.outgoing != worn.get(gear.slot, &""):
+			return _reject(operation, &"stale_revision")
+		return _request_wearable(operation, id, _v101.revision())
+
+
 func _request_wearable(operation: StringName, id: StringName, expected: int) -> Dictionary:
 	if _external_checkpoint_busy() or not _has_live_weapon_scope() or not _v101_live_swap.is_empty():
 		return _reject(operation, &"run_transition_busy")
