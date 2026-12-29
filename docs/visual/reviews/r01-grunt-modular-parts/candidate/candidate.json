@@ -1,0 +1,423 @@
+{
+  "groups": {
+    "cape_back": {
+      "anchor": "Body/Pelvis/Torso",
+      "distal_endpoint_pixel": null,
+      "lowest_opaque_y": 221,
+      "pivot_pixel": [
+        172.0,
+        120.0
+      ],
+      "raw_pivot": [
+        1126,
+        133
+      ],
+      "region": [
+        768.0,
+        0.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 0.0,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.66
+    },
+    "far_calf": {
+      "anchor": "Body/Pelvis/BackThigh/BackCalf",
+      "distal_endpoint_pixel": [
+        128.0,
+        140.0
+      ],
+      "lowest_opaque_y": 156,
+      "pivot_pixel": [
+        128.0,
+        72.0
+      ],
+      "raw_endpoint": [
+        170,
+        835
+      ],
+      "raw_pivot": [
+        166,
+        714
+      ],
+      "region": [
+        0.0,
+        512.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 1.89338585420525,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.561676632819893
+    },
+    "far_fist": {
+      "anchor": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore/BackFist",
+      "distal_endpoint_pixel": null,
+      "lowest_opaque_y": 150,
+      "pivot_pixel": [
+        128.0,
+        128.0
+      ],
+      "raw_pivot": [
+        790,
+        482
+      ],
+      "region": [
+        512.0,
+        256.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 0.0,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.41
+    },
+    "far_foot": {
+      "anchor": "Body/Pelvis/BackThigh/BackCalf/BackFoot",
+      "distal_endpoint_pixel": null,
+      "lowest_opaque_y": 118,
+      "pivot_pixel": [
+        128.0,
+        100.0
+      ],
+      "raw_pivot": [
+        444,
+        795
+      ],
+      "region": [
+        256.0,
+        512.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 0.0,
+      "sole_pixel_y": 118.0,
+      "uniform_scale": 0.34
+    },
+    "far_forearm": {
+      "anchor": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore",
+      "distal_endpoint_pixel": [
+        128.0,
+        144.0
+      ],
+      "lowest_opaque_y": 159,
+      "pivot_pixel": [
+        128.0,
+        72.0
+      ],
+      "raw_endpoint": [
+        469,
+        532
+      ],
+      "raw_pivot": [
+        473,
+        411
+      ],
+      "region": [
+        256.0,
+        256.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": -1.89338585420525,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.594716434750475
+    },
+    "far_thigh": {
+      "anchor": "Body/Pelvis/BackThigh",
+      "distal_endpoint_pixel": [
+        128.0,
+        136.0
+      ],
+      "lowest_opaque_y": 151,
+      "pivot_pixel": [
+        128.0,
+        72.0
+      ],
+      "raw_endpoint": [
+        1094,
+        540
+      ],
+      "raw_pivot": [
+        1085,
+        395
+      ],
+      "region": [
+        768.0,
+        256.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 3.55173337312613,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.440531553017449
+    },
+    "far_upperarm": {
+      "anchor": "Body/Pelvis/Torso/Shoulders/BackArm",
+      "distal_endpoint_pixel": [
+        128.0,
+        140.0
+      ],
+      "lowest_opaque_y": 155,
+      "pivot_pixel": [
+        128.0,
+        72.0
+      ],
+      "raw_endpoint": [
+        169,
+        529
+      ],
+      "raw_pivot": [
+        161,
+        405
+      ],
+      "region": [
+        0.0,
+        256.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 3.69138598221715,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.547249359877171
+    },
+    "hood_head": {
+      "anchor": "Body/Pelvis/Torso/Shoulders/Head",
+      "distal_endpoint_pixel": null,
+      "lowest_opaque_y": 197,
+      "pivot_pixel": [
+        128.0,
+        128.0
+      ],
+      "raw_pivot": [
+        182,
+        169
+      ],
+      "region": [
+        0.0,
+        0.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 0.0,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.61
+    },
+    "near_calf": {
+      "anchor": "Body/Pelvis/FrontThigh/FrontCalf",
+      "distal_endpoint_pixel": [
+        128.0,
+        140.0
+      ],
+      "lowest_opaque_y": 154,
+      "pivot_pixel": [
+        128.0,
+        72.0
+      ],
+      "raw_endpoint": [
+        783,
+        1152
+      ],
+      "raw_pivot": [
+        785,
+        1026
+      ],
+      "region": [
+        512.0,
+        768.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": -0.909380457440489,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.539614577622099
+    },
+    "near_fist": {
+      "anchor": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver",
+      "distal_endpoint_pixel": null,
+      "lowest_opaque_y": 151,
+      "pivot_pixel": [
+        128.0,
+        128.0
+      ],
+      "raw_pivot": [
+        174,
+        1095
+      ],
+      "region": [
+        0.0,
+        768.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 0.0,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.42
+    },
+    "near_foot": {
+      "anchor": "Body/Pelvis/FrontThigh/FrontCalf/FrontFoot",
+      "distal_endpoint_pixel": null,
+      "lowest_opaque_y": 118,
+      "pivot_pixel": [
+        128.0,
+        100.0
+      ],
+      "raw_pivot": [
+        1063,
+        1118
+      ],
+      "region": [
+        768.0,
+        768.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 0.0,
+      "sole_pixel_y": 118.0,
+      "uniform_scale": 0.33
+    },
+    "near_forearm": {
+      "anchor": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore",
+      "distal_endpoint_pixel": [
+        128.0,
+        144.0
+      ],
+      "lowest_opaque_y": 160,
+      "pivot_pixel": [
+        128.0,
+        72.0
+      ],
+      "raw_endpoint": [
+        1096,
+        835
+      ],
+      "raw_pivot": [
+        1093,
+        708
+      ],
+      "region": [
+        768.0,
+        512.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 1.35319195572105,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.566771014080535
+    },
+    "near_thigh": {
+      "anchor": "Body/Pelvis/FrontThigh",
+      "distal_endpoint_pixel": [
+        128.0,
+        136.0
+      ],
+      "lowest_opaque_y": 152,
+      "pivot_pixel": [
+        128.0,
+        72.0
+      ],
+      "raw_endpoint": [
+        480,
+        1156
+      ],
+      "raw_pivot": [
+        473,
+        1020
+      ],
+      "region": [
+        256.0,
+        768.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 2.94644734496489,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.469966141136043
+    },
+    "near_upperarm": {
+      "anchor": "Body/Pelvis/Torso/Shoulders/FrontArm",
+      "distal_endpoint_pixel": [
+        128.0,
+        140.0
+      ],
+      "lowest_opaque_y": 155,
+      "pivot_pixel": [
+        128.0,
+        72.0
+      ],
+      "raw_endpoint": [
+        780,
+        862
+      ],
+      "raw_pivot": [
+        780,
+        736
+      ],
+      "region": [
+        512.0,
+        512.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 0.0,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.53968253968254
+    },
+    "pelvis": {
+      "anchor": "Body/Pelvis",
+      "distal_endpoint_pixel": null,
+      "lowest_opaque_y": 157,
+      "pivot_pixel": [
+        128.0,
+        96.0
+      ],
+      "raw_pivot": [
+        777,
+        151
+      ],
+      "region": [
+        512.0,
+        0.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 0.0,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.55
+    },
+    "torso": {
+      "anchor": "Body/Pelvis/Torso",
+      "distal_endpoint_pixel": null,
+      "lowest_opaque_y": 224,
+      "pivot_pixel": [
+        104.0,
+        192.0
+      ],
+      "raw_pivot": [
+        452,
+        230
+      ],
+      "region": [
+        256.0,
+        0.0,
+        256.0,
+        256.0
+      ],
+      "rotation_deg": 0.0,
+      "sole_pixel_y": null,
+      "uniform_scale": 0.72
+    }
+  },
+  "provenance": "One ImageGen edit of approved atlas with registration guide. Absolute raw pixel landmarks estimated by visual inspection. Uniform similarity transform per part. Far and near boot values too similar. No runtime approval.",
+  "px_per_world_unit": 4,
+  "raw_sha256": "6ffea9bd2f8a5b9df526d9128a4d823ebf34ff5bdb468058e921a9ad445985ba",
+  "raw_size": [
+    1254,
+    1254
+  ],
+  "sheet_sha256": "d2bca966d2c9416b40669aefae41fbe23e59ab5638f94598c46b48335286ed1f",
+  "source_sha256": "87603c7183c6890aef6c4867ccc9502326d4048b76d92da7d0c622a6e37ed02d",
+  "status": "VISUAL_HOLD",
+  "template_sha256": "b3cb866e9fed12ee9183aeccc5e128bc1745020a58faaeed62e1bc31139acdb3"
+}
