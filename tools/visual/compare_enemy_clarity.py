@@ -22,7 +22,7 @@ count = 165 * stride
 digest = hashlib.sha256()
 n = 0
 other = None
-profiles = ["splitter_child", "charger", "splitter"] if args.brute_controls else ["grunt", "swarmer", "brute"]
+profiles = ["splitter_extra", "lesson_rift_extra", "unknown"] if args.brute_controls else ["grunt", "swarmer", "brute"]
 targets = set() if args.brute_controls else set(profiles)
 if args.profiles is not None:
     assert not args.brute_controls
@@ -75,7 +75,7 @@ for i in range(cells_per_frame):
             assert any(start * stride <= t < stop * stride for t in changed), ("missing visual change", i, start)
         assert count - 1 not in changed, ("body visible after fade", i)
     else:
-        assert not changed, ("unrelated rank/child control differs", i, changed)
+        assert not changed, ("fallback control differs", i, changed)
     changes.append(len(changed))
 print(json.dumps(dict(motion_sha256=digest.hexdigest(),
                       samples=n, changed_frames_per_cell=changes)))

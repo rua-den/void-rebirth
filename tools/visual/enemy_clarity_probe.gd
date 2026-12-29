@@ -4,8 +4,8 @@ extends SceneTree
 ## After capturing both, run python tools/visual/compare_enemy_clarity.py STOCK_OUT CLARITY_OUT.
 
 const PRIMARY: Array[StringName] = [&"grunt", &"swarmer", &"brute"]
-# Children and rank IDs deliberately share base skeletons, not enhancement selection.
-const CONTROLS: Array[StringName] = [&"splitter_child", &"charger", &"splitter"]
+# All registered IDs are now targets. Near-miss IDs must still use plain Grunt fallback.
+const CONTROLS: Array[StringName] = [&"splitter_extra", &"lesson_rift_extra", &"unknown"]
 var profiles: Array[StringName] = PRIMARY
 var row_floors: Array = [294,535,1010]
 var row_edges: Array = [100,374,664,1080]
@@ -94,7 +94,8 @@ func _pose(i: int, frame: int) -> void:
 	view.advance(1.0 / (RATE * stride))
 	var rig := view.rig()
 	_check(view.position == pos and view.facing == direction and rig.scale.x == direction, "root or facing")
-	_check(rig.enemy_id == view.profile_id, "wrong rig")
+	var expected_id := &"grunt" if view.profile_id in CONTROLS else view.profile_id
+	_check(rig.enemy_id == expected_id, "wrong rig")
 	_check(frame != COUNT * stride - 1 or view.modulate.a == 0.0, "death fade")
 	var feet := []
 	for foot in view.foot_positions().size():
