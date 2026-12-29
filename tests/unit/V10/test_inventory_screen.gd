@@ -562,6 +562,8 @@ func test_stat_strip_keeps_numbers_and_distinct_semantic_icons() -> void:
 	assert_eq(strip.get("values"), [["max_hp", 217], ["physical_atk", 54], ["magic_atk", 17],
 		["physical_def", 26], ["magic_def", 13]])
 	assert_string_contains(strip.tooltip_text, "P ATK 54")
+	strip.size.x = 500.0
+	assert_eq(strip.call("_get_tooltip", Vector2(250, 20)), "Magic attack  ·  17")
 	var expected := {"max_hp": "hp.png", "physical_atk": "sword.png", "magic_atk": "staff.png",
 		"physical_def": "icon_shield_physical.svg", "magic_def": "icon_shield_magic.svg"}
 	var hud_row := HBoxContainer.new()
@@ -616,7 +618,7 @@ func test_popup_is_light_no_per_cell_panels_theme_overrides_or_per_frame_work() 
 	assert_true(cell.flat)
 	assert_eq(cell.get_theme_stylebox("focus"), (root.find_child("Item_item_2", true, false) as Button).get_theme_stylebox("focus"),
 		"Cells share one focus box.")
-	assert_eq(cell.get_child_count(), 2, "A cell is the button, its icon and its number only.")
+	assert_eq(cell.get_child_count(), 1, "Only the icon belongs inside a plain item button.")
 	for node: Node in nodes:
 		assert_false(node.is_processing() or node.is_physics_processing(), "No per-frame work: " + String(node.name))
 
@@ -752,7 +754,10 @@ func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void
 	var changes := root.find_child("ItemChangeRows", true, false) as Control
 	assert_true(changes.is_visible_in_tree())
 	assert_eq(changes.get_child_count(), 1)
-	assert_eq((changes.get_child(0).get_child(0) as Label).text, "Physical Atk -9")
+	var loss := changes.get_child(0).get_child(0) as HBoxContainer
+	assert_same((loss.get_child(0) as TextureRect).texture, Widgets.icon("stat_physical_atk"))
+	assert_eq((loss.get_child(1) as Label).text, "-9")
+	assert_string_contains(loss.tooltip_text, "Physical Atk -9")
 	(root.find_child("PackShowRolls", true, false) as Button).pressed.emit()
 	var selected := root.find_child("SelectedItemRolls", true, false) as Label
 	assert_true(selected.is_visible_in_tree())
@@ -763,7 +768,10 @@ func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void
 	assert_string_contains(worn.text, "Physical Atk: +30")
 	equipped["main_rolls"][0]["value"] = 10
 	built["inspect"].call(_detail("item_3", equipped))
-	assert_eq((changes.get_child(0).get_child(0) as Label).text, "Physical Atk +11")
+	var gain := changes.get_child(0).get_child(0) as HBoxContainer
+	assert_same((gain.get_child(0) as TextureRect).texture, Widgets.icon("stat_physical_atk"))
+	assert_eq((gain.get_child(1) as Label).text, "+11")
+	assert_string_contains(gain.tooltip_text, "Physical Atk +11")
 	built["inspect"].call({})
 	assert_true(root.find_child("ItemPrompt", true, false).visible)
 	assert_false(root.find_child("ItemComparison", true, false).visible)

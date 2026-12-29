@@ -705,13 +705,7 @@ class View extends RefCounted:
 			line.accessibility_name = detailed
 			var compact := Widgets.STAT_TITLES.has(stat)
 			if compact:
-				var glyph := TextureRect.new()
-				glyph.texture = Look.icon(STAT_ICONS[stat])
-				glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				glyph.custom_minimum_size = Vector2(24, 24)
-				glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				line.add_child(glyph)
+				line.add_child(Look.glyph(STAT_ICONS[stat], 24.0))
 			var difference := _detail_label(_stat_amount(entry["stat_id"], entry["kind"], entry["delta"], true)
 				if compact else entry["difference"])
 			difference.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -731,6 +725,7 @@ class View extends RefCounted:
 
 	func _show_passive(incoming: StringName, worn: StringName) -> void:
 		var lines := PackedStringArray()
+		var details := PackedStringArray()
 		for family: StringName in [worn, incoming]:
 			if family == &"" or (family == incoming and family == worn and not lines.is_empty()):
 				continue
@@ -738,7 +733,12 @@ class View extends RefCounted:
 			if not String(passive["number"]).is_empty():
 				var facts := String(passive["tip"]).get_slice(" · ", 1)
 				var designation := "Equipped family · " if family == worn else ""
-				lines.append("Passive · %s%s · %s" % [designation, SkillFacts.family_name(family), facts])
+				var title := "Passive · %s%s" % [designation, SkillFacts.family_name(family)]
+				lines.append(title)
+				details.append(title + " · " + facts)
+		passive_hint.mouse_filter = Control.MOUSE_FILTER_PASS
+		passive_hint.tooltip_text = "\n".join(details)
+		passive_hint.accessibility_name = passive_hint.tooltip_text
 		passive_hint.text = "\n".join(lines)
 		passive_hint.visible = not lines.is_empty()
 
