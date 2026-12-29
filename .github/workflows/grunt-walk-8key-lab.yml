@@ -1,0 +1,81 @@
+name: R01 Grunt WALK 8-key pilot (lab only)
+on:
+  push:
+    branches: [work/r01-grunt-walk-8key-pilot]
+    paths:
+      - 'tools/visual/r01_review/grunt_walk_8key.gd'
+      - 'docs/visual/reviews/grunt-walk-8key/**'
+      - '.github/workflows/grunt-walk-8key-lab.yml'
+permissions:
+  contents: read
+concurrency:
+  group: grunt-walk-8key-lab
+  cancel-in-progress: true
+jobs:
+  framebuffer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Install pinned engine and import
+        run: |
+          python tools/bootstrap/setup.py --engine
+          engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          XDG_DATA_HOME="$RUNNER_TEMP/grunt-import" "$engine" --headless --editor --import --path .
+      - name: Validate phase and fail closed without candidate
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/grunt-headless
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/grunt-evidence"; mkdir -p "$out"
+          git rev-parse HEAD > "$out/commit.txt"
+          engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          timeout 90 "$engine" --headless --path . -s tools/visual/r01_review/grunt_walk_8key.gd | tee "$out/headless.log"
+          if grep -q 'BASELINE_ONLY_HOLD' "$out/headless.log"; then
+            set +e
+            timeout 60 "$engine" --headless --path . -s tools/visual/r01_review/grunt_walk_8key.gd -- --require-candidate | tee "$out/refusal.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            test "$status" = 3
+            echo "Candidate not qualified; actual 8-key capture BLOCKED" | tee "$out/capture-status.txt"
+          else
+            grep -q CANDIDATE_PRESENT "$out/headless.log"
+          fi
+      - name: Capture authentic Godot framebuffer and encode playback when inputs qualify
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          XDG_DATA_HOME: ${{ runner.temp }}/grunt-render
+          VOID_FIXTURE_DIR: ${{ runner.temp }}/grunt-frames
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/grunt-evidence"
+          if ! grep -q CANDIDATE_PRESENT "$out/headless.log"; then exit 0; fi
+          mkdir -p "$VOID_FIXTURE_DIR"
+          engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 420 "$engine" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1920x1080 --path . -s tools/visual/r01_review/grunt_walk_8key.gd -- --require-candidate 2>&1 | tee "$out/render.log"
+          grep -q 'framebuffer=true' "$out/render.log"
+          if grep -E '^(SCRIPT ERROR|ERROR):' "$out/render.log"; then exit 1; fi
+          for rate in real quarter; do
+            n=60; if test "$rate" = quarter; then n=240; fi
+            for side in right left; do
+              prefix="$rate-$side"
+              test "$(find "$VOID_FIXTURE_DIR" -name "$prefix-*.png" | wc -l)" = "$n"
+              cp "$VOID_FIXTURE_DIR/$prefix-0000.png" "$out/$prefix-start.png"
+              cp "$VOID_FIXTURE_DIR/$prefix-$(printf '%04d' $((n/4)))".png "$out/$prefix-phase.png"
+              ffmpeg -v error -framerate 60 -i "$VOID_FIXTURE_DIR/$prefix-%04d.png" -c:v libx264 -pix_fmt yuv420p -crf 18 "$out/$prefix.mp4"
+              ffprobe -v error -select_streams v -show_entries stream=width,height,nb_frames,r_frame_rate,duration -of json "$out/$prefix.mp4" > "$out/$prefix.json"
+            done
+          done
+          (cd "$out"; sha256sum *.png *.mp4 > SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: grunt-walk-8key-audit
+          path: ${{ runner.temp }}/grunt-evidence
+          if-no-files-found: error
+          retention-days: 14
