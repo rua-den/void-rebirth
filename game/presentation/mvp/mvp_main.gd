@@ -833,6 +833,9 @@ func _build_presentation(model: Dictionary) -> void:
 	_inventory_toggle_button = null
 	_menu_inventory_button = null
 	var mode := String(model.get("app_state", "MENU"))
+	# Reserve space for the detached exit button and class skills.
+	var split_controls := bool(model.get("v101", false)) and mode == "RUNNING"
+	_footer.add_theme_constant_override("separation", 16 if split_controls else 28)
 	_top_hud.visible = mode != "MENU"
 	_hud_status.visible = mode != "MENU"
 	_root.add_theme_constant_override("separation", _MENU_ROW_GAP if mode == "MENU" else _COMBAT_ROW_GAP)

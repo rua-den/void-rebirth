@@ -14,6 +14,7 @@ var _icon: TextureRect
 var _title: Label
 var _detail: Label
 var _badge: TextureRect
+var _menu_hint: Label
 
 
 func _init() -> void:
@@ -52,6 +53,12 @@ func _init() -> void:
 	_badge.self_modulate = VoidTokens.GOLD_BRIGHT
 	_badge.visible = false
 	row.add_child(_badge)
+	_menu_hint = _line("GoalMenuHint", TITLE_SIZE, VoidTokens.GOLD_BRIGHT)
+	_menu_hint.clip_text = false
+	_menu_hint.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_menu_hint.text = "IN MENU"
+	_menu_hint.visible = false
+	row.add_child(_menu_hint)
 
 
 ## `view` is NextGoalModel.view(); empty hides the chip.
@@ -70,6 +77,7 @@ func show_goal(view: Dictionary) -> void:
 		_detail.text = view["detail"]
 	_icon.texture = Registry.texture(String(view["icon"]))
 	_badge.visible = view["badge"]
+	_menu_hint.visible = _badge.visible
 	tooltip_text = view["tooltip"]
 
 
