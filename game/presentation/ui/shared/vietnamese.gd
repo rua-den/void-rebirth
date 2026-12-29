@@ -24,6 +24,10 @@ func _init() -> void:
 		_words[key] = value
 		if key.contains("%"):
 			_add_format(key, value)
+	# Prefer the most specific post-formatted phrase (OPEN CHEST 2, not OPEN %s).
+	for entries: Array in _formats.values():
+		entries.sort_custom(func(a: Array, b: Array) -> bool:
+			return a[2] > b[2] if a[2] != b[2] else a[3] < b[3])
 
 
 # Labels and tooltips often reach TranslationServer after formatting. Match their
@@ -41,7 +45,7 @@ func _add_format(key: String, value: String) -> void:
 		pattern += "\\Q" + key.substr(cursor, field.get_start() - cursor) + "\\E"
 		match field.get_string().right(1):
 			"%": pattern += "%"
-			"s": pattern += "([^·,;]*?)" if key.begins_with("%s") else "([^·]*?)"
+			"s": pattern += "([^·,;]*?)" if field.get_start() == 0 else "([^·]*?)"
 			"d": pattern += "([+-]?[0-9]+)"
 			_: pattern += "([+-]?[0-9.]+)"
 		cursor = field.get_end()
@@ -51,7 +55,8 @@ func _add_format(key: String, value: String) -> void:
 	var bucket := "" if key.begins_with("%") else key.left(1)
 	if not _formats.has(bucket):
 		_formats[bucket] = []
-	_formats[bucket].append([RegEx.create_from_string(pattern), _format_output(value)])
+	var specificity := _placeholder.sub(key, "", true).length()
+	_formats[bucket].append([RegEx.create_from_string(pattern), _format_output(value), specificity, _formats[bucket].size()])
 
 
 func _format_output(value: String) -> String:
@@ -112,7 +117,7 @@ Tier III|Bậc III
 Tier II +|Từ bậc II
 Starter|Khởi đầu
 Different slot|Khác vị trí
-Swap weapons in battle.|Trong trận chỉ có thể đổi vũ khí.
+Swap weapons in battle.|Trong trận, hãy đổi sang vũ khí khác.
 Protected from salvage|Không thể phân giải
 Settings|Cài đặt
 Language|Ngôn ngữ
@@ -1471,6 +1476,9 @@ Spinning Dash|Lướt xoáy
 +%s timed Mana regen|+%s lượng ma lực hồi định kỳ
 +%s direct damage vs large enemies and bosses|+%s sát thương trực tiếp lên quái lớn và trùm
 +%s direct damage from behind|+%s sát thương trực tiếp từ phía sau
+%s damage x%d hits|%s sát thương × %d đòn
+%s total over %d hits + %s damage|Tổng %s qua %d đòn + %s sát thương
+%s damage + %s to up to %d others|%s sát thương + %s lên tối đa %d mục tiêu khác
 %s damage ×%d pulses|%s sát thương × %d đợt
 on distinct targets|lên các mục tiêu khác nhau
 total over %d hits|tổng cộng trong %d đòn
