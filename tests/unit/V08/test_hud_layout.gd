@@ -118,7 +118,7 @@ func _fit_and_settle(main: Control) -> void:
 		main.call("_advance_arena_camera", 0.1)
 
 
-func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
+func test_conquest_reserves_top_visual_envelope_from_start_through_reveal() -> void:
 	var main: Control = await _running_main()
 	if main == null:
 		return
@@ -127,15 +127,20 @@ func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
 	if portrait != null:
 		assert_true(portrait.still)
 	var original: Dictionary = (main.get("_last_model") as Dictionary).duplicate(true)
+	_fit_and_settle(main)
+	var view := main.get("_arena_view") as Node2D
+	var start_position := view.position
+	var start_scale := view.scale
 	var model: Dictionary = original.duplicate(true)
 	model["wave"] = model.get("wave_total", 30)
 	model["boss"] = {"present": false}
 	main.call("_refresh", model)
 	_fit_and_settle(main)
-	var view := main.get("_arena_view") as Node2D
 	var zone: Rect2 = (main.get("_content") as Control).get_global_rect()
 	var ground := _arena_rect(main)
-	var silhouette := ground.grow_individual(180.0 * view.scale.x, 350.0 * view.scale.y, 180.0 * view.scale.x, 40.0 * view.scale.y)
+	var silhouette := ground.grow_individual(270.0 * view.scale.x, 370.0 * view.scale.y, 270.0 * view.scale.x, 100.0 * view.scale.y)
+	assert_eq(view.position, start_position, "no move from ordinary wave to final wave")
+	assert_eq(view.scale, start_scale, "no zoom from ordinary wave to final wave")
 	assert_true(zone.grow(1.0).encloses(silhouette), "boss visual envelope fits above the spawn feet without HUD overlap")
 	assert_lte(view.scale.x, 1.0)
 	var reveal_position := view.position
@@ -150,10 +155,20 @@ func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
 	model["boss"] = {"present": false}
 	main.call("_refresh", model)
 	_fit_and_settle(main)
-	assert_false(bool(main.get("_boss_safe_fit")), "boss-free farm does not inherit the conquest margin")
-	main.call("_refresh", original)
+	assert_true(bool(main.get("_boss_safe_fit")), "automatic same-stage farm keeps already composed view")
+	var menu := model.duplicate(true)
+	menu["app_state"] = "MENU"
+	main.call("_refresh",menu)
+	main.call("_refresh",model)
 	_fit_and_settle(main)
-	assert_false(bool(main.get("_boss_safe_fit")), "ordinary wave restores ordinary fit")
+	assert_false(bool(main.get("_boss_safe_fit")), "a newly started boss-free farm uses normal fit")
+	main.call("_refresh", menu)
+	await wait_process_frames(3)
+	main.call("_refresh", original)
+	await wait_process_frames(3)
+	_fit_and_settle(main)
+	assert_true(bool(main.get("_boss_safe_fit")), "a new conquest starts with reserved boss fit")
+	zone = (main.get("_content") as Control).get_global_rect()
 	assert_true(zone.grow(1.0).encloses(_arena_rect(main)))
 	(main.get("_game") as MvpGame).stop_run()
 

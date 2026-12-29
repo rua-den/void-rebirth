@@ -1,0 +1,89 @@
+name: Quarry boss camera actual framebuffer
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'game/presentation/mvp/mvp_main.gd'
+      - 'game/presentation/hud/combat_hud.gd'
+      - 'tests/scenarios/V101_LOOP_AREA_LIVE/test_live_area_route.gd'
+      - '.github/workflows/quarry-boss-camera-evidence.yml'
+permissions:
+  contents: read
+concurrency:
+  group: quarry-boss-camera-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  actual-route:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dims: 1920x1061
+            lang: vi
+          - dims: 1920x1061
+            lang: en
+          - dims: 1280x720
+            lang: en
+          - dims: 1280x720
+            lang: vi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      VOID_BOSS_CAPTURE_DIMS: ${{ matrix.dims }}
+      VOID_BOSS_CAPTURE_LOCALE: ${{ matrix.lang }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Pinned engine and disposable fixture settings
+        run: |
+          set -euo pipefail
+          python tools/bootstrap/setup.py --engine
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          out="$RUNNER_TEMP/quarry-evidence"; mkdir -p "$out"
+          git rev-parse HEAD > "$out/candidate.txt"
+          printf '[application]\nconfig/custom_user_dir_name="void-rebirth-test-a03ca4e4a202"\n' > override.cfg
+          XDG_DATA_HOME="$RUNNER_TEMP/import-home" .tools/godot/Godot_v4.8-stable_linux.x86_64 --headless --editor --path . --import
+      - name: Actual candidate route (staged defeat and controlled enemy deaths)
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/quarry-evidence"; mkdir -p "$out/candidate"
+          export XDG_DATA_HOME="$RUNNER_TEMP/candidate-user"
+          export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/void-rebirth-test-a03ca4e4a202"
+          export VOID_BOSS_CAPTURE_DIR="$out/candidate"
+          xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 240 .tools/godot/Godot_v4.8-stable_linux.x86_64 --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution "$VOID_BOSS_CAPTURE_DIMS" --path . -s addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tests/scenarios/V101_LOOP_AREA_LIVE/test_live_area_route.gd -gunit_test_name=test_quarry_boss_reveal_defeat_auto_retry_and_pack_keep_camera_stable -gopacity=0 -gdisable_colors -gexit | tee "$out/candidate.log"
+          grep -q 'All tests passed' "$out/candidate.log"
+          test "$(find "$out/candidate" -name '*.png' | wc -l)" = 5
+      - name: Same fixture against original parent presentation
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/quarry-evidence"; mkdir -p "$out/baseline"
+          base=$(git rev-parse HEAD^)
+          test "$base" = "${{ github.event.pull_request.base.sha }}"
+          echo "$base" > "$out/baseline.txt"
+          git show "$base:game/presentation/mvp/mvp_main.gd" > game/presentation/mvp/mvp_main.gd
+          git show "$base:game/presentation/hud/combat_hud.gd" > game/presentation/hud/combat_hud.gd
+          export XDG_DATA_HOME="$RUNNER_TEMP/baseline-user"
+          export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/void-rebirth-test-a03ca4e4a202"
+          export VOID_BOSS_CAPTURE_DIR="$out/baseline"
+          set +e
+          xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 240 .tools/godot/Godot_v4.8-stable_linux.x86_64 --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution "$VOID_BOSS_CAPTURE_DIMS" --path . -s addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tests/scenarios/V101_LOOP_AREA_LIVE/test_live_area_route.gd -gunit_test_name=test_quarry_boss_reveal_defeat_auto_retry_and_pack_keep_camera_stable -gopacity=0 -gdisable_colors -gexit | tee "$out/baseline.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          test "$status" = 1
+          grep -Eq 'boss reveal must not change zoom|failed auto-retry keeps zoom|retry keeps zoom' "$out/baseline.log"
+          test "$(find "$out/baseline" -name '*.png' | wc -l)" = 5
+          (cd "$out"; sha256sum candidate/*.png baseline/*.png > SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: quarry-camera-${{ matrix.dims }}-${{ matrix.lang }}
+          path: ${{ runner.temp }}/quarry-evidence
+          if-no-files-found: error
+          retention-days: 14

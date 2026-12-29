@@ -114,7 +114,8 @@ func test_boss_and_enrage_appear_in_place() -> void:
 	assert_almost_eq((controls["boss_hp_bar"] as ProgressBar).value, 0.5, 0.001)
 	model["boss"]["enraged"] = true
 	Hud.update(model, controls, null, false, false)
-	assert_eq((controls["boss_hp_label"] as Label).text, "HOLLOW WARDEN  ·  ENRAGED")
+	assert_eq((controls["boss_hp_label"] as Label).text, "HOLLOW WARDEN")
+	assert_eq((controls["boss_warning_label"] as Label).text, "ENRAGED")
 	assert_eq(((controls["boss_hp_bar"] as ProgressBar).get_theme_stylebox("fill") as StyleBoxFlat).bg_color, VoidTokens.ENEMY_ENRAGED)
 	model["boss"] = {"present": false}
 	Hud.update(model, controls, null, false, false)

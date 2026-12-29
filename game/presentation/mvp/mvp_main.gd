@@ -111,13 +111,25 @@ var _quit_stale_profile: bool = false
 var _quit_button: Button
 var _hud_controls: Dictionary = {}
 var _boss_safe_fit: bool = false
+var _camera_fit_area: StringName = &""
+var _arena_fit_queued := false
 ## Eases the arena zoom between the normal and boss-safe fits instead of snapping (presentation only).
 var _camera := ArenaCameraFit.new()
 var _camera_animate_next: bool = false
-# Conservative presentation envelope for the Warden silhouette, raised blade and enrage plume.
-const _BOSS_VISUAL_SIDE: float = 180.0
-const _BOSS_VISUAL_TOP: float = 350.0
-const _BOSS_VISUAL_BOTTOM: float = 40.0
+# Measured authored boss clip envelopes, rounded outward with presentation headroom.
+# x = each side (both facings), y = above feet incl health bar, z = below feet.
+# This also keeps the optional R01 art inside the established HUD clearance.
+const _BOSS_FIT_BY_AREA := {
+	&"area_01": Vector3(270.0, 370.0, 100.0),
+	&"area_02": Vector3(130.0, 180.0, 40.0),
+	&"area_03": Vector3(210.0, 315.0, 65.0),
+	&"area_04": Vector3(210.0, 315.0, 65.0),
+	&"area_05": Vector3(270.0, 370.0, 100.0),
+	&"area_06": Vector3(210.0, 315.0, 65.0),
+	&"area_07": Vector3(270.0, 370.0, 100.0),
+	&"area_08": Vector3(270.0, 370.0, 100.0), # Rift can select other area bosses.
+}
+const _DEFAULT_BOSS_FIT := Vector3(270.0, 370.0, 100.0)
 var _playtest_event_logs: int = 0
 const _PLAYTEST_EVENT_LOG_CAP: int = 32
 var _performance := PlaytestPerformanceSampler.new()
@@ -637,7 +649,7 @@ func _build_shell() -> void:
 	_content = HBoxContainer.new()
 	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 56)
-	_content.resized.connect(_fit_arena)
+	_content.resized.connect(_request_arena_fit)
 	_root.add_child(_content)
 	_footer = HBoxContainer.new()
 	_footer.add_theme_constant_override("separation", 28)
@@ -695,6 +707,10 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_arena_view.visible = String(model.get("app_state", "MENU")) != "MENU"
 	if not _arena_view.visible:
 		_camera.reset()
+		_camera_fit_area = &""
+		_boss_safe_fit = false
+		_arena_view.scale = Vector2.ONE
+		_arena_view.position = get_viewport_rect().size * 0.5
 	if _backdrop != null:
 		_backdrop.call("set_mode", MenuBackdrop.Mode.MENU if String(model.get("app_state", "MENU")) == "MENU" else MenuBackdrop.Mode.COMBAT)
 	var arena: ArenaDefinition = model.get("arena")
@@ -703,15 +719,24 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_arena_view.set_area(StringName(model.get("area_id", "area_01")))
 	var boss: Dictionary = model.get("boss", {})
 	var boss_present: bool = bool(boss.get("present", false))
-	# Reserve the envelope from the final wave's intermission, before the reveal,
-	# so the boss appearing does not cause a second camera/layout jump.
-	var wave_total: int = maxi(1, int(model.get("wave_total", 30)))
-	var final_conquest_wave: bool = String(model.get("run_mode", "")) == "CONQUEST" and int(model.get("wave", 1)) >= wave_total
-	var needs_boss_fit: bool = _arena_view.visible and (boss_present or final_conquest_wave)
-	if needs_boss_fit != _boss_safe_fit:
-		_boss_safe_fit = needs_boss_fit
+	# A conquest's camera is composed once per stage, not when the boss appears.
+	# Keep it while the failure/retry/result screen retains the arena, including
+	# automatic same-area transitions to farming. A separately started farm is
+	# boss-free and can use its larger ground-only framing.
+	var fit_area := StringName(model.get("area_id", "area_01"))
+	var run_mode := String(model.get("run_mode", ""))
+	if _arena_view.visible and _camera_fit_area != fit_area:
+		_camera_fit_area = fit_area
+		_camera.reset()
+		_boss_safe_fit = run_mode != "FARM" or boss_present
+		_camera_animate_next = false
+		_request_arena_fit()
+	elif _arena_view.visible and boss_present and not _boss_safe_fit:
+		# Defensive rare case: reserve clearance if a boss is introduced in
+		# a previously boss-free route; then do not oscillate on death.
+		_boss_safe_fit = true
 		_camera_animate_next = _camera.has_value()
-		call_deferred("_fit_arena")
+		_request_arena_fit()
 	_set_boss_enraged(boss_present and bool(boss.get("enraged", false)))
 	_announce_level(model)
 	if _audio != null:
@@ -853,11 +878,16 @@ func _build_presentation(model: Dictionary) -> void:
 		_pack_popup.queue_free()
 	_pack_popup = null
 	_menu_goal = null
-	for child: Node in _header.get_children(): child.queue_free()
-	for child: Node in _top_hud.get_children(): child.queue_free()
-	for child: Node in _content.get_children(): child.queue_free()
-	for child: Node in _footer.get_children():
-		if child != _status_toast: child.queue_free()
+	# Old+new container children must not share layout for a frame. That
+	# temporarily doubled the free-zone width while rebuilding an open Pack
+	# or changing RUNNING/FAILED. Detach immediately; defer actual destruction
+	# until signal callbacks have returned, preserving safe activation semantics.
+	for holder: Control in [_header, _top_hud, _content, _footer]:
+		for child: Node in holder.get_children():
+			if child == _status_toast:
+				continue
+			holder.remove_child(child)
+			child.queue_free()
 	_inventory_scroll = null
 	_inventory_panel = null
 	_inventory_feedback = null
@@ -927,22 +957,41 @@ func _build_presentation(model: Dictionary) -> void:
 	_footer.add_child(tail)
 	_update_dynamic_hud(model)
 	_update_status(model)
-	call_deferred("_fit_arena")
+	_request_arena_fit()
 
 
-## A defeat drops the class strip, which made the Rank I footer taller. The footer keeps that
-## height while FAILED, so the arena does not jump. Call before the old footer is torn down.
+## Defeat drops skill controls for Base and ranked characters. Preserve the actual
+## running footer height (including compact/mobile layout), not the visibility of
+## a class strip. Keep the logical reserve through resize and retry: releasing
+## it while FAILED would shrink the footer, then jump again upon retry. The
+## actual menu boundary releases the hold; compact layouts can still grow.
 func _hold_footer_height(mode: String) -> void:
-	var strip: Variant = _hud_controls.get("class_skill_strip")
-	if mode != "FAILED":
+	if mode == "MENU":
 		_footer.custom_minimum_size.y = 0.0
-	elif is_instance_valid(strip) and (strip as Control).visible:
-		_footer.custom_minimum_size.y = _footer.size.y
+	elif mode == "FAILED":
+		_footer.custom_minimum_size.y = maxf(_footer.custom_minimum_size.y, _footer.size.y)
 
 
 ## Developer captions (playtest marker, FPS) stay hidden in normal play: launch with `-- --debug-hud`.
 func _debug_labels() -> bool:
 	return _launch_user_args().has("--debug-hud")
+
+
+## Coalesce resize/rebuild requests after containers have settled. In particular,
+## do not retarget from an intermediate minimum size produced by reparenting.
+func _request_arena_fit() -> void:
+	if _arena_fit_queued:
+		return
+	_arena_fit_queued = true
+	_fit_after_layout.call_deferred()
+
+
+func _fit_after_layout() -> void:
+	# The Godot container sort can enqueue another parent sort. Wait until the
+	# next process boundary rather than applying intermediate geometry.
+	await get_tree().process_frame
+	_arena_fit_queued = false
+	_fit_arena()
 
 
 ## Scales the arena to the free area between the top HUD bar and the footer, so combat reads at
@@ -959,7 +1008,8 @@ func _fit_arena() -> void:
 		# Feet can be at the upper spawn edge; fitting only ground bounds
 		# leaves the tall boss behind the top HUD. Transform the complete view
 		# instead of moving the boss or changing the authoritative arena.
-		visual_bounds = visual_bounds.grow_individual(_BOSS_VISUAL_SIDE, _BOSS_VISUAL_TOP, _BOSS_VISUAL_SIDE, _BOSS_VISUAL_BOTTOM)
+		var margin: Vector3 = _BOSS_FIT_BY_AREA.get(_camera_fit_area, _DEFAULT_BOSS_FIT)
+		visual_bounds = visual_bounds.grow_individual(margin.x, margin.y, margin.x, margin.z)
 		if zone.size.x > 16.0 and zone.size.y > 16.0:
 			zone = zone.grow(-8.0)
 	## The arena never grows past native size: actor proportions are tuned for scale 1.0 (art bible).

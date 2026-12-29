@@ -90,3 +90,93 @@ func test_area_01_clear_to_area_03_unlock_survives_reopen_and_retry() -> void:
 	_start(game)
 	assert_eq([game.director.run.area_id, game.director.run.wave, game.director.run.final_wave],
 		[&"area_03", 1, 21])
+
+
+static func _quarry_last_ordinary(row: Dictionary) -> void:
+	_both_cleared(row)
+	row["world_progress"]["area_unlocks"].append("area_03")
+	row["world_progress"]["areas"]["area_03"] = {"next_wave": 20, "cleared": false, "boss_clears": 0}
+
+
+func _settled_arena(main: Control) -> Dictionary:
+	main.call("_refresh",main.get("_game").get_read_model())
+	await wait_process_frames(4)
+	main.call("_fit_arena")
+	for i in 12:
+		main.call("_advance_arena_camera", 0.1)
+	var view: ArenaView = main.get("_arena_view")
+	var zone: Rect2 = main.get("_content").get_global_rect()
+	var ground := Rect2(-view.arena.half_extents, view.arena.half_extents*2.0)
+	var footprint := Rect2(view.position + ground.position*view.scale, ground.size*view.scale)
+	assert_true(zone.grow(1.0).encloses(footprint), "playfield is inside free HUD zone")
+	var exit: Button = main.find_child("ReturnToMenu",true,false)
+	assert_not_null(exit)
+	return {"scale":view.scale, "position":view.position, "zone":zone, "ground":footprint,
+		"exit_x":exit.global_position.x,"footer_height":main.get("_footer").size.y}
+
+
+## Optional official X11 framebuffer evidence. The ordinary headless suite never
+## calls this route; capture is restricted to an explicit disposable output folder.
+func _capture_quarry(stage: String) -> void:
+	var folder := OS.get_environment("VOID_BOSS_CAPTURE_DIR")
+	if folder.is_empty():
+		return
+	assert_ne(DisplayServer.get_name(), "headless", "must have a real renderer")
+	await RenderingServer.frame_post_draw
+	var image := get_tree().root.get_texture().get_image()
+	assert_not_null(image)
+	if image == null:
+		return
+	var dims := OS.get_environment("VOID_BOSS_CAPTURE_DIMS").split("x")
+	assert_eq(image.get_size(), Vector2i(int(dims[0]),int(dims[1])))
+	assert_eq(image.save_png(folder.path_join(stage+".png")),OK)
+
+
+func test_quarry_boss_reveal_defeat_auto_retry_and_pack_keep_camera_stable() -> void:
+	if not _guard():
+		return
+	var game := _fresh(null,30,_quarry_last_ordinary)
+	var previous_locale := TranslationServer.get_locale()
+	var capture_locale := OS.get_environment("VOID_BOSS_CAPTURE_LOCALE")
+	if not capture_locale.is_empty():
+		preload("res://game/presentation/ui/shared/vietnamese.gd").apply(1 if capture_locale=="vi" else 0)
+	assert_true(game.select_area(&"area_03").accepted)
+	_start(game)
+	assert_eq(game.director.run.wave,20)
+	var main: Control = _mains[game]
+	var ordinary := await _settled_arena(main)
+	await _capture_quarry("01-wave20")
+	main.call("_toggle_inventory")
+	var with_pack := await _settled_arena(main)
+	await _capture_quarry("02-wave20-pack")
+	assert_eq(with_pack.scale,ordinary.scale,"Pack open must not change zoom")
+	assert_eq(with_pack.position,ordinary.position,"Pack open must not move arena")
+	assert_true(_win_until(game,func()->bool:
+		return bool(game.get_read_model().boss.get("present",false))))
+	assert_eq(game.get_read_model().boss.display_name,"Quarry Colossus")
+	assert_eq(game.director.run.wave,21)
+	var boss := await _settled_arena(main)
+	await _capture_quarry("03-boss21")
+	print("QUARRY_CAMERA ordinary=",ordinary," boss=",boss)
+	assert_eq(boss.scale,ordinary.scale,"boss reveal must not change zoom")
+	assert_eq(boss.position,ordinary.position,"boss reveal must not move arena")
+	_die(game)
+	var failed := await _settled_arena(main)
+	await _capture_quarry("04-failed21")
+	print("QUARRY_CAMERA failed=",failed)
+	assert_eq(failed.scale,boss.scale,"failed auto-retry keeps zoom")
+	assert_eq(failed.position,boss.position,"failed auto-retry keeps position")
+	assert_eq(failed.exit_x,boss.exit_x,"exit remains at left anchor")
+	assert_eq(failed.footer_height,boss.footer_height,"failure retains Base footer height")
+	_wait_countdown(game)
+	assert_eq(game.app_state,MvpGame.AppState.RUNNING)
+	assert_eq(game.director.run.wave,21)
+	var retry := await _settled_arena(main)
+	await _capture_quarry("05-retry21")
+	assert_eq(retry.scale,boss.scale,"retry keeps zoom")
+	assert_eq(retry.position,boss.position,"retry keeps position")
+	assert_true(game.return_to_menu().accepted)
+	await wait_process_frames(4)
+	assert_false(main.get("_camera").has_value(),"menu clears camera")
+	assert_false(main.get("_arena_view").visible)
+	TranslationServer.set_locale(previous_locale)
