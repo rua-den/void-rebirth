@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
@@ -64,8 +64,9 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/quarry-evidence"; mkdir -p "$out/baseline"
-          base=$(git rev-parse HEAD^)
+          base=8490bfec78ef51c1b20002e67b11813b8e517c37
           test "$base" = "${{ github.event.pull_request.base.sha }}"
+          git merge-base --is-ancestor "$base" HEAD
           echo "$base" > "$out/baseline.txt"
           git show "$base:game/presentation/mvp/mvp_main.gd" > game/presentation/mvp/mvp_main.gd
           git show "$base:game/presentation/hud/combat_hud.gd" > game/presentation/hud/combat_hud.gd

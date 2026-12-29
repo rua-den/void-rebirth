@@ -128,7 +128,19 @@ func _capture_quarry(stage: String) -> void:
 	if image == null:
 		return
 	var dims := OS.get_environment("VOID_BOSS_CAPTURE_DIMS").split("x")
-	assert_eq(image.get_size(), Vector2i(int(dims[0]),int(dims[1])))
+	var requested := Vector2i(int(dims[0]),int(dims[1]))
+	var window_size := DisplayServer.window_get_size()
+	assert_eq(window_size, requested, "actual X11 client window size")
+	# Project canvas_items/keep retains the 1920:1080 content aspect. A
+	# 1920x1061 physical client therefore has an actual 1886x1061 viewport
+	# framebuffer and 17px black side bands; do not rescale or pad the PNG.
+	var logical := Vector2(1920.0,1080.0)
+	var ratio := minf(float(requested.x)/logical.x,float(requested.y)/logical.y)
+	var viewport_size := Vector2i((logical*ratio+Vector2.ONE*0.001).floor())
+	assert_eq(image.get_size(), viewport_size, "actual rendered aspect-kept content")
+	print("QUARRY_FRAMEBUFFER ",JSON.stringify({"stage":stage,"requested_window":str(requested),
+		"actual_window":str(window_size),"actual_content":str(image.get_size()),
+		"letterbox_total":str(window_size-image.get_size()),"locale":TranslationServer.get_locale()}))
 	assert_eq(image.save_png(folder.path_join(stage+".png")),OK)
 
 
