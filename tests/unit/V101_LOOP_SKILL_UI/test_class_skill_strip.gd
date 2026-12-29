@@ -51,7 +51,14 @@ func test_control_follows_the_read_model_and_hides_without_a_pool() -> void:
 	strip.show_state(_rage(3050), [_slot("warrior_war_cry", 3000)])
 	assert_true(strip.visible)
 	assert_eq(strip.amount_label.text, "30 / 100")
-	assert_eq(strip.name_label.text, "RAGE  ·  AUTO")
+	# Resource and casting mode now occupy separate lines. Both must be readable.
+	assert_eq(strip.name_label.text, "RAGE")
+	var badge := strip.find_child("AutoMode", true, false) as PanelContainer
+	assert_not_null(badge)
+	assert_true(badge.is_visible_in_tree())
+	var mode := badge.get_child(0) as Label
+	assert_eq(mode.text, "AUTO-CAST")
+	assert_true(mode.is_visible_in_tree())
 	assert_eq(strip.bar.value, 3050.0)
 	assert_eq(strip.tiles[0].view["name"], "War Cry")
 	assert_eq(strip.tiles[1].view["detail"], "Empty")
