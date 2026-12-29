@@ -645,3 +645,41 @@ func test_selected_card_detail_and_loadout_share_badges() -> void:
 		assert_same(icon.texture, (_find(screen, "DetailIcon") as TextureRect).texture)
 		assert_same(icon.texture, (_find(screen, "LoadoutIcon%d" % (i + 1)) as TextureRect).texture)
 	assert_same((_find(screen, "CoreIcon") as TextureRect).texture, Screen.Glyphs.texture(&"warrior_iron_will"))
+
+
+func test_diagram_and_next_rank_are_detached_and_upgrade_cue_requires_confirmation() -> void:
+	var build := Fixtures.build("warrior", 31, 1)
+	var screen := await _open(build)
+	screen.select(&"warrior_war_cry")
+	var icon := _find(screen, "Card_warrior_war_cry").get_node("SkillIcon") as TextureRect
+	var diagram := _find(screen, "SkillDiagram") as Screen.Diagram
+	var comparison := _find(screen, "NextRank") as Label
+	assert_true(diagram.visible)
+	assert_false(comparison.visible)
+	var before: Dictionary = screen.projection().duplicate(true)
+	diagram.replay()
+	diagram.replay()
+	assert_eq(_commands, [])
+	assert_eq(screen.projection(), before)
+	screen.show_build(build)
+	assert_eq(icon.self_modulate, Color.WHITE)
+	screen.show_build(Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}))
+	assert_true(comparison.visible)
+	assert_string_contains(comparison.text, "Next rank")
+	assert_gt(icon.self_modulate.r, 1.0)
+	assert_eq(_commands, [])
+
+
+func test_diagram_previews_capstone_without_mutating_authored_shape_and_respects_reduced_motion() -> void:
+	var screen := await _open(_warrior_50())
+	var diagram := _find(screen, "SkillDiagram") as Screen.Diagram
+	var old := Widgets.Motion.reduced
+	Widgets.Motion.reduced = true
+	var base := V101SkillCombatCatalog.definition(&"warrior_whirl")
+	diagram.preview(&"warrior_maelstrom")
+	assert_eq(diagram._shape.radius, V101SkillCombatCatalog.upgrade_for_skill(&"warrior_whirl").radius)
+	assert_eq(diagram._progress, 1.0)
+	diagram.preview(&"warrior_whirl")
+	assert_eq(diagram._shape, base.shape)
+	assert_eq(V101SkillCombatCatalog.definition(&"warrior_whirl"), base)
+	Widgets.Motion.reduced = old

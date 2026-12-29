@@ -12,6 +12,7 @@ signal closed
 const Model = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
 const Transaction = preload("res://game/application/skills/skill_loadout_transaction.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Diagram = preload("res://game/presentation/screens/skill_tree/skill_diagram.gd")
 const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
 const Theme_ = preload("res://assets/ui/theme/void_theme.tres")
 
@@ -20,7 +21,7 @@ const DETAIL_WIDTH: float = 380.0
 const CARD_HEIGHT: float = 100.0
 const CARD_PAD: float = 10.0
 const CARD_ICON_SIZE: float = 68.0
-const DETAIL_ICON_SIZE: float = 32.0
+const DETAIL_ICON_SIZE: float = 42.0
 const SLOT_ICON_SIZE: float = 34.0
 ## The detail text takes what the fixed blocks leave, never less than this, and scrolls beyond.
 const TEXT_MIN_HEIGHT: float = 56.0
@@ -58,6 +59,8 @@ var _detail_icon: TextureRect
 var _detail_scroll: ScrollContainer
 var _detail_kind: Label
 var _detail_effect: Label
+var _comparison: Label
+var _diagram: Diagram
 var _upgrade: Button
 var _upgrade_reason: Label
 var _slot_buttons: Array[Button] = []
@@ -127,6 +130,7 @@ func show_build(skill_build: Dictionary) -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var held := focused != null and is_ancestor_of(focused)
 	_projection = Model.project(_build_model)
+	var upgraded: Array[StringName] = []
 	var before: Dictionary = _skills.duplicate()
 	_skills.clear()
 	for branch: Dictionary in _projection["branches"]:
@@ -134,6 +138,7 @@ func show_build(skill_build: Dictionary) -> void:
 			_skills[skill["id"]] = skill
 			# A higher rank is an accepted upgrade; a refused command shows the same ranks.
 			if before.has(skill["id"]) and int(skill["rank"]) > int(before[skill["id"]]["rank"]):
+				upgraded.append(skill["id"])
 				_upgrade_wait_until = int(clock_msec.call()) + UPGRADE_WAIT_MSEC
 	if _tree_key != _projection["profession"]:
 		_tree_key = _projection["profession"]
@@ -142,6 +147,11 @@ func show_build(skill_build: Dictionary) -> void:
 		held = false
 		_focus_default.call_deferred()
 	_refresh()
+	for id in upgraded:
+		if not Widgets.Motion.reduced:
+			var icon: TextureRect = _cards[id].get_node("SkillIcon")
+			icon.self_modulate = Color(1.85, 1.64, 1.2)
+			icon.create_tween().tween_property(icon, "self_modulate", Color.WHITE, 0.38)
 	# A button that just became disabled has lost focus: give it back to the selected card.
 	if held and (get_viewport().gui_get_focus_owner() == null or focused.focus_mode == Control.FOCUS_NONE):
 		_focus_default()
@@ -408,10 +418,15 @@ func _build_detail_text() -> ScrollContainer:
 	_detail_scroll.get_v_scroll_bar().changed.connect(_sync_detail_focus)
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation", 4)
 	_detail_scroll.add_child(text)
 	_detail_kind = _wrapped(text, "SkillKind", &"MutedLabel", 17)
-	_detail_effect = _wrapped(text, "SkillEffect", &"BodyLabel", 18)
+	_detail_effect = _wrapped(text, "SkillEffect", &"BodyLabel", 17)
+	_comparison = _wrapped(text, "NextRank", &"BodyLabel", 17)
+	_comparison.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
+	_diagram = Diagram.new()
+	text.add_child(_diagram)
 	return _detail_scroll
 
 
@@ -466,6 +481,8 @@ func _build_columns() -> void:
 		var cards: Array[Button] = []
 		for skill: Dictionary in branch["skills"]:
 			var card := _card(skill["id"])
+			card.draw.connect(_draw_progress.bind(card, skill["id"], not cards.is_empty()))
+			card.resized.connect(_fit_card.bind(card))
 			column.add_child(card)
 			cards.append(card)
 		_grid.append(cards)
@@ -493,13 +510,50 @@ func _card(skill_id: StringName) -> Button:
 	if icon.visible:
 		lines.offset_left += CARD_ICON_SIZE + CARD_PAD
 	card.add_child(lines)
-	_label(lines, "Name", &"BodyLabel").add_theme_font_size_override("font_size", 18)
+	var title := _label(lines, "Name", &"BodyLabel")
+	title.add_theme_font_size_override("font_size", 18)
 	_label(lines, "Rank", &"MutedLabel").add_theme_font_size_override("font_size", 17)
 	_wrapped(lines, "Status", &"BodyLabel", 17)
 	for line: Label in lines.get_children():
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_cards[skill_id] = card
 	return card
+
+
+## Leave the text column wide enough for the longest gates at 720p.
+func _fit_card(card: Button) -> void:
+	var icon := card.get_node("SkillIcon") as TextureRect
+	var extent := clampf(minf(card.size.x * 0.24, card.size.y - 42.0), CARD_ICON_SIZE, 110.0)
+	icon.size = Vector2.ONE * extent
+	icon.position = Vector2(CARD_PAD + 4, (card.size.y - extent) * 0.5 - 5)
+	(card.get_node("Lines") as Control).offset_left = icon.position.x + extent + CARD_PAD + 4
+
+
+## Branch rails denote shared SP, not an invented prerequisite between sibling cards.
+func _draw_progress(card: Button, id: StringName, connected: bool) -> void:
+	if not _skills.has(id):
+		return
+	var skill: Dictionary = _skills[id]
+	var icon := card.get_node("SkillIcon") as TextureRect
+	var center := icon.position + icon.size * 0.5
+	var learned: bool = skill.rank > 0
+	var color := VoidTokens.GOLD_BRIGHT if skill.can_upgrade else (
+		VoidTokens.HP_GOOD if learned else VoidTokens.INK_DISABLED)
+	var left := icon.position.x
+	var top := icon.position.y + icon.size.y + 6.0
+	if connected:
+		card.draw_line(Vector2(center.x, -8), Vector2(center.x, 0), color, 2)
+		var jewel := Vector2(center.x, -4)
+		card.draw_colored_polygon(PackedVector2Array([jewel + Vector2.UP * 4, jewel + Vector2.RIGHT * 4,
+			jewel + Vector2.DOWN * 4, jewel + Vector2.LEFT * 4]), color)
+	var pitch: float = icon.size.x / float(skill.max_rank)
+	for i: int in skill.max_rank:
+		var rect := Rect2(left + i * pitch + 1, top, pitch - 2, 4)
+		card.draw_rect(rect, VoidTokens.HP_GOOD if i < skill.rank else VoidTokens.PANEL_EDGE)
+		if skill.can_upgrade and i == skill.rank:
+			card.draw_rect(rect, VoidTokens.GOLD_BRIGHT, false, 1.5)
+	if _selected == id:
+		card.draw_rect(Rect2(0, 8, 4, card.size.y - 16), VoidTokens.GOLD_BRIGHT)
 
 
 func _skill_icon(node_name: String, extent: float) -> TextureRect:
@@ -553,7 +607,14 @@ func _refresh_card(skill: Dictionary) -> void:
 	var card: Button = _cards[skill["id"]]
 	var selected: bool = skill["id"] == _selected
 	card.theme_type_variation = &"SelectedButton" if selected else &"Button"
-	(card.get_node("Lines/Name") as Label).text = skill["name"]
+	var locked: bool = not skill.can_upgrade and skill.rank == 0
+	var icon := card.get_node("SkillIcon") as TextureRect
+	icon.modulate = Color(0.62, 0.67, 0.75) if locked else Color.WHITE
+	var title := card.get_node("Lines/Name") as Label
+	title.text = skill["name"]
+	title.add_theme_color_override("font_color", VoidTokens.INK_MUTED if locked else VoidTokens.INK)
+	card.tooltip_text = "%s\n%s" % [skill.name, skill.effect if not skill.effect.is_empty() else skill.status]
+	card.queue_redraw()
 	var rank := "Rank %d/%d" % [skill["rank"], skill["max_rank"]]
 	if skill["slot_index"] >= 0:
 		rank += " · Slot %d" % (skill["slot_index"] + 1)
@@ -563,7 +624,8 @@ func _refresh_card(skill: Dictionary) -> void:
 	var status: Label = card.get_node("Lines/Status")
 	status.text = skill["status"]
 	status.add_theme_color_override("font_color",
-		VoidTokens.GOLD_BRIGHT if skill["can_upgrade"] else VoidTokens.INK_MUTED)
+		VoidTokens.GOLD_BRIGHT if skill["can_upgrade"] else (
+			VoidTokens.HP_GOOD if skill.rank == skill.max_rank else VoidTokens.INK_MUTED))
 
 
 func _refresh_detail() -> void:
@@ -576,8 +638,18 @@ func _refresh_detail() -> void:
 		skill["resource_line"]]
 	if not empty and skill["resource_line"] == "Passive" and int(skill["rank"]) > 0:
 		_detail_kind.text += " · Learned"
-	_detail_effect.text = "" if empty else String(skill["effect"])
+	var effect := "" if empty else String(skill["effect"])
+	var lines := effect.split("\n")
+	_comparison.text = ""
+	for i in lines.size():
+		if lines[i].begins_with("Next rank: "):
+			_comparison.text = lines[i]
+			lines.remove_at(i)
+			break
+	_comparison.visible = not _comparison.text.is_empty()
+	_detail_effect.text = "\n".join(lines)
 	_detail_effect.visible = not _detail_effect.text.is_empty()
+	_diagram.preview(_selected if not effect.is_empty() else &"", _build_model.get("learned", {}))
 	var can: bool = not empty and skill["can_upgrade"]
 	var verb := "Learn" if empty or skill["rank"] == 0 else "Rank up"
 	_upgrade.text = "%s (%d SP)" % [verb, skill["cost"]] if not empty and skill["cost"] > 0 else verb

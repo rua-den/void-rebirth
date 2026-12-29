@@ -117,3 +117,23 @@ func test_gate_chip_and_text_for_not_cleared_pending_and_unknown() -> void:
 	var unknown := await _gate_texts({})
 	assert_eq(unknown[0], "Lv 30 / 30", "unknown state claims no boss status")
 	assert_true(unknown[1].contains("Foundation Boss clear"))
+
+
+func test_preview_path_and_illustration_follow_selection_without_touching_hero() -> void:
+	_mount(Vector2i(1280, 720))
+	var button := Button.new()
+	_content.add_child(button)
+	var model := _model()
+	var before := model.duplicate(true)
+	var layer := Screen.open(button, model, Widgets.new())
+	await wait_process_frames(3)
+	var canvas := layer.find_child("TreeCanvas", true, false) as Screen.TreeCanvas
+	var node := layer.find_child("Node_active_1", true, false) as Button
+	node.grab_focus()
+	await wait_process_frames(3)
+	assert_eq(canvas.selected, &"active_1")
+	var diagram := layer.find_child("SkillDiagram", true, false) as Screen.Diagram
+	assert_same(diagram._icon, node.icon)
+	diagram.replay()
+	assert_eq(model, before)
+	assert_false(canvas.lit[&"active_1"])
