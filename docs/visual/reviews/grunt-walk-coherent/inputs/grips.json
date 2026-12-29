@@ -1,0 +1,138 @@
+{
+  "walk_0": {
+    "position": [
+      25,
+      -32
+    ],
+    "angle_deg": 0,
+    "near": [
+      9,
+      -8
+    ],
+    "far": [
+      -6,
+      -10
+    ],
+    "support": "N",
+    "plant_x": 9
+  },
+  "walk_1": {
+    "position": [
+      25,
+      -30
+    ],
+    "angle_deg": 2,
+    "near": [
+      5,
+      -8
+    ],
+    "far": [
+      -9,
+      -15
+    ],
+    "support": "N",
+    "plant_x": 5
+  },
+  "walk_2": {
+    "position": [
+      25,
+      -32
+    ],
+    "angle_deg": 0,
+    "near": [
+      1,
+      -8
+    ],
+    "far": [
+      -2,
+      -17
+    ],
+    "support": "N",
+    "plant_x": 1
+  },
+  "walk_3": {
+    "position": [
+      25,
+      -34
+    ],
+    "angle_deg": -2,
+    "near": [
+      -2,
+      -8
+    ],
+    "far": [
+      7,
+      -14
+    ],
+    "support": "N",
+    "plant_x": -2
+  },
+  "walk_4": {
+    "position": [
+      25,
+      -32
+    ],
+    "angle_deg": 0,
+    "near": [
+      -6,
+      -10
+    ],
+    "far": [
+      9,
+      -8
+    ],
+    "support": "F",
+    "plant_x": 9
+  },
+  "walk_5": {
+    "position": [
+      25,
+      -30
+    ],
+    "angle_deg": 2,
+    "near": [
+      -9,
+      -15
+    ],
+    "far": [
+      5,
+      -8
+    ],
+    "support": "F",
+    "plant_x": 5
+  },
+  "walk_6": {
+    "position": [
+      25,
+      -32
+    ],
+    "angle_deg": 0,
+    "near": [
+      -2,
+      -17
+    ],
+    "far": [
+      1,
+      -8
+    ],
+    "support": "F",
+    "plant_x": 1
+  },
+  "walk_7": {
+    "position": [
+      25,
+      -34
+    ],
+    "angle_deg": -2,
+    "near": [
+      7,
+      -14
+    ],
+    "far": [
+      -2,
+      -8
+    ],
+    "support": "F",
+    "plant_x": -2
+  }
+}
