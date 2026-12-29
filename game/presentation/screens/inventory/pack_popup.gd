@@ -1756,7 +1756,8 @@ static func focus_anchor(root: Control) -> Dictionary:
 	if view == null or view.selected_id.is_empty():
 		return {}
 	var cell: CellButton = view.cells.get(view.selected_id)
-	return {"id": view.selected_id, "grid": view.grids.find(cell.get_parent()) if cell != null else -1,
+	return {"id": view.selected_id, "automatic_selection": view.automatic_selection,
+		"grid": view.grids.find(cell.get_parent()) if cell != null else -1,
 		"index": cell.get_index() if cell != null else -1,
 		"equipped": view.current_selection.get("equipped", {}).get("item_instance_id", ""),
 		"show_changes": view.changes.visible, "scroll": view.compare_scroll.scroll_vertical,
@@ -1767,6 +1768,9 @@ static func set_focus_anchor(root: Control, anchor: Dictionary) -> void:
 	if is_instance_valid(root) and root.has_meta("pack_view"):
 		var view: View = root.get_meta("pack_view")
 		view.focus_fallback = anchor
+		view.automatic_selection = String(anchor.get("automatic_selection", ""))
+		if not view.automatic_selection.is_empty() and view.automatic_selection == view.selected_id and view.salvage_button != null:
+			Widgets.set_disabled(view.salvage_button, true)
 		var equipped: Dictionary = view.current_selection.get("equipped", {})
 		if anchor.get("id") == view.selected_id and anchor.get("equipped") == equipped.get("item_instance_id", ""):
 			view._set_changes(bool(anchor["show_changes"]))

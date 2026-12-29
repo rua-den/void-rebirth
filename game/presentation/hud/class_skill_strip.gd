@@ -46,13 +46,21 @@ class Tile extends Control:
 		if skill_id != view.get("skill_id", &""):
 			icon = Glyphs.texture(skill_id) if skill_id != &"" else null
 		if next["name"] != view.get("name", ""):
-			var font := get_theme_default_font()
-			var title: String = next["name"]
-			_title.clear()
-			_title.add_string(title, font, _fit(font, title, 20, TILE_SIZE.x - 12.0, 18))
+			_set_title(next["name"])
 		view = next
 		tooltip_text = next["tip"]
 		queue_redraw()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSLATION_CHANGED and not view.is_empty():
+			_set_title(view["name"])
+			queue_redraw()
+
+	func _set_title(source: String) -> void:
+		var font := get_theme_default_font()
+		var title := tr(source)
+		_title.clear()
+		_title.add_string(title, font, _fit(font, title, 20, TILE_SIZE.x - 12.0, 16))
 
 	func _draw() -> void:
 		if view.is_empty():
@@ -70,25 +78,25 @@ class Tile extends Control:
 			draw_texture_rect(icon, ICON_RECT, false, Color.WHITE if state == READY else INACTIVE_ICON)
 			detail_x = ICON_RECT.end.x + 4.0
 		var room := size.x - detail_x - 6.0
-		var detail: String = view["detail"]
+		var detail := tr(view["detail"])
 		var color := VoidTokens.INK_MUTED
 		var wanted := 20
 		if state == READY:
 			color = VoidTokens.GOLD_BRIGHT
 		elif state == NO_RESOURCE:
-			detail = "Need"
+			detail = tr("Need")
 			color = VoidTokens.DANGER
 		elif state == COOLDOWN:
 			color = VoidTokens.INK
 			wanted = 28
-			# A draining track leaves the countdown and icon at full contrast.
+			# Only the track shows cooldown progress.
 			var track := Rect2(8.0, size.y - 9.0, size.x - 16.0, 3.0)
 			draw_rect(track, Style.TRACK_EMPTY)
 			track.size.x *= view["fraction"]
 			draw_rect(track, COOLDOWN_FILL)
 		draw_string(font, Vector2(detail_x, 55.0), detail, HORIZONTAL_ALIGNMENT_CENTER, room,
 			_fit(font, detail, wanted, room), color)
-		var cost: String = view["cost"]
+		var cost := tr(view["cost"])
 		if not cost.is_empty():
 			draw_string(font, Vector2(detail_x, 75.0), cost, HORIZONTAL_ALIGNMENT_CENTER, room,
 				_fit(font, cost, 16, room), VoidTokens.INK_MUTED if view["affordable"] else VoidTokens.DANGER)

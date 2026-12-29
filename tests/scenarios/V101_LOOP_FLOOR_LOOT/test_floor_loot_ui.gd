@@ -342,6 +342,10 @@ func test_closing_the_pack_drops_the_offer_and_a_double_click_salvages_one_item(
 	assert_eq(_pack_size(), held - 1)
 	_assert_first_item_focused()
 	var remaining := _game._v101.inventory_ids()
+	# A fresh loot projection can replace the modal between pointer events.
+	_main.call("_refresh", _game.get_read_model(), true)
+	await _settle()
+	assert_true((_control("OpenPackSalvage") as Button).disabled, "Rebuild must retain the automatic selection guard.")
 	await _tap(point, true)
 	assert_eq(_game._v101.inventory_ids(), remaining, "The second half of a double click salvages nothing.")
 	await _tap(point)

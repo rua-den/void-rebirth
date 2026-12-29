@@ -335,7 +335,7 @@ Unlocks at Level|Mở ở cấp
 Foundation Boss clear|Hạ trùm cơ bản
 Auto-cast|Tự dùng
 Slot 1 first|Ưu tiên ô 1
-Mana|Năng lượng
+Mana|Mana
 Rage|Nộ
 Focus|Tập trung
 Energy|Thể lực
@@ -526,6 +526,8 @@ Skill points can be refunded for gold in the menu|Dùng vàng để hoàn điể
 Nothing to refund|Chưa có điểm để hoàn
 SP spent|điểm đã dùng
 Needs Lv|Cần cấp
+Need|Cần
+Menu|Trình đơn
 Needs|Cần
 SP spent in this branch|điểm đã dùng ở nhánh này
 You have|bạn có
