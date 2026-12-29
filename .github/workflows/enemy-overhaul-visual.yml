@@ -44,8 +44,8 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/import-home" "$engine" --headless --editor --path . --import > "$out/import.log" 2>&1
           ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/import.log" || exit 1
           if ! command -v ffmpeg >/dev/null; then
-            timeout 150 sudo apt-get update
-            timeout 180 sudo apt-get install -y --no-install-recommends ffmpeg
+            timeout 360 sudo apt-get -o Acquire::Retries=2 update
+            timeout 360 sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg
           fi
       - name: Native staged mirrored gait, impact, hurt and fade
         if: ${{ matrix.lane != 'wave' && matrix.lane != 'area02' && matrix.lane != 'area03' && !startsWith(matrix.lane,'boss0') }}
@@ -83,8 +83,8 @@ jobs:
           import sys
           folder = Path(sys.argv[1]); stride = 4 if sys.argv[2].endswith("quarter") else 1
           frames = sorted(folder.glob("*.png"))
-          assert len(frames) == 150 * stride
-          keep = {n * stride for n in (0,25,46,60,65,70,84,88,104,105,112,118,134,149)}
+          assert len(frames) == 165 * stride
+          keep = {n * stride for n in (0,25,46,60,65,70,84,88,104,105,112,118,134,149,158,164)}
           for frame in frames[:-1]:
               if int(frame.stem) not in keep: frame.unlink()
           PY

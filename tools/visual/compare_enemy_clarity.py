@@ -18,7 +18,7 @@ parser.add_argument("--targets", default=None, help="Comma-separated upgraded ID
 args = parser.parse_args()
 stock, clarity = args.stock, args.clarity
 stride = 4 if args.quarter else 1
-count = 150 * stride
+count = 165 * stride
 digest = hashlib.sha256()
 n = 0
 other = None

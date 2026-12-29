@@ -13,8 +13,9 @@ var large_scale := 1.8
 var custom_page := false
 var stride := 1
 const RATE := 30
-const COUNT := 150
-const SAMPLES := [0, 25, 46, 60, 65, 70, 84, 88, 104, 105, 112, 118, 134, 149]
+# Frame 105 starts death. Allow 2 s for the longest clip (Colossus, 1.8 s).
+const COUNT := 165
+const SAMPLES := [0, 25, 46, 60, 65, 70, 84, 88, 104, 105, 112, 118, 134, 149, 158, 164]
 const CAMERA := 0.664601743221283
 const SIZE := Vector2i(1920, 1080)
 const XS := [425, 925, 1315, 1695]
