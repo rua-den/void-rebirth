@@ -175,3 +175,31 @@ func test_auto_mark_stays_clear_of_glyph_number_and_key() -> void:
 	var cooling_parts := SkillBtn.layout(extent, true)
 	for part: String in ["icon"]:
 		assert_false((cooling_parts["key"] as Rect2).intersects(cooling_parts[part]), part)
+
+
+func test_active_art_and_key_fit_inside_the_button_at_the_shipped_size() -> void:
+	var extent := Vector2.ONE * SkillBtn.DIAMETER
+	var parts := SkillBtn.layout(extent, true)
+	var button := Rect2(Vector2.ZERO, extent)
+	for key: String in ["key", "auto", "icon"]:
+		assert_true(button.encloses(parts[key]), key)
+	assert_false(parts["key"].intersects(parts["icon"]))
+	assert_false(parts["auto"].intersects(parts["icon"]))
+
+
+func test_a_cooldown_rate_change_keeps_the_same_sweep_bucket_and_pauses() -> void:
+	var controls: Dictionary = await _build()
+	var button := controls["active"] as SkillBtn
+	button.apply_view(_view(Model.State.COOLDOWN, 358, 720), "cooling", 0.0)
+	var first := button._current_sweep()
+	button.apply_view(_view(Model.State.COOLDOWN, 357, 720), "cooling", 0.0)
+	assert_eq(button._current_sweep(), first)
+	button.apply_view(_view(Model.State.COOLDOWN, 351, 720), "cooling", 0.0)
+	assert_lt(button._current_sweep(), first)
+	assert_false(button.is_processing())
+	button.apply_view(_view(Model.State.COOLDOWN, 351, 720), "cooling", 240.0)
+	assert_true(button.is_processing())
+	button.apply_view(_view(Model.State.COOLDOWN, 351, 720), "paused", 0.0)
+	assert_false(button.is_processing())
+	assert_eq(button.displayed_ticks(), 351.0)
+	assert_eq(button.tooltip_text, "paused")

@@ -66,14 +66,14 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var level_chip := widgets.chip(_level_text(model), &"ChipGold")
 	level_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	exp_row.add_child(level_chip)
-	exp_row.add_child(widgets.icon_rect("exp", 20.0))
 	var exp_gap := Control.new()
 	exp_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	exp_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	exp_row.add_child(exp_gap)
+	exp_row.add_child(widgets.icon_rect("exp", 20.0))
 	var exp_label := widgets.styled_label(_exp_text(model), &"MutedLabel")
 	# A fixed width: a changing number must not re-sort the whole top HUD.
-	exp_label.custom_minimum_size.x = 100.0
+	exp_label.custom_minimum_size.x = 78.0
 	exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	exp_row.add_child(exp_label)
 
@@ -121,6 +121,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	wave_plate.add_child(title_row)
 	var area_label := widgets.styled_label(String(model.get("area_name", "THE HOLLOW REACH")).to_upper(), &"EyebrowLabel")
 	area_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	area_label.add_theme_font_size_override("font_size", 17)
 	title_row.add_child(area_label)
 	var wave_label := widgets.styled_label(_wave_text(model), &"HeadingLabel")
 	title_row.add_child(wave_label)
@@ -277,14 +278,16 @@ static func _update_wallet(model: Dictionary, controls: Dictionary) -> void:
 	if row == null:
 		return
 	var wallet: Variant = model.get("wallet")
-	row.visible = wallet is Dictionary
-	if not row.visible:
+	if not wallet is Dictionary:
+		row.visible = false
 		return
+	row.visible = true
 	for key: String in ["gold", "cogs"]:
 		var label: Label = controls.get("wallet_" + key)
-		var text := str(int((wallet as Dictionary).get(key, 0)))
-		if label != null and label.text != text:
-			label.text = text
+		var amount := int((wallet as Dictionary).get(key, 0))
+		if label != null and (not label.has_meta("wallet_amount") or label.get_meta("wallet_amount") != amount):
+			label.set_meta("wallet_amount", amount)
+			label.text = str(amount)
 
 
 ## A still preview of the same committed weapon as the arena, never a live render per frame.
@@ -504,7 +507,7 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	var enemy_count: int = model.get("enemies", []).size()
 	if hostiles_label != null and _changed(seen, "hostiles", [enemy_count, String(model.get("run_phase", "")), area_cleared(model)]):
 		hostiles_label.text = hostiles_text(model)
-	var boss_name: String = _boss_name(boss)
+	var boss_id := String(boss.get("definition_id", BOSS_ID))
 	var warning := String(controls.get("boss_warning", "")) if boss_present else ""
 	var exposed: bool = boss_present and bool(boss.get("exposed",false))
 	if exposed:
@@ -517,11 +520,11 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 			warning += "  %.1fs" % (tenths / 10.0)
 	elif boss_present and boss.get("overheat_bonus_ready", false):
 		warning = (warning + " · " if not warning.is_empty() else "") + "VENT +1s"
-	if _changed(seen, "boss_name", [boss_name, enraged, warning]) and boss_hp_label != null:
+	if _changed(seen, "boss_name", [boss_id, enraged, warning]) and boss_hp_label != null:
 		var cues := warning.to_upper()
 		if enraged:
 			cues += ("  ·  " if not cues.is_empty() else "") + "ENRAGED"
-		boss_hp_label.text = boss_name.to_upper()
+		boss_hp_label.text = _boss_name(boss).to_upper()
 		if boss_warning_label != null:
 			boss_warning_label.text = cues
 			boss_warning_label.tooltip_text = cues
