@@ -76,6 +76,47 @@ const _COVERS: Dictionary = {
 }
 
 
+## Tier I leather backing plates. Coordinates are local to the registered
+## pivot, in atlas pixels. The original toe, straps and cuff paint stay in
+## front. Cache the geometry on mounted sprites. The far cuff is composited
+## separately inside the body's arm pass so it still yields to the torso.
+class LeatherLining extends Node2D:
+	const EDGE := Color("22151e")
+	const SHADE := Color("592c28")
+	const HIDE := Color("a55732")
+	const LIP := Color("efad61")
+	const SOLE := [Vector2(-55,-39), Vector2(-44,-65), Vector2(34,-58),
+		Vector2(44,-28), Vector2(81,-13), Vector2(91,12), Vector2(84,41),
+		Vector2(57,48), Vector2(-41,48), Vector2(-56,29)]
+	const VAMP := [Vector2(-48,-36), Vector2(30,-39), Vector2(42,-21),
+		Vector2(76,-8), Vector2(84,11), Vector2(75,30), Vector2(-43,30)]
+	const COLLAR := [Vector2(-43,-58), Vector2(27,-52), Vector2(34,-31),
+		Vector2(-49,-32)]
+	const SEAM := [Vector2(-43,-58), Vector2(27,-52), Vector2(30,-43),
+		Vector2(-45,-48)]
+	const CUFF := [Vector2(-49,-65), Vector2(48,-65), Vector2(43,37),
+		Vector2(35,63), Vector2(-37,63), Vector2(-43,34)]
+	const SLEEVE := [Vector2(-43,-55), Vector2(41,-55), Vector2(30,56), Vector2(-32,56)]
+	const BAND := [Vector2(-44,-60), Vector2(43,-60), Vector2(42,-48), Vector2(-44,-48)]
+	const RIM := [Vector2(-36,45), Vector2(34,45), Vector2(32,57), Vector2(-34,57)]
+	var boot := false
+
+	func _draw() -> void:
+		if boot:
+			draw_colored_polygon(SOLE, EDGE)
+			draw_colored_polygon(VAMP, SHADE)
+			draw_colored_polygon(COLLAR, HIDE)
+			draw_colored_polygon(SEAM, LIP)
+		else:
+			draw_cuff(self)
+
+	static func draw_cuff(canvas: CanvasItem) -> void:
+		canvas.draw_colored_polygon(CUFF, EDGE)
+		canvas.draw_colored_polygon(SLEEVE, HIDE)
+		canvas.draw_colored_polygon(BAND, LIP)
+		canvas.draw_colored_polygon(RIM, LIP)
+
+
 static func template_id(slot: StringName) -> StringName:
 	return StringName("w2_wear_t%d_%s" % [TIER, slot]) if SLOTS.has(slot) else &""
 

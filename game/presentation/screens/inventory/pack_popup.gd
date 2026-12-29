@@ -132,6 +132,19 @@ class Look extends RefCounted:
 		return rect
 
 
+## Only the portrait is previewing. Mark its socket without changing the
+## committed slot icon, item ID, tooltip, selection state or input target.
+class PreviewMarker extends Control:
+	const ACCENT := Color("7ce9dd")
+	func _draw() -> void:
+		draw_style_box(Look.frame(Color.TRANSPARENT, ACCENT, 3), Rect2(Vector2.ZERO, size))
+		var eye := Vector2(size.x - 9.0, 9.0)
+		draw_circle(eye, 11.0, Color("102c35"), true, -1.0, true)
+		draw_colored_polygon(PackedVector2Array([eye + Vector2(-9, 0), eye + Vector2(0, -6),
+			eye + Vector2(9, 0), eye + Vector2(0, 6)]), ACCENT)
+		draw_circle(eye, 3.0, Color("102c35"), true, -1.0, true)
+
+
 ## Popup surface: the shared panel look without its large blurred shadow (a shadow over this much
 ## area costs fill rate and the scrim already separates the popup).
 class Surface extends VBoxContainer:
@@ -552,8 +565,8 @@ class RollColumn extends Label:
 			return ""
 		var line := String(lines[lines_skipped + index])
 		if Widgets.STAT_TITLES.has(String(rows[index]["stat"])):
-			return line.get_slice(": ", 1).get_slice(" · ", 0)
-		return line
+			return tr(line.get_slice(": ", 1).get_slice(" · ", 0))
+		return tr(line)
 
 	## Where roll row `index` is painted: inside the text margins, wrapped as far as it needs and
 	## stacked under the rows above it.
@@ -655,6 +668,7 @@ class View extends RefCounted:
 	var outfit_preview: ClassPreview
 	var try_on: Button
 	var trying_on := false
+	var preview_markers: Dictionary = {}
 	var grids: Array = []
 	var backdrops: Array = []
 	var geometry: Dictionary = {}
@@ -887,15 +901,28 @@ class View extends RefCounted:
 			var line := HBoxContainer.new()
 			line.add_theme_constant_override("separation", 8)
 			var stat := String(entry["stat_id"])
-			var detailed := "%s\nSelected %s  ·  Equipped %s" % [entry["difference"], entry["selected"], entry["equipped"]]
-			line.tooltip_text = detailed
-			line.accessibility_name = detailed
-			var compact := Widgets.STAT_TITLES.has(stat)
-			if compact:
+			# Keep the descriptive name and the signed change separate. A
+			# combined "Gain … Attack Speed" cannot be translated reliably.
+			var title := String(Widgets.STAT_TITLES.get(stat, entry["name"]))
+			if stat == StatRegistry.ATTACK_SPEED:
+				title = "Attack speed"
+			var delta_text := _stat_amount(entry["stat_id"], entry["kind"], entry["delta"], true) if entry["delta"] != 0 else "Same"
+			var summary := String(entry["difference"]) if Widgets.STAT_TITLES.has(stat) else "%s · %s" % [title, delta_text]
+			var detail := "%s\n%s" % [summary,
+				"Selected %s  ·  Equipped %s" % [entry["selected"], entry["equipped"]]]
+			line.tooltip_text = detail
+			line.accessibility_name = popup.tr(detail)
+			if Widgets.STAT_TITLES.has(stat):
 				line.add_child(Look.glyph(STAT_ICONS[stat], 24.0))
-			var difference := _detail_label(_stat_amount(entry["stat_id"], entry["kind"], entry["delta"], true)
-				if compact else entry["difference"])
-			difference.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var stat_title := _detail_label(title)
+			stat_title.name = "StatTitle"
+			stat_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			stat_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line.add_child(stat_title)
+			var difference := _detail_label(delta_text)
+			difference.name = "StatDelta"
+			difference.autowrap_mode = TextServer.AUTOWRAP_OFF
+			difference.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			difference.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			difference.add_theme_color_override(&"font_color", GOOD if entry["delta"] > 0 else (
 				BAD if entry["delta"] < 0 else VoidTokens.INK_MUTED))
@@ -904,7 +931,7 @@ class View extends RefCounted:
 			var values := _compare_pair()
 			for key: String in ["selected", "equipped"]:
 				var value := _detail_label(entry[key])
-				value.accessibility_name = "%s %s %s" % [key.capitalize(), entry["name"], entry[key]]
+				value.accessibility_name = "%s · %s · %s" % [popup.tr(key.capitalize()), popup.tr(title), popup.tr(entry[key])]
 				value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				values.add_child(value)
 			row.add_child(values)
@@ -956,9 +983,12 @@ class View extends RefCounted:
 			shown[String(row["slot_id"])] = row.duplicate(true)
 		outfit_preview.rig.apply_equipment(shown)
 		outfit_preview.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		outfit_heading.text = "PREVIEW ONLY" if active else "EQUIPPED"
+		var preview_slot := String(row["slot_id"]) if active else ""
+		for slot: String in preview_markers:
+			preview_markers[slot].visible = slot == preview_slot
+		outfit_heading.text = "PREVIEW ONLY · " + preview_slot.to_upper() if active else "EQUIPPED"
 		if active:
-			outfit_heading.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
+			outfit_heading.add_theme_color_override("font_color", PreviewMarker.ACCENT)
 		else:
 			outfit_heading.remove_theme_color_override("font_color")
 		try_on.text = "SHOW EQUIPPED" if active else "TRY ON"
@@ -2133,6 +2163,14 @@ static func _slot_button(view: View, slot: String, equipped: Dictionary) -> Butt
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 		icon.set_offset(side, 8.0 if side == SIDE_TOP or side == SIDE_LEFT else -8.0)
+	if Wearables.WORN_SLOTS.has(StringName(slot)):
+		var marker := PreviewMarker.new()
+		marker.name = "PreviewMarker"
+		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker.hide()
+		button.add_child(marker)
+		marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		view.preview_markers[slot] = marker
 	view.slot_buttons.append(button)
 	return button
 

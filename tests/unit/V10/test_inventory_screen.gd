@@ -776,7 +776,8 @@ func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void
 	assert_eq(changes.get_child_count(), 1)
 	var loss := changes.get_child(0).get_child(0) as HBoxContainer
 	assert_same((loss.get_child(0) as TextureRect).texture, Widgets.icon("stat_physical_atk"))
-	assert_eq((loss.get_child(1) as Label).text, "-9")
+	assert_eq((loss.get_node("StatTitle") as Label).text, "Physical attack")
+	assert_eq((loss.get_node("StatDelta") as Label).text, "-9")
 	assert_string_contains(loss.tooltip_text, "Physical Atk -9")
 	(root.find_child("PackShowRolls", true, false) as Button).pressed.emit()
 	var selected := root.find_child("SelectedItemRolls", true, false) as Label
@@ -790,7 +791,8 @@ func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void
 	built["inspect"].call(_detail("item_3", equipped))
 	var gain := changes.get_child(0).get_child(0) as HBoxContainer
 	assert_same((gain.get_child(0) as TextureRect).texture, Widgets.icon("stat_physical_atk"))
-	assert_eq((gain.get_child(1) as Label).text, "+11")
+	assert_eq((gain.get_node("StatTitle") as Label).text, "Physical attack")
+	assert_eq((gain.get_node("StatDelta") as Label).text, "+11")
 	assert_string_contains(gain.tooltip_text, "Physical Atk +11")
 	built["inspect"].call({})
 	assert_true(root.find_child("ItemPrompt", true, false).visible)
