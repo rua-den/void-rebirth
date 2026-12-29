@@ -219,7 +219,7 @@ func test_live_motion_preference_preserves_actor_and_rig() -> void:
 		assert_eq(view.has_node("R01Art"), enabled)
 
 
-func test_clarity_toggle_keeps_pose_and_only_replaces_eight_exact_profiles() -> void:
+func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	var layer := EnemyLayer.new()
 	add_child_autofree(layer)
 	layer.render(Support.snapshot([Support.actor(1, &"grunt", Vector2(100, 100)),
@@ -268,6 +268,8 @@ func test_clarity_toggle_keeps_pose_and_only_replaces_eight_exact_profiles() -> 
 		assert_eq(matron.rig().has_meta(&"_matron_original_paint"), enabled)
 		assert_eq(colossus.rig().has_meta(&"_colossus_original_paint"), enabled)
 		assert_false(stag.rig().has_meta(&"_warden_original_paint"))
+		for variant in [stag, child, charger]:
+			assert_eq(variant.rig().has_meta(&"_roster_original_paint"), enabled)
 		assert_eq(grunt.hp_bar_anchor(), anchor)
 		assert_eq(grunt.foot_positions(), feet)
 		assert_true(grunt.is_attacking())
