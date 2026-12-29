@@ -1,0 +1,389 @@
+extends SceneTree
+## Review-only full MvpMain route. The only D intervention is a presentation
+## child for actual Grunt EnemyViews, after their existing update. No damage,
+## spawn, HP, gameplay/reward or production script overrides.
+const Mounted := preload("res://tools/visual/grunt_modular_lab/r01_mounted_body.gd")
+const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const NAMESPACE := "void-rebirth-test-a03ca4e4a202"
+const LEVEL := 29
+const SEED := 11
+const AREA := &"area_01"
+var game: MvpGame
+var main: Control
+var arena: ArenaView
+var hook: MountObserver
+var out := ""
+var use_d := false
+var wave := 29
+var failed := false
+var receipts: Array[Dictionary] = []
+var progression: Array[Dictionary] = []
+
+class MountObserver extends Node:
+	var layer: EnemyLayer
+	var candidate := false
+	var bound: Dictionary = {}
+	var problem := ""
+	var seen := {}
+	var mounted_total := 0
+	var max_anchor_error := 0.0
+
+	func _process(_delta: float) -> void:
+		scan(false)
+
+	func scan(explicit_pose: bool) -> void:
+		if not is_instance_valid(layer):
+			return
+		var present := {}
+		for child: Node in layer.get_children():
+			var view := child as EnemyView
+			if view==null or view.is_queued_for_deletion():
+				continue
+			if explicit_pose:
+				view.set_process(false)
+			if explicit_pose:
+				view.advance(CombatConstants.DT)
+			var id := view.get_instance_id()
+			if view.profile_id!=&"grunt":
+				if view.get_node_or_null("R01ModularLabBody")!=null:
+					problem="non-Grunt art changed"
+				continue
+			present[id]=true
+			seen[id]=true
+			if candidate:
+				if not bound.has(id):
+					var body:=Mounted.new()
+					if not body.bind(view):
+						problem="mount refusal: "+Mounted._error
+						body.free()
+						return
+					bound[id]=body
+					mounted_total+=1
+				var body: Mounted=bound[id]
+				body.sync_pose()
+				if explicit_pose:
+					var info:=body.inspect_pose()
+					max_anchor_error=maxf(max_anchor_error,float(info.anchor_error))
+					if info.parts!=17 or not info.stock_hidden or info.anchor_error>=0.001:
+						problem="invalid full candidate mount"
+			elif view.get_node_or_null("R01ModularLabBody")!=null:
+				problem="A gained candidate art"
+		for id: int in bound.keys():
+			if not present.has(id):
+				bound.erase(id)
+
+	func counts() -> Array:
+		var live: int=layer.live_count()
+		var grunt:=0
+		var dying: int=layer.dying_count()
+		var dying_grunt:=0
+		var max_detail:=0
+		var mounted_live:=0
+		var drawn_live:=0
+		for entry: EnemyView in layer.get("_views").values():
+			max_detail=maxi(max_detail,entry.rig().detail)
+			if entry.profile_id==&"grunt":
+				grunt+=1
+				var body:=entry.get_node_or_null("R01ModularLabBody") as Mounted
+				if body!=null and not entry.rig().visible:
+					mounted_live+=1
+					if body._draw_count==17:
+						drawn_live+=1
+		for entry: EnemyView in layer.get("_dying"):
+			if entry.profile_id==&"grunt":
+				dying_grunt+=1
+		return [live,grunt,dying,dying_grunt,bound.size(),int(layer.get("_lod")),max_detail,mounted_live,drawn_live]
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func need(ok: bool, why: String) -> bool:
+	if not ok:
+		push_error("GRUNT_LIVE_FAIL "+why)
+		failed=true
+	return ok
+
+func write_json(name: String, data: Variant) -> void:
+	var f:=FileAccess.open(out.path_join(name),FileAccess.WRITE)
+	if need(f!=null,"write "+name):
+		f.store_string(JSON.stringify(data,"\t",true,true))
+		f.close()
+
+func disposable() -> bool:
+	var actual:=ProjectSettings.globalize_path("user://").simplify_path().trim_suffix("/")
+	var expected:=OS.get_environment("VOID_BOOTSTRAP_ISOLATED_USER").simplify_path().trim_suffix("/")
+	if not need(expected.is_absolute_path() and actual==expected and actual.get_file()==NAMESPACE and bool(ProjectSettings.get_setting("application/config/use_custom_user_dir",false)), "require exact disposable save namespace"):
+		return false
+	for path: String in [V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY,V101W2PlaytestPolicy.SAVE_DIRECTORY,ProfileSaveStore.V101_DIRECTORY,"user://saves/"]:
+		if not need(not DirAccess.dir_exists_absolute(path) or DirAccess.get_files_at(path).is_empty(),"existing save in disposable path "+path):
+			return false
+	return true
+
+func open_main() -> bool:
+	main=MAIN.instantiate() as Control
+	root.add_child(main)
+	game=main.get("_game") as MvpGame
+	if not need(game!=null and game._v101!=null and bool(main.get("_profile_ready")), "actual typed MvpMain profile"):
+		return false
+	arena=main.get("_arena_view") as ArenaView
+	main.set_process(false)
+	game.clock().set_process(false)
+	if game._v101.offline!=null:
+		game._v101.offline.utc_now=func():return 1700000000
+	return true
+
+func free_main() -> void:
+	if is_instance_valid(main):
+		main.set("_quit_checkpointed",true)
+		game.profile_store.wait_async()
+		game.session.dispose()
+		root.remove_child(main)
+		main.free()
+
+func setup() -> bool:
+	if not open_main():
+		return false
+	var runtime:=game._v101
+	var ids:=runtime.inventory_ids()
+	if not need(not ids.is_empty(),"actual starter inventory"):
+		return false
+	if not need(game.equip(ids[0],runtime.revision()).accepted and runtime.weapon_family()==&"sword","equip actual starter Sword"):
+		return false
+	var candidate:=runtime.snapshot()
+	var row: Dictionary=candidate.characters[String(runtime.selected_id())]
+	row.level=LEVEL
+	row.exp=0
+	row.run_seed=SEED
+	var points:=AttributeAllocation.earned_for(LEVEL,AttributeAllocation.BASE)
+	var half:=floori(float(points)/2.0)
+	row.earned_attribute_points=points
+	row.attribute_allocations={"str":half,"agi":0,"vit":half,"int":0}
+	row.unspent_attribute_points=points-2*half
+	row.world_progress.areas.area_01.next_wave=wave
+	var saved:=game.profile_store.save_snapshot(SaveSnapshot.create(candidate))
+	if not need(saved.succeeded(),"typed fixture checkpoint "+saved.diagnostics.summary()):
+		return false
+	# Cold reopen the genuine saved fixture, no live stat or HP mutations.
+	free_main()
+	await process_frame
+	if not open_main():
+		return false
+	runtime=game._v101
+	var selected:=runtime.selected_row()
+	if not need(int(selected.level)==LEVEL and int(selected.run_seed)==SEED and runtime.weapon_family()==&"sword","cold fixture identity"):
+		return false
+	if not need(game.select_area(AREA).accepted,"select legal Area01"):
+		return false
+	game.event_published.connect(func(event: Dictionary):
+		if event.get("type","")=="enemy_reward":
+			receipts.append(event.duplicate(true))
+		elif event.get("type","") in ["wave_completed","conquest_completed","run_failed"]:
+			progression.append(event.duplicate(true)))
+	# Both modes use the stock actor art preference, unmodified player, default
+	# speed and auto-cast, and the same typed save + deterministic seed.
+	hook=MountObserver.new()
+	hook.layer=arena.enemy_layer()
+	hook.candidate=use_d
+	hook.process_priority=1000
+	root.add_child(hook)
+	hook.set_process(false)
+	if not need(game.start_run(runtime.revision()).accepted and game.director.run.wave==wave and not game.director.run.farm,"actual saved Area01 wave start"):
+		return false
+	game.clock().set_process(false)
+	write_json("start.json",{"level":LEVEL,"seed":SEED,"wave":wave,"area":String(AREA),"profile":runtime.snapshot(),"time_scale":game.time_scale})
+	for i in 5:
+		await process_frame
+	hook.scan(false)
+	return need(hook.problem.is_empty(),hook.problem)
+
+func xy(p:Vector2)->Array:
+	return [p.x,p.y]
+
+func ref_row(r:ActorRef)->Array:
+	return [r.generation,r.actor_id]
+
+func snap_row(s:SimulationSnapshot)->Array:
+	var actors: Array=[]
+	for e: CombatantSnapshot in s.actors:
+		var a:=e.actor
+		actors.append([ref_row(a.actor),String(a.definition_id),String(a.character_id),xy(a.position),
+			a.hp,a.max_hp,a.move_speed_units_per_second,int(e.team),e.radius,e.attack_range,
+			e.attack_interval_ticks,e.cooldown_ticks,ref_row(e.target),xy(e.facing),String(e.elite_affix),
+			e.summon_due_tick,e.mark_until,e.charge_until,e.refund_tick,e.blink_tick,xy(e.blink_from),
+			e.travel_tick,xy(e.travel_from)])
+	return [s.generation,s.tick,s.running,actors]
+
+func event_row(e:SimEvent)->Array:
+	return [e.attempt_id,String(e.character_id),e.event_id,e.tick,String(e.type),ref_row(e.actor),ref_row(e.other_actor),
+		e.amount,e.applied_damage,e.killed,e.critical,xy(e.death_position),e.typed,e.action_sequence,e.impact_index,
+		String(e.action_def_id),String(e.origin_family_id),String(e.action_category),String(e.delivery_kind),
+		e.start_tick,e.release_tick,e.end_tick,e.planned_impact_ticks,String(e.miss_reason),
+		e.mastery_secondary,e.rampage_extensions,e.frenzy_fork,e.projectile_continues]
+
+func settled_frame() -> void:
+	main.call("_refresh",game.get_read_model())
+	for i in 4:
+		await process_frame
+	main.call("_fit_arena")
+	hook.scan(false)
+
+func terminal_summary() -> Dictionary:
+	var runtime:=game._v101
+	game.profile_store.wait_async()
+	var row:=runtime.selected_row()
+	var prof:=runtime.snapshot()
+	# Keep raw canonical actual reward/item/level/progression data; omit real
+	# wall clock bookkeeping (e.g. offline checkpoint timestamp).
+	var selected:={}
+	for field:String in ["character_id","class_id","rank_id","level","exp","wallet","world_progress","reward_claim_ids","attribute_allocations","earned_attribute_points","unspent_attribute_points","equipment","inventory","collection","skill_points","learned_skills","skill_loadout"]:
+		if row.has(field):
+			selected[field]=row[field]
+	return {"row":selected,"item_instances":prof.get("item_instances",{}),"receipts":receipts,
+		"progression":progression,"wave":game.director.run.wave,"phase":int(game.director.run.phase),
+		"attempt":game.director.run.attempt_id,"state":int(game.app_state),"tick":game.snapshot().tick}
+
+func explicit_pass(mode:String,limit:int) -> void:
+	var f:=FileAccess.open(out.path_join("ticks.jsonl"),FileAccess.WRITE)
+	if not need(f!=null,"fixed tick trace"):
+		return
+	var peak:=0
+	var peak_tick:=0
+	var peak_all:=0
+	var completed:=false
+	for i in limit:
+		if game.app_state!=MvpGame.AppState.RUNNING:
+			break
+		var result:=game.step()
+		if not need(result!=null and result.ran,"explicit legal step"):
+			break
+		arena.present_frame(1.0)
+		hook.scan(true)
+		if not need(hook.problem.is_empty(),hook.problem):
+			break
+		var s:=game.snapshot()
+		var count:=hook.counts()
+		var authoritative_grunts:=0
+		var authoritative_enemies:=0
+		for e: CombatantSnapshot in s.actors:
+			if e.team==Combatant.Team.ENEMY:
+				authoritative_enemies+=1
+				if e.actor.definition_id==&"grunt":
+					authoritative_grunts+=1
+		if authoritative_grunts>peak:
+			peak=authoritative_grunts
+			peak_tick=s.tick
+		peak_all=maxi(peak_all,authoritative_enemies)
+		var event_rows:=result.events.map(event_row)
+		f.store_line(JSON.stringify([result.tick,snap_row(s),event_rows,game.director.run.wave,int(game.director.run.phase),authoritative_enemies,authoritative_grunts], "",true,true))
+		if game.director.run.wave> wave or (game.director.run.wave==wave and game.director.run.phase==ConquestRun.Phase.INTERMISSION):
+			completed=true
+			if mode!="capture":
+				break
+		# This is deterministic explicit tick parity, not a timed workload.
+		# Let UI/deferred frees settle periodically; capture itself is isolated.
+		if i%20==19:
+			await process_frame
+	f.close()
+	var final:=terminal_summary()
+	write_json("final.json",final)
+	write_json("route.json",{"start_wave":wave,"completed":completed,"tick":game.snapshot().tick,"peak_grunts":peak,
+		"peak_grunt_tick":peak_tick,"peak_all_enemies":peak_all,"reward_count":receipts.size(),"seen_grunt_views":hook.seen.size(),
+		"mounted_total":hook.mounted_total,"max_anchor_error":hook.max_anchor_error,
+		"failure":game.app_state==MvpGame.AppState.FAILED,"camera_scale":arena.scale.x})
+	print("GRUNT_LIVE_ROUTE mode=",mode," wave=",wave," completed=",completed," tick=",game.snapshot().tick," peak_grunt=",peak," peak_tick=",peak_tick," peak_all=",peak_all," rewards=",receipts.size()," mounted=",hook.mounted_total)
+	if mode=="capture":
+		if not need(DisplayServer.get_name()!="headless","native full-scene capture only"):
+			return
+		await settled_frame()
+		await RenderingServer.frame_post_draw
+		var img:=root.get_texture().get_image()
+		need(img.get_size()==Vector2i(1920,1080) and DisplayServer.window_get_size()==Vector2i(1920,1080),"actual 1080p framebuffer/client")
+		need(img.save_png(out.path_join("dense-gameplay.png"))==OK,"actual full scene PNG")
+		var c:=hook.counts()
+		need(c[7]==(c[1] if use_d else 0) and c[8]==c[7],"all live Grunts use correct actual draw mode")
+		write_json("capture.json",{"tick":game.snapshot().tick,"counts":c,"camera_scale":arena.scale.x,"physical":str(DisplayServer.window_get_size()),"content":str(img.get_size())})
+	else:
+		need(completed and receipts.size()>0,"real completed wave with real reward receipts")
+		need(peak>0,"actual Grunts observed")
+		if use_d:
+			need(hook.mounted_total>0 and hook.max_anchor_error<.001,"candidate actual mounts")
+
+func timed_pass(target_tick:int) -> void:
+	if not need(DisplayServer.get_name()!="headless","native timed run"):
+		return
+	Engine.max_fps=60
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	main.set_process(true)
+	hook.set_process(true)
+	game.clock().set_process(true)
+	var rows:=PackedStringArray(["wall_us,tick,wave,live,grunt_live,dying,grunt_dying,bound,lod,max_detail,mounted_live,drawn_live,draws,nodes,texture_bytes,video_bytes,pipeline_us,steps,deferred_steps"])
+	var previous:=Time.get_ticks_usec()
+	var deadline:=previous+180_000_000
+	var started:=false
+	var first_tick:=-1
+	while game.app_state==MvpGame.AppState.RUNNING and game.snapshot().tick<target_tick and Time.get_ticks_usec()<deadline:
+		await RenderingServer.frame_post_draw
+		var now:=Time.get_ticks_usec()
+		var tick:=game.snapshot().tick
+		if tick>=30:
+			if not started:
+				first_tick=tick
+				started=true
+			var c:=hook.counts()
+			var clock:=game.clock()
+			need(c[7]==(c[1] if use_d else 0) and c[8]==c[7],"all real live Grunts use same selected mode after actual native draw")
+			rows.append("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d"%[now-previous,tick,game.director.run.wave,c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7],c[8],
+				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+				int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+				int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)),int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),
+				clock.last_frame_work_us(),clock.last_frame_steps(),clock.last_frame_deferred_steps()])
+		previous=now
+		if not need(hook.problem.is_empty(),hook.problem):
+			break
+	game.clock().set_process(false)
+	main.set_process(false)
+	hook.set_process(false)
+	var f:=FileAccess.open(out.path_join("frames.csv"),FileAccess.WRITE)
+	if need(f!=null,"timed CSV"):
+		f.store_string("\n".join(rows)+"\n")
+		f.close()
+	write_json("perf-meta.json",{"start_tick":first_tick,"last_tick":game.snapshot().tick,"target_tick":target_tick,
+		"candidate":use_d,"frames":rows.size()-1,"window":str(DisplayServer.window_get_size()),
+		"renderer":RenderingServer.get_video_adapter_name(),"fps_cap":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode(),
+		"arena_scale":arena.scale.x,"cache":arena.static_environment_cache_active(),"mounted_total":hook.mounted_total,
+		"reward_count":receipts.size(),"state":int(game.app_state)})
+	need(rows.size()>10 and game.snapshot().tick>=target_tick,"same real-clock tick interval achieved")
+	need(not use_d or hook.mounted_total>0,"D mounted actual Grunt")
+	print("GRUNT_LIVE_TIMED ",use_d," samples=",rows.size()-1," tick=",game.snapshot().tick)
+
+func run() -> void:
+	var args:=OS.get_cmdline_user_args()
+	if args.size()<4 or not args.has("--stock-actor-art"):
+		push_error("Usage: -- output [scout|fixed|capture|timed] wave tick_limit --stock-actor-art [--r01-mounted]")
+		quit(2)
+		return
+	out=args[0]
+	wave=int(args[2])
+	var limit:=int(args[3])
+	use_d=args.has("--r01-mounted")
+	DirAccess.make_dir_recursive_absolute(out)
+	if not disposable() or not need(wave>=1 and wave<=29 and limit>0,"legal fixture parameters"):
+		quit(2)
+		return
+	if use_d and not need(Mounted.load_candidate(),Mounted._error):
+		quit(2)
+		return
+	if not await setup():
+		quit(2)
+		return
+	if args[1]=="timed":
+		await timed_pass(limit)
+	elif args[1] in ["scout","fixed","capture"]:
+		await explicit_pass(args[1],limit)
+	else:
+		need(false,"unknown mode")
+	hook.queue_free()
+	free_main()
+	await process_frame
+	print("GRUNT_LIVE_RESULT ", "FAIL" if failed else "PASS")
+	quit(2 if failed else 0)

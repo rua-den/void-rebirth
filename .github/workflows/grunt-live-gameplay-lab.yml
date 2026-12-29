@@ -1,0 +1,93 @@
+name: Grunt mounted full gameplay proof (review only)
+on:
+  push:
+    branches: ['work/r01-grunt-modular-parts-pilot']
+    paths:
+      - 'tools/visual/grunt_modular_lab/live_game_probe.gd'
+      - 'tools/visual/grunt_modular_lab/compare_live_game.py'
+      - 'tools/visual/grunt_modular_lab/r01_mounted_body.gd'
+      - '.github/workflows/grunt-live-gameplay-lab.yml'
+permissions:
+  contents: read
+concurrency:
+  group: grunt-live-gameplay-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  real-game:
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [parity,timed]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      LANE: ${{ matrix.lane }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Pin source and isolated profile
+        run: |
+          set -euo pipefail
+          base=6b78c323440d645c3d671799d26b3daa85440afa
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --exit-code "$base" HEAD -- game assets project.godot export_presets.cfg
+          python tools/bootstrap/setup.py --engine
+          out="$RUNNER_TEMP/grunt-live"; mkdir -p "$out"
+          git rev-parse HEAD > "$out/head.txt"
+          git rev-parse HEAD^{tree} > "$out/tree.txt"
+          git diff --name-only "$base" HEAD > "$out/scope.txt"
+          printf '[application]\nconfig/custom_user_dir_name="void-rebirth-test-a03ca4e4a202"\n' > override.cfg
+          XDG_DATA_HOME="$RUNNER_TEMP/import-home" .tools/godot/Godot_v4.8-stable_linux.x86_64 --headless --editor --path . --import > "$out/import.log" 2>&1
+      - name: Actual typed gameplay proof
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/grunt-live"
+          godot=.tools/godot/Godot_v4.8-stable_linux.x86_64
+          lab=tools/visual/grunt_modular_lab
+          run_case () {
+            local name="$1" mode="$2" limit="$3"; shift 3
+            mkdir -p "$out/$name"
+            export XDG_DATA_HOME="$RUNNER_TEMP/grunt-game-$name"
+            export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/void-rebirth-test-a03ca4e4a202"
+            if [ "$mode" = fixed ]; then
+              timeout 300 "$godot" --headless --path . --script "$lab/live_game_probe.gd" -- "$out/$name" "$mode" 29 "$limit" --stock-actor-art "$@" 2>&1 | tee "$out/$name.log"
+            else
+              xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 300 "$godot" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1920x1080 --path . --script "$lab/live_game_probe.gd" -- "$out/$name" "$mode" 29 "$limit" --stock-actor-art "$@" 2>&1 | tee "$out/$name.log"
+            fi
+            grep -q "GRUNT_LIVE_RESULT PASS" "$out/$name.log"
+            if grep -E '^(SCRIPT ERROR|ERROR):' "$out/$name.log"; then exit 1; fi
+          }
+          if [ "$LANE" = parity ]; then
+            # Whole legitimate wave, no forced damage. Independently scouted
+            # seed11/Lv29/W29 ended at tick1871 with 7 Grunts peak (10 total).
+            run_case a fixed 8000
+            run_case d fixed 8000 --r01-mounted
+            # Same actual dense authored snapshot; native capture separate
+            # from timed loop so PNG readback cannot distort wall intervals.
+            run_case capture-a capture 1217
+            run_case capture-d capture 1217 --r01-mounted
+            python "$lab/compare_live_game.py" "$out" parity
+          else
+            # Actual game clock, sequential ADDA on same runner, legal
+            # identical route, common ticks and density strata in analysis.
+            run_case a1 timed 1400
+            run_case d1 timed 1400 --r01-mounted
+            run_case d2 timed 1400 --r01-mounted
+            run_case a2 timed 1400
+            python "$lab/compare_live_game.py" "$out" timed
+          fi
+          (cd "$out"; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: grunt-live-${{ matrix.lane }}
+          path: ${{ runner.temp }}/grunt-live
+          if-no-files-found: error
+          retention-days: 14

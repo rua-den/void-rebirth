@@ -2,6 +2,13 @@ name: Grunt modular part lab (review only)
 on:
   push:
     branches: ['work/r01-grunt-modular-parts-pilot']
+    paths:
+      - 'tools/visual/grunt_modular_lab/probe.gd'
+      - 'tools/visual/grunt_modular_lab/compare.py'
+      - 'tools/visual/grunt_modular_lab/intake.gd'
+      - 'tools/visual/grunt_modular_lab/r01_mounted_body.gd'
+      - 'tools/visual/grunt_modular_lab/registration-template.json'
+      - 'docs/visual/reviews/r01-grunt-modular-parts/candidate/**'
 permissions:
   contents: read
 concurrency:
