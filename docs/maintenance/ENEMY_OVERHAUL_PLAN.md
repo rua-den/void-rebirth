@@ -49,3 +49,6 @@ Additional reviewer gates: central exact selector must cover both EnemyView swit
 - **A08:** Phaser three trailing shards, Keeper head arch above shield, Herald jagged shoulder fan/head rune, lesson_rift small quiet arch vs larger encounter_rift inner shard.
 
 These are visual cues, not new mechanics or mandatory geometry changes. Preserve actual registered sockets, pixel scale and per-role color families. Do not add indiscriminate rims. Inspect first at actual gameplay scale; prior PR43 archived native frames were reviewed, not a new current-head visual pass.
+
+## Integration batching update (2026-12-29)
+Brute was isolated and merged after full gates. Subsequent logical slices may group independently prepared modules (Spitter + Shieldbearer next, bosses and their legitimate encounters, then source-related rank/frontier groups), as long as each exact ID receives its own coverage and final merge is on the exact reviewed tree. Pure module prep may occur in separate isolated worktrees while prior CI runs; no concurrent shared-path writers or remote branch races. Use reusable data-driven proof for authentic area/wave and per-profile checks. No performance until the entire roster is merged. Preserve old baseline ROI comparisons and file provenance, not just current-head controls.
