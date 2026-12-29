@@ -21,7 +21,6 @@ config/windows_native_icon="res://assets/branding/kane.ico"
 [debug]
 
 file_logging/enable_file_logging=true
-file_logging/enable_file_logging.pc=true
 file_logging/max_log_files=20
 
 [display]
