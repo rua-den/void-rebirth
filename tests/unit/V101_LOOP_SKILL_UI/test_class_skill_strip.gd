@@ -122,3 +122,49 @@ func test_no_resource_but_rage_looks_like_health() -> void:
 		for health: Color in [VoidTokens.HP_GOOD, VoidTokens.HP_LOW, VoidTokens.HP_CRITICAL]:
 			var apart := absf(hue - health.h)
 			assert_gt(minf(apart, 1.0 - apart) * 360.0, 30.0, "%s %s" % [id, health])
+
+
+func test_pool_and_slot_updates_are_independent_including_in_place_mutation() -> void:
+	var strip: Strip = autofree(Strip.new())
+	add_child(strip)
+	var pool := _rage(3200)
+	var slots := [_slot("warrior_war_cry", 3000), _slot("warrior_whirl", 4000)]
+	strip.show_state(pool, slots)
+	var untouched := strip.tiles[0].view
+	pool["amount_x100"] = 3300
+	strip.show_state(pool, slots)
+	assert_same(strip.tiles[0].view, untouched)
+	assert_eq(strip.amount_label.text, "33 / 100")
+	strip.amount_label.text = "unchanged"
+	slots[1]["cooldown_remaining"] = 120
+	strip.show_state(pool, slots)
+	assert_eq(strip.amount_label.text, "unchanged")
+	assert_same(strip.tiles[0].view, untouched)
+	assert_eq(strip.tiles[1].view["fraction"], 0.25)
+	pool["amount_x100"] = 2999
+	strip.show_state(pool, slots)
+	assert_eq(strip.tiles[0].view["state"], Strip.NO_RESOURCE)
+	strip.show_state({}, [])
+	strip.show_state(_rage(5000), slots)
+	assert_eq(strip.tiles[0].view["state"], Strip.READY)
+
+
+func test_empty_prompt_replaces_both_empty_tiles_without_moving_neighbors() -> void:
+	var strip: Strip = autofree(Strip.new())
+	add_child(strip)
+	strip.show_state(_rage(0), [])
+	await wait_process_frames(2)
+	var initial := strip.get_combined_minimum_size()
+	var hint := strip.get_node("EmptyClassSkills") as Control
+	assert_true(hint.visible)
+	assert_false(strip.tiles[0].visible)
+	assert_false(strip.tiles[1].visible)
+	strip.show_state(_rage(0), [_slot("warrior_whirl", 4000)])
+	await wait_process_frames(2)
+	assert_false(hint.visible)
+	assert_true(strip.tiles[0].visible)
+	assert_true(strip.tiles[1].visible)
+	assert_eq(strip.get_combined_minimum_size(), initial)
+	strip.show_state(_rage(0), [])
+	assert_true(hint.visible)
+	assert_null(strip.tiles[0].icon)

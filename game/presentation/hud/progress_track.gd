@@ -5,7 +5,8 @@ extends Control
 
 const Style = preload("res://game/presentation/hud/hud_style.gd")
 const GAP: float = 3.0
-const CURRENT_CAP: Color = Color(0.902, 0.761, 0.486, 0.6)
+const COMPLETED := Color("a98a53")
+const CURRENT := Color("ffdf97")
 
 var _total: int = 30
 var _wave: int = 1
@@ -33,20 +34,27 @@ func segment_state() -> Dictionary:
 
 
 func _draw() -> void:
-	var width: float = (size.x - GAP * float(_total - 1)) / float(_total)
-	var stride: float = width + GAP
-	for index: int in range(_total):
-		var wave_number: int = index + 1
-		var color: Color = Style.TRACK_EMPTY
+	# Round boundaries independently to keep a consistent gap on compact displays.
+	var stride := (size.x + GAP) / _total
+	var inset := 2.0
+	for index: int in _total:
+		var current := index + 1 == _wave and not _farm
+		var color := Style.TRACK_EMPTY
 		if _farm:
 			color = VoidTokens.GOLD_DEEP
-		elif wave_number < _wave:
-			color = VoidTokens.GOLD
-		elif wave_number == _wave:
-			color = VoidTokens.GOLD_BRIGHT
-		elif wave_number == _total:
+		elif current:
+			color = CURRENT
+		elif index + 1 < _wave:
+			color = COMPLETED
+		elif index + 1 == _total:
 			color = Style.TRACK_BOSS
-		var x: float = float(index) * stride
-		draw_rect(Rect2(x, 0.0, width, size.y), color)
-		if not _farm and wave_number == _wave:
-			draw_rect(Rect2(x, -3.0, width, 3.0), CURRENT_CAP)
+		var left := roundf(index * stride)
+		var right := roundf((index + 1) * stride) - GAP
+		var segment := Rect2(left, 0, right - left, size.y)
+		if current:
+			draw_rect(segment, color)
+			# Distinguish the current wave by shape as well as colour.
+			var tip := Vector2(segment.get_center().x, -2)
+			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5, -5), tip + Vector2(5, -5)]), CURRENT)
+		else:
+			draw_rect(segment.grow_individual(0, -inset, 0, -inset), color)

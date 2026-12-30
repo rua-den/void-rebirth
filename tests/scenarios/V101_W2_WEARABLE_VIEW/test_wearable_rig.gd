@@ -152,6 +152,34 @@ func test_equip_swap_unequip_and_fallback_clear_the_overlay() -> void:
 	assert_true(_visible_names(rig).is_empty())
 
 
+func test_leather_lining_follows_only_tier_one_registered_sprites() -> void:
+	var rig := _rig(_full())
+	var body := rig.body_renderer()
+	var upgraded := _full()
+	for slot: StringName in [&"boots", &"gloves"]:
+		upgraded[String(slot)].merge({"tier": 2, "template_id": "w2_wear_t2_" + String(slot)}, true)
+		var sprites := body.wearable_sprites(slot)
+		for sprite: Sprite2D in sprites:
+			if sprite.name == &"Wearable_bracer_l":
+				assert_eq(sprite.get_child_count(), 0, "Far cuff is painted by the body pass.")
+				continue
+			var lining := sprite.get_child(0) as Wearables.LeatherLining
+			assert_not_null(lining)
+			assert_true(lining.show_behind_parent)
+			assert_eq(lining.boot, slot == &"boots")
+			rig.apply_equipment(_full())
+			assert_eq(sprite.get_child_count(), 1)
+			assert_same(sprite.get_child(0), lining)
+			body.set_body_only(true)
+			assert_false(lining.is_visible_in_tree())
+			body.set_body_only(false)
+			assert_true(lining.is_visible_in_tree())
+	rig.apply_equipment(upgraded)
+	for slot: StringName in [&"boots", &"gloves"]:
+		for sprite: Sprite2D in body.wearable_sprites(slot):
+			assert_eq(sprite.get_child_count(), 0, "Higher tiers retain their own art.")
+
+
 func test_hide_reset_and_mirroring_follow_the_rig() -> void:
 	var rig := _rig(_full())
 	rig.body_renderer().set_body_only(true)
@@ -293,6 +321,11 @@ func test_pack_try_on_changes_only_the_private_portrait_and_restores_on_selectio
 	var portrait := popup.find_child("EquippedKane", true, false) as ClassPreview
 	var rig := portrait.rig as LiveRig
 	var button := popup.find_child("PackTryOn", true, false) as Button
+	var marker := popup.find_child("Slot_chest", true, false).get_node("PreviewMarker") as Control
+	var helmet_marker := popup.find_child("Slot_helmet", true, false).get_node("PreviewMarker") as Control
+	assert_false(marker.visible)
+	assert_eq(marker.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_false(popup.find_child("Slot_ring", true, false).has_node("PreviewMarker"))
 	var inspect: Callable = built["inspect"]
 	assert_false(button.visible)
 	inspect.call({"selected": chest})
@@ -300,17 +333,22 @@ func test_pack_try_on_changes_only_the_private_portrait_and_restores_on_selectio
 	assert_eq(_visible_names(rig), ["helmet_cap"])
 	button.pressed.emit()
 	assert_eq(_visible_names(rig), ["helmet_cap", "chest_shell"])
+	assert_true(marker.visible)
+	assert_false(helmet_marker.visible)
 	assert_eq(portrait.viewport.render_target_update_mode, SubViewport.UPDATE_ONCE)
 	assert_eq(Pack.selection(popup)["equipped"], {})
 	assert_eq((popup.find_child("Slot_chest", true, false) as Button).get_meta("item_id"), "")
 	button.pressed.emit()
 	assert_eq(_visible_names(rig), ["helmet_cap"])
+	assert_false(marker.visible)
 	inspect.call({"selected": swap, "equipped": helmet})
 	button.pressed.emit()
+	assert_true(helmet_marker.visible)
 	assert_eq(rig.gear_entry(&"helmet").tier, 2)
 	assert_eq(Pack.selection(popup)["equipped"], helmet)
 	assert_eq((popup.find_child("Slot_helmet", true, false) as Button).get_meta("item_id"), "item_helmet")
 	inspect.call({"selected": gloves})
+	assert_false(helmet_marker.visible)
 	assert_eq(rig.gear_entry(&"helmet").tier, 1)
 	assert_true(button.visible)
 	button.pressed.emit()

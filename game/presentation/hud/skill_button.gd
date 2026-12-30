@@ -11,7 +11,7 @@ const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const Style = preload("res://game/presentation/hud/hud_style.gd")
 
 const DIAMETER: float = 88.0
-const ICON_EXTENT: float = 50.0
+const ICON_EXTENT: float = 54.0
 const AUTO_SIZE: Vector2 = Vector2(42.0, 17.0)
 const KEY_HINT: String = "Q"
 const AUTO_MARK: String = "AUTO"
@@ -26,7 +26,8 @@ var _dim: float = 1.0
 var _flash: float = 0.0
 var _dim_tween: Tween
 var _flash_tween: Tween
-var _shown_tenths: int = -1
+var _sweep_center := Vector2.ZERO
+var _sweep_radius := 0.0
 var _shortcut_value: Shortcut
 var _sweep_fraction: float = -1.0
 var _sweep_points: PackedVector2Array = PackedVector2Array()
@@ -34,6 +35,7 @@ var _sweep_points: PackedVector2Array = PackedVector2Array()
 
 
 func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	custom_minimum_size = Vector2(DIAMETER, DIAMETER)
 	size = custom_minimum_size
 	flat = true
@@ -54,7 +56,8 @@ func _init() -> void:
 
 ## The Q shortcut is ignored while the Pack popup or inventory is open. Clicks are unaffected.
 func set_shortcut_blocked(blocked: bool) -> void:
-	shortcut = null if blocked else _shortcut_value
+	if blocked != is_shortcut_blocked():
+		shortcut = null if blocked else _shortcut_value
 
 
 func is_shortcut_blocked() -> bool:
@@ -77,12 +80,12 @@ func family() -> StringName:
 func apply_view(next: Dictionary, tooltip: String, rate: float) -> void:
 	var previous_state: int = int(view.get("state", Model.State.UNAVAILABLE))
 	var state: int = int(next.get("state", Model.State.UNAVAILABLE))
-	var changed: bool = view.get("state") != next.get("state") or view.get("remaining_ticks") != next.get("remaining_ticks") \
-		or view.get("total_ticks") != next.get("total_ticks")
+	var changed := view.is_empty() or previous_state != state
 	view = next
 	_sample_msec = Time.get_ticks_msec()
 	_rate = rate
-	tooltip_text = tooltip
+	if tooltip_text != tooltip:
+		tooltip_text = tooltip
 	# Only a settled cooldown or ready state may be pressed; busy and unavailable stay inert but keep focus.
 	disabled = state != Model.State.READY
 	set_process(state == Model.State.COOLDOWN and rate > 0.0)
@@ -90,7 +93,7 @@ func apply_view(next: Dictionary, tooltip: String, rate: float) -> void:
 		_start_flash()
 	if previous_state != state:
 		_tween_dim(1.0 if state == Model.State.READY or state == Model.State.COOLDOWN else 0.62)
-	if changed:
+	if changed or (state == Model.State.COOLDOWN and _current_sweep() != _sweep_fraction):
 		queue_redraw()
 
 
@@ -103,18 +106,15 @@ func displayed_ticks() -> float:
 	return maxf(1.0, remaining - elapsed * _rate)
 
 
-func _process(_delta: float) -> void:
-	# Redraw only when the visible label (integer tenths, whole seconds from 10 s) or the sweep step
-	# changes. Integer maths only: no string is built or hashed per frame.
-	var ticks := displayed_ticks()
+func _current_sweep() -> float:
 	var total := maxf(1.0, float(view.get("total_ticks", 0)))
-	var tenths := ceili(ceil(ticks) * 10.0 / float(Model.TICKS_PER_SECOND))
-	@warning_ignore("integer_division")
-	var shown := tenths if tenths < 100 else (tenths + 9) / 10 + 1000
-	var steps := int(ticks / total * float(SWEEP_STEPS))
-	var signature := steps * 100000 + shown
-	if signature != _shown_tenths:
-		_shown_tenths = signature
+	var fraction := clampf(displayed_ticks() / total, 0.0, 1.0)
+	return ceilf(fraction * SWEEP_STEPS) / SWEEP_STEPS
+
+
+func _process(_delta: float) -> void:
+	# Only the sweep is animated. Tooltip seconds are updated by apply_view.
+	if _current_sweep() != _sweep_fraction:
 		queue_redraw()
 
 
@@ -164,8 +164,7 @@ func _draw() -> void:
 	if _icon != null and not cooling:
 		draw_texture_rect(_icon, parts["icon"], false, Color(1.0, 1.0, 1.0, tone))
 	if cooling:
-		var remaining_fraction := clampf(displayed_ticks() / maxf(1.0, float(view.get("total_ticks", 1))), 0.0, 1.0)
-		_draw_sweep(c, radius - 1.0, remaining_fraction)
+		_draw_sweep(c, radius - 1.0, _current_sweep())
 		# Over the sweep, not under it, so the glyph stays readable while it recharges.
 		if _icon != null:
 			draw_texture_rect(_icon, parts["icon"], false, Style.COOLING_TINT)
@@ -194,25 +193,24 @@ static func layout(extent: Vector2, _cooling: bool) -> Dictionary:
 	var radius := minf(extent.x, extent.y) * 0.5 - 4.0
 	var parts := {"icon": Rect2(c - Vector2.ONE * ICON_EXTENT * 0.5, Vector2.ONE * ICON_EXTENT),
 		"auto": Rect2(c + Vector2(-AUTO_SIZE.x * 0.5, radius - 13.0), AUTO_SIZE),
-		"key": Rect2(c + Vector2(ICON_EXTENT * 0.5 + 1.0, -radius - 2.0), Vector2(24.0, 20.0))}
+		"key": Rect2(Vector2(extent.x - 21.0, 0.0), Vector2(21.0, 17.0))}
 	return parts
 
 
 ## Dark wedge over the part of the cooldown that is still left, starting at the top and shrinking
 ## clockwise; the elapsed part is revealed and outlined by a lit arc. The wedge polygon is rebuilt
 ## only when the 4-degree step changes.
-func _draw_sweep(c: Vector2, radius: float, remaining_fraction: float) -> void:
-	if remaining_fraction <= 0.0:
-		return
-	var quantized := float(ceili(remaining_fraction * float(SWEEP_STEPS))) / float(SWEEP_STEPS)
-	if quantized != _sweep_fraction or _sweep_points.is_empty():
+func _draw_sweep(c: Vector2, radius: float, quantized: float) -> void:
+	if quantized != _sweep_fraction or _sweep_center != c or _sweep_radius != radius:
 		_sweep_fraction = quantized
-		_sweep_points = _wedge(quantized)
-	var points := PackedVector2Array()
-	points.resize(_sweep_points.size())
-	for index: int in _sweep_points.size():
-		points[index] = c + _sweep_points[index] * radius
-	draw_colored_polygon(points, Style.SWEEP)
+		_sweep_center = c
+		_sweep_radius = radius
+		_sweep_points = _wedge(quantized) if quantized > 0.0 else PackedVector2Array()
+		for index: int in _sweep_points.size():
+			_sweep_points[index] = c + _sweep_points[index] * radius
+	if _sweep_points.is_empty():
+		return
+	draw_colored_polygon(_sweep_points, Style.SWEEP)
 	var elapsed := 1.0 - quantized
 	if elapsed > 0.0:
 		draw_arc(c, radius - 3.0, -PI * 0.5, -PI * 0.5 + elapsed * TAU, 32, VoidTokens.GOLD, 5.0, true)
@@ -234,7 +232,7 @@ func _draw_marks(parts: Dictionary, show_auto: bool) -> void:
 	var font := get_theme_default_font()
 	var key_badge: Rect2 = parts["key"]
 	draw_style_box(Style.pill(), key_badge)
-	draw_string(font, key_badge.position + Vector2(0.0, 14.5), KEY_HINT, HORIZONTAL_ALIGNMENT_CENTER, key_badge.size.x, Style.FONT_KEY, VoidTokens.INK)
+	draw_string(font, key_badge.position + Vector2(0.0, 13.5), KEY_HINT, HORIZONTAL_ALIGNMENT_CENTER, key_badge.size.x, Style.FONT_KEY, VoidTokens.INK)
 	if show_auto:
 		var auto_badge: Rect2 = parts["auto"]
 		var mark := tr(AUTO_MARK)

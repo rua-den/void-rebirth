@@ -2,9 +2,8 @@ extends RefCounted
 ## One place that turns a semantic icon id into a texture.
 ##
 ## Every HUD and menu icon asks for an id such as `skill_sword_active`, `currency_gold` or `chest`.
-## To replace a placeholder, drop a PNG (or WebP/SVG) named after the id into `assets/ui/icons/`
-## (`skill_sword_active.png`, or `icon_skill_sword_active.png`) and reopen the project. No code
-## change is needed: an exact-id file always wins over the shipped placeholder `icon_<id>.svg`.
+## Skill art is baked into assets/ui/skills/ first (docs/art/README.md). For ordinary
+## icons, drop a PNG, WebP or SVG named after the ID into assets/ui/icons/.
 ##
 ## When nothing matches, the id falls back along a fixed chain (for example
 ## `skill_sword_active` -> `weapon_sword` -> `role_active`) and ends at the generic placeholder, so a

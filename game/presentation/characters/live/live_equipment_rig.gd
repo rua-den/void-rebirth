@@ -356,6 +356,11 @@ func _apply_wearable(slot: StringName, entry: GearDisplay.Entry) -> void:
             # holds the registration and its visibility.
             sprite.visibility_layer = 0
             _far_bracer = sprite
+        elif entry.tier == Wearables.TIER and slot in [&"boots", &"gloves"]:
+            var lining := Wearables.LeatherLining.new()
+            lining.boot = slot == &"boots"
+            lining.show_behind_parent = true
+            sprite.add_child(lining)
     _worn_sprites[slot] = sprites
 
 
@@ -467,6 +472,8 @@ func _draw_far_cuff() -> void:
     if _far_bracer == null or not _far_bracer.visible:
         return
     draw_set_transform_matrix(far_cuff_transform())
+    if _worn_ids[&"gloves"] == Wearables.template_id(&"gloves"):
+        Wearables.LeatherLining.draw_cuff(self)
     draw_texture(_far_bracer.texture,_far_bracer.offset)
 
 func far_cuff_transform() -> Transform2D:

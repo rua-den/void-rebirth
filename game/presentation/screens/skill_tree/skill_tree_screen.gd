@@ -3,6 +3,7 @@ extends Control
 ## menu; it owns no navigation or save state and issues no command. The projection is taken once on
 ## open; the node graph is laid out on open and on resize only, never per frame.
 
+const Diagram = preload("res://game/presentation/screens/skill_tree/skill_diagram.gd")
 const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
 const Model = preload("res://game/presentation/screens/skill_tree/skill_tree_model.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
@@ -10,11 +11,11 @@ const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.g
 const Theme_ = preload("res://assets/ui/theme/void_theme.tres")
 const LAYER_NAME: String = "SkillTreeLayer"
 const NODE_MIN: float = 64.0
-const NODE_MAX: float = 100.0
+const NODE_MAX: float = 128.0
 
 # Lane layout in canvas fractions: actives, passives, weapon mastery. Row 0 is the lower node.
 const _LANES: Dictionary = {&"active": 0.17, &"passive": 0.5, &"mastery": 0.83}
-const _ROW_Y: Array[float] = [0.60, 0.26]
+const _ROW_Y: Array[float] = [0.55, 0.205]
 const _ROOT_Y: float = 0.88
 const ROOT_CAPTION: float = 34.0
 const _LANE_TITLES: Dictionary = {&"active": "CLASS ACTIVES", &"passive": "CLASS PASSIVES", &"mastery": "WEAPON MASTERY"}
@@ -26,6 +27,8 @@ class TreeCanvas extends Control:
 	var edges: Array[Array] = []
 	var anchors: Dictionary = {}
 	var lit: Dictionary = {}
+	var selected: StringName
+	var extent: float
 	var _plate: StyleBoxFlat
 
 	func _draw() -> void:
@@ -40,15 +43,33 @@ class TreeCanvas extends Control:
 		draw_texture_rect(UiStyle.sheen_texture(), Rect2(Vector2(1.0, 1.0), Vector2(size.x - 2.0, minf(110.0, size.y * 0.4))), false)
 		var middle := size * 0.5
 		draw_texture_rect(UiStyle.Glow.radial(UiStyle.TITLE_GLOW, 256, 0.0), Rect2(middle - Vector2(260.0, 260.0), Vector2(520.0, 520.0)), false)
+		# Lift the selected path from the root, ending each wire below its caption.
+		var path := [selected]
+		for i in range(edges.size() - 1, -1, -1):
+			if edges[i][1] in path:
+				path.append(edges[i][0])
 		for edge: Array in edges:
-			var a: Variant = anchors.get(edge[0])
-			var b: Variant = anchors.get(edge[1])
-			if a == null or b == null:
+			if not anchors.has(edge[0]) or not anchors.has(edge[1]):
 				continue
-			if lit.get(edge[0], false) and lit.get(edge[1], false):
-				draw_line(a, b, VoidTokens.GOLD, 4.0, true)
-			else:
-				draw_dashed_line(a, b, VoidTokens.PANEL_EDGE, 3.0, 9.0, true)
+			var a: Vector2 = anchors[edge[0]]
+			var b: Vector2 = anchors[edge[1]]
+			var illuminated: bool = edge[1] in path or (lit[edge[0]] and lit[edge[1]])
+			var color := VoidTokens.GOLD_BRIGHT if illuminated else VoidTokens.INK_DISABLED
+			# The fan from the weapon turns at a right angle into each lane.
+			var tip := b + Vector2.DOWN * (extent * 0.5 + 34.0)
+			var points := PackedVector2Array([a])
+			if not is_equal_approx(a.x, b.x):
+				points.append(Vector2(b.x, a.y))
+			points.append(tip)
+			draw_polyline(points, Color(color, 0.16), 7.0, true)
+			draw_polyline(points, color, 2.0, true)
+			var jewel := tip + Vector2.DOWN * 6
+			draw_colored_polygon(PackedVector2Array([jewel + Vector2.UP * 6, jewel + Vector2.RIGHT * 5,
+				jewel + Vector2.DOWN * 6, jewel + Vector2.LEFT * 5]), color)
+		if anchors.has(selected):
+			var radius := extent * 0.7
+			draw_texture_rect(UiStyle.Glow.radial(UiStyle.TITLE_GLOW, 256, 0.0),
+				Rect2(anchors[selected] - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false)
 
 
 var _widgets: Widgets
@@ -379,7 +400,7 @@ func _add_node(node: Dictionary) -> void:
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 	button.tooltip_text = "%s\n%s" % [node["title"], node["tip"]]
-	button.modulate = Color(1.0, 1.0, 1.0, 0.55) if locked else Color.WHITE
+	button.self_modulate = Color(0.78, 0.8, 0.85) if locked else Color.WHITE
 	var edge_color: Color = VoidTokens.GOLD if node["state"] == Model.State.REACHED else (
 		VoidTokens.PANEL_EDGE if locked else VoidTokens.INK_MUTED)
 	for slot: String in ["normal", "hover", "pressed", "focus"]:
@@ -402,6 +423,7 @@ func _add_node(node: Dictionary) -> void:
 	caption.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var title := _widgets.styled_label(String(node["title"]), &"MutedLabel")
 	title.add_theme_font_size_override("font_size", VoidTokens.FONT_BODY)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", VoidTokens.INK if not locked else VoidTokens.INK_MUTED)
 	caption.add_child(title)
@@ -421,7 +443,7 @@ func _node_style(slot: String, edge: Color, locked: bool) -> StyleBoxFlat:
 	box.set_border_width_all(2)
 	box.set_corner_radius_all(14)
 	if slot == "focus":
-		box.bg_color = VoidTokens.PANEL_HOVER
+		box.draw_center = false
 		box.border_color = VoidTokens.GOLD_BRIGHT
 		box.set_border_width_all(4)
 	box.set_content_margin_all(10)
@@ -432,7 +454,7 @@ func _layout_nodes() -> void:
 	if _canvas == null or _buttons.is_empty():
 		return
 	var area := _canvas.size
-	var extent: float = clampf(area.y * 0.15, NODE_MIN, NODE_MAX)
+	var extent: float = clampf(area.y * 0.175, NODE_MIN, NODE_MAX)
 	var row := _profession_row(_selected)
 	var anchors: Dictionary = {}
 	for node: Dictionary in row["nodes"]:
@@ -443,12 +465,13 @@ func _layout_nodes() -> void:
 		button.size = Vector2(extent, extent)
 		button.position = centre - button.size * 0.5
 		var caption: Control = _captions[id]
-		caption.size = Vector2(extent * 1.9, 24.0)
+		caption.size = Vector2(area.x * 0.32, 24.0)
 		caption.position = Vector2(centre.x - caption.size.x * 0.5, centre.y + extent * 0.5 + 6.0)
 	_canvas.anchors = anchors
+	_canvas.extent = extent
 	for label: Label in _lane_labels:
 		var lane: StringName = label.get_meta("lane")
-		label.size = Vector2(extent * 2.4, 24.0)
+		label.size = Vector2(area.x * 0.32, 24.0)
 		label.position = Vector2(area.x * float(_LANES[lane]) - label.size.x * 0.5, 4.0)
 	_canvas.queue_redraw()
 
@@ -456,7 +479,7 @@ func _layout_nodes() -> void:
 func _node_centre(node: Dictionary, area: Vector2) -> Vector2:
 	if node["lane"] == &"root":
 		# The root keeps room for its caption when the arsenal strip shortens the canvas.
-		var extent: float = clampf(area.y * 0.15, NODE_MIN, NODE_MAX)
+		var extent: float = clampf(area.y * 0.175, NODE_MIN, NODE_MAX)
 		return Vector2(area.x * 0.5, minf(area.y * _ROOT_Y, area.y - extent * 0.5 - ROOT_CAPTION))
 	var lane: StringName = node["lane"]
 	var row_index: int = int(node["row"])
@@ -479,6 +502,16 @@ func _node_row(id: StringName) -> Dictionary:
 
 ## Rebuilds only the small detail pane, on a selection change.
 func _refresh_detail() -> void:
+	_canvas.selected = _selected_node
+	_canvas.queue_redraw()
+	for id: StringName in _buttons:
+		var button: Button = _buttons[id]
+		var locked: bool = _node_row(id)["state"] == Model.State.LOCKED
+		var edge := VoidTokens.GOLD_BRIGHT if id == _selected_node else (
+			VoidTokens.GOLD if _canvas.lit[id] else VoidTokens.PANEL_EDGE)
+		button.add_theme_stylebox_override("normal", _node_style("normal", edge, locked))
+		(_captions[id].get_child(0) as Label).add_theme_color_override("font_color",
+			VoidTokens.GOLD_BRIGHT if id == _selected_node else VoidTokens.INK_MUTED if locked else VoidTokens.INK)
 	for child: Node in _detail.get_children():
 		child.queue_free()
 		_detail.remove_child(child)
@@ -506,10 +539,16 @@ func _refresh_detail() -> void:
 	_detail.add_child(_mastery_block(row))
 	_detail.add_child(_widgets._divider())
 	_detail.add_child(_arsenal_block() if _arsenal_buttons.has(_selected_node) else _node_block(_node_row(_selected_node)))
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_detail.add_child(spacer)
+	var node := _node_row(_selected_node)
+	if node.has("skill_id"):
+		var diagram := Diagram.new(_widgets)
+		_detail.add_child(diagram)
+		diagram.preview(node.skill_id)
+	else:
+		var spacer := Control.new()
+		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_detail.add_child(spacer)
 	var gate: Dictionary = _projection["gate"]
 	var gate_label := _widgets._wrapped_label("Unlocks at %s." % Model.GATE_TEXT, 15, VoidTokens.INK_MUTED, 300.0)
 	gate_label.name = "GateText"
@@ -564,7 +603,7 @@ func _node_block(node: Dictionary) -> Control:
 	var locked: bool = node["state"] == Model.State.LOCKED
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
-	var glyph := _widgets.icon_rect(String(node["icon"]), 32.0, VoidTokens.INK_MUTED if locked else Color.WHITE)
+	var glyph := _widgets.icon_rect(String(node["icon"]), 46.0, Color.WHITE)
 	glyph.texture = (_buttons[node["id"]] as Button).icon
 	head.add_child(glyph)
 	head.add_child(_widgets.styled_label(String(node["title"]), &"HeadingLabel"))
@@ -575,7 +614,7 @@ func _node_block(node: Dictionary) -> Control:
 		status = ""
 	if not status.is_empty():
 		block.add_child(_widgets.chip(status, &"Chip"))
-	var text := _widgets._wrapped_label(String(node["tip"]), 16, VoidTokens.INK, 300.0)
+	var text := _widgets._wrapped_label(String(node["tip"]).get_slice("\nUnlocks: ", 0), 16, VoidTokens.INK, 300.0)
 	text.name = "NodeText"
 	block.add_child(text)
 	return block

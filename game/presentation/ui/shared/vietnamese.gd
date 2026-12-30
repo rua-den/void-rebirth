@@ -105,6 +105,10 @@ func _get_message(src_message: StringName, _context: StringName) -> StringName:
 
 
 const MESSAGES := """
+Skill preview|Xem trước chiêu
+Illustration only · Click to replay|Minh họa · Nhấn để xem lại
+Replay|Xem lại
+Preview locked|Xem trước kỹ năng khóa
 Guide|Hướng dẫn
 Replay tips|Xem lại hướng dẫn
 Choose Rank I Class|Chọn nghề bậc I

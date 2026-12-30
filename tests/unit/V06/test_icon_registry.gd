@@ -120,9 +120,28 @@ func test_weapon_hud_uses_distinct_role_art_for_all_fifteen_families() -> void:
 		for role: String in Registry.ROLES:
 			var id := Registry.skill_id(StringName(family), StringName(role))
 			var image := Registry.texture(id)
-			assert_true(image is ImageTexture, id)
+			assert_true(image is CompressedTexture2D, id)
 			assert_same(image, Registry.texture(id))
 			assert_ne(image, Registry.texture(Registry.weapon_id(StringName(family))))
 			assert_false(seen.has(image.get_rid()), id)
 			seen[image.get_rid()] = true
 	assert_eq(seen.size(), 45)
+
+
+func test_all_weapon_skills_have_distinct_production_art() -> void:
+	var pixels := {}
+	for family in Registry.FAMILIES:
+		for role in Registry.ROLES:
+			var id := "skill_%s_%s" % [family, role]
+			var texture := Registry.texture(id)
+			assert_not_null(texture, id)
+			if texture == null:
+				continue
+			assert_eq(texture.resource_path, "res://assets/ui/skills/%s.png" % id)
+			assert_same(texture, Registry.texture(id))
+			var image := texture.get_image()
+			assert_true(image.has_mipmaps(), id)
+			assert_false(pixels.has(image.get_data()), id)
+			pixels[image.get_data()] = true
+	assert_eq(pixels.size(), 45)
+	assert_null(Registry.SkillGlyphs.weapon_texture("skill_../invalid"))

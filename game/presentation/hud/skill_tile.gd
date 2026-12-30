@@ -5,19 +5,19 @@ extends Control
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const Style = preload("res://game/presentation/hud/hud_style.gd")
 
-const TILE_SIZE: Vector2 = Vector2(56.0, 78.0)
-const ICON_EXTENT: float = 34.0
-const PILL_HEIGHT: float = 20.0
+const TILE_SIZE: Vector2 = Vector2(70.0, 88.0)
+const ICON_EXTENT: float = 52.0
+const PILL_HEIGHT: float = 22.0
 const PILL_PAD: float = 4.0
 const EDGE: float = 2.0
 
 var role: StringName = &"normal"
 var number_text: String = ""
 var _icon: Texture2D
-var _badge: Texture2D
 
 
 func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	custom_minimum_size = TILE_SIZE
 	size = TILE_SIZE
 	focus_mode = Control.FOCUS_NONE
@@ -31,13 +31,12 @@ func show_skill(icon_id: String, p_role: StringName, number: String, tip: String
 	number_text = number
 	tooltip_text = tip
 	_icon = Registry.texture(icon_id)
-	# W10 glyphs already encode role by shape and colour.
-	_badge = null if _icon is ImageTexture else Registry.texture("role_" + String(p_role))
 	queue_redraw()
 
 
 func _plate_rect() -> Rect2:
-	return Rect2(Vector2(EDGE, EDGE), Vector2.ONE * (size.x - EDGE * 2.0))
+	var extent := minf(size.x - EDGE * 2.0, size.y - PILL_HEIGHT - EDGE * 3.0)
+	return Rect2(Vector2((size.x - extent) * 0.5, EDGE), Vector2.ONE * extent)
 
 
 func icon_rect() -> Rect2:
@@ -67,8 +66,6 @@ func _draw() -> void:
 	draw_style_box(Style.tile_plate(role), plate)
 	if _icon != null:
 		draw_texture_rect(_icon, icon_rect(), false)
-	if _badge != null:
-		draw_texture_rect(_badge, Rect2(plate.position + Vector2(3.0, 3.0), Vector2(15.0, 15.0)), false)
 	var number := number_layout()
 	if number.is_empty():
 		return

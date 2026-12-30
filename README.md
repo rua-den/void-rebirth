@@ -1,5 +1,7 @@
 # VOID REBIRTH
 
+**Art generation and integration** · Start with the [art intake guide](docs/art/README.md). Use the exact skill ID and offline gallery for skill tiles. Use the production art skill for registered game assets.
+
 A 2D idle RPG built in Godot. Start as Base, open the Pack and equip one of five trial weapons. Defeat the Hollow Warden in Area 01 to open Area 02, then work toward the Quarry Colossus in Area 03. Reach level 30 and save the Foundation Boss clear to choose a permanent Rank I profession. All five professions can fight in Areas 01–03. All five professions have live skills from level 31. Open **Skill Tree** to spend points and equip up to two active skills. [Wave 5 playtest notes](docs/v1.0.1/W5_PLAYTEST.md) include the class roster, combat changes and limits.
 
 Open `project.godot` with Godot 4.8 Standard and press **F5**. Normal launch uses the same reward profile. The [playtest status](docs/maintenance/FINAL_STATUS.md) covers the live build and verification. The [game wiki](docs/wiki/README.md) preserves the earlier W2 player guide, character designs, screenshots and development log.
