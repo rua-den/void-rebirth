@@ -245,6 +245,8 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	var colossus := layer.view_for(ActorRef.create(Support.GEN, 10))
 	var stag := layer.view_for(ActorRef.create(Support.GEN, 11))
 	var swarmer_claw := swarmer.rig().find_child("FrontClaw", true, false) as EnemyPart
+	var brute_fist := brute.rig().find_child("NearFist", true, false) as EnemyPart
+	var charger_fist := charger.rig().find_child("NearFist", true, false) as EnemyPart
 	var splitter_claw := child.rig().find_child("FrontClaw", true, false) as EnemyPart
 	var rig := grunt.rig()
 	var anchor := grunt.hp_bar_anchor()
@@ -259,7 +261,8 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 		assert_eq(swarmer_claw.has_part_atlas(), enabled)
 		assert_true(brute.rig().visible)
 		assert_false(brute.has_node("GruntClarity"))
-		assert_eq(brute.rig().has_meta(&"_brute_original_paint"), enabled)
+		assert_eq(brute_fist.has_part_atlas(), enabled)
+		assert_false(charger_fist.has_part_atlas())
 		assert_false(splitter_claw.has_part_atlas())
 		assert_false(charger.rig().has_meta(&"_brute_original_paint"))
 		assert_false(spitter.rig().has_meta(&"_brute_original_paint"))
@@ -280,7 +283,7 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	assert_false(grunt.has_node("R01Art"))
 	assert_false(brute.has_node("R01Art"))
 	assert_true(brute.rig().visible)
-	assert_true(brute.rig().has_meta(&"_brute_original_paint"))
+	assert_true(brute_fist.has_part_atlas())
 	assert_false(spitter.has_node("R01Art"))
 	assert_true(spitter.rig().has_meta(&"_spitter_original_paint"))
 	assert_false(shield.has_node("R01Art"))
@@ -300,7 +303,7 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	assert_false(swarmer_claw.has_part_atlas())
 	assert_true(brute.has_node("R01Art"))
 	assert_false(brute.rig().visible)
-	assert_false(brute.rig().has_meta(&"_brute_original_paint"))
+	assert_false(brute_fist.has_part_atlas())
 	assert_true(spitter.has_node("R01Art"))
 	assert_true(shield.has_node("R01Art"))
 	assert_false(spitter.rig().has_meta(&"_spitter_original_paint"))
