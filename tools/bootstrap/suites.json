@@ -868,7 +868,14 @@
         "tests/integration/V101_LOOP_WARRIOR/test_skill_command.gd",
         "tests/integration/V101_LOOP_WARRIOR/test_skill_live_binding.gd",
         "tests/integration/V101_LOOP_WARRIOR/test_skill_weapon_swap.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_LOOP_WARRIOR/test_skill_command.gd": [
+          "test_ordered_loadout_saves_once_and_binds_in_order_after_reopen",
+          "test_ordered_loadout_requires_rank_character_revision_and_menu",
+          "test_failed_ordered_loadout_keeps_both_save_files_and_retries_once"
+        ]
+      }
     },
     {
       "id": "V101_LOOP_WARRIOR_VIEW",
@@ -881,7 +888,13 @@
       "scripts": [
         "tests/scenarios/V101_LOOP_WARRIOR/test_skill_screen_wiring.gd",
         "tests/scenarios/V101_LOOP_WARRIOR/test_warrior_play.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/scenarios/V101_LOOP_WARRIOR/test_skill_screen_wiring.gd": [
+          "test_failed_apply_can_retry_and_signal_keeps_the_captured_revision",
+          "test_bag_skills_opens_base_preview_and_rank_build_with_return_tabs"
+        ]
+      }
     },
     {
       "id": "V101_LOOP_BRAWLER",

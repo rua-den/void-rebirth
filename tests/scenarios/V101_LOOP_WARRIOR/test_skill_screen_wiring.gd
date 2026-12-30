@@ -146,9 +146,67 @@ func test_every_new_model_reaches_the_screen() -> void:
 	await _settle()
 	assert_ne(_main.get("_skill_scope").values(), shown)
 	assert_eq(_screen().projection()["points"], 0)
+	await _click("EditLoadout")
 	await _click("Card_%s" % CRY)
 	await _click("SetSlot1")
+	assert_eq(_hero_row()["skill_loadout"], [], "the draft is local until Apply")
+	await _click("ApplyLoadout")
 	assert_eq(_hero_row()["skill_loadout"], [String(CRY)])
+
+
+func test_failed_apply_can_retry_and_signal_keeps_the_captured_revision() -> void:
+	if not await _open_screen():
+		return
+	await _click("Card_%s" % CRY)
+	await _click("Upgrade")
+	var revision := _game._v101.revision()
+	_screen().loadout_apply.emit([CRY], revision - 1)
+	await _settle()
+	assert_eq([_game._v101.revision(), _hero_row()["skill_loadout"]], [revision, []])
+	await _click("EditLoadout")
+	await _click("Card_%s" % CRY)
+	await _click("SetSlot1")
+	_game.profile_store.fault_hook = func(at: String) -> bool: return at == "after_temp_write"
+	await _click("ApplyLoadout")
+	_game.profile_store.fault_hook = Callable()
+	assert_eq([_game._v101.revision(), _hero_row()["skill_loadout"]], [revision, []])
+	assert_eq(_text("CommandNotice"), "Could not save the skill change. Nothing changed.")
+	await _click("ApplyLoadout")
+	assert_eq([_game._v101.revision(), _hero_row()["skill_loadout"]], [revision + 1, [String(CRY)]])
+	assert_null(_control("ApplyLoadout"))
+
+
+func test_bag_skills_opens_base_preview_and_rank_build_with_return_tabs() -> void:
+	if not _guard():
+		return
+	_seed_base(&"warrior")
+	if not await _mount():
+		return
+	var revision := _game._v101.revision()
+	await _click("MenuInventory")
+	await _click("PackSkills")
+	assert_not_null(_view.get_node_or_null("SkillTreeLayer"), "Base uses its regular read-only preview")
+	assert_null(_screen())
+	assert_null(_main.get("_pack_popup"))
+	assert_eq(_game._v101.revision(), revision)
+	await _escape()
+	assert_null(_view.get_node_or_null("SkillTreeLayer"))
+	await _promote_in_menu(&"warrior")
+	revision = _game._v101.revision()
+	await _click("MenuInventory")
+	await _click("PackSkills")
+	assert_not_null(_screen(), "Rank I uses the normal editable build")
+	assert_null(_main.get("_pack_popup"))
+	assert_eq(_screen().projection()["loadout"], [], "no free class active at promotion")
+	assert_eq(_screen().projection()["weapon_family"], &"sword")
+	await _click("SkillTab_stash")
+	assert_null(_screen())
+	assert_true((_control("StashTab") as Button).button_pressed)
+	await _click("PackSkills")
+	await _click("SkillTab_pack")
+	assert_null(_screen())
+	assert_true((_control("BagTab") as Button).button_pressed)
+	assert_eq(_game._v101.revision(), revision, "navigation only")
 
 
 func test_focus_returns_to_the_rebuilt_button() -> void:

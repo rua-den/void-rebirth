@@ -4,6 +4,7 @@ extends GutTest
 ## Silver fixture ring (#3).
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
+const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const DIR := "user://saves_v101/w2_salvage_ui_test/"
 const STOCK := "user://saves/w2_salvage_ui_test/"
 var _main: Control
@@ -316,8 +317,14 @@ func test_pack_close_view_change_and_revision_change_invalidate_distinct_tokens(
 	assert_null(_control("PackSalvageConfirmation"))
 	assert_false(_game.confirm_pack_salvage(changed_view).accepted)
 	assert_eq(_hashes(), unchanged)
+	assert_eq(PackPopup.focus_anchor(_control("PackPopup"))["pinned_id"], "item_1")
+	await _key(KEY_ESCAPE) # The pinned bronze card can cover the silver cell.
+	assert_false(_visible("ItemCard"))
+	assert_not_null(_control("PackPopup"), "Escape only dismisses the card.")
 	await _pin("Item_item_3")
+	assert_eq(PackPopup.focus_anchor(_control("PackPopup"))["pinned_id"], "item_3")
 	await _click("OpenPackSalvage")
+	_check_confirmation_geometry()
 	var stale := _token()
 	assert_ne(stale, changed_view)
 	assert_true(_game.transfer_stash(&"item_1", true, _runtime.revision()).accepted)
