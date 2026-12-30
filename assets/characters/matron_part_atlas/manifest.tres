@@ -1,0 +1,30 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/matron.tscn"
+bake_scale = 1
+atlas_size = Vector2i(384, 136)
+parts = {
+"Stub0": [4, 4, 15, 58, -8, -14, 13.20, 51.04],
+"Stub2": [23, 4, 28, 70, -12, -14, 19.04, 47.60],
+"BackThigh": [55, 4, 21, 32, -10, -5, 15.96, 24.32],
+"BackCalf": [80, 4, 17, 34, -8, -6, 12.92, 25.84],
+"BackFoot": [101, 4, 10, 27, -8, -13.60, 8.00, 21.60],
+"FrontThigh": [115, 4, 22, 32, -11, -7, 17.38, 25.28],
+"FrontCalf": [141, 4, 15, 39, -10, -7, 11.25, 29.25],
+"FrontFoot": [160, 4, 13, 28, -7, -17.20, 11.70, 25.20],
+"Torso": [177, 4, 79, 86, -31, -57, 90.06, 98.04],
+"Hump": [260, 4, 63, 31, -82, -66, 118.44, 58.28],
+"Belly": [4, 94, 55, 25, -71, -30, 106.15, 48.25],
+"Sac0": [63, 94, 22, 25, -13, -14, 25.30, 28.75],
+"Sac1": [89, 94, 26, 23, -16, -17, 34.58, 30.59],
+"Sac2": [119, 94, 16, 13, -12, -10, 23.68, 19.24],
+"Sac3": [139, 94, 9, 11, -10, -22, 16.11, 19.69],
+"Sac4": [152, 94, 11, 10, -15, -9, 16.17, 14.70],
+"Skull": [167, 94, 68, 38, -47, -48, 76.84, 42.94],
+"JawBone": [239, 94, 35, 19, -7, -19, 39.20, 21.28]
+}

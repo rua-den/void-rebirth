@@ -5,7 +5,9 @@ extends Node2D
 ## resolved event. Origin is the feet pivot; the body faces +X and is mirrored for -X.
 
 const RosterClarity := preload("res://game/presentation/enemies/rig/roster_clarity.gd")
+const WardenPartAtlas := preload("res://game/presentation/enemies/rig/warden_part_atlas.gd")
 const WardenClarity := preload("res://game/presentation/enemies/rig/warden_clarity.gd")
+const MatronPartAtlas := preload("res://game/presentation/enemies/rig/matron_part_atlas.gd")
 const MatronClarity := preload("res://game/presentation/enemies/rig/matron_clarity.gd")
 const ColossusClarity := preload("res://game/presentation/enemies/rig/colossus_clarity.gd")
 const ColossusPartAtlas := preload("res://game/presentation/enemies/rig/colossus_part_atlas.gd")
@@ -201,9 +203,11 @@ func _set_body_art(art_mode: R01Motion.Mode, clarity: bool) -> void:
 		var atlas_enabled := ShieldbearerPartAtlas.set_enabled(_rig, clarity)
 		ShieldbearerClarity.set_enabled(_rig, clarity and not atlas_enabled)
 	elif profile_id == &"hollow_warden":
-		WardenClarity.set_enabled(_rig, clarity)
+		var atlas_enabled := WardenPartAtlas.set_enabled(_rig, clarity)
+		WardenClarity.set_enabled(_rig, clarity and not atlas_enabled)
 	elif profile_id == &"mire_matron":
-		MatronClarity.set_enabled(_rig, clarity)
+		var atlas_enabled := MatronPartAtlas.set_enabled(_rig, clarity)
+		MatronClarity.set_enabled(_rig, clarity and not atlas_enabled)
 	elif profile_id == &"quarry_colossus":
 		var atlas_enabled := ColossusPartAtlas.set_enabled(_rig, clarity)
 		ColossusClarity.set_enabled(_rig, clarity and not atlas_enabled)

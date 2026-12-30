@@ -245,6 +245,9 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	var colossus := layer.view_for(ActorRef.create(Support.GEN, 10))
 	var stag := layer.view_for(ActorRef.create(Support.GEN, 11))
 	var shield_slab := shield.rig().find_child("Slab", true, false) as EnemyPart
+	var warden_blade := warden.rig().find_child("Steel", true, false) as EnemyPart
+	var matron_jaw := matron.rig().find_child("JawBone", true, false) as EnemyPart
+	var stag_blade := stag.rig().find_child("Steel", true, false) as EnemyPart
 	var swarmer_claw := swarmer.rig().find_child("FrontClaw", true, false) as EnemyPart
 	var brute_fist := brute.rig().find_child("NearFist", true, false) as EnemyPart
 	var charger_fist := charger.rig().find_child("NearFist", true, false) as EnemyPart
@@ -270,10 +273,10 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 		assert_eq(spitter.rig().has_meta(&"_spitter_original_paint"), enabled)
 		assert_eq(shield_slab.has_part_atlas(), enabled)
 		assert_true(shield.is_guarded_kind())
-		assert_eq(warden.rig().has_meta(&"_warden_original_paint"), enabled)
-		assert_eq(matron.rig().has_meta(&"_matron_original_paint"), enabled)
+		assert_eq(warden_blade.has_part_atlas(), enabled)
+		assert_eq(matron_jaw.has_part_atlas(), enabled)
 		assert_eq((colossus.rig().find_child("NearFist", true, false) as EnemyPart).has_part_atlas(), enabled)
-		assert_false(stag.rig().has_meta(&"_warden_original_paint"))
+		assert_false(stag_blade.has_part_atlas())
 		for variant in [stag, child, charger]:
 			assert_eq(variant.rig().has_meta(&"_roster_original_paint"), enabled)
 		assert_eq(grunt.hp_bar_anchor(), anchor)
@@ -292,8 +295,8 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	assert_false(warden.has_node("R01Art"))
 	assert_false(matron.has_node("R01Art"))
 	assert_false(colossus.has_node("R01Art"))
-	assert_true(warden.rig().has_meta(&"_warden_original_paint"))
-	assert_true(matron.rig().has_meta(&"_matron_original_paint"))
+	assert_true(warden_blade.has_part_atlas())
+	assert_true(matron_jaw.has_part_atlas())
 	assert_true((colossus.rig().find_child("NearFist", true, false) as EnemyPart).has_part_atlas())
 	assert_false(stag.has_node("R01Art"), "unaffected shared-rig identity stays dressed")
 	assert_false(splitter_claw.has_part_atlas())
@@ -312,9 +315,9 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	assert_true(warden.has_node("R01Art"))
 	assert_true(matron.has_node("R01Art"))
 	assert_true(colossus.has_node("R01Art"))
-	assert_false(warden.rig().has_meta(&"_warden_original_paint"))
-	assert_false(matron.rig().has_meta(&"_matron_original_paint"))
+	assert_false(warden_blade.has_part_atlas())
+	assert_false(matron_jaw.has_part_atlas())
 	assert_false((colossus.rig().find_child("NearFist", true, false) as EnemyPart).has_part_atlas())
-	assert_false(stag.rig().has_meta(&"_warden_original_paint"))
+	assert_false(stag_blade.has_part_atlas())
 	assert_false(splitter_claw.has_part_atlas())
 	assert_false(charger.rig().has_meta(&"_brute_original_paint"))
