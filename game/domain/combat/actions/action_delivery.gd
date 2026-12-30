@@ -673,6 +673,41 @@ func guided_segments() -> Dictionary[int, PackedVector2Array]:
 	return segments
 
 
+## On-demand delivery facts for a quiescent presentation restore. No gameplay calls,
+## timers, event synthesis or history. Only detached copies cross to the host.
+func current_visual_records(tick: int, area_limit: int, flight_limit: int) -> Dictionary:
+	if _flights.size() > flight_limit or _zones.size() + _detached.size() > area_limit:
+		return {"overflow": true}
+	var flights: Array[Dictionary] = []
+	var areas: Array[Dictionary] = []
+	for flight: ActionFlight in _flights.values():
+		# Membership is authoritative after a committed step; guided selected-target
+		# flights may continue beyond their nominal straight-line arrival.
+		if tick < flight.action.release_tick or tick >= flight.due_tick():
+			continue
+		var action := flight.action
+		var segment := flight.guided_segment() if flight.is_guided() else PackedVector2Array([
+			flight.position_at(maxi(action.release_tick, tick - 1)), flight.position_at(tick)])
+		flights.append({"action": action.duplicate_instance(), "source_team": int(flight.source_team),
+			"trajectory": admitted_trajectory(action, flight.fan_index), "due_tick": flight.due_tick(),
+			"guided_segment": segment, "fan_index": flight.fan_index})
+	for row: Dictionary in _detached.values():
+		var action: ActionInstance = row["action"]
+		if action.area_telegraph.matches_attempt(_attempt_id) and tick < action.release_tick:
+			areas.append({"action": action.duplicate_instance(), "source_team": row["source_team"],
+				"kind": &"detached_warning"})
+	for row: Dictionary in _zones.values():
+		var zone: GroundZone = row["zone"]
+		var action: ActionInstance = row["action"]
+		var finish := zone.get_start_tick() + zone.get_duration_ticks()
+		if zone.matches_attempt(_attempt_id) and tick >= zone.get_start_tick() and tick < finish:
+			areas.append({"action": action.duplicate_instance(), "source_team": row["source_team"],
+				"kind": &"zone", "shape": zone.get_shape(), "zone_start_tick": zone.get_start_tick(),
+				"zone_end_tick_inclusive": finish, "zone_duration_ticks": zone.get_duration_ticks(),
+				"zone_pulse_interval_ticks": zone.get_pulse_interval_ticks(), "zone_pulse_count": zone.pulse_count()})
+	return {"overflow": false, "areas": areas, "flights": flights}
+
+
 ## Read-only observation of the actual admitted flight, not a second path/timer.
 func admitted_trajectory(release: ActionInstance, fan_index: int = 0) -> Dictionary:
 	var key: Variant = release.delivery_key() if fan_index == 0 else "%d/fan/%d" % [release.sequence, fan_index]

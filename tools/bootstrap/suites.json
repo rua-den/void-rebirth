@@ -1097,6 +1097,24 @@
           "test_malformed_staged_currency_keeps_authority_but_marks_subtotal_incomplete"
         ]
       }
+    },
+    {
+      "id": "V101_SIMULATION_CURRENT_VISUAL",
+      "scripts": [
+        "tests/integration/V101_W1_ACTIONS/test_current_visual_state.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_W1_ACTIONS/test_current_visual_state.gd": [
+          "test_current_wand_and_retired_caster",
+          "test_busy_scope_cancel_and_retry",
+          "test_current_read_vs_no_read_ordered_events_hp",
+          "test_warning_zone_final_pulse_and_detached_shape",
+          "test_detached_warning_survives_real_death_and_lands_once",
+          "test_guided_current_segment_matches_actual_snapshot",
+          "test_fan_uses_actual_admitted_ordinals_and_trajectory",
+          "test_overflow_is_atomic_and_never_a_fake_empty_ok"
+        ]
+      }
     }
   ]
 }

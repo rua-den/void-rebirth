@@ -602,8 +602,36 @@ func arena() -> ArenaDefinition:
 	return arena_definition.duplicate_definition()
 
 
-func snapshot() -> SimulationSnapshot:
-	return session.snapshot()
+func snapshot(include_projectile_visuals: bool = false) -> SimulationSnapshot:
+	return session.snapshot(include_projectile_visuals)
+
+
+func snapshot_visual_state() -> Dictionary:
+	if not _initialized or _v101 == null or app_state not in [AppState.RUNNING, AppState.PAUSED] \
+			or _run_character_id == &"" or _run_character_id != _v101.selected_id() \
+			or _v101_run_command_in_progress or _v101_checkpoint_in_progress:
+		return CombatVisualProjection.current_scope(&"unavailable")
+	var state := session.snapshot_visual_state()
+	if state.status in [&"ok", &"overflow"] and state.character_id != _run_character_id:
+		return CombatVisualProjection.current_scope(&"unavailable")
+	return state
+
+
+## Restore position history silently from the same scoped ordinary snapshot. No
+## re-emission or mutation of event/attempt identity.
+func prime_current_visual_projection(current: SimulationSnapshot, cues: Dictionary) -> bool:
+	if current == null or not _initialized or _v101 == null or app_state not in [AppState.RUNNING, AppState.PAUSED] \
+			or _run_character_id == &"" or _run_character_id != _v101.selected_id() \
+			or cues.get("status") != &"ok" or cues.get("character_id") != _run_character_id \
+			or cues.get("attempt_id") != session.attempt_id() or cues.get("generation") != session.generation() \
+			or cues.get("next_tick") != current.tick or cues.get("resolved_tick") != current.tick - 1 \
+			or _v101_run_command_in_progress or _v101_checkpoint_in_progress \
+			or not session.is_running() or not session.host().is_quiescent() \
+			or session.host().weapon_rebind_in_progress() or current.generation != session.generation() \
+			or current.tick != session.host().tick():
+		return false
+	_visual_projection.prime(current)
+	return true
 
 
 func clock() -> SimulationClockAdapter:

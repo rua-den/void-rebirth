@@ -122,6 +122,10 @@ func snapshot(include_projectile_visuals: bool = false) -> SimulationSnapshot:
 	return _host.snapshot(include_projectile_visuals)
 
 
+func snapshot_visual_state() -> Dictionary:
+	return _host.snapshot_visual_state()
+
+
 ## One explicit step (headless tests/tools). Same path as the clock adapter.
 func step() -> StepResult:
 	return _host.step()

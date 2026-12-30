@@ -210,6 +210,75 @@ static func _area_values(shape: ImpactShape) -> Dictionary:
 	return values
 
 
+## Current state records are not combat events. Do not feed these to resolved_events.
+static func current_scope(status: StringName, generation: int = -1, attempt: int = -1,
+		character: StringName = &"", next_tick: int = 0) -> Dictionary:
+	var actions: Array[Dictionary] = []
+	var areas: Array[Dictionary] = []
+	var flights: Array[Dictionary] = []
+	actions.make_read_only()
+	areas.make_read_only()
+	flights.make_read_only()
+	var absent := {}
+	absent.make_read_only()
+	var row := {"status": status, "generation": generation, "attempt_id": attempt,
+		"character_id": character, "next_tick": next_tick, "resolved_tick": next_tick - 1,
+		"actions": actions, "areas": areas, "flights": flights,
+		"collapse_shape": absent, "collapse_future_shape": absent}
+	row.make_read_only()
+	return row
+
+
+static func current_common(action: ActionInstance, team: int, fan: int = 0) -> Dictionary:
+	return {"actor_id": action.source.actor_id, "target_id": action.target.actor_id,
+		"source_team": team, "action_def_id": action.definition.action_id,
+		"origin_family_id": action.definition.origin_family_id, "action_category": action.definition.category,
+		"delivery_kind": action.definition.delivery_kind, "sequence": action.sequence,
+		"action_instance_id": action.presentation_sequence(fan), "start_tick": action.start_tick,
+		"release_tick": action.release_tick, "end_tick": action.end_tick,
+		"impact_index": action.impact_index, "fan_index": fan}
+
+
+static func current_area(action: ActionInstance, team: int, kind: StringName,
+		shape: ImpactShape = null) -> Dictionary:
+	var row := current_common(action, team)
+	var warning := action.area_telegraph
+	row.merge({"kind": kind, "area_telegraph_identity": warning.get_identity(),
+		"area_shape": _area_values(warning.get_shape() if shape == null else shape),
+		"area_warning_tick": warning.get_warning_tick(), "area_impact_tick": warning.get_impact_tick(),
+		"area_detached": action.detached, "area_follows_caster": action.definition.area_follows_caster,
+		"area_boss": warning.is_boss()})
+	return row
+
+
+static func current_flight(record: Dictionary) -> Dictionary:
+	var action: ActionInstance = record.action
+	var row := current_common(action, record.source_team, record.fan_index)
+	var path: Dictionary = record.trajectory.duplicate()
+	path.make_read_only()
+	row.merge({"trajectory": path, "due_tick": record.due_tick,
+		"guided_segment": record.guided_segment.duplicate()})
+	row.make_read_only()
+	return row
+
+
+static func current_before(a: Dictionary, b: Dictionary) -> bool:
+	for key: String in ["sequence", "impact_index", "fan_index"]:
+		if a[key] != b[key]:
+			return a[key] < b[key]
+	if a.get("kind", &"") != b.get("kind", &""):
+		return String(a.get("kind", &"")) < String(b.get("kind", &""))
+	return String(a.get("area_telegraph_identity", &"")) < String(b.get("area_telegraph_identity", &""))
+
+
+static func current_shape(shape: ImpactShape) -> Dictionary:
+	if shape != null:
+		return _area_values(shape)
+	var row := {}
+	row.make_read_only()
+	return row
+
+
 static func _add_visual_anchor(row: Dictionary, subject: String, actor_id: int, positions: Dictionary, previous_positions: Dictionary) -> void:
 	if positions.has(actor_id):
 		row[subject + "_position"] = positions[actor_id]

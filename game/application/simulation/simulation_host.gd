@@ -1027,6 +1027,91 @@ func snapshot(include_projectile_visuals: bool = false) -> SimulationSnapshot:
 	return result
 
 
+## A restore-only, attempt-scoped projection after the committed simulation tick.
+## Existing step/snapshot paths never call this method.
+func snapshot_visual_state() -> Dictionary:
+	var view := CombatVisualProjection.current_scope(&"unavailable")
+	if not _running or not _typed_attempt or not is_quiescent() or weapon_rebind_in_progress():
+		return view
+	if _combatants.size() > 256:
+		return CombatVisualProjection.current_scope(&"overflow", _generation, _attempt_id, _character_id, _tick)
+	var now := _tick - 1
+	var records := _delivery.current_visual_records(now, 4096, ActionDelivery.MAX_FLIGHTS)
+	if records.overflow:
+		return CombatVisualProjection.current_scope(&"overflow", _generation, _attempt_id, _character_id, _tick)
+	var actions: Array[Dictionary] = []
+	var areas: Array[Dictionary] = []
+	var flights: Array[Dictionary] = []
+	for body: Combatant in _combatants.values():
+		if not body.is_alive():
+			continue
+		var action := _scheduler.active_snapshot(body.actor())
+		if action == null or action.attempt_id != _attempt_id or action.start_tick > now or action.end_tick <= now:
+			continue
+		var row := CombatVisualProjection.current_common(action, int(body.team))
+		var next_release := action.next_release_tick()
+		var dash := action.definition.area_dash_first_contact and not action.released and now >= action.release_tick
+		var travel := dash or (action.lunge_duration_ticks > 0 and now - action.start_tick < action.lunge_duration_ticks)
+		row["phase"] = &"travel" if travel else (&"windup" if next_release > now else &"recovery")
+		row["next_release_tick"] = next_release
+		row["next_impact_index"] = action.next_impact_index
+		var ticks := action.impact_ticks.duplicate()
+		if ticks.size() > ActionDef.MAX_IMPACTS:
+			return CombatVisualProjection.current_scope(&"overflow", _generation, _attempt_id, _character_id, _tick)
+		ticks.make_read_only()
+		row["planned_impact_ticks"] = ticks
+		row["actor_position"] = body.position
+		row["actor_facing"] = body.facing
+		row["frozen_heading"] = action.frozen_heading
+		row["lunge_origin"] = action.lunge_origin
+		row["lunge_endpoint"] = action.lunge_endpoint
+		var target := _find(action.target)
+		if target != null and target.is_alive():
+			row["target_position"] = target.position
+		row.make_read_only()
+		actions.append(row)
+		var warning := action.area_telegraph
+		if warning != null and warning.matches_attempt(_attempt_id) and not action.released:
+			if dash or now < warning.get_impact_tick():
+				var area := CombatVisualProjection.current_area(action, int(body.team), &"dash_travel" if dash else &"warning")
+				area["actor_position"] = body.position
+				area["actor_facing"] = body.facing
+				area.make_read_only()
+				areas.append(area)
+	for record: Dictionary in records.areas:
+		var area := CombatVisualProjection.current_area(record.action, record.source_team, record.kind, record.get("shape"))
+		if record.kind == &"zone":
+			for key: String in ["zone_start_tick", "zone_end_tick_inclusive", "zone_duration_ticks",
+					"zone_pulse_interval_ticks", "zone_pulse_count"]:
+				area[key] = record[key]
+		area.make_read_only()
+		areas.append(area)
+	if areas.size() > 4096 or areas.any(func(area: Dictionary) -> bool:
+			return area.area_shape.offsets.size() > ImpactShape.MAX_OFFSETS):
+		return CombatVisualProjection.current_scope(&"overflow", _generation, _attempt_id, _character_id, _tick)
+	for record: Dictionary in records.flights:
+		flights.append(CombatVisualProjection.current_flight(record))
+	actions.sort_custom(CombatVisualProjection.current_before)
+	areas.sort_custom(CombatVisualProjection.current_before)
+	flights.sort_custom(CombatVisualProjection.current_before)
+	actions.make_read_only()
+	areas.make_read_only()
+	flights.make_read_only()
+	# Match the existing ordinary snapshot boundary (includes pre-collapse warning).
+	var collapse := _delivery.collapse_shape(_tick)
+	var future := _delivery.collapse_future_shape()
+	if collapse == null:
+		collapse = _scheduler.collapse_warning()
+		if collapse != null:
+			future = ImpactShape.outside_rect((collapse.rect_half_extents() - Vector2.ONE * ArenaCollapse.INSET_UNITS).max(Vector2.ONE))
+	view = CombatVisualProjection.current_scope(&"ok", _generation, _attempt_id, _character_id, _tick).duplicate()
+	view.merge({"actions": actions, "areas": areas, "flights": flights,
+		"collapse_shape": CombatVisualProjection.current_shape(collapse),
+		"collapse_future_shape": CombatVisualProjection.current_shape(future)}, true)
+	view.make_read_only()
+	return view
+
+
 ## Advances exactly one fixed tick (D11-a). Returns ran == false and mutates nothing when the
 ## host is not running.
 func step() -> StepResult:
