@@ -71,7 +71,10 @@ class MountObserver extends Node:
 				var shield := view.rig().has_meta(&"_shieldbearer_original_paint")
 				var warden := view.rig().has_meta(&"_warden_original_paint")
 				var matron := view.rig().has_meta(&"_matron_original_paint")
-				var colossus := view.rig().has_meta(&"_colossus_original_paint")
+				var colossus := false
+				if view.profile_id == &"quarry_colossus":
+					var fist := view.rig().find_child("NearFist", true, false) as EnemyPart
+					colossus = fist != null and fist.has_part_atlas()
 				if equipped != (view.profile_id == &"grunt") or painted != (view.profile_id == &"swarmer") or forged != (view.profile_id == &"brute") or spitter != (view.profile_id == &"spitter") or shield != (view.profile_id == &"shieldbearer") or warden != (view.profile_id == &"hollow_warden") or matron != (view.profile_id == &"mire_matron") or colossus != (view.profile_id == &"quarry_colossus"):
 					problem = "integrated enemy art coverage mismatch"
 					return
