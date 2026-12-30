@@ -2,7 +2,7 @@
 
 **Status:** Owner discussion in progress. This document records decisions and open questions; it does not authorize runtime implementation, release, migration, asset promotion or merge into main.
 
-- Owner of planning branch: Codex, working with the game owner.
+- Planning handoff: Codex started this branch; Dot continues the same discussion with the game owner.
 - Branch: `plan/idle-design-reconciliation`.
 - Baseline: main at `e09f61e08dae916d637772bf44110391e223b644` (PR #51).
 - Retirement condition: owner-approved reconciliation and implementation plan integrated through review, then branch retirement under the recovery guide.
@@ -56,8 +56,8 @@ Static inspection only; no new Godot runs or playtest claims.
 | 07 | Idle AI and combat readability | 07.1 locked |
 | 08 | Existing weapon families and build diversity | 08.1 locked |
 | 09 | Boss, farming and pacing | 09.1 locked |
-| 10 | Endgame and Rank II boundaries | 10.1 next |
-| 11 | Consolidated design and delivery plan | Pending owner decisions |
+| 10 | Endgame and Rank II boundaries | 10.1 locked |
+| 11 | Consolidated design and delivery plan | First playtest milestone order proposed; not locked |
 
 ### 04.1 — Roster slot availability (LOCKED)
 
@@ -135,17 +135,29 @@ Owner decision, 2026-12-30: recommend the most efficient eligible cleared Area f
 
 ### 10 — Endgame and Rank II boundaries
 
-Keep the current Idle release through Rank I Lv80 (D33). Rank II unlock criteria remain the previously approved future scope (D30–D32); no Rank II content, advancement, Action mode or PvP implementation is authorized. Preserve EXP Reserve, Farm, Boss Rematch, Void Rift records and legal starts. [W17](../../v1.0.1/roadmap/W17.md) documents a specific unresolved reward hold, and [v101_rift.gd](../../../game/application/composition/v101_rift.gd) contains the corresponding Cogs formula and T3 Silver offer path. The full runtime reward transaction and replay behavior still require qualification.
+Keep the current Idle release through Rank I Lv80 (D33). Rank II unlock criteria remain the previously approved future scope (D30–D32); no Rank II content, advancement, Action mode or PvP implementation is authorized. Preserve EXP Reserve, Farm, Boss Rematch, Void Rift records and legal starts. [W17](../../v1.0.1/roadmap/W17.md) documents the formerly pending reward choice, now resolved by 10.1, and [v101_rift.gd](../../../game/application/composition/v101_rift.gd) contains the corresponding Cogs formula and T3 Silver offer path. The full runtime reward transaction and replay behavior still require qualification.
 
-### 10.1 — Void Rift rewards (OPEN)
+### 10.1 — Void Rift rewards (LOCKED)
 
-W17 retains restricted repeatable rewards pending a separate owner decision. The documented rules are 2 + floor(floor_id / 2) Cogs per completed floor, and one T3 Silver item per boss floor (every ten floors). No Gold currency, Gold-quality gear, XP, mastery, fragments, books or bounty rewards through Rift. Normal Farm remains the gear/progression route.
+Owner decision, 2026-12-30: keep the current restricted W17 rewards for Idle V1.0.1. Each completed floor pays `2 + floor(floor_id / 2)` Cogs; every tenth floor is a boss floor and also offers one T3 Silver item. Floors 1–10 therefore pay 45 Cogs and one Silver item in total. No new one-time milestone rewards or Gold-quality drops. No Gold currency, XP, mastery, Class Fragments, books, area receipts or bounty rewards from Rift. Farm remains the reliable equipment and progression route. This settles the W17 reward choice, not the runtime verification: qualify exactly-once credit per character/run/floor and the existing pending-item behavior with a full Pack. Rank II/III, Action and PvP remain deferred.
 
-- A: Keep the existing restricted reward schedule. Focus on qualifying the Rift and making its personal-best progression rewarding to play. No new reward channel.
-- B: Keep repeatable rewards unchanged but add separate one-time rewards for reaching specific personal-best floor milestones. Milestone thresholds and reward contents require owner approval; keep reward receipts per character and prevent duplicates on repeat runs.
-- C: Expand repeatable Rift boss-floor loot to include a chance of Gold-quality gear. This requires a new explicit rarity table and economy comparison against Farm; other held channels remain unchanged unless separately approved.
+### 11 — Consolidation and delivery order (PROPOSED, not an implementation plan approval)
 
-Advisor recommendation: A for the immediate stabilization scope; B can provide long-term goals without turning repeated Rift runs into a replacement for Farm. The owner may choose B or C explicitly if current Rift incentives are insufficient. No new award, rarity probability or milestone threshold is approved yet.
+Decision groups 01–10 are settled. Group 11 orders the work; it does not reopen those decisions. Proposed breakdown for owner review:
+
+| Keep and verify | Amend existing behavior | Add to the existing systems |
+| --- | --- | --- |
+| One rewarded Battle Core; Idle with manual skill requests; five professions, fifteen weapon families; Rank I Lv80 ceiling; Conquest, Farm and W17 Rift reward rules. | Four-hour offline cap in both calculation paths; collect eligible ground loot before death forces travel; optional stop after the current wave on full Pack (default: continue). | Five immediately available character slots, one active character, explicit Shared Stash transfers for Gold and Cogs; open-game Simulation dashboard at selected speed; optional Battle Summary details and measured Area suggestions with manual selection. |
+
+**Proposed sequence, independent of which slice the owner tries first:**
+
+1. Establish the safety baseline: record a legacy save's owned items, personal balances and rewards; check single-active-character ownership, time accounting, crash/reload and one payment per earned event. Do not convert old wallets into shared money or retroactively alter rewards.
+2. Deliver both playtest slices, in the order selected below. **Farm slice:** compare the same run with the battlefield visible and with the dashboard, then close/reopen; confirm identical combat, no double pay and a four-hour cap. Include death-transition pickup and full-Pack handling. **Roster slice:** create a second character, switch safely, deposit and withdraw Gold/Cogs, then reload; verify both characters' independent progression, wallet and item ownership. Extend the same checks across all five slots and duplicate professions.
+3. Use real run data for Battle Summary and Area recommendations. Verify the fifteen weapon families in legal gameplay, Rift payouts, no duplicate rewards, and actual Windows behavior. Distinguish deterministic checks, physical-device measurements and owner playtest; a green suite is not release approval.
+
+Proposed roles when separately authorized: OC owns scope and integration; gameplay/save developer owns reward and save transactions; UI developer projects existing data without issuing rewards; independent QA checks replay/reload and parity. Owner-device performance and visual acceptance remain separate. No team launch is requested by this document.
+
+**11.1 — First owner playtest (OPEN):** after the common safety checks, should the first Windows build demonstrate (A) unattended farming with the Simulation dashboard, or (B) five-slot roster switching and Shared Stash transfers? Both remain in V1.0.1. A tests the central idle loop and its intended power saving sooner; B lets players try alternate characters and exposes ownership/transfer problems sooner. Recommendation: A. Confirm the actual rendering/load change on device rather than presuming a saving.
 
 ## 5. Planning guardrails
 
