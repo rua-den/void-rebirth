@@ -21,7 +21,7 @@ Read [V101-D01–D87](../../v1.0.1/DECISIONS.md), [master scope](../../v1.0.1/MA
 | Future Action | Long-term free switching between Auto and Manual, equal combat power, with the earlier 70/30 preference as a design target. | Deferred to the Action discussion; controls, dodge and timing are unapproved. |
 | Class resources | Each profession has its own resource and accumulation mechanics. | Locked; retain existing Rage, Focus, Mana, Chi and Energy. |
 | Auto tactics | Presets for new players, Custom Rules for advanced players. | Locked; keep existing rules and improve usability/behavior. |
-| Characters | Five characters covering five professions; permanent profession selection and independent levels. | Locked direction; roster unlocking and duplicate profession policy need clarification. Preserve Base trial and Lv30 + Foundation Boss. |
+| Characters | Five characters covering five professions; permanent profession selection and independent levels. | Locked direction; all five slots available immediately (04.1). Duplicate profession policy remains open. Preserve Base trial and Lv30 + Foundation Boss. |
 | Shared account economy | Share money, stash and material between characters. | Locked direction; current wallet is character-owned. Migration, storage and implementation scope need planning. |
 | Weapons | Multiple weapon families per profession with different playstyles. | Locked; preserve the existing 15 families, no new family approved. |
 | Death | Keep loot and EXP. | Locked direction; clarify uncollected ground loot, first-clear rewards and retry boundaries. |
@@ -50,7 +50,7 @@ Static inspection only; no new Godot runs or playtest claims.
 | 01 | Core gameplay | Captured |
 | 02 | Combat identity | Captured |
 | 03 | Idle versus full Action | Resolved: preserve Idle scope |
-| 04 | Roster and shared economy | Discuss next |
+| 04 | Roster and shared economy | 04.1 locked; 04.2 next |
 | 05 | Open-game simulation and offline rewards | Open |
 | 06 | Death, loot and recovery | Open |
 | 07 | Idle AI and combat readability | Open |
@@ -59,15 +59,18 @@ Static inspection only; no new Godot runs or playtest claims.
 | 10 | Endgame and Rank II boundaries | Open |
 | 11 | Consolidated design and delivery plan | Pending owner decisions |
 
-### 04 — Roster question for the owner
+### 04.1 — Roster slot availability (LOCKED)
 
-The current game starts one Base character. D02 makes profession choice permanent, D04 requires Lv30 and the Foundation Boss, and D36 already provides shared stash semantics. How should the other slots become available?
+Owner decision, 2026-12-30: all five character slots are available from the start. A player can create a Base character in any empty slot at any time, without a promotion prerequisite on another character. Each new character retains the existing Base trial, independent level and permanent Lv30 + Foundation Boss profession choice. This does not grant five pre-created characters, simultaneous farming or automatic Rank I promotion. The active-character limit remains a separate decision.
 
-- A: Start with one Base slot; all five slots are immediately available for creating independent Base characters. No forced leveling prerequisite for alts.
-- B: Start with one Base slot; each subsequent unlocked slot follows a Rank I promotion milestone.
-- C: Start with one Base slot; unlock all four remaining slots after the first Rank I promotion.
+### 04.2 — Profession uniqueness (OPEN)
 
-Advisor recommendation: A, with one active character at a time as a proposed default. It lets the player experiment with different weapon paths without conditioning the roster on promotion. The existing promotion requirements remain per character. The slot policy, including duplicate profession behavior, is open and no implementation is approved.
+Once a character has promoted, should another Base character be allowed to choose the same profession?
+
+- A: One promoted character per profession per account. At promotion, professions already assigned to another character are unavailable; empty Base slots remain unrestricted.
+- B: Duplicate professions are allowed. Five roster slots are the only limit, and each character still has permanent class selection.
+
+Advisor recommendation: A, consistent with the owner's five-character/five-profession direction and shared stash. B is useful if players want independently progressed builds of the same profession. The handling of deletion and existing saves must be planned after the choice; no change to the promotion transaction is authorized yet.
 
 ## 5. Planning guardrails
 
