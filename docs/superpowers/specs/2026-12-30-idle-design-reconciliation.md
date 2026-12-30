@@ -52,8 +52,8 @@ Static inspection only; no new Godot runs or playtest claims.
 | 03 | Idle versus full Action | Resolved: preserve Idle scope |
 | 04 | Roster and shared economy | 04.1–04.5 locked |
 | 05 | Open-game simulation and offline rewards | 05.1–05.3 locked |
-| 06 | Death, loot and recovery | 06.1 locked; 06.2 next |
-| 07 | Idle AI and combat readability | Open |
+| 06 | Death, loot and recovery | 06.1–06.2 locked |
+| 07 | Idle AI and combat readability | 07.1 next |
 | 08 | Existing weapon families and build diversity | Open |
 | 09 | Boss, farming and pacing | Open |
 | 10 | Endgame and Rank II boundaries | Open |
@@ -105,15 +105,23 @@ Preserve earned EXP and acquired loot on death as previously directed. The [Loop
 
 Owner decision, 2026-12-30: before automatic death-triggered fallback changes the Area, attempt to collect existing eligible floor drops using the current pickup settings/filters and available personal Pack capacity. Retain committed EXP, currencies and collected items. Uncollected drops retain normal area-exit behavior; no recovery mailbox, capacity bypass, forced salvage or new drop rolls. Same-area retry retains its existing floor buffer behavior. First-clear and Rift outcome rules remain unchanged. Apply the same policy in rendered and Simulation Mode; stage pickup and transition safely and prove no duplicate items or rewards on retries.
 
-### 06.2 — Full personal inventory during unattended farming (OPEN)
+### 06.2 — Full personal inventory during unattended farming (LOCKED)
 
-The existing plan says a full Pack does not stop the Director. W21 extends the Pack to 50 slots and adds configurable auto-pickup filters; rejected drops stay on the floor with existing capacity/lifetime rules. No automatic salvage of rejected items is implied by this question. Simulation Mode exposes statistics but may be left unattended for long periods.
+Owner decision, 2026-12-30: add an optional setting to pause farming when the personal Pack is full; default remains continue farming. When enabled, pause at the next safe wave boundary, retain legitimate rewards and current progression, display a clear inventory-full reason and allow resuming after inventory management. When disabled, continue XP/currency rewards and normal floor-buffer rules, with a visible inventory-full warning and overflow/lost-drop statistics. No forced disposal, automatic salvage of rejected items, automatic transfer to Shared Stash or recovery capacity increase. Apply the same behavior in rendered and Simulation Mode. Pending implementation details include exact safe boundary, settings persistence, resume semantics and deterministic acceptance tests.
 
-- A: Preserve uninterrupted farming when the Pack is full. Continue XP/currency rewards and normal floor-buffer behavior; show a prominent full-inventory warning and dropped/overflow count.
-- B: Preserve A as the default and offer an optional player setting to pause at the next safe wave boundary when the Pack is full. Show a clear reason and a resume action after inventory management.
-- C: Always pause farming at the next safe wave boundary when the Pack becomes full.
+### 07 — Idle AI and combat readability
 
-Advisor recommendation: B. It preserves existing behavior for players who prioritize XP or currency while giving gear-focused players a way to avoid overflow during unattended farming. The warning, pause timing and resume state would need explicit runtime tests and identical rules in both presentation modes. No automatic item disposal, shared-stash transfer, or recovery capacity increase is approved.
+Preserve the existing three presets, six typed custom-rule slots, class-specific defaults and shared Battle Core. [Tactics evaluator](../../../game/controllers/idle/tactics_evaluator.gd) already returns the first matching rule, selected target, chosen cast, held slots, blocked reason and fallback; [Tactics phase](../../../game/application/simulation/tactics_phase.gd) records the last decision and per-rule match counts. The W15 plan already specifies a menu preview, normal scheduler validation and manual input priority. W13–W14 propose hazard-aware movement thresholds by preset. Do not redesign these mechanics or add Action controls in this Idle release; verify their actual behavior before changing it.
+
+### 07.1 — Combat and AI feedback after a run (OPEN)
+
+A major Idle usability issue is understanding why the current build failed or farms slowly. The existing Director plan has a generic improvement hint after repeated deaths, and the tactics evaluator already exposes decision evidence. Decide how much additional player-facing feedback to provide.
+
+- A: Keep current feedback and tactic preview. Prioritize fixing actual combat or preset behavior; do not expand the results interface.
+- B: Add a concise end-of-attempt summary and optional expanded combat/tactics details. On victory, death or fallback, expose measured damage dealt/taken, kill count, elapsed combat time, significant received damage sources and skill use/block reasons where recorded. Show only supported, actionable observations; reuse existing decision evidence. Simulation Mode may share this read-only summary.
+- C: Always show a detailed live combat log in both render modes, including AI choices and every combat event.
+
+Advisor recommendation: B. Keep moment-to-moment gameplay uncluttered while helping players compare equipment, skill choices and Custom Rules. Avoid unbounded logs or invented causal diagnoses; measure actual event data and keep simulation results unchanged. Exact counters, retention limits, triggering boundaries and UI remain implementation proposals.
 
 ## 5. Planning guardrails
 
