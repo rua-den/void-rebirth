@@ -122,5 +122,22 @@
     "skill_curved_sword_normal",
     "skill_curved_sword_active",
     "skill_curved_sword_passive"
+  ],
+  "mastery": [
+    "skill_sword_mastery",
+    "skill_slingshot_mastery",
+    "skill_wand_mastery",
+    "skill_gloves_mastery",
+    "skill_dagger_mastery",
+    "skill_saber_mastery",
+    "skill_hammer_mastery",
+    "skill_claws_mastery",
+    "skill_knuckle_dusters_mastery",
+    "skill_crossbow_mastery",
+    "skill_bow_mastery",
+    "skill_dual_blades_mastery",
+    "skill_rod_mastery",
+    "skill_spellbook_mastery",
+    "skill_curved_sword_mastery"
   ]
 }

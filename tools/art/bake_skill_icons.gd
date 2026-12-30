@@ -6,8 +6,8 @@ const SRC := "res://docs/art/skills/"
 const DEST := "res://assets/ui/skills/"
 const SIDE := 112
 const PAD := 8
-const COLORS := {&"core": "82fac4", &"active": "53e0f4", &"passive": "ffca65", &"capstone": "d7a3ff"}
-const ROLES := {"normal": &"core", "active": &"active", "passive": &"passive"}
+const COLORS := {&"core": "82fac4", &"active": "53e0f4", &"passive": "ffca65", &"capstone": "d7a3ff", &"mastery": "ff9856"}
+const ROLES := {"normal": &"core", "active": &"active", "passive": &"passive", "mastery": &"mastery"}
 
 
 func _initialize() -> void:
@@ -60,7 +60,7 @@ func _run() -> bool:
 			seen[pixels] = true
 			icons[id] = tile
 	for family in Registry.FAMILIES:
-		for role in Registry.ROLES:
+		for role in ROLES:
 			if not icons.has("skill_%s_%s" % [family, role]):
 				push_error("Missing weapon art for %s %s" % [family, role])
 				return false
@@ -69,8 +69,8 @@ func _run() -> bool:
 			if not icons.has(String(skill.skill_id)):
 				push_error("Missing class art for " + String(skill.skill_id))
 				return false
-	if icons.size() != 110:
-		push_error("Expected 65 class and 45 weapon icons")
+	if icons.size() != 125:
+		push_error("Expected 65 class, 45 weapon and 15 mastery icons")
 		return false
 	for id: String in icons:
 		var path := DEST + id + ".png"

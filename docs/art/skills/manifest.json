@@ -9,7 +9,8 @@
     "docs/art/skills/sheets/brawler.png": "f66b1e8ddba36eb58c1a246a38915d055111a434259d4064b2716cfe83f87646",
     "docs/art/skills/sheets/assassin.png": "ddf270083080e4b2d7a67b9add13b4c5401de8fe7884a3efc88c4986bdf091c1",
     "docs/art/skills/sheets/arms_a.png": "2abfc77d90d72f75fb9888dd6e8b5ea7cdb651d6ca68155a6e30c784920a7248",
-    "docs/art/skills/sheets/arms_b.png": "53a50241fd11339c01589354b78bf9624d5ca8555d0ced770cc2cdd03fde0afa"
+    "docs/art/skills/sheets/arms_b.png": "53a50241fd11339c01589354b78bf9624d5ca8555d0ced770cc2cdd03fde0afa",
+    "docs/art/skills/sheets/mastery.png": "2b2591defa4e2c045dea3740894cec777c8d55178d8610d3664f3d1fc0565732"
   },
   "icons": [
     {
@@ -889,6 +890,126 @@
       "variant_key": "arms_b",
       "icon": "assets/ui/skills/skill_curved_sword_passive.png",
       "source": "docs/art/skills/sheets/arms_b.png",
+      "cell": 14,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_sword_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_sword_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 0,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_slingshot_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_slingshot_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 1,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_wand_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_wand_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 2,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_gloves_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_gloves_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 3,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_dagger_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_dagger_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 4,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_saber_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_saber_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 5,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_hammer_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_hammer_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 6,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_claws_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_claws_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 7,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_knuckle_dusters_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_knuckle_dusters_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 8,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_crossbow_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_crossbow_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 9,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_bow_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_bow_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 10,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_dual_blades_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_dual_blades_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 11,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_rod_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_rod_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 12,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_spellbook_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_spellbook_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
+      "cell": 13,
+      "parts": []
+    },
+    {
+      "visual_key": "skill_curved_sword_mastery",
+      "variant_key": "mastery",
+      "icon": "assets/ui/skills/skill_curved_sword_mastery.png",
+      "source": "docs/art/skills/sheets/mastery.png",
       "cell": 14,
       "parts": []
     }
