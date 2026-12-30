@@ -53,8 +53,8 @@ Static inspection only; no new Godot runs or playtest claims.
 | 04 | Roster and shared economy | 04.1–04.5 locked |
 | 05 | Open-game simulation and offline rewards | 05.1–05.3 locked |
 | 06 | Death, loot and recovery | 06.1–06.2 locked |
-| 07 | Idle AI and combat readability | 07.1 next |
-| 08 | Existing weapon families and build diversity | Open |
+| 07 | Idle AI and combat readability | 07.1 locked |
+| 08 | Existing weapon families and build diversity | 08.1 next |
 | 09 | Boss, farming and pacing | Open |
 | 10 | Endgame and Rank II boundaries | Open |
 | 11 | Consolidated design and delivery plan | Pending owner decisions |
@@ -113,15 +113,23 @@ Owner decision, 2026-12-30: add an optional setting to pause farming when the pe
 
 Preserve the existing three presets, six typed custom-rule slots, class-specific defaults and shared Battle Core. [Tactics evaluator](../../../game/controllers/idle/tactics_evaluator.gd) already returns the first matching rule, selected target, chosen cast, held slots, blocked reason and fallback; [Tactics phase](../../../game/application/simulation/tactics_phase.gd) records the last decision and per-rule match counts. The W15 plan already specifies a menu preview, normal scheduler validation and manual input priority. W13–W14 propose hazard-aware movement thresholds by preset. Do not redesign these mechanics or add Action controls in this Idle release; verify their actual behavior before changing it.
 
-### 07.1 — Combat and AI feedback after a run (OPEN)
+### 07.1 — Combat and AI feedback after a run (LOCKED)
 
-A major Idle usability issue is understanding why the current build failed or farms slowly. The existing Director plan has a generic improvement hint after repeated deaths, and the tactics evaluator already exposes decision evidence. Decide how much additional player-facing feedback to provide.
+Owner decision, 2026-12-30: add a concise Battle Summary with optional expanded AI and combat details. Use measured damage dealt/taken, kill count, combat duration, DPS derived from recorded data, significant received damage sources, skill use and blocked reasons where recorded. Reuse existing tactics decision evidence. Show a concise result for victory, death or fallback without requiring interaction to continue auto farming; detailed views are opened on demand. Simulation Mode may share this read-only summary. Do not change combat, reward authority or AI decisions for reporting purposes. Avoid unbounded logs and unsupported causal diagnoses. Counter definitions, history limits, trigger boundaries, refresh and final UI remain implementation details.
 
-- A: Keep current feedback and tactic preview. Prioritize fixing actual combat or preset behavior; do not expand the results interface.
-- B: Add a concise end-of-attempt summary and optional expanded combat/tactics details. On victory, death or fallback, expose measured damage dealt/taken, kill count, elapsed combat time, significant received damage sources and skill use/block reasons where recorded. Show only supported, actionable observations; reuse existing decision evidence. Simulation Mode may share this read-only summary.
-- C: Always show a detailed live combat log in both render modes, including AI choices and every combat event.
+### 08 — Existing weapon families and build diversity
 
-Advisor recommendation: B. Keep moment-to-moment gameplay uncluttered while helping players compare equipment, skill choices and Custom Rules. Avoid unbounded logs or invented causal diagnoses; measure actual event data and keep simulation results unchanged. Exact counters, retention limits, triggering boundaries and UI remain implementation proposals.
+Keep the existing five professions, fifteen weapon families, per-character/per-family mastery, hybrid stat scaling, learned skill slots and approved respec/economy rules. [W15](../../v1.0.1/roadmap/W15.md) already specifies family mechanics and matched-tier comparisons at authored campaign stages. [D17–D19 and D74](../../v1.0.1/DECISIONS.md) cover mastery and paid skill respec. Do not add new weapon families or replace the tree just to create more builds. Qualification should test all existing families at equivalent gear, level and legal skill investment, compare single-target/AOE/survival/resource use, and fix demonstrably weak or redundant families. The player-facing comparison workflow is separate from engineering fixtures.
+
+### 08.1 — Player build testing workflow (OPEN)
+
+The newly approved Battle Summary makes real farming runs useful for comparing builds. Decide whether a dedicated reward-free practice feature belongs in the current Idle improvement scope.
+
+- A: Use existing Conquest, Farm, Rift and Battle Summary to compare legal builds through actual gameplay. No dedicated practice feature for this release.
+- B: Add a small repeatable Practice mode based on a previously unlocked area/wave or boss. Use the current character's legal equipment, skill slots and tactics, a repeatable scenario and Battle Summary; never award XP, mastery, currency, items, unlocks or quest/bounty credit.
+- C: Add a full build sandbox allowing hypothetical gear, attributes, skills and enemies, including configurations not owned by the player; this requires a separate isolated rules/configuration and UI design.
+
+Advisor recommendation: A for the current Idle stabilization scope. Battle Summary plus existing content already provides useful player comparisons, and W15 requires engineering balance tests. B has value if players need reproducible comparisons without reward/progression effects, but adds a new entry/exit path. C is deferred unless the owner explicitly chooses it. Existing paid respec and progression requirements remain unchanged. No implementation is approved.
 
 ## 5. Planning guardrails
 
