@@ -716,10 +716,12 @@ func test_keyboard_only_pack_equip_start_four_times_and_return() -> void:
 		return
 	await _send_keyboard_key(KEY_ENTER)
 	assert_not_null(main.find_child("PackAndEquipment", true, false))
-	assert_eq(_view.gui_get_focus_owner(), main.find_child("Item_item_1", true, false),
-		"Opening the modal Pack lands keyboard focus on its first item.")
+	assert_eq(_view.gui_get_focus_owner(), main.find_child("PackClose", true, false),
+		"Opening the Pack puts keyboard focus inside the modal.")
+	if not await _tab_to("Item_item_1"):
+		return
 	await _send_keyboard_key(KEY_ENTER)
-	if not await _tab_to("Equip_item_1", 2):
+	if not await _tab_to("Equip_item_1"):
 		return
 	await _send_keyboard_key(KEY_ENTER)
 	var equipped: Dictionary = game.get_read_model().equipment.get("weapon", {})
@@ -727,6 +729,8 @@ func test_keyboard_only_pack_equip_start_four_times_and_return() -> void:
 	assert_true(game.get_read_model().can_start)
 	assert_true(main.find_child("PackPopup", true, false).is_ancestor_of(_view.gui_get_focus_owner()),
 		"Equipping keeps a live focus inside the open modal.")
+	await _send_keyboard_key(KEY_ESCAPE)
+	assert_not_null(main.find_child("PackAndEquipment", true, false), "Escape dismisses the pinned card first.")
 	await _send_keyboard_key(KEY_ESCAPE)
 	assert_null(main.find_child("PackAndEquipment", true, false))
 	assert_eq(_view.gui_get_focus_owner(), main.find_child("MenuInventory", true, false),

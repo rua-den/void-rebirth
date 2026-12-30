@@ -703,7 +703,7 @@ func test_normal_entry_pack_uses_return_and_escape_only_closes_open_pack() -> vo
 	await _mouse_click(main, "Equip_item_1")
 	assert_eq(runtime.weapon_family(), &"sword", "Initial Sword button receives the actual click.")
 	# W12 retains the committed instance. Inspect the other weapon before swapping.
-	await _mouse_click(main, "Item_item_2")
+	await _pin_pack_cell(main, "Item_item_2")
 	var menu_swap := _button(main, "Equip_item_2")
 	if menu_swap == null:
 		return
@@ -716,22 +716,26 @@ func test_normal_entry_pack_uses_return_and_escape_only_closes_open_pack() -> vo
 	_assert_typed_exit_controls(main)
 	await _mouse_click(main, "CombatInventory")
 	var after_start := _hashes(DEFAULT_V2)
+	await _pin_pack_cell(main, "Item_item_2")
 	var live_swap := _button(main, "Equip_item_2")
 	if live_swap == null:
 		return
 	# The historical W1 fixture permits replacement but requires a weapon in combat.
 	assert_false(live_swap.disabled)
 	assert_true(live_swap.tooltip_text.contains("current action"))
-	await _mouse_click(main, "Slot_weapon")
+	await _pin_pack_cell(main, "Slot_weapon")
 	var remove := _button(main, "Unequip_weapon")
 	if remove == null:
 		return
 	assert_true(remove.disabled)
 	assert_eq(remove.tooltip_text, "Swap weapons in battle.")
-	await _mouse_click(main, "Item_item_2")
+	await _pin_pack_cell(main, "Item_item_2")
 	assert_false(_button(main, "Equip_item_2").disabled)
 	assert_eq(runtime.weapon_family(), &"sword")
 	assert_eq(_hashes(DEFAULT_V2), after_start)
+	await _push_escape(main)
+	assert_true(bool(main.get("_inventory_open")), "Escape dismisses the pinned card first.")
+	assert_eq(PackPopup.focus_anchor(main.get("_pack_popup")).get("pinned_id"), "")
 	await _push_escape(main)
 	assert_false(bool(main.get("_inventory_open")), "Escape closes the active Pack.")
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING)

@@ -344,6 +344,10 @@ func test_vi_runtime_combat_tips_and_bounty_controls_round_trip() -> void:
 	var multiple: String = toast.pack_loss_text()
 	for choice: int in [1, 0]:
 		language.apply(choice)
+		for family: StringName in [&"saber", &"claws"]:
+			var passive_tip: String = facts.for_family(family)["passive"].tip
+			var vi_tip := "Nội tại Đao · +10% công vật lý lên mục tiêu đầy máu khi trang bị" if family == &"saber" else "Nội tại Vuốt · +2% hút máu theo sát thương gây ra khi trang bị"
+			assert_eq(tr(passive_tip), vi_tip if choice == 1 else passive_tip)
 		for id: String in expected:
 			var tip: String = facts.for_family(StringName(id))[expected[id][0]].tip
 			assert_eq(tr(tip), expected[id][1] if choice == 1 else tip, id)

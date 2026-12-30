@@ -411,3 +411,56 @@ func test_the_stager_is_detached() -> void:
 	row["skill_points"] = 11
 	assert_eq(SkillLoadoutTransaction.stage(row, SkillLoadoutTransaction.LEARN, &"warrior_war_cry").reason,
 		SkillLoadoutTransaction.INVALID_ROW)
+
+
+func _staging_row() -> Dictionary:
+	return {"rank_id": "rank_1", "class_id": "warrior", "level": 40,
+		"world_progress": {"areas": {}}, "skill_points": 4,
+		"learned_skills": {"warrior_war_cry": 3, "warrior_iron_skin": 1, "warrior_rending_slash": 1},
+		"skill_loadout": ["warrior_war_cry", "warrior_rending_slash"], "wallet": {"gold": "121"}}
+
+
+func test_complete_loadout_stages_swap_and_empty_as_detached_rows_without_spend() -> void:
+	var original := _staging_row()
+	var before := original.duplicate(true)
+	var swap := [&"warrior_rending_slash", "warrior_war_cry"]
+	var staged := SkillLoadoutTransaction.stage_loadout(original, swap)
+	assert_true(staged.accepted, String(staged.reason))
+	var expected := before.duplicate(true)
+	expected["skill_loadout"] = ["warrior_rending_slash", "warrior_war_cry"]
+	assert_eq(staged.row, expected)
+	for id: Variant in staged.row["skill_loadout"]:
+		assert_eq(typeof(id), TYPE_STRING, "save wire")
+	swap.clear()
+	assert_eq(staged.row["skill_loadout"], expected["skill_loadout"])
+	staged.row["learned_skills"].clear()
+	assert_eq(original, before)
+	var empty := SkillLoadoutTransaction.stage_loadout(original, [])
+	assert_true(empty.accepted, String(empty.reason))
+	expected["skill_loadout"] = []
+	assert_eq(empty.row, expected)
+
+
+func test_complete_loadout_rejects_duplicate_gap_foreign_passive_and_unlearned() -> void:
+	var original := _staging_row()
+	var before := original.duplicate(true)
+	var cases := [
+		[["warrior_war_cry", &"warrior_war_cry"], SkillLoadoutRules.DUPLICATE_SKILL],
+		[[null, &"warrior_war_cry"], SkillLoadoutRules.UNKNOWN_SKILL],
+		[["", &"warrior_war_cry"], SkillLoadoutRules.UNKNOWN_SKILL],
+		[[42], SkillLoadoutRules.UNKNOWN_SKILL],
+		[[&"sword_active"], SkillLoadoutRules.UNKNOWN_SKILL],
+		[[&"archer_volley"], SkillLoadoutRules.UNKNOWN_SKILL],
+		[[&"warrior_whirl"], SkillLoadoutRules.NOT_LEARNED],
+		[[&"warrior_iron_skin"], SkillLoadoutRules.NOT_ACTIVE],
+		[[1, 2, 3], SkillLoadoutRules.TOO_MANY_SLOTS],
+	]
+	for entry: Array in cases:
+		var staged := SkillLoadoutTransaction.stage_loadout(original, entry[0])
+		assert_eq(staged.reason, entry[1], str(entry[0]))
+		assert_eq(staged.row, {})
+		assert_eq(original, before)
+	assert_eq(SkillLoadoutTransaction.stage_loadout({"rank_id": "base"}, []).reason,
+		SkillLoadoutTransaction.NOT_RANK_1)
+	assert_eq(SkillLoadoutTransaction.stage_loadout({"rank_id": "rank_1"}, []).reason,
+		SkillLoadoutTransaction.INVALID_ROW)

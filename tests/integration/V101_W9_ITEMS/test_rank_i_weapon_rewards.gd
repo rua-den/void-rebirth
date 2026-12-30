@@ -79,6 +79,17 @@ func test_first_clear_awards_new_weapon_then_swaps_stashes_and_cold_loads(
 	assert_eq(offered.quality_id(), &"silver")
 	assert_false(_open_first_clear(game).accepted)
 
+	var branches: Array = V101SkillCatalog.TREES[CLASS_BY_FAMILY[family]]["branches"]
+	var expected: Array = []
+	for index: int in 2:
+		var skill: StringName = branches[index][2][0]
+		expected.append(skill)
+		for operation: StringName in [&"learn", &"set_slot"]:
+			var scope := {"character_id": game._v101.selected_id(), "profile_revision": game._v101.revision()}
+			var result := game.skill_command(operation, skill, -1 if operation == &"learn" else index, scope)
+			assert_true(result.accepted, str(result))
+	var equipped_slots := func(current: MvpGame) -> Array:
+		return current.get_read_model()["class_slots"].map(func(row: Dictionary) -> StringName: return row["skill_id"])
 	var revision := game._v101.revision()
 	_block_saves()
 	var refused := game.equip(String(weapon_id), revision)
@@ -95,6 +106,7 @@ func test_first_clear_awards_new_weapon_then_swaps_stashes_and_cold_loads(
 	assert_true(game._v101.can_start_conquest())
 	_start(game)
 	assert_eq(game.session.host().equipped_weapon_active_status(game._player).get("family"), family)
+	assert_eq(equipped_slots.call(game), expected)
 	var swap := game.live_weapon_swap_view(starter)
 	assert_false(swap.is_empty())
 	assert_true(game.request_live_weapon_swap(swap).accepted)
@@ -103,10 +115,12 @@ func test_first_clear_awards_new_weapon_then_swaps_stashes_and_cold_loads(
 			break
 		game.step()
 	assert_eq(game._v101.weapon_family(), starter_family)
+	assert_eq(equipped_slots.call(game), expected)
 	assert_true(game.return_to_menu().accepted)
 	assert_true(game.transfer_stash(weapon_id, true, game._v101.revision()).accepted)
 
 	game = _ranked_reopen(game)
+	assert_eq(_row(game)["skill_loadout"].map(func(id: String) -> StringName: return StringName(id)), expected)
 	assert_has(game._v101.stash_ids(), weapon_id)
 	assert_eq(game._v101.weapon_family(), starter_family)
 	var restored := game._v101.item(weapon_id)

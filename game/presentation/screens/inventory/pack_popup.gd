@@ -19,10 +19,11 @@ const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 
-const COLUMNS: int = 6
+const COLUMNS: int = 10
+const STASH_COLUMNS: int = 6
 const STASH_ROWS: int = 4
 const PACK_CELLS: int = V101ProfileItems.PACK_CAPACITY
-const STASH_CELLS: int = COLUMNS * STASH_ROWS
+const STASH_CELLS: int = STASH_COLUMNS * STASH_ROWS
 ## Cell edge before the first layout and its bounds afterwards (logical px).
 const CELL_DEFAULT: float = 88.0
 const CELL_MIN: float = 48.0
@@ -32,10 +33,10 @@ const PANEL_WIDTH_RATIO: float = 0.88
 const PANEL_HEIGHT_RATIO: float = 0.90
 ## Distance the surface extends past the content box (same look as the shared panel).
 const SURFACE_BLEED: Vector2 = Vector2(22.0, 16.0)
-const COLUMN_GAP: float = 24.0
+const COLUMN_GAP: float = 12.0
 const HEADER_HEIGHT: float = 56.0
-const MIDDLE_MIN_WIDTH: float = 300.0
-const EQUIPMENT_MIN_WIDTH: float = 230.0
+const MIDDLE_MIN_WIDTH: float = 240.0
+const EQUIPMENT_MIN_WIDTH: float = 190.0
 const EQUIPMENT_PAIRS: Array = [["helmet", "necklace"], ["chest", "weapon"],
 	["gloves", "ring"], ["pants", "boots"]]
 const EQUIPMENT_MAX_WIDTH: float = 520.0
@@ -73,7 +74,7 @@ class Layout extends RefCounted:
 			usable_height / visible_rows - 8.0)), CELL_MIN, CELL_MAX)
 		var gap := 8 if cell >= 72 else 5
 		var grid_width := COLUMNS * cell + (COLUMNS - 1) * gap
-		var rest := inner.x - grid_width - 18.0 - 2.0 * COLUMN_GAP
+		var rest := inner.x - grid_width - 2.0 * COLUMN_GAP - 18.0 - 240.0
 		var equipment := clampf(rest * 0.48, EQUIPMENT_MIN_WIDTH, EQUIPMENT_MAX_WIDTH)
 		return {"surface": surface, "content": inner, "cell": cell, "gap": gap, "grid_width": grid_width,
 			"equipment_width": equipment, "scale": clampf(viewport.y / 1080.0, 0.67, 1.0)}
@@ -165,6 +166,19 @@ class Surface extends VBoxContainer:
 		draw_polyline(PackedVector2Array([Vector2(b.x - span, b.y), b, Vector2(b.x, b.y - span)]), edge, 2.0)
 
 
+## Receives primary pointer input before a consuming child (including a sort/filter button)
+## can stop it, so an outside click consistently dismisses the floating item card.
+class PackRoot extends Control:
+	var outside_router: Callable
+
+	func _ready() -> void:
+		set_process_input(true)
+
+	func _input(event: InputEvent) -> void:
+		if outside_router.is_valid():
+			outside_router.call(event)
+
+
 ## Stacks its children at full size (backdrop behind a grid) with the largest child's minimum.
 class StackBox extends Container:
 	func _notification(what: int) -> void:
@@ -188,6 +202,7 @@ class SlotBackdrop extends Control:
 	var slots: int = 0
 	var extent: float = CELL_DEFAULT
 	var gap: int = 8
+	var grid_columns: int = COLUMNS
 	var frames: Dictionary = {}
 	var states: Dictionary = {}
 	var focus_index: int = -1
@@ -207,10 +222,18 @@ class SlotBackdrop extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func configure(count: int, cell: float, spacing: int) -> void:
+	func configure(count: int, cell: float, spacing: int, columns_count: int = COLUMNS) -> void:
 		slots = count
 		extent = cell
 		gap = spacing
+		grid_columns = maxi(1, columns_count)
+		queue_redraw()
+
+	func clear_frames() -> void:
+		frames.clear()
+		states.clear()
+		focus_index = -1
+		drop_index = -1
 		queue_redraw()
 
 	func set_frame(index: int, box: StyleBox, state: Chrome.State) -> void:
@@ -244,7 +267,7 @@ class SlotBackdrop extends Control:
 
 	@warning_ignore("integer_division")
 	func _slot_rect(index: int) -> Rect2:
-		return Rect2(Vector2((index % COLUMNS) * (extent + gap), (index / COLUMNS) * (extent + gap)),
+		return Rect2(Vector2((index % grid_columns) * (extent + gap), (index / grid_columns) * (extent + gap)),
 			Vector2(extent, extent))
 
 
@@ -325,7 +348,7 @@ class CellButton extends Button:
 	var arrangement: View
 
 	func _get_drag_data(_at_position: Vector2) -> Variant:
-		if arrangement == null:
+		if disabled or arrangement == null:
 			return null
 		var id := String(get_meta("item_id", ""))
 		if not arrangement.begin_drag(id):
@@ -610,6 +633,18 @@ class View extends RefCounted:
 	var queued_id: String = ""
 	var show_stash: bool = false
 	var stash_full: bool = false
+	var stash_section: Control
+	var stash_scroll: ScrollContainer
+	var stash_tab: Button
+	var pack_tab: Button
+	var skills_tab: Button
+	var filter_buttons: Array[Button] = []
+	var sort_button: Button
+	var filter_mode: int = 0
+	var stash_filter_buttons: Array[Button] = []
+	var stash_sort_button: Button
+	var pack_section: Control
+	var notices: Control
 	var pack_full: bool = false
 	var lock_hint: String = ""
 	var equipment: Dictionary = {}
@@ -648,6 +683,8 @@ class View extends RefCounted:
 	var passive_hint: Label
 	var action_hint: Label
 	var action_row: HBoxContainer
+	var more_button: Button
+	var more_open: bool = false
 	var action_box: HFlowContainer
 	var popup: Control
 	var gear_row: HBoxContainer
@@ -672,18 +709,264 @@ class View extends RefCounted:
 	var grids: Array = []
 	var backdrops: Array = []
 	var geometry: Dictionary = {}
+	var item_card: Control
+	var card_pinned: bool = false
+	var card_id: String = ""
 
-	## User gesture (click, Enter or focus). Same-item repeats are ignored, so the
-	## focus + press of one pointer click asks the read-only inspection once.
+	## Explicit click or Enter toggles a pin. Hover and focus only inspect.
 	func activate_item(id: String) -> void:
-		if not id.is_empty() and automatic_selection == id:
+		if id.is_empty():
+			return
+		if card_id == id and card_pinned:
+			close_item_card()
+			return
+		if automatic_selection == id:
 			automatic_selection = ""
 			if salvage_button != null and not salvage_quote.is_empty():
 				Widgets.set_disabled(salvage_button, bool(salvage_quote.get("keep_weapon", false)))
+		# Mark the intent before inspect_item: the composition may synchronously replace this popup.
+		card_pinned = true
+		card_id = id
 		select(id)
+		if not is_instance_valid(popup) or not popup.is_inside_tree() or not is_instance_valid(item_card):
+			return
+		item_card.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+		item_card.mouse_filter = Control.MOUSE_FILTER_STOP
+		comparison_modes.visible = not current_selection.get("equipped", {}).is_empty()
+		var close_button := item_card.find_child("CloseItemCard", true, false) as Control
+		if close_button != null:
+			close_button.show()
+		_place_item_card(_anchor_for(id))
+
+	## Focus and pointer hover use the cached read-only projection. They never ask the
+	## composition root to inspect an item (which can also prepare an action quote).
+	func focus_item(id: String) -> void:
+		if card_pinned or id.is_empty() or confirmation != null:
+			return
+		# Disabled buttons still receive mouse-enter signals in Godot.
+		var cell: CellButton = cells.get(id)
+		if cell != null and cell.disabled:
+			return
+		var entry: Dictionary = packed.get(id, stashed.get(id, worn.get(id, {})))
+		if entry.is_empty():
+			return
+		var detail: Dictionary = compared.get(id, {})
+		if detail.is_empty():
+			detail = {"selected": entry, "equipped": equipment.get(entry.get("slot_id", ""), {})}
+		present(detail)
+		card_id = id
+		if not card_pinned:
+			action_row.hide()
+			comparison_modes.hide()
+			item_card.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+			item_card.mouse_filter = Control.MOUSE_FILTER_STOP
+			var close_button := item_card.find_child("CloseItemCard", true, false) as Control
+			if close_button != null:
+				close_button.hide()
+			_place_item_card(_anchor_for(id))
+
+	func hover_item(id: String) -> void:
+		if card_pinned:
+			return
+		focus_item(id)
+
+	func leave_item(id: String) -> void:
+		if not card_pinned and card_id == id and is_instance_valid(popup) and popup.is_inside_tree():
+			await popup.get_tree().create_timer(0.16).timeout
+			if (not is_instance_valid(popup) or not popup.is_inside_tree()
+					or not is_instance_valid(item_card) or not item_card.is_inside_tree()):
+				return
+			if not card_pinned and card_id == id and not item_card.get_global_rect().has_point(popup.get_global_mouse_position()):
+				close_item_card()
+
+	func close_item_card() -> void:
+		# A live quote must remain reachable until explicitly confirmed or cancelled.
+		if confirmation != null:
+			return
+		card_pinned = false
+		card_id = ""
+		if item_card != null:
+			item_card.hide()
+			item_card.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+			item_card.mouse_filter = Control.MOUSE_FILTER_STOP
+			var close_button := item_card.find_child("CloseItemCard", true, false) as Control
+			if close_button != null:
+				close_button.show()
+		_apply_selection("")
+		prompt.visible = true
+		columns.visible = false
+		current_selection = {}
+		_notify_selection()
+
+	func _anchor_for(id: String) -> Control:
+		var anchor: Control = cells.get(id)
+		if anchor != null:
+			return anchor
+		for candidate: Control in slot_buttons:
+			if String(candidate.get_meta("item_id", "")) == id:
+				return candidate
+		return null
+
+	func _place_item_card(anchor: Control) -> void:
+		if item_card == null or not is_instance_valid(anchor) or popup == null:
+			return
+		item_card.show()
+		item_card.reset_size()
+		var bounds := popup.get_global_rect()
+		item_card.custom_maximum_size = Vector2(minf(560.0, bounds.size.x - 20.0), bounds.size.y - 20.0)
+		item_card.clip_contents = true
+		var extent := item_card.get_combined_minimum_size()
+		extent.y = minf(extent.y, bounds.size.y - 20.0)
+		item_card.size = extent
+		var point := popup.get_global_mouse_position() if popup.is_inside_tree() else Vector2.ZERO
+		if not anchor.is_hovered() or point == Vector2.ZERO:
+			point = anchor.get_global_rect().get_center()
+		var x := point.x + 16.0
+		if x + extent.x > bounds.end.x - 10.0:
+			x = point.x - extent.x - 16.0
+		var y := point.y - 18.0
+		item_card.position = Vector2(clampf(x, bounds.position.x + 10.0, bounds.end.x - extent.x - 10.0),
+			clampf(y, bounds.position.y + 10.0, bounds.end.y - extent.y - 10.0))
+
+	func set_filter(mode: int) -> void:
+		filter_mode = posmod(mode, 3)
+		for id: String in cells:
+			var cell: CellButton = cells[id]
+			var row: Dictionary = packed.get(id, stashed.get(id, {}))
+			var matches := filter_mode == 0 or (filter_mode == 1 and String(row.get("slot_id", "")) == "weapon") or (filter_mode == 2 and String(row.get("slot_id", "")) != "weapon")
+			cell.disabled = not matches
+			cell.focus_mode = Control.FOCUS_ALL if matches else Control.FOCUS_NONE
+			cell.modulate.a = 1.0 if matches else 0.12
+
+	func sort_pack() -> void:
+		var ids := _sorted_ids(packed)
+		var ordered := PackedStringArray()
+		ordered.resize(PACK_CELLS)
+		for index: int in mini(ids.size(), ordered.size()):
+			ordered[index] = ids[index]
+		if not pack_layout.set_sorted_order(ordered):
+			return
+		var backdrop: SlotBackdrop = backdrops[0]
+		backdrop.clear_frames()
+		var ordered_cells: Array[CellButton] = []
+		for id: String in ids:
+			var occupied: CellButton = cells.get(id)
+			if occupied != null:
+				ordered_cells.append(occupied)
+		for child: Node in pack_grid.get_children():
+			var empty := child as CellButton
+			if empty != null and not empty.has_meta("item_id"):
+				ordered_cells.append(empty)
+		for index: int in ordered_cells.size():
+			var cell := ordered_cells[index]
+			pack_grid.move_child(cell, index)
+			cell.bind(backdrop, index)
+		_reanchor_sorted_pin.call_deferred(pack_scroll)
+
+	func sort_stash() -> void:
+		if stash_section == null or grids.size() < 2 or backdrops.size() < 2:
+			return
+		var ids := _sorted_ids(stashed)
+		var stash_grid := grids[1] as GridContainer
+		var backdrop := backdrops[1] as SlotBackdrop
+		backdrop.clear_frames()
+		for index: int in mini(ids.size(), stash_grid.get_child_count()):
+			var cell: CellButton = cells.get(ids[index])
+			if cell != null:
+				stash_grid.move_child(cell, index)
+				cell.bind(backdrop, index)
+		_reanchor_sorted_pin.call_deferred(stash_scroll)
+
+	func _reanchor_sorted_pin(scroll: ScrollContainer) -> void:
+		if not card_pinned or confirmation != null or not is_instance_valid(popup) or not popup.is_inside_tree():
+			return
+		var anchor := _anchor_for(card_id)
+		if is_instance_valid(anchor) and anchor.is_visible_in_tree() and scroll.is_ancestor_of(anchor):
+			scroll.ensure_control_visible(anchor)
+			_place_item_card(anchor)
+
+	func _sorted_ids(source: Dictionary) -> Array[String]:
+		var ids: Array[String] = []
+		for key: Variant in source.keys():
+			ids.append(String(key))
+		ids.sort_custom(func(a: String, b: String) -> bool:
+			var left: Dictionary = source[a]
+			var right: Dictionary = source[b]
+			var left_slot := String(left.get("slot_id", ""))
+			var right_slot := String(right.get("slot_id", ""))
+			if left_slot != right_slot:
+				return left_slot < right_slot
+			var left_template := String(left.get("template_id", ""))
+			var right_template := String(right.get("template_id", ""))
+			return left_template < right_template if left_template != right_template else a < b)
+		return ids
+
+	func set_tab(tab: StringName, focus_first: bool = true) -> bool:
+		if confirmation != null:
+			return false
+		if tab == &"stash" and (not show_stash or stash_section == null):
+			return false
+		var show_pack := tab != &"stash"
+		if pack_section != null:
+			pack_section.visible = show_pack
+		if stash_section != null:
+			stash_section.visible = not show_pack
+		if notices != null:
+			notices.visible = show_pack
+		if pack_tab != null:
+			pack_tab.button_pressed = show_pack
+		if stash_tab != null:
+			stash_tab.button_pressed = not show_pack
+		if show_pack:
+			if pack_scroll != null:
+				pack_scroll.scroll_vertical = 0
+				var first := _occupied(pack_grid)
+				if focus_first and first != null and first.is_visible_in_tree() and first.focus_mode == Control.FOCUS_ALL and not first.disabled:
+					first.grab_focus()
+		else:
+			if stash_scroll != null:
+				stash_scroll.scroll_vertical = 0
+				var stash_grid := grids[1] as Control if grids.size() > 1 else null
+				var first_stash := _occupied(stash_grid) if stash_grid != null else null
+				if focus_first and first_stash != null and first_stash.is_visible_in_tree() and first_stash.focus_mode == Control.FOCUS_ALL and not first_stash.disabled:
+					first_stash.grab_focus()
+		if not card_id.is_empty():
+			var visible_anchor := _anchor_for(card_id)
+			if visible_anchor == null or not visible_anchor.is_visible_in_tree():
+				close_item_card()
+		return true
+
+	func outside_input(event: InputEvent) -> void:
+		if (confirmation != null or item_card == null or not item_card.visible
+				or not is_instance_valid(popup) or not popup.is_inside_tree()):
+			return
+		var point := Vector2.ZERO
+		if event is InputEventMouseButton:
+			var mouse := event as InputEventMouseButton
+			if not mouse.pressed or mouse.button_index != MOUSE_BUTTON_LEFT:
+				return
+			point = mouse.position
+		elif event is InputEventScreenTouch:
+			var touch := event as InputEventScreenTouch
+			if not touch.pressed:
+				return
+			point = touch.position
+		else:
+			return
+		# These buttons act on the current selection or move its anchor. Dispatch them
+		# before treating a press elsewhere on the panel as an outside dismissal.
+		if card_pinned:
+			for action: Button in [try_on, sort_button, stash_sort_button]:
+				if is_instance_valid(action) and action.is_visible_in_tree() and action.get_global_rect().has_point(point):
+					return
+		var anchor := _anchor_for(card_id)
+		if anchor != null and anchor.get_global_rect().has_point(point):
+			return # The activation click on the anchor must reach its pressed handler.
+		if not item_card.get_global_rect().has_point(point):
+			close_item_card()
 
 	func select(id: String) -> void:
-		if id.is_empty() or id == selected_id:
+		if id.is_empty() or (id == selected_id and not inspect.is_valid()):
 			return
 		if not move_source.is_empty():
 			clear_move()
@@ -841,7 +1124,7 @@ class View extends RefCounted:
 		var id := String(left["item_instance_id"])
 		var slot := String(left.get("slot_id", ""))
 		var same: bool = id == right.get("item_instance_id", "")
-		var comparable := not same and not right.is_empty()
+		var comparable := not same and not mismatched
 		View._show_column(selected_header, "SELECTED", left)
 		View._show_column(selected_rolls, "SELECTED", left)
 		if same:
@@ -908,8 +1191,7 @@ class View extends RefCounted:
 				title = "Attack speed"
 			var delta_text := _stat_amount(entry["stat_id"], entry["kind"], entry["delta"], true) if entry["delta"] != 0 else "Same"
 			var summary := String(entry["difference"]) if Widgets.STAT_TITLES.has(stat) else "%s · %s" % [title, delta_text]
-			var detail := "%s\n%s" % [summary,
-				"Selected %s  ·  Equipped %s" % [entry["selected"], entry["equipped"]]]
+			var detail := "%s\nEquipped %s → Selected %s" % [summary, entry["equipped"], entry["selected"]]
 			line.tooltip_text = detail
 			line.accessibility_name = popup.tr(detail)
 			if Widgets.STAT_TITLES.has(stat):
@@ -929,11 +1211,12 @@ class View extends RefCounted:
 			line.add_child(difference)
 			row.add_child(line)
 			var values := _compare_pair()
-			for key: String in ["selected", "equipped"]:
-				var value := _detail_label(entry[key])
-				value.accessibility_name = "%s · %s · %s" % [popup.tr(key.capitalize()), popup.tr(title), popup.tr(entry[key])]
-				value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				values.add_child(value)
+			var transition := _detail_label("%s → %s" % [entry["equipped"], entry["selected"]])
+			transition.name = "StatTransition"
+			transition.accessibility_name = "%s · %s · %s → %s" % [popup.tr(title),
+				popup.tr("Equipped"), popup.tr(entry["equipped"]), popup.tr(entry["selected"])]
+			transition.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			values.add_child(transition)
 			row.add_child(values)
 			changes.add_child(row)
 
@@ -993,6 +1276,15 @@ class View extends RefCounted:
 			outfit_heading.remove_theme_color_override("font_color")
 		try_on.text = "SHOW EQUIPPED" if active else "TRY ON"
 
+	func toggle_more() -> void:
+		more_open = not more_open
+		for child: Node in action_box.get_children():
+			var button := child as Control
+			if button.name == "MovePackItem" or String(button.name).begins_with("Deposit_") or String(button.name).begins_with("Withdraw_"):
+				button.visible = more_open
+		gear_row.visible = more_open and (not gear_quote.is_empty() or source_button.visible)
+		more_button.text = popup.tr("Less") if more_open else popup.tr("More")
+
 	func _apply_selection(id: String) -> void:
 		var previous: CellButton = cells.get(selected_id)
 		if previous != null:
@@ -1016,6 +1308,17 @@ class View extends RefCounted:
 			var active := worn_id == id and not id.is_empty()
 			button.add_theme_stylebox_override("normal", Look.frame(Color("2a3342"), VoidTokens.GOLD_BRIGHT, 2)
 				if active else Look.slot_skin(not worn_id.is_empty()))
+		more_open = false
+		var secondary := false
+		for child: Node in action_box.get_children():
+			var button := child as Control
+			var is_secondary := button.name == "MovePackItem" or String(button.name).begins_with("Deposit_") or String(button.name).begins_with("Withdraw_")
+			button.visible = not is_secondary
+			secondary = secondary or is_secondary
+		if gear_row != null:
+			gear_row.visible = false
+		more_button.visible = secondary or (gear_quote.size() > 0 and can_act) or source_button.visible
+		more_button.text = popup.tr("More")
 		action_box.visible = action_box.get_child_count() > 0
 		action_row.visible = action_box.visible or (salvage_button != null and salvage_button.visible)
 
@@ -1168,15 +1471,18 @@ class View extends RefCounted:
 
 	@warning_ignore("integer_division")
 	func _cell_neighbor(cell: CellButton, step: Vector2i) -> Control:
-		var grid := cell.get_parent()
+		var grid := cell.get_parent() as GridContainer
+		if not cell.is_visible_in_tree():
+			return null
+		var columns_count := maxi(1, grid.columns)
 		var index := cell.get_index()
-		var column := index % COLUMNS
-		var row := index / COLUMNS
+		var column := index % columns_count
+		var row := index / columns_count
 		var in_stash: bool = grids.size() > 1 and grid == grids[1]
-		var jump := step.x + step.y * COLUMNS
+		var jump := step.x + step.y * columns_count
 		var next := index + jump
 		while next >= 0 and next < grid.get_child_count():
-			if step.y == 0 and next / COLUMNS != row:
+			if step.y == 0 and next / columns_count != row:
 				break
 			var candidate := grid.get_child(next) as CellButton
 			if candidate.focus_mode != Control.FOCUS_NONE:
@@ -1189,8 +1495,8 @@ class View extends RefCounted:
 					return last
 			return close_button
 		if step == Vector2i.DOWN:
-			var row_start := (row + 1) * COLUMNS
-			for index_in_row: int in range(mini(row_start + COLUMNS - 1, grid.get_child_count() - 1), row_start - 1, -1):
+			var row_start := (row + 1) * columns_count
+			for index_in_row: int in range(mini(row_start + columns_count - 1, grid.get_child_count() - 1), row_start - 1, -1):
 				var short_row_cell := grid.get_child(index_in_row) as CellButton
 				if short_row_cell.focus_mode != Control.FOCUS_NONE:
 					return short_row_cell
@@ -1206,7 +1512,7 @@ class View extends RefCounted:
 			children.reverse()
 		for index: int in range(start, children.size()):
 			var cell := children[index] as Control
-			if cell.focus_mode != Control.FOCUS_NONE:
+			if cell.is_visible_in_tree() and not cell.disabled and cell.focus_mode != Control.FOCUS_NONE:
 				return cell
 		if start > 0:
 			return _occupied(grid, reverse)
@@ -1235,6 +1541,7 @@ class View extends RefCounted:
 		var candidates := action_box.get_children()
 		if salvage_button != null:
 			candidates.append(salvage_button)
+		candidates.append(more_button)
 		candidates.append_array([preview, protect, source_button])
 		for child: Node in candidates:
 			var button := child as Button
@@ -1260,10 +1567,19 @@ class View extends RefCounted:
 		if not forward and not backward:
 			return
 		var order: Array = [close_button]
-		for grid: Control in grids:
+		for button: Button in [pack_tab, stash_tab, skills_tab]:
+			if button != null and button.is_visible_in_tree() and not button.disabled:
+				order.append(button)
+		var active_filters := stash_filter_buttons if stash_section != null and stash_section.visible else filter_buttons
+		order.append_array(active_filters)
+		var active_sort := stash_sort_button if stash_section != null and stash_section.visible else sort_button
+		if active_sort != null and active_sort.is_visible_in_tree():
+			order.append(active_sort)
+		var active_grid: Control = grids[1] if stash_section != null and stash_section.visible and grids.size() > 1 else (grids[0] if not grids.is_empty() else null)
+		if active_grid != null:
 			var cell: Control = cells.get(selected_id)
-			if cell == null or cell.get_parent() != grid:
-				cell = _occupied(grid)
+			if cell == null or cell.get_parent() != active_grid or not cell.is_visible_in_tree() or cell.focus_mode == Control.FOCUS_NONE:
+				cell = _occupied(active_grid)
 			if cell != null:
 				order.append(cell)
 		if columns.is_visible_in_tree():
@@ -1354,17 +1670,18 @@ class View extends RefCounted:
 		var cell: float = next["cell"]
 		var gap: int = next["gap"]
 		panel.custom_minimum_size = next["content"]
-		for grid: GridContainer in grids:
+		for grid_index: int in grids.size():
+			var grid := grids[grid_index] as GridContainer
+			var backdrop := backdrops[grid_index] as SlotBackdrop
+			backdrop.configure(backdrop.slots, cell, gap, grid.columns)
 			grid.add_theme_constant_override("h_separation", gap)
 			grid.add_theme_constant_override("v_separation", gap)
-		for backdrop: SlotBackdrop in backdrops:
-			backdrop.configure(backdrop.slots, cell, gap)
-		for grid: GridContainer in grids:
 			for child: Node in grid.get_children():
 				(child as CellButton).place(cell)
 			var backdrop_slots: int = grid.get_meta("slots")
+			var columns_count := maxi(1, grid.columns)
 			grid.get_parent().custom_minimum_size = Vector2(
-				COLUMNS * cell + (COLUMNS - 1) * gap, ceili(float(backdrop_slots) / COLUMNS) * (cell + gap) - gap)
+				columns_count * cell + (columns_count - 1) * gap, ceili(float(backdrop_slots) / columns_count) * (cell + gap) - gap)
 		equipment_column.custom_minimum_size.x = next["equipment_width"]
 		var scale_factor: float = next["scale"]
 		for button: Control in slot_buttons:
@@ -1513,7 +1830,7 @@ class View extends RefCounted:
 	## A detached, ordered union: selected main rolls, selected affixes, then worn-only keys.
 	static func comparison_rows(selected: Dictionary, equipped: Dictionary) -> Array[Dictionary]:
 		var rows: Array[Dictionary] = []
-		if (selected.is_empty() or equipped.is_empty() or selected.get("slot_id") != equipped.get("slot_id")
+		if (selected.is_empty() or (not equipped.is_empty() and selected.get("slot_id") != equipped.get("slot_id"))
 				or selected.get("item_instance_id") == equipped.get("item_instance_id")):
 			return rows
 		var incoming := _stat_totals(selected)
@@ -1537,8 +1854,8 @@ class View extends RefCounted:
 					difference = "%s %s %s" % ["Gain" if delta > 0 else "Lose",
 						_stat_amount(stat, kind, absi(delta), true, false), name]
 			rows.append({"stat_id": stat, "kind": kind, "name": name, "delta": delta,
-				"selected": _stat_amount(stat, kind, lhs) if selected_present else "—",
-				"equipped": _stat_amount(stat, kind, rhs) if equipped_present else "—",
+				"selected": _stat_amount(stat, kind, lhs) if selected_present else "0",
+				"equipped": _stat_amount(stat, kind, rhs) if equipped_present else "0",
 				"difference": difference})
 		return rows
 
@@ -1627,9 +1944,10 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 		String(model.get("pack_layout_path", PackSlotLayout.PATH)))
 	view.pack_layout.reconcile(PackedStringArray(view.packed.keys()), equipped_ids)
 
-	var root := Control.new()
+	var root := PackRoot.new()
 	root.name = "PackPopup"
 	view.popup = root
+	root.outside_router = view.outside_input
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.z_index = POPUP_Z_INDEX
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1690,6 +2008,36 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 				stop.text = "FILTER OFF"
 				stop.disabled = true)
 		header.add_child(stop)
+	var bag_tab := widgets._button(root.tr("BAG"), view.set_tab.bind(&"pack"))
+	bag_tab.name = "BagTab"
+	bag_tab.toggle_mode = true
+	bag_tab.button_pressed = true
+	header.add_child(bag_tab)
+	view.pack_tab = bag_tab
+	bag_tab.gui_input.connect(view.zone_input.bind(bag_tab))
+	if show_stash:
+		var stash_tab := widgets._button(root.tr("STASH"), view.set_tab.bind(&"stash"))
+		stash_tab.name = "StashTab"
+		stash_tab.toggle_mode = true
+		header.add_child(stash_tab)
+		view.stash_tab = stash_tab
+		stash_tab.gui_input.connect(view.zone_input.bind(stash_tab))
+	var skills_action: Callable = actions.get("open_pack_skills", Callable())
+	if skills_action.is_valid():
+		var skills := widgets._button(root.tr("SKILLS"), skills_action)
+		skills.name = "PackSkills"
+		skills.tooltip_text = root.tr("Open the skill loadout.")
+		header.add_child(skills)
+		view.skills_tab = skills
+		skills.gui_input.connect(view.zone_input.bind(skills))
+	var wallet: Dictionary = model.get("wallet", {})
+	if not wallet.is_empty():
+		for key: String in ["gold", "cogs"]:
+			var currency := HBoxContainer.new()
+			currency.name = "Currency_%s" % key.capitalize()
+			currency.add_child(Look.glyph("currency_" + key, 20.0, VoidTokens.GOLD_BRIGHT))
+			currency.add_child(widgets.styled_label("%d" % int(wallet.get(key, 0)), &"MutedLabel"))
+			header.add_child(currency)
 	var close_action: Callable = actions.get("close_pack", Callable())
 	if not close_action.is_valid():
 		close_action = root.hide
@@ -1719,7 +2067,26 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	left.add_theme_constant_override("separation", 6)
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(left)
-	left.add_child(_heading(widgets, "PACK", "PackHeading"))
+	var pack_section := VBoxContainer.new()
+	pack_section.name = "PackSection"
+	pack_section.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(pack_section)
+	pack_section.add_child(_heading(widgets, "PACK", "PackHeading"))
+	var pack_tools := HBoxContainer.new()
+	pack_tools.name = "PackTools"
+	for entry: Array in [["ALL", 0], ["WEAPONS", 1], ["WEARABLES", 2]]:
+		var filter_button := widgets._button(root.tr(entry[0]), view.set_filter.bind(entry[1]))
+		filter_button.name = "PackFilter_%s" % String(entry[0]).to_lower()
+		filter_button.custom_minimum_size = Vector2(0.0, 32.0)
+		pack_tools.add_child(filter_button)
+		view.filter_buttons.append(filter_button)
+		filter_button.gui_input.connect(view.zone_input.bind(filter_button))
+	view.sort_button = widgets._button(root.tr("SORT"), view.sort_pack)
+	view.sort_button.name = "PackSort"
+	view.sort_button.custom_minimum_size = Vector2(0.0, 32.0)
+	view.sort_button.gui_input.connect(view.zone_input.bind(view.sort_button))
+	pack_tools.add_child(view.sort_button)
+	pack_section.add_child(pack_tools)
 	var pack_items: Array = []
 	for id: String in view.pack_layout.slots:
 		pack_items.append(view.packed.get(id, {}))
@@ -1731,7 +2098,8 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	pack_scroll.backdrop = view.backdrops[0]
 	view.pack_grid = view.grids[0]
 	view.pack_scroll = pack_scroll
-	left.add_child(pack_scroll)
+	view.pack_section = pack_section
+	pack_section.add_child(pack_scroll)
 	if show_stash:
 		_add_stash_section(left, stash, view, widgets)
 
@@ -1784,12 +2152,32 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	var request_salvage: Callable = actions.get("request_pack_salvage", Callable()) \
 		if profile_ready and not failed else Callable()
 	var detail_box := _detail_card(view, widgets, request_salvage.is_valid())
-	middle.add_child(detail_box)
+	var item_card := PanelContainer.new()
+	item_card.name = "ItemCard"
+	item_card.theme_type_variation = &"Chip"
+	item_card.custom_minimum_size = Vector2(420.0, 270.0)
+	item_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	var card_content := VBoxContainer.new()
+	card_content.add_theme_constant_override("separation", 6)
+	var card_head := HBoxContainer.new()
+	var card_title := widgets.styled_label("ITEM DETAILS", &"MutedLabel")
+	card_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card_head.add_child(card_title)
+	var card_close := widgets._button("×", view.close_item_card)
+	card_close.name = "CloseItemCard"
+	card_close.tooltip_text = root.tr("Close item card.")
+	card_head.add_child(card_close)
+	card_content.add_child(card_head)
+	card_content.add_child(detail_box)
+	item_card.add_child(card_content)
+	view.item_card = item_card
+	root.add_child(item_card)
+	item_card.hide()
 	var salvage_prompt: Dictionary = model.get("salvage_confirmation", {}) if request_salvage.is_valid() else {}
 	if not salvage_prompt.is_empty():
 		detail_box.hide()
 		view.confirmation = _salvage_confirmation_panel(widgets, actions, salvage_prompt)
-		middle.add_child(view.confirmation)
+		item_card.add_child(view.confirmation)
 		panel.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 		view.confirmation.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_ENABLED
 
@@ -1809,6 +2197,17 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	View._compact(view.try_on)
 	view.try_on.gui_input.connect(view.zone_input.bind(view.try_on))
 	right.add_child(view.try_on)
+	body.remove_child(middle)
+	left.add_child(middle)
+	left.move_child(middle, 0)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.5
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.0
+	middle.custom_minimum_size.x = 0.0
+	view.notices = middle
+	middle.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	view.present({})
 	root.resized.connect(view.on_root_resized.bind(root))
 	view.relayout(Vector2(1920.0, 1080.0))
@@ -1829,15 +2228,18 @@ static func focus_anchor(root: Control) -> Dictionary:
 	if not is_instance_valid(root):
 		return {}
 	var view: View = root.get_meta("pack_view", null)
-	if view == null or view.selected_id.is_empty():
+	if view == null:
 		return {}
 	var cell: CellButton = view.cells.get(view.selected_id)
-	return {"id": view.selected_id, "automatic_selection": view.automatic_selection,
+	return {"id": view.selected_id, "selected_id": view.selected_id,
+		"pinned_id": view.card_id if view.card_pinned else "", "automatic_selection": view.automatic_selection,
 		"grid": view.grids.find(cell.get_parent()) if cell != null else -1,
 		"index": cell.get_index() if cell != null else -1,
 		"equipped": view.current_selection.get("equipped", {}).get("item_instance_id", ""),
 		"show_changes": view.changes.visible, "scroll": view.compare_scroll.scroll_vertical,
-		"move_source": view.move_source, "move_destination": view.move_destination}
+		"move_source": view.move_source, "move_destination": view.move_destination,
+		"card_pinned": view.card_pinned, "active_tab": "stash" if view.stash_section != null and view.stash_section.visible else "pack",
+		"filter_mode": view.filter_mode}
 
 
 static func set_focus_anchor(root: Control, anchor: Dictionary) -> void:
@@ -1845,16 +2247,60 @@ static func set_focus_anchor(root: Control, anchor: Dictionary) -> void:
 		var view: View = root.get_meta("pack_view")
 		view.focus_fallback = anchor
 		view.automatic_selection = String(anchor.get("automatic_selection", ""))
+		view.set_filter(int(anchor.get("filter_mode", 0)))
+		var pinned_id := String(anchor.get("pinned_id", ""))
+		var active_tab := StringName(anchor.get("active_tab", "pack"))
+		if view.stashed.has(pinned_id):
+			active_tab = &"stash"
+		elif view.packed.has(pinned_id):
+			active_tab = &"pack"
+		view.set_tab(active_tab, false)
 		if not view.automatic_selection.is_empty() and view.automatic_selection == view.selected_id and view.salvage_button != null:
 			Widgets.set_disabled(view.salvage_button, true)
 		var equipped: Dictionary = view.current_selection.get("equipped", {})
 		if anchor.get("id") == view.selected_id and anchor.get("equipped") == equipped.get("item_instance_id", ""):
 			view._set_changes(bool(anchor["show_changes"]))
 			view.compare_scroll.set_deferred(&"scroll_vertical", int(anchor["scroll"]))
+		var pin_cell: CellButton = view.cells.get(pinned_id)
+		var pin_visible := pin_cell != null and pin_cell.is_visible_in_tree()
+		if view.worn.has(pinned_id):
+			pin_visible = true
+		if not pinned_id.is_empty() and pin_visible:
+			view.card_id = pinned_id
+			if view.inspect.is_valid():
+				view.inspect.call(pinned_id)
+			view.card_pinned = true
+			view.item_card.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+			view.item_card.mouse_filter = Control.MOUSE_FILTER_STOP
+			var close_card := view.item_card.find_child("CloseItemCard", true, false) as Control
+			if close_card != null:
+				close_card.show()
+			view._place_item_card(view._anchor_for(pinned_id))
 		var moving_id := String(anchor.get("move_source", ""))
 		if not moving_id.is_empty() and view.profile_can_arrange(moving_id):
 			view.start_move(moving_id)
 			view._choose_destination(int(anchor.get("move_destination", -1)))
+
+
+## Reserved seam for the compact item card: clears its hover/pinned presentation without
+## changing the selected item, focus anchor, or command state.
+static func cancel_item_card(root: Control) -> bool:
+	if not is_instance_valid(root):
+		return false
+	var view: View = root.get_meta("pack_view", null)
+	if view == null or view.item_card == null or not view.item_card.visible:
+		return false
+	view.close_item_card()
+	return true
+
+
+## The typed popup currently presents Pack and Stash together. This seam lets the owning
+## composition root select a view when a responsive tab shell is present.
+static func select_tab(root: Control, tab: StringName) -> bool:
+	if not is_instance_valid(root) or not root.has_meta("pack_view") or not ["pack", "stash"].has(String(tab)):
+		return false
+	var view: View = root.get_meta("pack_view")
+	return view.set_tab(tab)
 
 
 static func cancel_preview(root: Control) -> bool:
@@ -1918,6 +2364,8 @@ static func default_focus(root: Control) -> Control:
 		var id := view.selected_id
 		if id.is_empty():
 			id = String(view.focus_fallback.get("id", ""))
+		if id.is_empty() and view.focus_fallback.is_empty():
+			return view.close_button
 		if view.cells.has(id):
 			return view.cells[id]
 		if not id.is_empty():
@@ -1985,7 +2433,7 @@ static func _grid(view: View, grid_name: String, items: Array, slots: int, item_
 	holder.add_child(backdrop)
 	var grid := GridContainer.new()
 	grid.name = grid_name
-	grid.columns = COLUMNS
+	grid.columns = STASH_COLUMNS if grid_name == "StashGrid" else COLUMNS
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	holder.add_child(grid)
@@ -2056,7 +2504,9 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 		cell.tooltip_text += " · Upgrade: no stat lower than equipped"
 		cell.accessibility_description += " Upgrade: no stat lower than equipped."
 	cell.place(CELL_DEFAULT)
-	cell.focus_entered.connect(view.select.bind(id))
+	cell.focus_entered.connect(view.focus_item.bind(id))
+	cell.mouse_entered.connect(view.hover_item.bind(id))
+	cell.mouse_exited.connect(view.leave_item.bind(id))
 	cell.pressed.connect(view.activate_item.bind(id))
 	cell.gui_input.connect(view.zone_input.bind(cell))
 	return cell
@@ -2073,15 +2523,37 @@ static func _new_ribbon() -> StyleBoxTexture:
 
 ## Selection is a style swap, not a toggle: a toggle flips back on release after a focus-select.
 static func _add_stash_section(left: VBoxContainer, stash: Array, view: View, widgets: Widgets) -> void:
+	var section := VBoxContainer.new()
+	section.name = "StashSection"
+	section.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var heading := widgets.styled_label("SHARED STASH  %d / %d" % [
 		stash.size(), V101ProfileItems.SHARED_STASH_CAPACITY], &"MutedLabel")
 	heading.name = "SharedStashHeading"
-	left.add_child(heading)
+	section.add_child(heading)
+	var tools := HBoxContainer.new()
+	tools.name = "StashTools"
+	for entry: Array in [["ALL", 0], ["WEAPONS", 1], ["WEARABLES", 2]]:
+		var filter_button := widgets._button(view.popup.tr(entry[0]), view.set_filter.bind(entry[1]))
+		filter_button.name = "StashFilter_%s" % String(entry[0]).to_lower()
+		filter_button.custom_minimum_size = Vector2(0.0, 32.0)
+		tools.add_child(filter_button)
+		view.stash_filter_buttons.append(filter_button)
+		filter_button.gui_input.connect(view.zone_input.bind(filter_button))
+	view.stash_sort_button = widgets._button(view.popup.tr("SORT"), view.sort_stash)
+	view.stash_sort_button.name = "StashSort"
+	view.stash_sort_button.custom_minimum_size = Vector2(0.0, 32.0)
+	view.stash_sort_button.gui_input.connect(view.zone_input.bind(view.stash_sort_button))
+	tools.add_child(view.stash_sort_button)
+	section.add_child(tools)
 	var scroll := ScrollContainer.new()
 	scroll.name = "StashScroll"
 	_setup_grid_scroll(scroll)
 	scroll.add_child(_grid(view, "StashGrid", stash, STASH_CELLS, "StashItem_", ""))
-	left.add_child(scroll)
+	section.add_child(scroll)
+	left.add_child(section)
+	view.stash_section = section
+	view.stash_scroll = scroll
+	section.hide()
 
 
 static func _outfit(view: View, model: Dictionary) -> Control:
@@ -2099,7 +2571,7 @@ static func _outfit(view: View, model: Dictionary) -> Control:
 	var kane := ClassPreview.create(&"base", view.equipment, 256.0, false, true)
 	view.outfit_preview = kane
 	kane.name = "EquippedKane"
-	kane.custom_minimum_size = Vector2(84.0, 168.0)
+	kane.custom_minimum_size = Vector2(230.0, 340.0)
 	kane.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if kane.live:
 		kane.rig.call("set_typed_weapon_family", StringName(model.get("weapon_family", "")))
@@ -2131,7 +2603,8 @@ static func _slot_button(view: View, slot: String, equipped: Dictionary) -> Butt
 	var id := String(equipped.get("item_instance_id", ""))
 	var caption := view.popup.tr(Widgets.humanize(slot))
 	var filled := not id.is_empty()
-	var button := view.widgets._button("", view.select_slot.bind(slot, id))
+	var slot_action: Callable = view.activate_item.bind(id) if filled else view.select_slot.bind(slot, id)
+	var button := view.widgets._button("", slot_action)
 	button.name = "Slot_%s" % slot
 	button.set_meta("item_id", id)
 	button.add_theme_stylebox_override("normal", Look.slot_skin(filled))
@@ -2148,7 +2621,10 @@ static func _slot_button(view: View, slot: String, equipped: Dictionary) -> Butt
 				View._stat_amount(roll["stat"], roll["kind"], roll["value"])])
 		button.tooltip_text = "\n".join(summary)
 	button.accessibility_name = button.tooltip_text
-	button.focus_entered.connect(view.select_slot.bind(slot, id))
+	if filled:
+		button.focus_entered.connect(view.focus_item.bind(id))
+		button.mouse_entered.connect(view.hover_item.bind(id))
+		button.mouse_exited.connect(view.leave_item.bind(id))
 	button.gui_input.connect(view.zone_input.bind(button))
 	var icon: Control
 	if filled:
@@ -2258,6 +2734,13 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 	view.action_box.add_theme_constant_override("v_separation", 4)
 	view.action_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	view.action_row.add_child(view.action_box)
+	view.more_button = widgets._button(view.popup.tr("More"), view.toggle_more)
+	view.more_button.name = "MoreActions"
+	view.more_button.tooltip_text = view.popup.tr("More item actions.")
+	View._compact(view.more_button)
+	view.more_button.hide()
+	view.more_button.gui_input.connect(view.zone_input.bind(view.more_button))
+	view.action_row.add_child(view.more_button)
 	if with_salvage:
 		view.salvage_button = widgets._button("", view._on_salvage_pressed)
 		view.salvage_button.name = "OpenPackSalvage"
@@ -2313,7 +2796,9 @@ static func _build_comparison(view: View, widgets: Widgets) -> void:
 	var scroll := ScrollContainer.new()
 	scroll.name = "ItemComparisonScroll"
 	scroll.accessibility_name = "Item comparison"
-	scroll.custom_minimum_size.y = 84.0
+	# Keep the first comparison's selected/equipped values visible beside its delta at
+	# 720p. Longer comparisons still scroll inside this viewport, below the fixed headers.
+	scroll.custom_minimum_size.y = 144.0
 	scroll.focus_mode = Control.FOCUS_ALL
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

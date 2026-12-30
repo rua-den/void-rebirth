@@ -206,7 +206,7 @@ func test_pack_opens_as_a_centered_modal_with_title_capacity_close_and_fixed_gri
 	assert_eq(((_main.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "3 / 50")
 	assert_not_null(_main.find_child("PackClose", true, false))
 	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_meta("slots"), 50)
-	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).columns, 6)
+	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).columns, 10, "The personal Pack uses a compact ten-column layout.")
 	assert_eq((_main.find_child("StashGrid", true, false) as GridContainer).get_meta("slots"), 24)
 	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_child_count(), 50, "Empty cells remain available for drops.")
 	_press("PackClose")
@@ -291,9 +291,9 @@ func test_changes_union_keeps_order_duplicates_mixed_kinds_and_authored_zero() -
 	assert_eq(rows[1]["difference"], "Physical Atk · Same")
 	assert_eq(rows[2]["difference"], "Gain 4 Physical Def")
 	assert_eq(rows[3]["selected"], "0 units/s")
-	assert_eq(rows[3]["equipped"], "—")
+	assert_eq(rows[3]["equipped"], "0")
 	assert_eq(rows[3]["delta"], 0)
-	assert_eq(rows[4]["selected"], "—")
+	assert_eq(rows[4]["selected"], "0")
 	assert_eq(rows[4]["equipped"], "+3%")
 	assert_eq(rows[4]["difference"], "Lose 3 pp Attack Speed")
 	assert_false(Pack.is_upgrade(selected, equipped))
@@ -302,35 +302,59 @@ func test_changes_union_keeps_order_duplicates_mixed_kinds_and_authored_zero() -
 	assert_true(Pack.comparison_rows(selected, equipped).is_empty())
 
 
+func _push_key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.physical_keycode = code
+		key.pressed = down
+		get_viewport().push_input(key)
+		await get_tree().process_frame
+
+
 func test_changes_and_rolls_are_keyboard_reachable_and_keep_action_identity() -> void:
 	var runtime := _with_extra_wands(0)
 	await _open(runtime)
 	await _press("Item_item_2")
 	await _press("Equip_item_2")
+	var pack := _main.find_child("PackPopup", true, false) as Control
+	var hashes := _files()
+	var saved := runtime.snapshot()
+	if Pack.focus_anchor(pack).get("pinned_id", "") != "":
+		await _push_key(KEY_ESCAPE)
+		assert_same(_main.find_child("PackPopup", true, false), pack, "Escape dismisses the worn item card.")
+		assert_eq(Pack.focus_anchor(pack).get("pinned_id"), "")
 	var item := _main.find_child("Item_item_3", true, false) as Button
+	assert_not_null(item)
+	if item == null:
+		return
 	item.grab_focus()
 	var view := get_viewport()
+	assert_same(view.gui_get_focus_owner(), item)
+	await _push_key(KEY_ENTER)
+	assert_eq(Pack.focus_anchor(pack).get("pinned_id"), "item_3")
 	var changes := _main.find_child("PackShowChanges", true, false) as Button
 	var rolls := _main.find_child("PackShowRolls", true, false) as Button
 	var swap := _main.find_child("Equip_item_3", true, false) as Button
 	var scroll := _main.find_child("ItemComparisonScroll", true, false) as ScrollContainer
-	var hashes := _files()
-	var tab := InputEventAction.new()
-	tab.action = &"ui_focus_next"
-	tab.pressed = true
+	assert_not_null(swap, "Only the pinned candidate owns this Swap action.")
+	if swap == null:
+		return
 	for expected: Control in [changes, rolls, scroll, swap]:
-		view.push_input(tab)
-		await get_tree().process_frame
+		await _push_key(KEY_TAB)
 		assert_same(view.gui_get_focus_owner(), expected)
-	await _press("PackShowRolls")
+	rolls.grab_focus()
+	await _push_key(KEY_ENTER)
+	assert_true(rolls.button_pressed)
 	assert_same(_main.find_child("Equip_item_3", true, false), swap)
 	assert_eq(swap.text, "SWAP")
-	var pack := _main.find_child("PackPopup", true, false) as Control
 	var state := Pack.selection(pack)
 	assert_eq(state["selected"]["item_instance_id"], "item_3")
+	assert_eq(state["selected"]["main_rolls"][0]["value"], 33)
 	assert_true(state["can_equip"])
 	state["selected"]["item_instance_id"] = "invalid"
 	assert_eq(Pack.selection(pack)["selected"]["item_instance_id"], "item_3")
+	assert_eq(runtime.snapshot(), saved)
 	assert_eq(_files(), hashes)
 
 
@@ -351,7 +375,12 @@ func test_many_changes_scroll_together_beneath_fixed_headers_at_720() -> void:
 		{"equip": func(_id: String): pass, "unequip": func(_slot: StringName): pass})
 	var popup: Control = build["root"]
 	viewport.add_child(popup)
+	# Match the production mount point: the full-rect popup is parented under a
+	# viewport-sized UI layer, which SubViewport children do not supply implicitly.
+	popup.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	popup.size = Vector2(viewport.size)
 	build["inspect"].call({"selected": selected, "equipped": equipped})
+	(popup.find_child("Item_item_3", true, false) as Button).pressed.emit()
 	for frame: int in 3:
 		await get_tree().process_frame
 	var headers := [popup.find_child("SelectedItemHeader", true, false) as Control,

@@ -72,7 +72,7 @@ func test_points_from_cleared_bonus_areas_are_accepted() -> void:
 	assert_eq(shown["branches"][0]["spent"], 0)
 	var impossible := Model.project(build("warrior", 31, 20))
 	assert_eq(_skill(impossible, "warrior_war_cry")["reason"], Model.INVALID_TEXT)
-	assert_false(_skill(impossible, "warrior_war_cry")["slots"][0]["enabled"])
+	assert_false(_skill(impossible, "warrior_war_cry")["can_slot"])
 
 
 func test_bonus_points_at_level_30_stop_at_five_areas() -> void:
@@ -89,7 +89,8 @@ func test_level_80_with_five_bonus_areas_is_55_points_with_skills_learned() -> v
 	var shown := Model.project(build("warrior", 80, 37, learned, ["warrior_war_cry"]))
 	assert_eq(shown["branches"][0]["spent"], 18)
 	assert_true(_skill(shown, "warrior_whirl")["can_upgrade"])
-	assert_true(_skill(shown, "warrior_war_cry")["slots"][0]["reason"] == "Already in Slot 1")
+	assert_true(_skill(shown, "warrior_war_cry")["can_slot"])
+	assert_eq(shown["loadout"], ["warrior_war_cry"])
 	var over := Model.project(build("warrior", 80, 38, learned))
 	assert_eq(_skill(over, "warrior_whirl")["reason"], Model.INVALID_TEXT)
 
@@ -100,18 +101,16 @@ func test_a_rank_outside_the_range_is_unreadable_data() -> void:
 		for id: String in ["warrior_whirl", "warrior_war_cry", "warrior_maelstrom"]:
 			assert_eq(_skill(shown, id)["reason"], Model.INVALID_TEXT, "%s %d" % [id, rank])
 			assert_false(_skill(shown, id)["can_upgrade"])
-			assert_false(_skill(shown, id)["slots"][0]["enabled"])
+			assert_false(_skill(shown, id)["can_slot"])
 		assert_eq(shown["branches"][0]["spent"], -1)
 		assert_eq(_skill(shown, "warrior_whirl")["effect"], "")
 		assert_between(_skill(shown, "warrior_whirl")["rank"], 0, 5)
 
 
-func test_an_unavailable_skill_gives_no_slot_advice() -> void:
+func test_an_unavailable_or_unlearned_skill_cannot_be_slotted() -> void:
 	var shown := Model.project(build("warrior", 50, 20))
-	for id: String in ["warrior_bloodlust", "warrior_tremor", "warrior_maelstrom"]:
-		for action: Dictionary in _skill(shown, id)["slots"]:
-			assert_eq(action, {"enabled": false, "reason": ""}, id)
-	assert_eq(_skill(shown, "warrior_war_cry")["slots"][0]["reason"], "Learn it before slotting")
+	for id: String in ["warrior_bloodlust", "warrior_tremor", "warrior_maelstrom", "warrior_war_cry"]:
+		assert_false(_skill(shown, id)["can_slot"], id)
 
 
 func test_an_empty_availability_projection_keeps_banked_points() -> void:
@@ -137,26 +136,23 @@ func test_brawler_learns_live_skills_and_keeps_the_others_locked() -> void:
 		assert_eq(_skill(shown, id)["effect"], "", id)
 
 
-func test_slot_actions_follow_the_loadout_rules() -> void:
+func test_loadout_retains_cast_order_and_only_live_learned_actives_are_selectable() -> void:
 	var learned := {"warrior_war_cry": 3, "warrior_rending_slash": 1, "warrior_iron_skin": 1}
 	var empty := Model.project(build("warrior", 50, 14, learned))
-	var cry := _skill(empty, "warrior_war_cry")
-	assert_true(cry["slots"][0]["enabled"])
-	assert_eq(cry["slots"][1], {"enabled": false, "reason": "Fill Slot 1 first"})
-	assert_eq(_skill(empty, "warrior_iron_skin")["slots"][0]["reason"],
-		"Passives are always on once learned")
-	assert_eq(_skill(empty, "warrior_whirl")["slots"][0]["reason"], "Learn it before slotting")
-	for row: Dictionary in empty["loadout"]:
-		assert_eq(row["name"], "")
-		assert_false(row["can_clear"])
-	var one := Model.project(build("warrior", 50, 14, learned, ["warrior_war_cry"]))
-	assert_eq(_skill(one, "warrior_war_cry")["slots"][0]["reason"], "Already in Slot 1")
-	assert_eq(_skill(one, "warrior_war_cry")["slots"][1]["reason"], "Already in Slot 1")
-	assert_true(_skill(one, "warrior_rending_slash")["slots"][0]["enabled"], "replace")
-	assert_true(_skill(one, "warrior_rending_slash")["slots"][1]["enabled"], "append")
-	assert_eq(one["loadout"][0]["name"], "War Cry")
-	assert_true(one["loadout"][0]["can_clear"])
-	assert_false(one["loadout"][1]["can_clear"])
+	assert_true(_skill(empty, "warrior_war_cry")["can_slot"])
+	assert_false(_skill(empty, "warrior_iron_skin")["can_slot"])
+	assert_false(_skill(empty, "warrior_whirl")["can_slot"])
+	assert_eq(empty["loadout"], [])
+	var order := [&"warrior_rending_slash", "warrior_war_cry"]
+	var equipped := build("warrior", 50, 14, learned, order)
+	equipped["weapon_family"] = "hammer"
+	var shown := Model.project(equipped)
+	assert_true(_skill(shown, "warrior_war_cry")["can_slot"])
+	assert_true(_skill(shown, "warrior_rending_slash")["can_slot"])
+	assert_eq(shown["loadout"], ["warrior_rending_slash", "warrior_war_cry"])
+	assert_eq(shown["weapon_family"], &"hammer")
+	shown["loadout"].clear()
+	assert_eq(equipped["loadout"], order)
 
 
 func test_effect_numbers_come_from_the_combat_catalog() -> void:

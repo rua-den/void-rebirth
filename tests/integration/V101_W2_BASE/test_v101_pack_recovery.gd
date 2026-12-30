@@ -1,6 +1,7 @@
 extends GutTest
 ## Exercise the real V2 menu and active Pack on a suite-owned profile.
 const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
+const PackPopup := preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := "user://saves_v101/w2_pack_recovery_test/"
@@ -53,7 +54,25 @@ func _button(main: Control, name: String) -> Button:
 
 ## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _click(main: Control, name: String) -> void:
-	for step: String in PackPopupPlan.click_plan(main, name):
+	var plan := PackPopupPlan.click_plan(main, name)
+	if name.begins_with("Deposit_") or name.begins_with("Withdraw_"):
+		var popup := main.find_child("PackPopup", true, false) as Control
+		if popup != null:
+			var item_id := name.trim_prefix("Deposit_").trim_prefix("Withdraw_")
+			var anchor := PackPopup.focus_anchor(popup)
+			plan.clear()
+			var stash_action := name.begins_with("Withdraw_")
+			var tab := popup.find_child("StashTab" if stash_action else "BagTab", true, false) as Button
+			var changed_tab := tab != null and not tab.button_pressed
+			if changed_tab:
+				plan.append(String(tab.name))
+			if changed_tab or anchor.get("pinned_id", "") != item_id:
+				plan.append(("StashItem_" if stash_action else "Item_") + item_id)
+			var more := popup.find_child("MoreActions", true, false) as Button
+			if more != null and more.text == "More":
+				plan.append("MoreActions")
+			plan.append(name)
+	for step: String in plan:
 		await _click_step(main, step)
 
 
@@ -140,7 +159,13 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	await _click(main, "Deposit_item_2")
 	assert_eq(runtime.inventory_ids().size(), 49)
 	assert_eq(runtime.stash_ids(), [&"item_2"])
+	var stored_popup := main.find_child("PackPopup", true, false) as Control
+	var stored_anchor := PackPopup.focus_anchor(stored_popup)
+	assert_eq(stored_anchor["active_tab"], "stash", "Store follows the same pinned ID into Stash.")
+	assert_eq(stored_anchor["pinned_id"], "item_2")
+	await _click(main, "StashTab")
 	_assert_copy_identity(main, "StashItem_item_2", "item_2")
+	await _click(main, "BagTab")
 	_assert_copy_identity(main, "Item_item_3", "item_3")
 	assert_eq(runtime.snapshot()["item_instances"]["item_2"], before)
 	assert_null(main.find_child("NewLoot_item_2", true, false))
@@ -154,12 +179,18 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	assert_eq(runtime.inventory_ids().size(), 50)
 	assert_true(runtime.stash_ids().is_empty())
 	assert_eq(runtime.snapshot()["item_instances"]["item_2"], before)
+	var taken_popup := main.find_child("PackPopup", true, false) as Control
+	var taken_anchor := PackPopup.focus_anchor(taken_popup)
+	assert_eq(taken_anchor["active_tab"], "pack", "Take follows the same pinned ID into Bag.")
+	assert_eq(taken_anchor["pinned_id"], "item_2")
 	assert_null(main.find_child("NewLoot_item_2", true, false), "Withdrawal is not a new drop.")
 	assert_eq(_runtime(store).snapshot(), runtime.snapshot())
 	main.free()
 	var reopened := _open(_runtime(store), store)
 	await get_tree().process_frame
 	await _click(reopened, "MenuInventory")
+	assert_true(reopened.find_child("StashGrid", true, false) != null)
+	assert_null(reopened.find_child("StashItem_item_2", true, false), "The withdrawn copy restored in Bag.")
 	_assert_copy_identity(reopened, "Item_item_2", "item_2")
 	_assert_copy_identity(reopened, "Item_item_3", "item_3")
 	assert_null(reopened.find_child("NewLoot_item_2", true, false))

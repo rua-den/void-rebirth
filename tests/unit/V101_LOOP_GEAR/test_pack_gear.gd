@@ -34,12 +34,16 @@ func _exercise(size: Vector2i) -> void:
 	var root: Control = build["root"]
 	root.theme = load("res://assets/ui/theme/void_theme.tres")
 	viewport.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	root.size = Vector2(size)
 	var quote := {"id": "item_3", "level": 2, "cap": 8, "locked": false, "reason": "",
 		"score": 39, "equipped_score": 20, "wallet_gold": 500, "wallet_cogs": 120, "gold": 450, "cogs": 108,
 		"comparison": [{"stat_id": "magic_atk", "kind": "flat", "affix_id": "", "current": 39, "next": 41},
 			{"stat_id": "magic_def", "kind": "flat", "affix_id": "", "current": 8, "next": 8, "first_change": 4}]}
 	var detail := {"selected": item, "equipped": equipped, "gear_quote": quote, "salvage_quote": {"item_id": "item_3"}}
 	build["inspect"].call(detail)
+	(root.find_child("Item_item_3", true, false) as Button).pressed.emit()
+	(root.find_child("MoreActions", true, false) as Button).pressed.emit()
 	await wait_process_frames(4)
 	var bounds := Rect2(Vector2.ZERO, Vector2(size))
 	var opener := root.find_child("OpenEnhance", true, false) as Button
@@ -52,6 +56,7 @@ func _exercise(size: Vector2i) -> void:
 	var scroll := root.find_child("ItemComparisonScroll", true, false) as ScrollContainer
 	scroll.scroll_vertical = 24
 	var prior := scroll.scroll_vertical
+	opener.grab_focus()
 	opener.pressed.emit()
 	await wait_process_frames(2)
 	assert_eq(viewport.gui_get_focus_owner().name, &"CancelEnhance")
@@ -72,6 +77,7 @@ func _exercise(size: Vector2i) -> void:
 	await wait_process_frames(1)
 	quote.merge({"locked": true, "score": 10, "reason": "Need 16 more cogs", "wallet_cogs": 92}, true)
 	build["inspect"].call(detail)
+	(root.find_child("MoreActions", true, false) as Button).pressed.emit()
 	assert_string_contains(summary.text, "-10")
 	assert_string_contains(summary.text, "Need 16 more cogs")
 	assert_false(root.find_child("OpenPackSalvage", true, false).visible)
@@ -84,6 +90,7 @@ func _exercise(size: Vector2i) -> void:
 	await wait_process_frames(1)
 	quote.merge({"id": "item_2", "level": 8, "reason": "Max +8", "score": 20}, true)
 	build["inspect"].call({"selected": equipped, "equipped": equipped, "gear_quote": quote})
+	(root.find_child("MoreActions", true, false) as Button).pressed.emit()
 	opener.pressed.emit()
 	await wait_process_frames(2)
 	assert_string_contains(summary.text, "Max +8")
