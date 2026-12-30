@@ -65,7 +65,10 @@ class MountObserver extends Node:
 				return
 			if integrated:
 				var equipped := view.has_node("GruntClarity") and not view.rig().visible
-				var painted := view.rig().has_meta(&"_swarmer_original_paint")
+				var painted := false
+				if view.profile_id == &"swarmer":
+					var claw := view.rig().find_child("FrontClaw", true, false) as EnemyPart
+					painted = claw != null and claw.has_part_atlas()
 				var forged := view.rig().has_meta(&"_brute_original_paint")
 				var spitter := view.rig().has_meta(&"_spitter_original_paint")
 				var shield := view.rig().has_meta(&"_shieldbearer_original_paint")

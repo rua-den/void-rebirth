@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/swarmer.tscn"
+bake_scale = 1
+atlas_size = Vector2i(160, 95)
+parts = {
+"BackThigh": [4, 4, 12, 25, -4, -8, 12, 25],
+"BackCalf": [20, 4, 11, 21, -5, -5, 11, 21],
+"BackFoot": [35, 4, 17, 16, -9, -11, 17, 16],
+"FrontThigh": [56, 4, 10, 23, -3, -9, 10, 23],
+"FrontCalf": [70, 4, 10, 21, -5, -4, 10, 21],
+"FrontFoot": [84, 4, 11, 13, -6, -9, 11, 13],
+"BackWing": [99, 4, 27, 20, -20, -19, 27, 20],
+"Torso": [4, 33, 50, 33, -37, -25, 50, 33],
+"BackArm": [58, 33, 8, 18, -5, -3, 8, 18],
+"BackFore": [70, 33, 11, 19, -4, -2, 11, 19],
+"BackClaw": [85, 33, 25, 31, -5, -25, 25, 31],
+"Head": [114, 33, 27, 22, -9, -12, 27, 22],
+"Jaw": [4, 70, 15, 11, -3, -1, 15, 11],
+"FrontArm": [23, 70, 10, 14, -6, -1, 10, 14],
+"FrontFore": [37, 70, 11, 14, -3, -3, 11, 14],
+"FrontClaw": [52, 70, 34, 11, -3, -5, 34, 11],
+"FrontWing": [90, 70, 43, 21, -34, -15, 43, 21]
+}
