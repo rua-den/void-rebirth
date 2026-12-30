@@ -244,6 +244,7 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	var matron := layer.view_for(ActorRef.create(Support.GEN, 9))
 	var colossus := layer.view_for(ActorRef.create(Support.GEN, 10))
 	var stag := layer.view_for(ActorRef.create(Support.GEN, 11))
+	var spitter_gland := spitter.rig().find_child("Gland", true, false) as EnemyPart
 	var shield_slab := shield.rig().find_child("Slab", true, false) as EnemyPart
 	var warden_blade := warden.rig().find_child("Steel", true, false) as EnemyPart
 	var matron_jaw := matron.rig().find_child("JawBone", true, false) as EnemyPart
@@ -270,7 +271,7 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 		assert_false(splitter_claw.has_part_atlas())
 		assert_false(charger.rig().has_meta(&"_brute_original_paint"))
 		assert_false(spitter.rig().has_meta(&"_brute_original_paint"))
-		assert_eq(spitter.rig().has_meta(&"_spitter_original_paint"), enabled)
+		assert_eq(spitter_gland.has_part_atlas(), enabled)
 		assert_eq(shield_slab.has_part_atlas(), enabled)
 		assert_true(shield.is_guarded_kind())
 		assert_eq(warden_blade.has_part_atlas(), enabled)
@@ -289,7 +290,7 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	assert_true(brute.rig().visible)
 	assert_true(brute_fist.has_part_atlas())
 	assert_false(spitter.has_node("R01Art"))
-	assert_true(spitter.rig().has_meta(&"_spitter_original_paint"))
+	assert_true(spitter_gland.has_part_atlas())
 	assert_false(shield.has_node("R01Art"))
 	assert_true(shield_slab.has_part_atlas())
 	assert_false(warden.has_node("R01Art"))
@@ -310,7 +311,7 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	assert_false(brute_fist.has_part_atlas())
 	assert_true(spitter.has_node("R01Art"))
 	assert_true(shield.has_node("R01Art"))
-	assert_false(spitter.rig().has_meta(&"_spitter_original_paint"))
+	assert_false(spitter_gland.has_part_atlas())
 	assert_false(shield_slab.has_part_atlas())
 	assert_true(warden.has_node("R01Art"))
 	assert_true(matron.has_node("R01Art"))

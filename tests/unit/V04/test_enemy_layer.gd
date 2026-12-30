@@ -372,15 +372,14 @@ func test_new_base_clarity_never_overwrites_shared_rig_variants() -> void:
 		for index in profiles.size():
 			var view := layer.view_for(ActorRef.create(GEN,index+1))
 			assert_eq(view.rig().enemy_id, profiles[index])
-			assert_eq(view.rig().has_meta(&"_spitter_original_paint"), enabled and index==0)
 			var has_atlas := view.rig().parts().any(func(part: EnemyPart) -> bool:
 				return part.has_part_atlas())
-			assert_eq(has_atlas, enabled and index == 1)
+			assert_eq(has_atlas, enabled and index < 2)
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
 				paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
 			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and index >= 2)
-			if not enabled or index == 1:
+			if not enabled or index < 2:
 				assert_eq(paints, stock[index], "exact full-paint restoration: "+String(profiles[index]))
 			else:
 				assert_ne(paints, stock[index], "new target visible: "+String(profiles[index]))

@@ -71,6 +71,8 @@ func _stage(clarity: bool) -> void:
 			if require_part_atlas:
 				var atlas_bound := view.rig().parts().any(func(part: EnemyPart) -> bool:
 					return part.has_part_atlas())
+				if view.profile_id == &"grunt":
+					atlas_bound = view.has_node("GruntClarity") and not view.rig().visible
 				_check(atlas_bound == clarity, "part atlas choice for " + String(profiles[row]))
 			view.set_process(false)
 			view.facing = 1.0 if col % 2 == 0 else -1.0
