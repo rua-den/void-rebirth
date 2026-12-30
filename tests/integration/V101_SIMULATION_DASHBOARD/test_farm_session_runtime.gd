@@ -61,6 +61,22 @@ func _facts(game: MvpGame) -> Dictionary:
 	return game.get_simulation_dashboard_model().get("session", {})
 
 
+func _assert_neutral_menu(game: MvpGame) -> void:
+	var model := game.get_simulation_dashboard_model()
+	assert_eq(model.get("app_state"), "MENU")
+	assert_false(model.get("live_attempt_available", true))
+	assert_false(model.get("terminal_attempt_available", true))
+	assert_eq(model.get("run_mode"), "NONE")
+	assert_eq(model.get("run_phase"), "NONE")
+	for key: String in ["generation", "attempt_id", "tick"]:
+		assert_eq(model.get(key), -1, key)
+	for key: String in ["wave", "wave_total", "farm_cycle"]:
+		assert_eq(model.get(key), 0, key)
+	assert_eq(model.get("player"), {})
+	assert_eq(model.get("class_resource"), {})
+	assert_eq(model.get("wallet"), game.get_read_model().wallet)
+
+
 func _rewarded(game: MvpGame) -> Array:
 	return _events.filter(func(e: Dictionary) -> bool: return e.get("type") == "enemy_reward")
 
@@ -137,10 +153,19 @@ func test_retry_and_explicit_end_checkpoint_scope() -> void:
 	_start(game)
 	assert_true(_win_until(game, func(): return not _rewarded(game).is_empty(), 40000))
 	var initial := _facts(game)
+	var old_attempt := game.session.attempt_id()
 	_die(game)
+	var failed := game.get_simulation_dashboard_model()
+	assert_false(failed.get("live_attempt_available", true))
+	assert_true(failed.get("terminal_attempt_available", false))
+	assert_eq(failed.get("attempt_id"), old_attempt)
 	assert_eq(_facts(game).get("deaths"), 1)
 	_wait_countdown(game)
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	var resumed := game.get_simulation_dashboard_model()
+	assert_true(resumed.get("live_attempt_available", false))
+	assert_false(resumed.get("terminal_attempt_available", true))
+	assert_gt(int(resumed.get("attempt_id", -1)), old_attempt)
 	assert_eq(_facts(game).get("kills"), initial.get("kills"))
 	assert_eq(_facts(game).get("deaths"), 1)
 	_block_saves()
@@ -149,12 +174,26 @@ func test_retry_and_explicit_end_checkpoint_scope() -> void:
 	assert_true(_facts(game).get("available", false))
 	assert_true(game.return_to_menu().accepted)
 	assert_false(_facts(game).get("available", true))
+	_assert_neutral_menu(game)
 
 
 func test_rift_floor_silver_claim_and_terminal_death_are_scoped() -> void:
 	if not _guard():
 		return
-	var game := _full(_boot(30, _herald))
+	var game := _boot(30, _herald)
+	var diag := ValidationResult.new()
+	var primary := game.profile_store.capture_verified_v101_primary(diag)
+	assert_not_null(primary, diag.summary())
+	if primary == null:
+		return
+	var candidate := primary.data()
+	candidate["characters"]["char_2"] = V101ProfileSaveCodec.new_character("char_2", 41)
+	candidate["next_character_counter"] = 3
+	var saved := game.profile_store.save_snapshot(SaveSnapshot.create(candidate))
+	assert_true(saved.succeeded(), saved.diagnostics.summary())
+	if not saved.succeeded():
+		return
+	game = _full(_reopen(game))
 	assert_true(game.start_rift(1, game._v101.revision()).accepted)
 	assert_eq(game.get_simulation_dashboard_model().get("area_name"), game.get_read_model().area_name)
 	assert_eq(game.get_simulation_dashboard_model().get("run_mode"), game.get_read_model().run_mode)
@@ -165,6 +204,12 @@ func test_rift_floor_silver_claim_and_terminal_death_are_scoped() -> void:
 	assert_eq(facts.get("gross_xp"), 0)
 	assert_eq(facts.get("rift_pending"), 1)
 	assert_eq(facts.get("rift_silver"), 0)
+	_assert_neutral_menu(game)
+	var frozen := _facts(game)
+	assert_true(frozen.get("frozen", false))
+	assert_eq(frozen.get("character_id"), "char_1")
+	assert_true(game.select_character_id(&"char_1", game._v101.revision()).accepted)
+	assert_eq(_facts(game), frozen, "Same selected character retains frozen Rift facts.")
 	assert_true(game.salvage_pack_now(&"item_2", game._v101.selected_id(), game._v101.revision()).accepted)
 	assert_true(game.claim_rift(game._v101.revision()).accepted)
 	assert_false(game.claim_rift(game._v101.revision()).accepted)
@@ -178,6 +223,11 @@ func test_rift_floor_silver_claim_and_terminal_death_are_scoped() -> void:
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
 	assert_eq(_facts(game).get("deaths"), 1)
 	assert_eq(_facts(game).get("rift_cogs"), 2)
+	_assert_neutral_menu(game)
+	assert_true(game.select_character_id(&"char_2", game._v101.revision()).accepted)
+	_assert_neutral_menu(game)
+	assert_eq(game.get_simulation_dashboard_model().get("selected_character_id"), "char_2")
+	assert_false(_facts(game).get("available", true), "Different selected character cannot see old session.")
 
 
 func test_dashboard_only_and_normal_subscribers_keep_state_notifications() -> void:

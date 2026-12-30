@@ -394,25 +394,43 @@ func get_simulation_dashboard_model() -> Dictionary:
 	if _v101 == null or not _initialized or not _v101.is_ready() or not _v101.uses_w2_reward_playtest():
 		return {"available": false}
 	var facts := _v101.dashboard_owner_facts()
+	if not facts.get("available", false):
+		return facts
+	var selected := _v101.selected_id()
+	var matching_attempt := _run_character_id == selected and session.attempt_id() > 0
+	var live := matching_attempt and app_state in [AppState.RUNNING, AppState.PAUSED] and session.is_running()
+	var terminal := matching_attempt and app_state == AppState.FAILED
+	var scoped := live or terminal
 	var run := director.run
-	var player := session.host().actor_snapshot(_player)
+	var player := session.host().actor_snapshot(_player) if live else null
 	var resource := {}
-	var amount := session.host().class_resource_amount(_player)
+	var amount := session.host().class_resource_amount(_player) if live else -1
 	if amount >= 0:
 		var rule := V101ClassCatalog.resource_row(_v101.selected_class())
 		resource = {"id": String(rule[&"resource_id"]), "amount_x100": amount,
 			"capacity_x100": int(rule[&"capacity_x100"])}
 	var selected_area := world_catalog.find(selected_area_id)
-	facts.merge({"app_state": _state_name(), "selected_character_id": String(_v101.selected_id()),
-		"class_id": String(selected_class_id), "generation": session.generation(),
-		"attempt_id": session.attempt_id(), "tick": session.host().tick(),
-		"area_id": String(selected_area_id), "area_name": "Void Rift" if _rift != null else ("" if selected_area == null else selected_area.display_name),
-		"wave": run.wave, "wave_total": run.final_wave, "farm_cycle": run.cycle,
-		"run_mode": "RIFT" if _rift != null else ("FARM" if run.farm else ("CONQUEST" if app_state != AppState.MENU else "NONE")),
-		"run_phase": _run_phase_name(), "time_scale": time_scale, "paused": _paused,
-		"presentation_paused": presentation_paused(), "save_notice": save_notice, "class_resource": resource,
+	var elapsed_facts := _farm_metrics.snapshot(Time.get_ticks_msec())
+	if elapsed_facts.get("character_id", "") != String(selected):
+		elapsed_facts = {"available": false}
+	# A stopped director may still retain its former run. Never present it as
+	# the current attempt in a menu or a different character's profile. Frozen
+	# former-session counters remain separately scoped to their original IDs.
+	facts.merge({"app_state": _state_name(), "selected_character_id": String(selected),
+		"class_id": String(selected_class_id), "live_attempt_available": live,
+		"terminal_attempt_available": terminal,
+		"generation": session.generation() if scoped else -1,
+		"attempt_id": session.attempt_id() if scoped else -1, "tick": session.host().tick() if scoped else -1,
+		"area_id": String(selected_area_id),
+		"area_name": "Void Rift" if scoped and _rift != null else ("" if selected_area == null else selected_area.display_name),
+		"wave": run.wave if scoped else 0, "wave_total": run.final_wave if scoped else 0,
+		"farm_cycle": run.cycle if scoped else 0,
+		"run_mode": ("RIFT" if _rift != null else ("FARM" if run.farm else "CONQUEST")) if scoped else "NONE",
+		"run_phase": _run_phase_name() if scoped else "NONE", "time_scale": time_scale,
+		"paused": _paused if scoped else false, "presentation_paused": presentation_paused(),
+		"save_notice": save_notice, "class_resource": resource,
 		"player": {} if player == null else {"hp": player.actor.hp, "max_hp": player.actor.max_hp},
-		"session": _farm_metrics.snapshot(Time.get_ticks_msec())})
+		"session": elapsed_facts})
 	return facts
 
 
