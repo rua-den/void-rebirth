@@ -193,6 +193,12 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 			_publish_state()
 		return retried
 	var from_death := app_state == AppState.FAILED
+	if command.has("fallback_generation"):
+		if not _death_fallback_scope_matches(command):
+			return _reject(&"loop_advance", &"stale_scope")
+		if not _v101.pick_up_fallback_floor_loot(_run_character_id, _v101.revision()):
+			loop.hold(command)
+			return _reject(&"loop_advance", &"floor_pickup_failed")
 	if not _checkpoint("loop_advance").succeeded():
 		# An advance stays on the running farm (T4/T5). A death has nothing to stay on:
 		# keep the command and try again, so the player is not left on the death screen.
@@ -249,6 +255,21 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 		_publish_state()
 	_announce_live_weapon_swap(ended_swap)
 	return result
+
+
+## A failed run keeps its identity after the host stops. Only this Director-issued
+## cross-area death command can collect its floor outside the manual pickup scope.
+func _death_fallback_scope_matches(command: Dictionary) -> bool:
+	var run := director.run
+	var area := _running_area_id()
+	return (_v101 != null and _rift == null and app_state == AppState.FAILED
+		and director.is_failed() and not session.is_running() and command.kind == &"farm"
+		and command.fallback_source_area == area and command.area != area
+		and session.attempt_id() > 0 and command.attempt == session.attempt_id()
+		and run.attempt_id == command.attempt and command.attempt == _v101.selected_attempt_counter()
+		and command.fallback_generation == session.generation()
+		and _run_character_id != &"" and command.character == _run_character_id
+		and _v101.selected_id() == _run_character_id)
 
 
 ## Banner and countdown commands carry the scope the player saw; a stale one is refused.
@@ -1900,7 +1921,7 @@ func _on_stepped(result: StepResult) -> void:
 		elif director.run.wave_tick == 0:
 			checkpoint_processed = true
 	elif loop != null:
-		loop.on_step(newly_failed, director.run)
+		loop.on_step(newly_failed, director.run, result.generation)
 	if newly_failed:
 		app_state = AppState.FAILED
 		_discard_confirmation.clear()

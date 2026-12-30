@@ -8,6 +8,7 @@ var _values: Dictionary = {}
 var _captions: Dictionary = {}
 var _speed: Button
 var _normal: Button
+var _resume: Button
 var _retry: Button
 var _menu: Button
 var _status: Label
@@ -112,6 +113,10 @@ func setup(widgets: Widgets, commands: Dictionary) -> void:
 	_speed.custom_minimum_size = Vector2(120, 62)
 	_speed.add_theme_constant_override("icon_max_width", 24)
 	controls.add_child(_speed)
+	_resume = widgets.hud_button("Resume", "play", commands.resume)
+	_resume.name = "SimulationResume"
+	_resume.add_theme_constant_override("icon_max_width", 28)
+	controls.add_child(_resume)
 	_retry = widgets.hud_button("RETRY", "retry", commands.retry)
 	_retry.name = "SimulationRetryWave"
 	_retry.add_theme_constant_override("icon_max_width", 28)
@@ -227,6 +232,8 @@ func update_model(model: Dictionary, feedback: String, pending: bool, can_restor
 	_phase.text = String(model.get("run_phase", "")) if live or terminal else ""
 	_speed.text = "%d×" % int(model.get("time_scale", 1))
 	_speed.disabled = pending or not live
+	_resume.visible = live and state == "PAUSED"
+	_resume.disabled = pending or not can_restore
 	_retry.visible = terminal
 	_retry.disabled = pending
 	_menu.disabled = pending or not (live or terminal)

@@ -682,26 +682,105 @@ func test_simulation_authored_stag_fan_preserves_visible_tuples_and_holds_over_c
 	for id: Vector2i in hostile:
 		assert_true(id in _visible_flights(arena), "Actual hostile fan tuple present at cap8.")
 	assert_eq(arena.fx_layer().count_kind(FxEffect.Kind.CAST), 0)
-	# Legal authored 5-flight moment at existing 4×+reduced cap2. No unsafe
-	# presentation may claim all dangers visible. Explicit safe HOLD only.
+	# Attempt the same legal five-flight moment while paused at the reduced cap.
 	assert_true(game.set_time_scale(4).accepted)
 	arena.set_reduced_effects(true)
+	assert_true(game.set_paused(true).accepted)
 	_main.call("_process", 0.0)
 	assert_lte(arena.fx_layer().count_kind(FxEffect.Kind.BOLT), 2)
 	assert_true(await _pointer_press("EnterSimulation"))
 	var before := game.get_simulation_dashboard_model()
 	var profile := game._v101.snapshot()
-	assert_true(await _pointer_press("SimulationReturnNormal"))
-	assert_true(_main.get("_simulation_active"))
+	var store := game.profile_store
+	store.wait_async()
+	var primary := store.save_directory + ProfileSaveStore.FILE_NAME
+	var backup := store.save_directory + ProfileSaveStore.BACKUP_NAME
+	var primary_bytes := FileAccess.get_file_as_bytes(primary)
+	assert_false(primary_bytes.is_empty(), "The rematch has a durable primary.")
+	var backup_bytes := FileAccess.get_file_as_bytes(backup)
+	game.event_published.connect(func(event: Dictionary): _events.append(event))
+	var language = preload("res://game/presentation/ui/shared/vietnamese.gd")
+	var messages: Array[String] = [
+		"Too many active threats to restore safely.",
+		"Quá nhiều mối nguy để hiện lại trận an toàn.",
+	]
+	for locale: int in messages.size():
+		language.apply(locale)
+		assert_true(await _pointer_press("SimulationReturnNormal"))
+		assert_true(_main.get("_simulation_active"))
+		assert_false(arena.visible)
+		assert_eq(arena.fx_layer().live_count(), 0)
+		assert_true(game.presentation_paused())
+		assert_null(game.step(), "Paused defer cannot deliver a combat step.")
+		assert_eq(game.time_scale, 4)
+		assert_true(arena.fx_layer().is_reduced())
+		assert_eq(int(arena.current_restore_capacity(volley, game.time_scale).bolt_cap), 2)
+		_assert_scope_unchanged(game, before, profile)
+		var feedback := _main.find_child("SimulationFeedback", true, false) as Label
+		assert_true(feedback.is_visible_in_tree())
+		assert_eq(String(feedback.tr(feedback.text)), messages[locale])
+	language.apply(0)
+	assert_true(_events.is_empty(), "The refused presentation action emits no game event.")
+	assert_eq(FileAccess.get_file_as_bytes(primary), primary_bytes)
+	assert_eq(FileAccess.get_file_as_bytes(backup), backup_bytes)
+
+	if not await _pointer_press("SimulationResume"):
+		return
+	assert_false(game.presentation_paused(), "The dashboard Resume control unpauses the same fight.")
+	var current := {}
+	for i: int in 150:
+		if game.step() == null:
+			break
+		var cues := game.snapshot_visual_state()
+		if arena.can_restore_current(cues, game.time_scale):
+			current = cues
+			break
+	assert_false(current.is_empty(), "Actual resumed combat clears enough of the volley.")
+	if current.is_empty():
+		return
+	assert_gt(int(current.next_tick), int(before.tick))
+	assert_eq(int(current.attempt_id), int(before.attempt_id))
+	assert_true(_main.get("_simulation_active"), "Capacity clearing does not auto-return.")
 	assert_false(arena.visible)
-	assert_eq(arena.fx_layer().live_count(), 0)
+	assert_true(game.set_paused(true).accepted)
+	var retry_before := game.get_simulation_dashboard_model()
+	var retry_profile := game._v101.snapshot()
+	store.wait_async()
+	primary_bytes = FileAccess.get_file_as_bytes(primary)
+	backup_bytes = FileAccess.get_file_as_bytes(backup)
+	_events.clear()
+	assert_true(await _pointer_press("SimulationReturnNormal"))
+	assert_false(_main.get("_simulation_active"))
+	_assert_scope_unchanged(game, retry_before, retry_profile)
+	_assert_restored_actors(game, arena)
+	assert_true(game.presentation_paused())
 	assert_eq(game.time_scale, 4)
 	assert_true(arena.fx_layer().is_reduced())
-	_assert_scope_unchanged(game, before, profile)
-	assert_eq((_main.find_child("SimulationFeedback", true, false) as Label).text,
-		"Too many active threats to restore safely.")
-	print("SIMULATION_CAPACITY_HOLD authored_stag_hostiles=", hostile.size(), " existing_bolt_cap=2",
-		" same_attempt=", before.attempt_id, " same_tick=", before.tick)
+	assert_eq(int(arena.current_restore_capacity(current, game.time_scale).bolt_cap), 2)
+	var expected := _hostile_flight_ids(current)
+	var actual := _visible_flights(arena)
+	for identity: Vector2i in expected:
+		assert_true(identity in actual, "Every still-active hostile tuple is visible.")
+	var current_ids: Array[Vector2i] = []
+	for row: Dictionary in current.flights:
+		current_ids.append(Vector2i(int(row.action_instance_id), maxi(0, int(row.impact_index))))
+	for identity: Vector2i in actual:
+		assert_true(identity in current_ids, "Only an authoritative current tuple may be visible.")
+	assert_eq(actual.size(), mini(current_ids.size(), 2))
+	var ground := arena.telegraph_layer().active_slots()
+	assert_false(ground.is_empty(), "The cleared volley still leaves a real ground danger to restore.")
+	assert_eq(ground.size(), int(arena.current_restore_capacity(current, game.time_scale).required_ground_slots))
+	for slot in ground:
+		assert_true(current.areas.any(func(row: Dictionary) -> bool:
+			return row.source_team == Combatant.Team.ENEMY and int(row.action_instance_id) == slot.sequence))
+		assert_false(slot.shelter_tip, "Silent return cannot replay the shelter cue.")
+	assert_eq(arena.fx_layer().count_kind(FxEffect.Kind.CAST), 0)
+	assert_true(_events.is_empty(), "Manual return emits no game event or reward.")
+	assert_eq(FileAccess.get_file_as_bytes(primary), primary_bytes)
+	assert_eq(FileAccess.get_file_as_bytes(backup), backup_bytes)
+	print("SIMULATION_STAG_MANUAL_RETURN held_at=", before.tick, " retry_at=", retry_before.tick,
+		" same_attempt=", retry_before.attempt_id, " current_hostile=", expected.size(),
+		" visible_bolts=", actual.size())
 
 
 func test_simulation_save_refusal_preserves_live_run_and_durable_retry() -> void:

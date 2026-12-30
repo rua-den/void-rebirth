@@ -802,7 +802,16 @@
         "tests/unit/V101_LOOP_FLOOR_LOOT/test_floor_loot.gd",
         "tests/integration/V101_LOOP_FLOOR_LOOT/test_floor_loot_runtime.gd",
         "tests/scenarios/V101_LOOP_FLOOR_LOOT/test_floor_loot_ui.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_LOOP_FLOOR_LOOT/test_floor_loot_runtime.gd": [
+          "test_death_fallback_admits_only_eligible_floor_roll_once",
+          "test_death_fallback_retry_after_checkpoint_and_reservation_failure",
+          "test_death_fallback_leaves_floor_unadmitted_when_auto_pickup_is_disabled",
+          "test_death_fallback_refuses_a_stale_generation_and_departure_is_cold_safe",
+          "test_death_fallback_keeps_the_committed_item_on_cold_reopen_after_a_refused_reservation"
+        ]
+      }
     },
     {
       "id": "V101_LOOP_CLASSES",

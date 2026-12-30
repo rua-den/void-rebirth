@@ -795,7 +795,7 @@ func _enter_simulation() -> void:
 		_dashboard = SimulationDashboard.new()
 		add_child(_dashboard)
 		_dashboard.setup(_widgets, {"normal": _request_normal_presentation, "speed": _simulation_speed,
-			"retry": _simulation_retry, "menu": _simulation_menu})
+			"resume": _simulation_resume, "retry": _simulation_retry, "menu": _simulation_menu})
 	_dashboard.show()
 	_render_dashboard()
 	_dashboard.find_child("SimulationCycleSpeed", true, false).grab_focus()
@@ -864,6 +864,12 @@ func _simulation_speed() -> void:
 func _simulation_retry() -> void:
 	if _simulation_active and _dashboard_model.get("terminal_attempt_available", false) and _pending_actions.is_empty():
 		_dispatch(_game.retry, "Retrying wave")
+
+
+func _simulation_resume() -> void:
+	if _simulation_active and not _restore_requested and not _suspended and not is_instance_valid(_away_panel) \
+			and _dashboard_model.get("app_state") == "PAUSED" and _pending_actions.is_empty():
+		_dispatch(func(): return _game.set_paused(false), "Resumed")
 
 
 func _simulation_menu() -> void:

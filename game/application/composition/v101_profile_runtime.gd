@@ -775,6 +775,21 @@ func clear_floor_loot() -> void:
 		_farm_metrics.floor_cleared()
 
 
+## Uses the current automatic pickup preferences for a guarded death departure.
+## All admission, roll preservation and removal still go through the normal staged publication.
+func pick_up_fallback_floor_loot(character: StringName, expected_revision: int) -> bool:
+	if character != selected_id() or expected_revision != revision():
+		return false
+	if _w2_memory_rewards == null:
+		return true
+	var eligible: Array[int] = []
+	for entry: FloorLoot.Entry in _floor.entries():
+		if entry.character_id == character and _items.matches_pickup(
+				entry.template_id, entry.quality_id, _w2_memory_rewards.pickup_rules):
+			eligible.append(entry.floor_id)
+	return eligible.is_empty() or pick_up_floor_loot(eligible, ValidationResult.new()).reason != &"invalid_state"
+
+
 ## Admits floor entries in the given order until the Pack is full, as one publication. An entry
 ## leaves the floor only after its item is published. Returns {reason, item_ids}.
 func pick_up_floor_loot(floor_ids: Array[int], diag: ValidationResult) -> Dictionary:

@@ -594,3 +594,191 @@ func test_live_wearable_round_trip_uses_the_same_instance_and_weapon() -> void:
 	assert_false(equip.call(&"equip", StringName(gear.item_instance_id)).accepted, "Same IDs, different equipment generation.")
 	assert_eq(game._v101.weapon_family(), weapon)
 	assert_true(game.return_to_menu().accepted)
+
+
+## Prepare an actual two-area fallback with controlled existing rolled offers on the volatile floor.
+func _death_floor_fixture() -> Dictionary:
+	var game := _boot(30, func(row: Dictionary) -> void:
+		_area_01_cleared(row)
+		row["loop"]["bounties"].merge({"chest_queue": [{"chest_id": "chest_1",
+			"band": 1, "source": "bounty"}], "chest_serial": 1}, true))
+	assert_true(game.bounty_command(&"open_chest", "chest_1", game._v101.selected_id(),
+		game._v101.revision()).accepted)
+	var silver: V101ItemInstance = game._v101.item(game._v101.inventory_ids().back())
+	assert_eq(silver.quality_id(), &"silver")
+	game = _with_pack(game)
+	assert_true(game.select_area(&"area_02").accepted)
+	assert_true(game.set_loop_settings({"retry_limit": 0}).accepted)
+	_start(game)
+	var bronze: V101ItemInstance = game._v101.item(_bronze_in_pack(game)[0])
+	var rejected := _add_floor_roll(game, bronze)
+	var eligible := _add_floor_roll(game, silver)
+	var overflow := _add_floor_roll(game, silver)
+	assert_true(_salvage_now(game, bronze.instance_id()).accepted)
+	assert_eq(_pack(game).size(), PACK - 1)
+	game._v101.configure_pickup({"enabled": true, "grade": 1, "tier": 1})
+	return {"game": game, "rejected": rejected, "eligible": eligible, "overflow": overflow}
+
+
+func _add_floor_roll(game: MvpGame, item: V101ItemInstance) -> FloorLoot.Entry:
+	var entry := FloorLoot.Entry.new()
+	entry.character_id = game._v101.selected_id()
+	entry.template_id = item.template_id()
+	entry.quality_id = item.quality_id()
+	entry.main.assign(item.main_stats())
+	entry.affixes.assign(item.affixes())
+	game._v101._floor.add(entry)
+	return entry
+
+
+func test_death_fallback_admits_only_eligible_floor_roll_once() -> void:
+	if not _guard():
+		return
+	var fixture := _death_floor_fixture()
+	var game: MvpGame = fixture.game
+	var counter := _counter(game)
+	var owner := game._v101.selected_id()
+	var item_id := StringName("item_%d" % counter)
+	_die(game)
+	assert_eq(game.pick_up_floor_loot(fixture.eligible.floor_id).reason, &"invalid_state")
+	assert_eq(_counter(game), counter)
+	game.advance_loop(0.0)
+	assert_eq(game.selected_area_id, &"area_01")
+	assert_eq(game._v101.selected_id(), owner)
+	assert_eq(_counter(game), counter + 1)
+	assert_eq(_pack(game).size(), PACK)
+	assert_eq(_floor(game).size(), 0)
+	var admitted := game._v101.item(item_id)
+	assert_not_null(admitted)
+	if admitted != null:
+		var expected: FloorLoot.Entry = fixture.eligible
+		assert_eq(admitted.template_id(), expected.template_id)
+		assert_eq(admitted.quality_id(), expected.quality_id)
+		assert_eq(V101ProfileRuntime._inspection_roll_rows(admitted.main_stats()),
+			V101ProfileRuntime._inspection_roll_rows(expected.main))
+		assert_eq(V101ProfileRuntime._inspection_roll_rows(admitted.affixes()),
+			V101ProfileRuntime._inspection_roll_rows(expected.affixes))
+	assert_true(_stored_row(game)["inventory"].has(String(item_id)))
+
+
+func _block_fallback_reservation(game: MvpGame, attempt: int) -> Array[int]:
+	var reservation_writes: Array[int] = [0]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_write":
+			return false
+		var staged: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY + "profile.json.tmp"))
+		if int(staged["characters"][String(game._v101.selected_id())]["attempt_counter"]) == attempt:
+			return false
+		reservation_writes[0] += 1
+		return true
+	return reservation_writes
+
+
+func test_death_fallback_retry_after_checkpoint_and_reservation_failure() -> void:
+	if not _guard():
+		return
+	var fixture := _death_floor_fixture()
+	var game: MvpGame = fixture.game
+	var counter := _counter(game)
+	var attempt := game.session.attempt_id()
+	var item_id := "item_%d" % counter
+	_die(game)
+	_block_saves()
+	game.advance_loop(0.0)
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_eq(game.selected_area_id, &"area_02")
+	assert_eq(game.session.attempt_id(), attempt)
+	assert_false(_stored_row(game)["inventory"].has(item_id))
+	assert_eq(_counter(game), counter + 1, "The same in-memory item is retained for retry.")
+	assert_eq(_floor(game).map(func(row: Dictionary) -> int: return row.floor_id),
+		[fixture.rejected.floor_id, fixture.overflow.floor_id])
+	_unblock_saves()
+	var reservation_writes := _block_fallback_reservation(game, attempt)
+	for frame: int in 12:
+		game.advance_loop(FRAME)
+	assert_eq(reservation_writes[0], 1, "The departure committed and the reservation alone was refused.")
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_eq(game.selected_area_id, &"area_02")
+	assert_eq(game.session.attempt_id(), attempt)
+	assert_true(_stored_row(game)["inventory"].has(item_id))
+	assert_eq(_counter(game), counter + 1)
+	game.profile_store.fault_hook = Callable()
+	_wait_countdown(game)
+	assert_eq(game.selected_area_id, &"area_01")
+	assert_eq(game.session.attempt_id(), attempt + 1)
+	assert_eq(_counter(game), counter + 1, "Neither fallback retry may mint a second item.")
+	game = _reopen(game)
+	assert_eq(_counter(game), counter + 1)
+	assert_true(_pack(game).has(item_id))
+	assert_eq(_floor(game).size(), 0)
+
+
+func test_death_fallback_leaves_floor_unadmitted_when_auto_pickup_is_disabled() -> void:
+	if not _guard():
+		return
+	var game: MvpGame = _death_floor_fixture().game
+	var counter := _counter(game)
+	game._v101.configure_pickup({"enabled": false})
+	_die(game)
+	game.advance_loop(0.0)
+	assert_eq(game.selected_area_id, &"area_01")
+	assert_eq(_counter(game), counter)
+	assert_eq(_pack(game).size(), PACK - 1)
+	assert_eq(_floor(game).size(), 0)
+
+
+func test_death_fallback_refuses_a_stale_generation_and_departure_is_cold_safe() -> void:
+	if not _guard():
+		return
+	var game: MvpGame = _death_floor_fixture().game
+	var counter := _counter(game)
+	var attempt := game.session.attempt_id()
+	_die(game)
+	var current := game.loop.pending_command().duplicate()
+	var stale := current.duplicate()
+	stale["fallback_generation"] = game.session.generation() - 1
+	game.loop.hold(stale)
+	for frame: int in 12:
+		game.advance_loop(FRAME)
+	assert_eq(game.selected_area_id, &"area_02")
+	assert_eq(game.session.attempt_id(), attempt)
+	assert_eq(_counter(game), counter)
+	if game.app_state != MvpGame.AppState.FAILED:
+		return
+	game.loop.hold(current)
+	_block_saves()
+	for frame: int in 12:
+		game.advance_loop(FRAME)
+	assert_eq(_counter(game), counter + 1, "The live attempt keeps the staged admission.")
+	assert_eq(_stored_record(game)["last_area"], "area_02", "The source remains cold-resumable.")
+	_unblock_saves()
+	game = _reopen(game)
+	assert_eq(_counter(game), counter, "Only the previous complete snapshot survived.")
+	assert_eq(game.loop.resume_area(), &"area_02")
+	assert_eq(_floor(game).size(), 0)
+
+func test_death_fallback_keeps_the_committed_item_on_cold_reopen_after_a_refused_reservation() -> void:
+	if not _guard():
+		return
+	var game: MvpGame = _death_floor_fixture().game
+	var counter := _counter(game)
+	var attempt := game.session.attempt_id()
+	var item_id := "item_%d" % counter
+	_die(game)
+	var reservation_writes := _block_fallback_reservation(game, attempt)
+	game.advance_loop(0.0)
+	assert_eq(reservation_writes[0], 1)
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	game = _reopen(game)
+	assert_eq(_counter(game), counter + 1)
+	assert_true(_pack(game).has(item_id))
+	assert_eq(game.loop.resume_area(), &"area_02")
+	assert_eq(_floor(game).size(), 0)
+	assert_eq(game._v101.selected_attempt_counter(), attempt)
+	assert_true(game.select_area(&"area_02").accepted)
+	_start(game)
+	_die(game)
+	game.advance_loop(0.0)
+	assert_eq(game.selected_area_id, &"area_01")
+	assert_eq(_counter(game), counter + 1, "The cold retry has no floor entry to re-admit.")
+	assert_true(_stored_row(game)["inventory"].has(item_id))
