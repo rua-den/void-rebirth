@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://tests/integration/V101_LOOP_DIRECTOR/loop_rig.gd"
 ## Actual existing host, with typed attempt explicitly selected by composition.
 ## Domain-host current visual snapshot; no presentation replay.
 
@@ -51,8 +51,11 @@ func _spawn(host: SimulationHost, team: Combatant.Team, pos: Vector2,
 	spawn.action_definitions = [normal, third]
 	spawn.normal_action_id = normal.action_id
 	if custom != null:
-		spawn.action_definitions = [custom]
-		spawn.normal_action_id = custom.action_id
+		if custom.category == ActionDef.NORMAL:
+			spawn.action_definitions = [custom]
+			spawn.normal_action_id = custom.action_id
+		else:
+			spawn.action_definitions = [normal,custom]
 	spawn.death_action = death
 	var diag := ValidationResult.new()
 	var actor := host.register_actor(spawn, diag)
@@ -323,4 +326,194 @@ func test_overflow_is_atomic_and_never_a_fake_empty_ok() -> void:
 	assert_eq(state.attempt_id,9)
 	assert_eq(delivery.flight_count(),4097)
 	delivery.set("_flights",{})
+	host.stop()
+
+func test_authored_charger_travel_keeps_line_until_actual_contact() -> void:
+	var host := _host()
+	var b := _spawn(host,Combatant.Team.PLAYER,Vector2.ZERO,false,10000)
+	var spawn := EnemyArchetypeContent.spawn(&"area_06",&"charger",Vector2(-200,0),1)
+	var diag := ValidationResult.new()
+	var a := host.register_actor(spawn,diag)
+	assert_true(diag.is_valid(),diag.summary())
+	assert_eq(host.request_scripted_action(a,b,&"v101_charger_charge"), &"")
+	var start := host.step()
+	assert_eq(start.events.size(),1)
+	if start.events.is_empty():
+		host.stop()
+		return
+	var due: int = start.events[0].area_impact_tick
+	_advance(host,due)
+	assert_eq(_current(host).areas[0].kind,&"warning")
+	host.step()
+	var state := _current(host)
+	assert_eq(state.areas.size(),1)
+	if not state.areas.is_empty():
+		assert_eq(state.areas[0].kind,&"dash_travel")
+		assert_eq(state.areas[0].area_shape, CombatVisualProjection._area_values(start.events[0].area_shape))
+	assert_eq(state.actions[0].phase,&"travel")
+	var hit_tick := -1
+	for i: int in 90:
+		var result := host.step()
+		for event: SimEvent in result.events:
+			if event.type == SimEvent.ATTACK_HIT and event.actor.equals(a):
+				hit_tick = event.tick
+		if hit_tick >= 0:
+			break
+	assert_gt(hit_tick,due)
+	assert_eq(_current(host).areas.size(),0)
+	host.stop()
+
+
+func test_piercing_remains_current_across_a_real_first_contact() -> void:
+	var host := _host()
+	var def := _def(true)
+	def.action_id = &"fixture_pierce"
+	def.cooldown_group = def.action_id
+	def.category = ActionDef.WEAPON_ACTIVE
+	def.projectile_collision = ActionDef.FIRST_ELIGIBLE_CONTACT
+	def.projectile_travel_limit_units = 120.0
+	def.projectile_contact_limit = 3
+	var a := _spawn(host,Combatant.Team.ENEMY,Vector2.ZERO,true,1000,0,300,def)
+	var b := _spawn(host,Combatant.Team.PLAYER,Vector2(30,0),false,1000)
+	var c := _spawn(host,Combatant.Team.PLAYER,Vector2(60,0),false,1000)
+	assert_eq(host.request_scripted_action(a,b,def.action_id),&"")
+	_advance(host,13)
+	var ids: Array = _current(host).flights.map(func(row: Dictionary): return row.action_instance_id)
+	assert_eq(ids.size(),1)
+	var hit_count := 0
+	for i: int in 45:
+		var result := host.step()
+		for event: SimEvent in result.events:
+			if event.type == SimEvent.ATTACK_HIT:
+				hit_count += 1
+				if hit_count == 1:
+					assert_true(event.projectile_continues)
+					assert_eq(_current(host).flights.map(func(row: Dictionary): return row.action_instance_id),ids)
+	assert_eq(hit_count,2)
+	assert_lt(host.actor_state(b).hp(),1000)
+	assert_lt(host.actor_state(c).hp(),1000)
+	assert_eq(_current(host).flights.size(),0)
+	host.stop()
+
+
+func test_multihit_reads_remaining_ordinal_without_fabricating_area() -> void:
+	var host := _host()
+	var def := _def(false)
+	def.impact_offsets = [12,18,24]
+	var a := _spawn(host,Combatant.Team.PLAYER,Vector2.ZERO,false,1000,0,300,def)
+	var b := _spawn(host,Combatant.Team.ENEMY,Vector2(20,0),false,1000)
+	assert_eq(host.submit_attack(AttackIntent.create(1,a,b)),&"")
+	_advance(host,13)
+	var first := _current(host)
+	assert_eq(first.actions.size(),1)
+	if not first.actions.is_empty():
+		assert_eq(first.actions[0].next_impact_index,1)
+		assert_eq(first.actions[0].next_release_tick,18)
+		assert_eq(first.actions[0].phase,&"windup")
+	assert_eq(first.areas.size(),0)
+	_advance(host,19)
+	var second := _current(host)
+	assert_eq(second.actions[0].next_impact_index,2)
+	assert_eq(second.actions[0].next_release_tick,24)
+	_advance(host,25)
+	assert_eq(_current(host).actions[0].phase,&"recovery")
+	assert_eq(_current(host).actions[0].next_release_tick,-1)
+	host.stop()
+
+
+func test_authored_collapse_current_and_future_use_same_boundary_as_ordinary_snapshot() -> void:
+	var host := _host()
+	var a := _spawn(host,Combatant.Team.PLAYER,Vector2.ZERO,false,10000)
+	var spawn := AreaBossContent.spawn(&"herald_of_the_void",Vector2(60,0),1)
+	var diag := ValidationResult.new()
+	var b := host.register_actor(spawn,diag)
+	assert_true(diag.is_valid(),diag.summary())
+	assert_eq(host.request_scripted_action(b,a,FrontierCombatContent.COLLAPSE),&"")
+	for i: int in 80:
+		host.step()
+		var normal := host.snapshot()
+		var state := _current(host)
+		assert_eq(state.collapse_shape, CombatVisualProjection.current_shape(normal.collapse_shape))
+		assert_eq(state.collapse_future_shape, CombatVisualProjection.current_shape(normal.collapse_future_shape))
+	assert_false(_current(host).collapse_shape.is_empty())
+	assert_false(_current(host).collapse_future_shape.is_empty())
+	assert_true(host.remove_actor(b))
+	assert_eq(_current(host).collapse_shape,{})
+	host.stop()
+
+
+func test_facade_scope_paused_and_stale_prime() -> void:
+	if not _guard():
+		return
+	var game := _fresh(AreaCatalog.live(),30)
+	assert_eq(game.snapshot_visual_state().status,&"unavailable")
+	_start(game)
+	for i: int in 30:
+		game.step()
+	assert_true(game.set_paused(true).accepted)
+	var cues := game.snapshot_visual_state()
+	var current := game.snapshot(true)
+	assert_eq(cues.status,&"ok")
+	assert_eq(cues.next_tick,current.tick)
+	assert_true(game.prime_current_visual_projection(current,cues))
+	for pair: Array in [["attempt_id",cues.attempt_id+1],["character_id",&"wrong"],["generation",cues.generation+1],["next_tick",cues.next_tick+1]]:
+		var stale := cues.duplicate()
+		stale[pair[0]] = pair[1]
+		assert_false(game.prime_current_visual_projection(current,stale))
+	assert_true(game.set_paused(false).accepted)
+	game.step()
+	assert_false(game.prime_current_visual_projection(current,cues))
+
+
+func test_ember_charge_retains_actual_post_release_travel_and_live_zone() -> void:
+	var host := _host()
+	var a := _spawn(host,Combatant.Team.PLAYER,Vector2.ZERO,false,10000)
+	var diag := ValidationResult.new()
+	var b := host.register_actor(AreaBossContent.spawn(&"ember_khan",Vector2(-180,0),1),diag)
+	assert_true(diag.is_valid(),diag.summary())
+	assert_eq(host.request_scripted_action(b,a,&"v101_ember_khan_charge"),&"")
+	var started := host.step()
+	assert_eq(started.events.size(),1)
+	if started.events.is_empty():
+		host.stop()
+		return
+	var due: int = started.events[0].area_impact_tick
+	_advance(host,due+2)
+	var state := _current(host)
+	assert_eq(state.areas.size(),1)
+	if not state.areas.is_empty():
+		assert_eq(state.areas[0].kind,&"zone")
+	assert_eq(state.actions.size(),1)
+	if not state.actions.is_empty():
+		var row: Dictionary = state.actions[0]
+		assert_eq(row.phase,&"travel")
+		assert_eq(row.travel_kind,&"area_dash")
+		assert_true(row.travel_endpoint_known)
+		assert_gt(row.actor_position.distance_to(row.lunge_origin),0.0)
+		assert_gt(row.actor_position.distance_to(row.lunge_endpoint),0.0)
+	host.stop()
+
+
+func test_assassin_adaptive_leg_does_not_invent_a_committed_endpoint() -> void:
+	var host := _host()
+	var compiled := ClassSkillCompiler.compile(&"assassin",&"assassin_blade_dance",1,&"dagger")
+	assert_true(compiled.accepted,String(compiled.reason))
+	if not compiled.accepted:
+		host.stop()
+		return
+	var a := _spawn(host,Combatant.Team.PLAYER,Vector2.ZERO,false,1000,8,300,compiled.action)
+	var b := _spawn(host,Combatant.Team.ENEMY,Vector2(60,0),false,1000,8)
+	_spawn(host,Combatant.Team.ENEMY,Vector2(80,30),false,1000,8)
+	assert_true(host.register_class_actions(a,&"rank_1",[&"assassin_blade_dance"],&"energy",10000,10000,0,30))
+	assert_eq(host.submit_attack(AttackIntent.create(1,a,b,&"assassin_blade_dance")),&"")
+	_advance(host,5)
+	var state := _current(host)
+	assert_eq(state.actions.size(),1)
+	if not state.actions.is_empty():
+		var row: Dictionary = state.actions[0]
+		assert_eq(row.phase,&"travel")
+		assert_eq(row.travel_kind,&"target_leg")
+		assert_false(row.travel_endpoint_known)
+		assert_false(row.has("lunge_endpoint"))
+		assert_gt(row.actor_position.distance_to(row.lunge_origin),0.0)
 	host.stop()

@@ -1051,7 +1051,15 @@ func snapshot_visual_state() -> Dictionary:
 		var row := CombatVisualProjection.current_common(action, int(body.team))
 		var next_release := action.next_release_tick()
 		var dash := action.definition.area_dash_first_contact and not action.released and now >= action.release_tick
-		var travel := dash or (action.lunge_duration_ticks > 0 and now - action.start_tick < action.lunge_duration_ticks)
+		var line_travel := false
+		var dash_line: ImpactShape
+		if action.definition.area_dash_speed > 0.0 and now >= action.release_tick and action.area_telegraph != null:
+			dash_line = action.area_telegraph.get_shape()
+			var endpoint := dash_line.center + dash_line.facing * dash_line.range_units
+			line_travel = dash or (not action.definition.area_dash_first_contact and body.position.distance_to(endpoint) > CombatConstants.EPS)
+		var leg_travel := action.definition.traverse_targets and body.travel_tick == now
+		var lunge := action.lunge_duration_ticks > 0 and now - action.start_tick < action.lunge_duration_ticks
+		var travel := line_travel or leg_travel or lunge
 		row["phase"] = &"travel" if travel else (&"windup" if next_release > now else &"recovery")
 		row["next_release_tick"] = next_release
 		row["next_impact_index"] = action.next_impact_index
@@ -1063,8 +1071,22 @@ func snapshot_visual_state() -> Dictionary:
 		row["actor_position"] = body.position
 		row["actor_facing"] = body.facing
 		row["frozen_heading"] = action.frozen_heading
-		row["lunge_origin"] = action.lunge_origin
-		row["lunge_endpoint"] = action.lunge_endpoint
+		# Never supply a guessed endpoint for a moving target traversal. Use the
+		# actual sampled travel origin, heading and current position instead.
+		if line_travel:
+			row["travel_kind"] = &"area_dash"
+			row["travel_endpoint_known"] = true
+			row["lunge_origin"] = dash_line.center
+			row["lunge_endpoint"] = dash_line.center + dash_line.facing * dash_line.range_units
+		elif leg_travel:
+			row["travel_kind"] = &"target_leg"
+			row["travel_endpoint_known"] = false
+			row["lunge_origin"] = body.travel_from
+		elif lunge:
+			row["travel_kind"] = &"lunge"
+			row["travel_endpoint_known"] = true
+			row["lunge_origin"] = action.lunge_origin
+			row["lunge_endpoint"] = action.lunge_endpoint
 		var target := _find(action.target)
 		if target != null and target.is_alive():
 			row["target_position"] = target.position

@@ -1112,7 +1112,14 @@
           "test_detached_warning_survives_real_death_and_lands_once",
           "test_guided_current_segment_matches_actual_snapshot",
           "test_fan_uses_actual_admitted_ordinals_and_trajectory",
-          "test_overflow_is_atomic_and_never_a_fake_empty_ok"
+          "test_overflow_is_atomic_and_never_a_fake_empty_ok",
+          "test_authored_charger_travel_keeps_line_until_actual_contact",
+          "test_piercing_remains_current_across_a_real_first_contact",
+          "test_multihit_reads_remaining_ordinal_without_fabricating_area",
+          "test_authored_collapse_current_and_future_use_same_boundary_as_ordinary_snapshot",
+          "test_facade_scope_paused_and_stale_prime",
+          "test_ember_charge_retains_actual_post_release_travel_and_live_zone",
+          "test_assassin_adaptive_leg_does_not_invent_a_committed_endpoint"
         ]
       }
     }
