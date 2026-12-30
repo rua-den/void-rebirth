@@ -22,7 +22,7 @@ Read [V101-D01–D87](../../v1.0.1/DECISIONS.md), [master scope](../../v1.0.1/MA
 | Class resources | Each profession has its own resource and accumulation mechanics. | Locked; retain existing Rage, Focus, Mana, Chi and Energy. |
 | Auto tactics | Presets for new players, Custom Rules for advanced players. | Locked; keep existing rules and improve usability/behavior. |
 | Characters | Up to five characters, each with one of five professions; permanent profession selection and independent levels. | Locked direction; all five slots available immediately (04.1). Duplicate professions permitted (04.2). Preserve Base trial and Lv30 + Foundation Boss. |
-| Character and shared storage | Each character has its own wallet, materials and personal inventory. Share assets through explicit deposits and withdrawals in the account-wide Shared Stash. | Locked direction (04.4), superseding the earlier automatically shared wallet concept. No balance aggregation or reset. Currency/material transfer details remain open (04.5). |
+| Character and shared storage | Each character has its own wallet, materials and personal inventory. Share assets through explicit deposits and withdrawals in the account-wide Shared Stash. | Locked direction (04.4), superseding the earlier automatically shared wallet concept. No balance aggregation or reset. Gold and Cogs are both explicitly transferable (04.5). |
 | Weapons | Multiple weapon families per profession with different playstyles. | Locked; preserve the existing 15 families, no new family approved. |
 | Death | Keep loot and EXP. | Locked direction; clarify uncollected ground loot, first-clear rewards and retry boundaries. |
 | Offline farming | No rewards for time with game closed. | Locked direction from the earlier discussion; conflicts with current offline reward code. |
@@ -50,8 +50,8 @@ Static inspection only; no new Godot runs or playtest claims.
 | 01 | Core gameplay | Captured |
 | 02 | Combat identity | Captured |
 | 03 | Idle versus full Action | Resolved: preserve Idle scope |
-| 04 | Roster and shared economy | 04.1–04.4 locked; 04.5 next |
-| 05 | Open-game simulation and offline rewards | Open |
+| 04 | Roster and shared economy | 04.1–04.5 locked |
+| 05 | Open-game simulation and offline rewards | 05.1 next |
 | 06 | Death, loot and recovery | Open |
 | 07 | Idle AI and combat readability | Open |
 | 08 | Existing weapon families and build diversity | Open |
@@ -75,16 +75,24 @@ Owner decision, 2026-12-30: only one character may be active at any time. This a
 
 Owner correction, 2026-12-30: each character keeps its own currency, materials and inventory. Only the Shared Stash is account-wide. A player may deliberately deposit currency into shared storage to transfer it to another character, who then withdraws it into their personal wallet. Currency earned or spent during normal play stays on the active character and is not automatically pooled. Equipment and other transferable items are exchanged via the existing Shared Stash ownership boundary. This supersedes the earlier suggestion of a single pooled account wallet.
 
-Preserve existing V8 character balances, item instances and owned inventories; no automatic balance aggregation or reset. Proposed implementation guardrail: any new shared currency balance starts empty for legacy profiles; deposit/withdraw is one atomic debit/credit operation with nonnegative balances, overflow checks, durable checkpoints and replay protection. The new storage capacity, transfer access timing, material eligibility and exact schema are implementation questions, not approved changes.
+Preserve existing V8 character balances, item instances and owned inventories; no automatic balance aggregation or reset. Proposed implementation guardrail: any new shared currency balance starts empty for legacy profiles; deposit/withdraw is one atomic debit/credit operation with nonnegative balances, overflow checks, durable checkpoints and replay protection. The new storage capacity, transfer access timing and exact schema are implementation questions, not approved changes. Gold and Cogs transfer eligibility is resolved by 04.5.
 
-### 04.5 — Shared storage currency/material eligibility (OPEN)
+### 04.5 — Gold and Cogs transfer (LOCKED)
 
-Gold and Cogs are currently numeric fields in the personal wallet, while equipment is represented as item instances. The owner has approved explicit currency deposit and withdrawal. Decide whether Cogs can also be deposited as shared materials.
+Owner decision, 2026-12-30: both Gold and Cogs can be deliberately deposited into the account-wide Shared Stash and withdrawn into another character's personal wallet. Normal rewards and spending remain character-specific. This does not aggregate existing personal balances. Transfer UI, storage limits, the precise schema and transaction/recovery tests remain implementation details; existing item ownership and character progression stay intact.
 
-- A: Gold and Cogs can both be manually deposited into Shared Stash balances and withdrawn; normal earnings and spending remain personal.
-- B: Only Gold can be manually deposited and withdrawn. Cogs remain bound to the earning character. Transferable item instances still use Shared Stash.
+### 05 — Open-game simulation and offline rewards
 
-Advisor recommendation: A, so character-specific ownership remains intact while players may deliberately transfer both types of earned assets. The exact storage and transfer UI remain proposals.
+The owner previously chose no farming while the game is closed and a gameplay-render-free simulation while the game is open. Existing V8 cold-launch time-away rewards conflict with that direction. Preserve the same combat and reward authority, existing character-specific balances and the one-active-character rule.
+
+### 05.1 — Existing time-away reward behavior (OPEN)
+
+The no-offline direction is already recorded. Decide whether to remove cold-launch time-away rewards from the current Idle scope, or retain the existing capped system alongside open-game simulation as an explicit amendment.
+
+- A: Disable new rewards for time away when closed or suspended. Earn only from actual combat ticks while open; preserve already granted rewards and read existing saves safely.
+- B: Keep the current capped time-away system alongside open-game simulation, counting elapsed time without running combat separately and preventing double credit.
+
+Advisor recommendation: A, consistent with the previous owner direction. This is a confirmation of the intended treatment of an existing implemented feature, not approval to erase V8 data. Exact suspension and speed behavior, mode entry/exit, and acceptance evidence remain to be discussed.
 
 ## 5. Planning guardrails
 
