@@ -1,0 +1,31 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/warden.tscn"
+bake_scale = 1
+atlas_size = Vector2i(384, 619)
+parts = {
+"Steel": [4, 4, 193, 495, -27.79, -17.54, 53.08, 136.13],
+"Cape": [201, 4, 83, 159, -86, -12, 81.34, 155.82],
+"BackThigh": [288, 4, 28, 47, -15, -8, 31.92, 53.58],
+"BackCalf": [320, 4, 23, 65, -12, -7, 20.01, 56.55],
+"BackFoot": [347, 4, 29, 20, -10, -11.50, 29.00, 20.00],
+"FrontThigh": [4, 503, 27, 38, -18, -8, 37.26, 52.44],
+"FrontCalf": [35, 503, 23, 52, -15, -7, 23.69, 53.56],
+"FrontFoot": [62, 503, 33, 21, -11, -13.55, 34.65, 22.05],
+"Torso": [99, 503, 56, 57, -29, -60, 63.84, 64.98],
+"ThighPlate": [159, 503, 48, 42, -27, -2, 50.40, 44.10],
+"BackPauldron": [211, 503, 59, 42, -25, -21, 50.74, 36.12],
+"BackArm": [274, 503, 32, 46, -16, -5, 37.44, 53.82],
+"BackFore": [310, 503, 18, 41, -12, -6, 21.60, 49.20],
+"BackFist": [332, 503, 21, 18, -12, -10, 22.26, 19.08],
+"NearArm": [4, 564, 28, 45, -17, -6, 33.32, 53.55],
+"NearFore": [36, 564, 27, 44, -15, -6, 32.13, 52.36],
+"NearFist": [67, 564, 20, 22, -12, -12, 23.00, 25.30],
+"FrontPauldron": [91, 564, 44, 24, -22, -22, 38.28, 20.88],
+"Helm": [139, 564, 45, 51, -22, -34, 48.60, 55.08]
+}

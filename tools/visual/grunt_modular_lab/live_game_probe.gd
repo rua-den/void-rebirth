@@ -72,8 +72,8 @@ class MountObserver extends Node:
 				var forged := _has_brute_atlas(view)
 				var spitter := view.rig().has_meta(&"_spitter_original_paint")
 				var shield := _has_shieldbearer_atlas(view)
-				var warden := view.rig().has_meta(&"_warden_original_paint")
-				var matron := view.rig().has_meta(&"_matron_original_paint")
+				var warden := _has_atlas(view, &"hollow_warden", "Steel")
+				var matron := _has_atlas(view, &"mire_matron", "JawBone")
 				var colossus := false
 				if view.profile_id == &"quarry_colossus":
 					var fist := view.rig().find_child("NearFist", true, false) as EnemyPart
@@ -145,6 +145,12 @@ class MountObserver extends Node:
 				view.rig().has_meta(&"_spitter_original_paint"),
 				_has_shieldbearer_atlas(view), view.guard_visible()])
 		return rows
+
+	func _has_atlas(view: EnemyView, profile: StringName, joint: String) -> bool:
+		if view.profile_id != profile:
+			return false
+		var part := view.rig().find_child(joint, true, false) as EnemyPart
+		return part != null and part.has_part_atlas()
 
 	func _has_shieldbearer_atlas(view: EnemyView) -> bool:
 		if view.profile_id != &"shieldbearer":
