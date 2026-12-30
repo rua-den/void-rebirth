@@ -50,7 +50,7 @@ jobs:
           godot="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
           "$godot" --version > "$out/godot-version.txt"
           XDG_DATA_HOME="$RUNNER_TEMP/import" "$godot" --headless --editor --path . --import > "$out/import.log" 2>&1
-          ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/import.log"
+          if grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/import.log"; then exit 1; fi
           for mode in stock clarity; do
             art=--stock-actor-art
             if [ "$mode" = clarity ]; then art=--enemy-clarity; fi
@@ -59,7 +59,7 @@ jobs:
               --resolution 1920x1080 --fixed-fps 30 --path . --script tools/visual/enemy_clarity_probe.gd \
               -- "$out/$mode" "$art" "--profiles=$PROFILES" --must-bind-part-atlas > "$out/$mode.log" 2>&1
             grep -q 'ENEMY_CLARITY_NATIVE PASS' "$out/$mode.log"
-            ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/$mode.log"
+            if grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/$mode.log"; then exit 1; fi
             (cd "$out/$mode"; sha256sum *.png > SHA256SUMS)
           done
           python tools/visual/compare_enemy_clarity.py "$out/stock" "$out/clarity" \
