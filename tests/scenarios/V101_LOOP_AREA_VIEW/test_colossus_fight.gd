@@ -44,10 +44,16 @@ func test_quarry_atlas_uses_the_same_rig_and_windup_in_both_facings() -> void:
 	for part_name: String in ["Head", "Torso", "NearFist", "BackFoot"]:
 		var part := rig.find_child(part_name, true, false) as EnemyPart
 		assert_true(part.has_part_atlas(), "paint is mounted on " + part_name)
-	for sibling: CombatantSnapshot in [gearwright, ember_khan]:
-		var sibling_rig := layer.view_for(sibling.actor.actor).rig()
-		for part: EnemyPart in sibling_rig.parts():
-			assert_false(part.has_part_atlas(), String(sibling_rig.enemy_id))
+	var gearwright_rig := layer.view_for(gearwright.actor.actor).rig()
+	for part: EnemyPart in gearwright_rig.parts():
+		assert_false(part.has_part_atlas(), "Gearwright keeps its own paint")
+	var khan_rig := layer.view_for(ember_khan.actor.actor).rig()
+	var khan_fist := khan_rig.find_child("NearFist", true, false) as EnemyPart
+	var khan_atlas := khan_fist.get("_part_atlas") as Texture2D
+	assert_not_null(khan_atlas, "Ember Khan uses its own R01 atlas")
+	if khan_atlas != null:
+		assert_eq(khan_atlas.resource_path, "res://assets/characters/ember_khan_part_atlas/ember_khan_parts.png")
+		assert_ne(khan_atlas, fist.get("_part_atlas"), "Shared rigs must not share boss art")
 	assert_almost_eq(boss.windup_progress(), progress, 0.0001)
 	assert_almost_eq(boss.to_local(fist.global_position), wound, Vector2.ONE * 0.001)
 	assert_eq(boss.silhouette_bounds(), stock_bounds)
@@ -61,7 +67,7 @@ func test_quarry_atlas_uses_the_same_rig_and_windup_in_both_facings() -> void:
 	assert_true(rig.visible)
 	assert_false(boss.has_node("R01Art"))
 	assert_almost_eq(boss.windup_progress(), progress, 0.0001)
-	for part: EnemyPart in rig.parts():
+	for part: EnemyPart in rig.parts() + khan_rig.parts():
 		assert_false(part.has_part_atlas(), "stock painter restored on " + String(part.name))
 
 
