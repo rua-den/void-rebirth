@@ -1,0 +1,208 @@
+name: Idle dashboard native visual and real-clock evidence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'game/presentation/hud/simulation_dashboard.gd'
+      - 'game/presentation/mvp/mvp_main.gd'
+      - 'game/presentation/arena/arena_view.gd'
+      - 'game/presentation/fx/telegraph_layer.gd'
+      - 'game/presentation/fx/fx_layer.gd'
+      - 'game/presentation/characters/live/dagger_contact_cue.gd'
+      - 'game/presentation/characters/live/live_player_rig.gd'
+      - 'game/application/projection/combat_visual_projection.gd'
+      - 'game/application/simulation/simulation_host.gd'
+      - 'game/presentation/ui/shared/vietnamese.gd'
+      - 'tests/scenarios/V101_SIMULATION_DASHBOARD/**'
+      - 'tools/visual/test_idle_dashboard_*.gd'
+      - '.github/workflows/idle-dashboard-evidence.yml'
+permissions:
+  contents: read
+concurrency:
+  group: idle-dashboard-evidence-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  framebuffers:
+    strategy:
+      fail-fast: false
+      matrix:
+        dims: [1280x720, 1920x1080]
+        lang: [en, vi]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Install locked Godot and GUT
+        run: python tools/bootstrap/setup.py --engine
+      - name: Native staged actual game framebuffers
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          CANDIDATE: ${{ github.event.pull_request.head.sha }}
+          VOID_IDLE_DIMS: ${{ matrix.dims }}
+          VOID_IDLE_LANG: ${{ matrix.lang }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test ! -d .godot
+          out="$RUNNER_TEMP/idle-frames"; mkdir -p "$out"
+          printf '%s\n' "$CANDIDATE" > "$out/candidate.txt"
+          engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          "$engine" --version | tee "$out/engine.txt"
+          XDG_DATA_HOME="$RUNNER_TEMP/import-home" "$engine" --headless --editor --import --path . 2>&1 | tee "$out/import.log"
+          for route in reward matron spitter; do
+            dest="$out/$route"; mkdir -p "$dest"
+            ns="void-rebirth-test-$(python -c 'import uuid; print(uuid.uuid4().hex[:12])')"
+            printf '[application]\nconfig/custom_user_dir_name="%s"\n' "$ns" > override.cfg
+            export XDG_DATA_HOME="$RUNNER_TEMP/data-$route" XDG_CONFIG_HOME="$RUNNER_TEMP/config-$route" XDG_CACHE_HOME="$RUNNER_TEMP/cache-$route"
+            export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/$ns" VOID_IDLE_CAPTURE_ROUTE="$route" VOID_IDLE_CAPTURE_DIR="$dest"
+            unset VOID_IDLE_LOGIC_ONLY || true
+            xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 180 "$engine" \
+              --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 \
+              --audio-driver Dummy --resolution "$VOID_IDLE_DIMS" --path . -s addons/gut/gut_cmdln.gd \
+              -gconfig= -gtest=res://tools/visual/test_idle_dashboard_framebuffer.gd -gopacity=0 \
+              -gdisable_colors -gexit "-gjunit_xml_file=$dest/junit.xml" 2>&1 | tee "$dest/run.log"
+            grep -q 'All tests passed' "$dest/run.log"
+            if grep -E '^(SCRIPT ERROR|ERROR):' "$dest/run.log"; then exit 1; fi
+          done
+          python - "$out" "$VOID_IDLE_DIMS" "$VOID_IDLE_LANG" <<'PY'
+          import hashlib, json, pathlib, struct, sys, xml.etree.ElementTree as ET, zlib
+          out=pathlib.Path(sys.argv[1]); size=tuple(map(int,sys.argv[2].split('x'))); lang=sys.argv[3]
+          stages={'reward':['01-normal-earned','02-dashboard-earned','03-normal-restored'], 'matron':['01-matron-restored-warning','02-matron-restored-zone'],'spitter':['01-spitter-normal','02-spitter-restored']}
+          manifest=[]
+          for route, names in stages.items():
+              d=out/route; cases=list(ET.parse(d/'junit.xml').getroot().iter('testcase'))
+              assert len(cases)==1 and cases[0].get('name')=='test_idle_dashboard_real_framebuffers' and cases[0].get('status')=='pass' and int(cases[0].get('assertions','0'))>=1
+              assert sorted(p.stem for p in d.glob('*.png'))==names
+              assert sorted(p.stem for p in d.glob('*.json'))==names
+              rows=[]
+              for stage in names:
+                  p=d/(stage+'.png'); b=p.read_bytes(); m=json.loads((d/(stage+'.json')).read_text())
+                  assert b[:8]==b'\x89PNG\r\n\x1a\n' and b[12:16]==b'IHDR' and struct.unpack('>II',b[16:24])==size
+                  off=8; end=False
+                  while off<len(b):
+                      n=struct.unpack('>I',b[off:off+4])[0]; chunk=b[off+4:off+8+n]; crc=struct.unpack('>I',b[off+8+n:off+12+n])[0]
+                      assert zlib.crc32(chunk)&0xffffffff==crc
+                      off+=12+n
+                      if chunk[:4]==b'IEND': end=True; break
+                  assert end and off==len(b)
+                  h=hashlib.sha256(b).hexdigest(); assert m['sha256']==h and tuple(m['dimensions'])==size and m['locale']==lang and m['route']==route and m['stage']==stage
+                  controls=m['controls']; nameset={c['name'] for c in controls}
+                  required={'SimulationDashboard','SimulationReturnNormal','SimulationCycleSpeed','SimulationReturnToMenu','SimulationRunStatus','SimulationValue_gross_xp','SimulationValue_hp','SimulationValue_sim','SimulationValue_wall','SimulationValue_wallet'} if m['simulation'] else {'EnterSimulation'}
+                  assert required<=nameset
+                  for c in controls:
+                      x,y,w,hpx=c['pixel_rect']; assert x>=-0.5 and y>=-0.5 and w>0 and hpx>0 and x+w<=size[0]+0.5 and y+hpx<=size[1]+0.5
+                      if 'line_count' in c: assert c['line_count']==c['visible_line_count']
+                      if c['name'] in {'EnterSimulation','SimulationReturnNormal','SimulationReturnToMenu'} or c.get('caption_for') in {'gross_xp','sim','wall','wallet'}:
+                          assert c['translated_text'] and (lang!='vi' or c['translated_text']!=c['raw_text'])
+                  manifest.append(f'{h}  {route}/{p.name}'); rows.append(m)
+              if route=='reward':
+                  assert all(r['facts']['gross_xp']>0 for r in rows) and rows[0]['scope']==rows[1]['scope']==rows[2]['scope']
+                  assert [r['simulation'] for r in rows]==[False,True,False]
+              if route=='spitter':
+                  assert rows[0]['scope']==rows[1]['scope'] and rows[0]['facts']['action_instance_id']==rows[1]['facts']['action_instance_id'] and rows[1]['facts']['age_ticks']>0
+          (out/'SHA256SUMS').write_text('\n'.join(manifest)+'\n')
+          print(f'IDLE_FRAMEBUFFER_AUTHENTIC route_count=3 png_count={len(manifest)} dimensions={size} lang={lang}')
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: idle-frames-${{ matrix.dims }}-${{ matrix.lang }}-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/idle-frames
+          retention-days: 14
+          if-no-files-found: error
+  real-clock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Install locked Godot and GUT
+        run: python tools/bootstrap/setup.py --engine
+      - name: Repeated real-clock matched A/B/B/A software-rendered comparison
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          CANDIDATE: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test ! -d .godot
+          out="$RUNNER_TEMP/idle-measure"; mkdir -p "$out"
+          printf '%s\n' "$CANDIDATE" > "$out/candidate.txt"
+          engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          "$engine" --version | tee "$out/engine.txt"
+          getconf CLK_TCK > "$out/clk_tck.txt"
+          lscpu > "$out/cpu.txt"
+          XDG_DATA_HOME="$RUNNER_TEMP/import-home" "$engine" --headless --editor --import --path . 2>&1 | tee "$out/import.log"
+          for speed in 1 4; do
+            for leg in A1 B1 B2 A2; do
+              mode=normal; if [[ "$leg" == B* ]]; then mode=simulation; fi
+              target=1200; if [[ "$speed" == 4 ]]; then target=2400; fi
+              key="$speed-$leg"; dest="$out/$key"; mkdir -p "$dest"
+              ns="void-rebirth-test-$(python -c 'import uuid; print(uuid.uuid4().hex[:12])')"
+              printf '[application]\nconfig/custom_user_dir_name="%s"\n' "$ns" > override.cfg
+              export XDG_DATA_HOME="$RUNNER_TEMP/data-$key" XDG_CONFIG_HOME="$RUNNER_TEMP/config-$key" XDG_CACHE_HOME="$RUNNER_TEMP/cache-$key"
+              export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/$ns"
+              export VOID_IDLE_MEASURE_MODE="$mode" VOID_IDLE_MEASURE_LEG="$leg" VOID_IDLE_MEASURE_SPEED="$speed" VOID_IDLE_MEASURE_TICKS="$target" VOID_IDLE_MEASURE_OUTPUT="$dest/measurement.json"
+              unset VOID_IDLE_MEASURE_LOGIC_ONLY || true
+              xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 180 "$engine" \
+                --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 \
+                --audio-driver Dummy --resolution 1920x1080 --path . -s addons/gut/gut_cmdln.gd \
+                -gconfig= -gtest=res://tools/visual/test_idle_dashboard_measurement.gd -gopacity=0 \
+                -gdisable_colors -gexit "-gjunit_xml_file=$dest/junit.xml" 2>&1 | tee "$dest/run.log"
+              grep -q 'All tests passed' "$dest/run.log"
+              if grep -E '^(SCRIPT ERROR|ERROR):' "$dest/run.log"; then exit 1; fi
+            done
+          done
+          python - "$out" <<'PY'
+          import hashlib,json,pathlib,statistics,sys,xml.etree.ElementTree as ET
+          out=pathlib.Path(sys.argv[1]); hz=int((out/'clk_tck.txt').read_text()); result={'hardware_qualification':'NOT_RUN','software_only':True,'clock_ticks_per_second':hz,'speed_results':{}}; holds=[]
+          for speed,target in [(1,1200),(4,2400)]:
+              rows=[]; base=None
+              for leg,mode in [('A1','normal'),('B1','simulation'),('B2','simulation'),('A2','normal')]:
+                  d=out/f'{speed}-{leg}'; p=d/'measurement.json'; m=json.loads(p.read_text()); cases=list(ET.parse(d/'junit.xml').getroot().iter('testcase'))
+                  assert len(cases)==1 and cases[0].get('name')=='test_real_clock_dashboard_measurement_leg' and cases[0].get('status')=='pass' and int(cases[0].get('assertions','0'))>0
+                  assert m['complete'] and m['mode']==mode and m['leg']==leg and m['speed']==speed and m['target_ticks']==target and m['actual_start_tick']==0
+                  assert m['hardware_qualification']=='NOT_RUN' and m['window']==[1920,1080] and m['delivered_ticks']==m['clock_steps_sum']>=target
+                  assert m['actual_end_tick']==m['delivered_ticks'] and m['wall_seconds']>0 and m['frames']>1
+                  assert all(len(m[k])==m['frames'] for k in ['raw_frame_ms','raw_clock_steps','raw_deferred_steps','raw_pipeline_us','raw_draw_calls'])
+                  assert sum(m['raw_clock_steps'])==m['clock_steps_sum'] and sum(m['raw_pipeline_us'])==m['step_pipeline_us_sum'] and sum(m['raw_deferred_steps'])==m['deferred_steps_sum']
+                  scope={k:v for k,v in m['start_scope'].items()}; witness=(m['seed'],m['build_hash'],m['flags'],scope)
+                  if base is None: base=witness
+                  assert witness==base, f'unmatched start/build/preferences speed{speed} {leg}'
+                  a,b=m['process_start'],m['process_end']; cpu=None
+                  if min(a['cpu_user_ticks'],a['cpu_system_ticks'],b['cpu_user_ticks'],b['cpu_system_ticks'])>=0:
+                      cpu=(b['cpu_user_ticks']+b['cpu_system_ticks']-a['cpu_user_ticks']-a['cpu_system_ticks'])/hz/m['delivered_ticks']
+                      assert cpu>=0
+                  rows.append({'leg':leg,'mode':mode,'wall_seconds':m['wall_seconds'],'delivered_ticks':m['delivered_ticks'],'throughput':m['ticks_per_wall_second'],'pipeline_us_per_tick':m['step_pipeline_us_per_delivered_tick'],'process_cpu_s_per_tick':cpu,'p95_ms':m['frame_p95_ms'],'p99_ms':m['frame_p99_ms'],'draw_calls_mean':m['mean_draw_calls'],'rss_start_kib':a['rss_kib'],'rss_end_kib':b['rss_kib'],'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})
+              a1,b1,b2,a2=rows
+              # Small repeated software comparison, not a hardware/power claim.
+              # Lower cost from fewer delivered ticks is never credited. No arbitrary percentage goal.
+              for a,b in [(a1,b1),(a2,b2)]:
+                  if a['process_cpu_s_per_tick'] is None or b['process_cpu_s_per_tick'] is None or b['process_cpu_s_per_tick']>=a['process_cpu_s_per_tick'] or b['pipeline_us_per_tick']>=a['pipeline_us_per_tick']:
+                      holds.append(f'speed {speed}: {a["leg"]}/{b["leg"]} no consistently lower measured CPU and pipeline cost per delivered tick')
+                  if b['throughput']<a['throughput']:
+                      holds.append(f'speed {speed}: {a["leg"]}/{b["leg"]} lower delivered throughput; examine spread (not an efficiency claim)')
+              result['speed_results'][str(speed)]={'legs':rows,'target_ticks':target,'flags':base[2], 'paired_pipeline_median': {mode:statistics.median(r['pipeline_us_per_tick'] for r in rows if r['mode']==mode) for mode in ['normal','simulation']}}
+          result['software_comparison']='HOLD' if holds else 'candidate_lower_cost_at_matched_delivered_ticks'; result['limitations']=holds+['Two A/B pairs per speed on one Linux software renderer; no physical Windows/iGPU/VRAM/wattage or universal low-power qualification.']
+          (out/'summary.json').write_text(json.dumps(result,indent=2)+'\n'); print(json.dumps(result,indent=2))
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: idle-measure-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/idle-measure
+          retention-days: 14
+          if-no-files-found: error

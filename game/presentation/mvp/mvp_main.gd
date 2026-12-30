@@ -820,6 +820,13 @@ func _on_dashboard_changed(model: Dictionary) -> void:
 		or model.get("attempt_id") != _dashboard_model.get("attempt_id")
 		or model.get("save_notice") != _dashboard_model.get("save_notice")
 		or model.get("presentation_paused") != _dashboard_model.get("presentation_paused"))
+	if model.get("app_state") == "MENU" and _dashboard_model.get("app_state") != "MENU":
+		# The real menu boundary supersedes transient hidden-run feedback. An
+		# explicit Return to Menu publishes synchronously before _dispatch sets
+		# its fresh success feedback; do not clear that in the deferred teardown.
+		_feedback = ""
+		_feedback_chips = false
+		_expired_message = ""
 	_dashboard_model = model
 	if model.get("app_state") == "MENU":
 		call_deferred("_end_simulation_menu")

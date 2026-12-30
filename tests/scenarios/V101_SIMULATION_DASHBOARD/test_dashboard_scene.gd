@@ -617,7 +617,7 @@ func test_simulation_perf_window_closes_before_restore_layout() -> void:
 	assert_false(_main.get("_simulation_active"))
 
 
-func _frontier_boss() -> MvpGame:
+func _frontier_profile() -> MvpGame:
 	var game := await _launch()
 	assert_true(game.equip(&"item_1", game._v101.revision()).accepted)
 	var candidate := game._v101.snapshot()
@@ -640,7 +640,11 @@ func _frontier_boss() -> MvpGame:
 	_main.set("_quit_checkpointed", true)
 	_main.free()
 	_view.free()
-	game = await _launch()
+	return await _launch()
+
+
+func _frontier_boss() -> MvpGame:
+	var game := await _frontier_profile()
 	assert_true(game.select_area(&"area_07").accepted)
 	assert_true(game.start_boss_rematch(game._v101.revision()).accepted)
 	await wait_process_frames(2)
@@ -698,3 +702,107 @@ func test_simulation_authored_stag_fan_preserves_visible_tuples_and_holds_over_c
 		"Too many active threats to restore safely.")
 	print("SIMULATION_CAPACITY_HOLD authored_stag_hostiles=", hostile.size(), " existing_bolt_cap=2",
 		" same_attempt=", before.attempt_id, " same_tick=", before.tick)
+
+
+func test_simulation_save_refusal_preserves_live_run_and_durable_retry() -> void:
+	if not _guard():
+		return
+	var game := await _start_product()
+	assert_true(await _pointer_press("EnterSimulation"))
+	for i: int in 3600:
+		if game.get_simulation_dashboard_model().session.get("kills", 0) > 0:
+			break
+		game.step()
+	assert_gt(int(game.get_simulation_dashboard_model().session.get("gross_xp", 0)), 0)
+	game.profile_store.wait_async()
+	var durable := game.profile_store.capture_verified_v101_primary(ValidationResult.new())
+	assert_not_null(durable)
+	var before := game.get_simulation_dashboard_model()
+	var reads: int = _main.get("full_reads")
+	game.profile_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	assert_true(await _pointer_press("SimulationReturnToMenu"))
+	game.profile_store.fault_hook = Callable()
+	assert_true(_main.get("_simulation_active"))
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_eq(game.get_simulation_dashboard_model().attempt_id, before.attempt_id)
+	assert_eq(game.get_simulation_dashboard_model().tick, before.tick)
+	assert_eq(int(_main.get("full_reads")), reads)
+	var feedback := _main.find_child("SimulationFeedback", true, false) as Label
+	assert_string_contains(feedback.text, "Try Return to Menu again.")
+	var persisted := game.profile_store.capture_verified_v101_primary(ValidationResult.new())
+	assert_not_null(persisted)
+	assert_eq(persisted.data(), durable.data(), "Failed replacement did not corrupt the old durable primary.")
+	assert_true(await _pointer_press("SimulationReturnToMenu"))
+	await wait_process_frames(3)
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	assert_false(_main.get("_simulation_active"))
+	assert_true(game.state_changed.is_connected(Callable(_main, "_on_state_changed")))
+	assert_eq(String(_main.get("_feedback")), "Returned to menu. Progress saved automatically.",
+		"Fresh explicit successful save feedback survives deferred menu presentation.")
+
+
+func test_simulation_intermission_and_auto_retry_preserve_current_attempt_scope() -> void:
+	if not _guard():
+		return
+	var game := await _start_product()
+	assert_true(await _pointer_press("EnterSimulation"))
+	# Actual director completes the rest boundary. Controlled lethal blows
+	# shorten this lifecycle fixture; no phase setter or fake event.
+	assert_true(_win_until(game, func(): return game.get_simulation_dashboard_model().run_phase == "INTERMISSION", 3600))
+	var rest := game.get_simulation_dashboard_model()
+	var profile := game._v101.snapshot()
+	assert_true(await _pointer_press("SimulationReturnNormal"))
+	_assert_scope_unchanged(game, rest, profile)
+	assert_eq(game.get_simulation_dashboard_model().run_phase, "INTERMISSION")
+	_assert_restored_actors(game, _main.get("_arena_view"))
+	assert_true(await _pointer_press("EnterSimulation"))
+	var reads: int = _main.get("full_reads")
+	var old := game.get_simulation_dashboard_model()
+	_die(game)
+	assert_eq(game.get_simulation_dashboard_model().session.deaths, 1)
+	# Functional real countdown at declared delta, not a wall-clock benchmark.
+	for i: int in 16:
+		_main.call("_process", 0.25)
+		if game.app_state == MvpGame.AppState.RUNNING:
+			break
+		await get_tree().process_frame
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_true(_main.get("_simulation_active"))
+	assert_eq(int(_main.get("full_reads")), reads)
+	var now := game.get_simulation_dashboard_model()
+	assert_gt(int(now.attempt_id), int(old.attempt_id))
+	assert_eq(now.session.deaths, 1)
+	assert_eq(now.session.attempt_id, now.attempt_id)
+	assert_true(await _pointer_press("SimulationReturnNormal"))
+	_assert_restored_actors(game, _main.get("_arena_view"))
+
+
+func test_simulation_rift_terminal_returns_to_actual_menu_without_extra_action() -> void:
+	if not _guard():
+		return
+	var game := await _frontier_profile()
+	assert_true(game.start_rift(1, game._v101.revision()).accepted)
+	await wait_process_frames(2)
+	assert_true(await _pointer_press("EnterSimulation"))
+	assert_true(await _pointer_press("SimulationCycleSpeed"))
+	assert_eq(game.time_scale, 2)
+	assert_string_contains(String(_main.get("_feedback")), "Speed set")
+	var player := game._player
+	# Controlled lethal blow in the real Rift route (failure has priority).
+	var lethal := false
+	for i: int in 64:
+		if _strike(game, ActorRef.create(player.generation, 999999), player):
+			lethal = true
+			break
+	assert_true(lethal)
+	game.step()
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	await wait_process_frames(3)
+	assert_false(_main.get("_simulation_active"))
+	assert_false((_main.get("_arena_view") as ArenaView).visible)
+	assert_true(game.state_changed.is_connected(Callable(_main, "_on_state_changed")))
+	assert_eq(game.get_simulation_dashboard_model().generation, -1)
+	assert_true(game.get_simulation_dashboard_model().session.frozen)
+	assert_eq(game.last_message, "Void Rift ended. Return to Void Threshold Farm.")
+	assert_false(String((_main.get("_status") as Label).text).contains("Speed set"),
+		"An automatic terminal menu must not retain transient hidden speed feedback.")
