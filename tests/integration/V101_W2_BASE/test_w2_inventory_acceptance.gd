@@ -17,6 +17,7 @@ const REFRESHED_ICON_PINS := {
 		"114df87c5fb909fb3331678088e9e3dbc4d8d722a4e8a3d4aefea6f27d15e787"],
 }
 const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
+const PackPopup := preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const W2 := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const SIBLINGS := ["user://saves/", ProfileSaveStore.V101_DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY]
 const DESIGN := Vector2i(1920, 1080)
@@ -149,6 +150,24 @@ func _button(node_name: String) -> Button:
 
 ## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _click(node_name: String, disabled: bool = false) -> void:
+	if node_name.begins_with("Deposit_") or node_name.begins_with("Withdraw_"):
+		var popup := _control("PackPopup")
+		if popup != null:
+			var item_id := node_name.trim_prefix("Deposit_").trim_prefix("Withdraw_")
+			var stash_action := node_name.begins_with("Withdraw_")
+			var tab := popup.find_child("StashTab" if stash_action else "BagTab", true, false) as Button
+			if tab != null and not tab.button_pressed:
+				await _click_step(String(tab.name))
+			var pinned := String(PackPopup.focus_anchor(_control("PackPopup")).get("pinned_id", ""))
+			if pinned != item_id:
+				if not pinned.is_empty():
+					await _key(KEY_ESCAPE)
+				await _click_step(("StashItem_" if stash_action else "Item_") + item_id)
+			assert_eq(PackPopup.focus_anchor(_control("PackPopup")).get("pinned_id"), item_id)
+			if _control(node_name) == null:
+				await _click_step("MoreActions")
+			await _click_step(node_name, disabled)
+			return
 	var plan := PackPopupPlan.click_plan(_main, node_name)
 	for index: int in plan.size():
 		await _click_step(plan[index], disabled and index == plan.size() - 1)
@@ -173,6 +192,16 @@ func _click_step(node_name: String, disabled: bool = false) -> void:
 		press.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
 		press.pressed = down
 		_view.push_input(press, true)
+		await _settle()
+
+
+func _key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.physical_keycode = code
+		key.pressed = down
+		_view.push_input(key, true)
 		await _settle()
 
 
@@ -286,7 +315,6 @@ func _capacity_case(size: Vector2i) -> void:
 		assert_true(_main.get_viewport_rect().has_point(stash_hint.get_global_rect().get_center()),
 			"Full Stash notice is visible on open, before scrolling.")
 	assert_eq(_control("PackGrid").get_meta("slots"), 50, "Pack is exactly 50 cells.")
-	assert_eq(_control("StashGrid").get_meta("slots"), 24, "Shared Stash is exactly 24 cells.")
 	assert_eq(_control("PackGrid").get_child_count(), 50, "Every Pack cell can receive a drop.")
 	var saved := _hashes()
 	var prior := _runtime.snapshot()
@@ -302,17 +330,16 @@ func _capacity_case(size: Vector2i) -> void:
 	_row("Item_item_4", "4", "Gloves", "", &"w2_trial_v2_gloves")
 	_row("Item_item_5", "5", "Dagger", "", &"w2_trial_v2_dagger")
 
+	assert_eq(PackPopup.focus_anchor(_control("PackPopup")).get("pinned_id"), "item_3")
+	await _key(KEY_ESCAPE)
+	assert_not_null(_control("PackAndEquipment"), "Escape dismisses the card before the Bag.")
+	assert_eq(PackPopup.focus_anchor(_control("PackPopup")).get("pinned_id"), "")
 	var view := await _button("Item_item_3")
 	if view != null:
 		view.grab_focus()
 		assert_eq(_view.gui_get_focus_owner(), view)
-		for down: bool in [true, false]:
-			var key := InputEventKey.new()
-			key.keycode = KEY_ENTER
-			key.physical_keycode = KEY_ENTER
-			key.pressed = down
-			_view.push_input(key, true)
-			await _settle()
+		await _key(KEY_ENTER)
+		assert_eq(PackPopup.focus_anchor(_control("PackPopup")).get("pinned_id"), "item_3")
 		await _click("PackShowRolls")
 		assert_string_contains(_text("SelectedItemRolls"), "Wand")
 		assert_string_contains(_text("SelectedItemRolls"), "Magic Atk: +20")
@@ -321,6 +348,12 @@ func _capacity_case(size: Vector2i) -> void:
 	assert_eq(_runtime.snapshot(), prior, "Keyboard inspection does not mutate in-memory ownership.")
 	assert_eq(_hashes(), saved, "Keyboard inspection does not write either save.")
 
+	await _click("StashTab")
+	var stash_grid := _control("StashGrid")
+	assert_not_null(stash_grid)
+	if stash_grid != null:
+		assert_eq(stash_grid.get_meta("slots"), 24, "Shared Stash is exactly 24 cells.")
+		assert_eq(stash_grid.get_child_count(), 24)
 	var stash_ids := _runtime.stash_ids()
 	var copies: Dictionary = prior.item_instances
 	if not stash_ids.is_empty():
@@ -338,6 +371,7 @@ func _capacity_case(size: Vector2i) -> void:
 	var next := stash_ids[6]
 	var filled := _runtime.snapshot()
 	var current := _hashes()
+	await _click("BagTab")
 	assert_string_contains(_text("TypedPackCapacityHint"), "Pack full.")
 	full = _game.transfer_stash(next, false, _runtime.revision())
 	assert_eq(full.get("reason"), V101ProfileItems.CODE_FULL)
@@ -348,6 +382,7 @@ func _capacity_case(size: Vector2i) -> void:
 	assert_eq(_runtime.snapshot(), filled, "Cold reload preserves exact IDs, stats, and locations.")
 	await _click("MenuInventory")
 	assert_eq(_text("CapacityChip"), "50 / 50")
+	await _click("StashTab")
 	assert_string_contains(_text("SharedStashHeading"), "18 / 24")
 
 
