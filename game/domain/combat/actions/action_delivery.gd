@@ -195,6 +195,7 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		var request := _damage_request(action, victim, target, impact, combatants)
 		var chance: int = _player_critical_chances.get(action.source.actor_id, 0)
 		# The follow-up inherits the original base, before any direct-contact passive or crit.
+		var base_attack := request.attack
 		var base_coefficient := request.coefficient_bps
 		var base_amount := request.pre_defense_amount
 		if action.definition.category == ActionDef.NORMAL and action.impact_index == 0 and impact.area_target_order <= 0:
@@ -213,6 +214,7 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 			var flight := piercing[action.sequence]
 			impact.repeat_projectile_damage = flight.dealt_damage
 			flight.dealt_damage = true
+		request.attack = base_attack
 		request.coefficient_bps = base_coefficient
 		request.pre_defense_amount = base_amount
 		if not impact.damage.accepted:
@@ -296,8 +298,15 @@ func _apply_lifesteal(outcomes: Array[ActionImpact], combatants: Dictionary) -> 
 		if impact.damage == null or not impact.damage.accepted:
 			continue
 		var source := _find(impact.action.source, combatants)
-		if source != null and source.is_alive() and source.lifesteal_bps > 0:
-			source.state.heal(impact.damage.applied * source.lifesteal_bps / StatRegistry.BPS)
+		if source == null or not source.is_alive():
+			continue
+		# Use the action snapshot so a later weapon swap cannot grant or remove healing.
+		var rate := source.lifesteal_bps
+		for effect: ConditionalSkillEffect in impact.action.source_damage_effects:
+			if effect.kind == ConditionalSkillEffect.Kind.LIFE_STEAL:
+				rate = effect.value_bps
+		if rate > 0:
+			source.state.heal(impact.damage.applied * rate / StatRegistry.BPS)
 
 
 func admit_detached(action: ActionInstance, source_team: int) -> void:
@@ -826,6 +835,11 @@ static func _apply_conditional_damage(action: ActionInstance, request: DamageReq
 	var distance_squared := request.source_position.distance_squared_to(request.victim_position)
 	var bonus := 0
 	for effect: ConditionalSkillEffect in action.source_damage_effects:
+		if effect.kind == ConditionalSkillEffect.Kind.FULL_HP_PHYSICAL_ATTACK:
+			if request.damage_channel == DamageRequest.PHYSICAL and target.state.hp() == target.state.max_hp():
+				request.attack = mini(StatRegistry.MAX_VALUE,
+					DamageFormula.pre_defense(request.attack, StatRegistry.BPS + effect.value_bps))
+			continue
 		bonus += effect.bonus_bps(null, target.state, distance_squared, statuses, tick, target.large_or_boss, rear)
 	if bonus == 0:
 		return

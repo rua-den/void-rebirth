@@ -1482,6 +1482,8 @@ Flurry|Loạn đao
 Arcane Sigil|Ấn ma thuật
 Chain Lightning|Sét liên hoàn
 Spinning Dash|Lướt xoáy
++%s Physical ATK against full HP targets|+%s công vật lý lên mục tiêu đầy máu
++%s life steal on damage dealt|+%s hút máu theo sát thương gây ra
 +%s timed Mana regen|+%s lượng ma lực hồi định kỳ
 +%s direct damage vs large enemies and bosses|+%s sát thương trực tiếp lên quái lớn và trùm
 +%s direct damage from behind|+%s sát thương trực tiếp từ phía sau

@@ -3,7 +3,7 @@ extends RefCounted
 ## One conditional passive from a skill or equipped weapon. Input state belongs to the caller's
 ## current action start or contact. Evaluation has no clock, writes or side effects.
 
-enum Kind { MISSING_HP_ATTACK_SPEED, TARGET_MIN_DISTANCE, TARGET_ANY_STATUS, TARGET_MAX_HP, TARGET_LARGE_OR_BOSS, TARGET_REAR, NORMAL_CHAIN_SPEED, LOW_HP_RECOVERY, NORMAL_STUN }
+enum Kind { MISSING_HP_ATTACK_SPEED, TARGET_MIN_DISTANCE, TARGET_ANY_STATUS, TARGET_MAX_HP, TARGET_LARGE_OR_BOSS, TARGET_REAR, NORMAL_CHAIN_SPEED, LOW_HP_RECOVERY, NORMAL_STUN, FULL_HP_PHYSICAL_ATTACK, LIFE_STEAL }
 
 var source_id: StringName = &""
 var kind: Kind
@@ -27,8 +27,10 @@ func validate() -> ValidationResult:
 		Kind.NORMAL_STUN:
 			valid_shape = normal_count > 0 and normal_count <= 60 and stun_ticks > 0 and stun_ticks <= 60 \
 				and value_bps == 0 and threshold_bps == 0 and distance_units == 0.0 and status_ids.is_empty()
-		Kind.TARGET_LARGE_OR_BOSS, Kind.TARGET_REAR, Kind.NORMAL_CHAIN_SPEED:
+		Kind.TARGET_LARGE_OR_BOSS, Kind.TARGET_REAR, Kind.NORMAL_CHAIN_SPEED, Kind.FULL_HP_PHYSICAL_ATTACK:
 			valid_shape = threshold_bps == 0 and distance_units == 0.0 and status_ids.is_empty()
+		Kind.LIFE_STEAL:
+			valid_shape = value_bps <= StatRegistry.BPS and threshold_bps == 0 and distance_units == 0.0 and status_ids.is_empty()
 		Kind.MISSING_HP_ATTACK_SPEED, Kind.TARGET_MAX_HP, Kind.LOW_HP_RECOVERY:
 			valid_shape = threshold_bps > 0 and threshold_bps <= StatRegistry.BPS and distance_units == 0.0 and status_ids.is_empty()
 		Kind.TARGET_MIN_DISTANCE:

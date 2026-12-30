@@ -882,3 +882,121 @@ func test_tactics_melee_can_pursue_a_rift_beyond_the_patrol_disc() -> void:
 	assert_gt(host.actor_snapshot(hero).actor.position.length(), 220.0)
 	assert_lt(host.actor_state(target).hp(), 10000)
 	host.stop()
+
+
+func test_each_family_lands_normal_and_weapon_active() -> void:
+	for family: StringName in V101ItemTemplate.FAMILY_CLASSES:
+		for active: bool in [false, true]:
+			var host := _host()
+			var hero := _hero(host, family)
+			var target := _foe(host, Vector2(22, 0))
+			var label := "%s %s" % [family, "active" if active else "normal"]
+			assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(target), label)
+			if active:
+				assert_eq(host.request_equipped_weapon_active(hero), &"", label)
+			else:
+				var normal := V101W2BaseWeaponContent.normal_action(family, ValidationResult.new())
+				assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, normal.action_id)), &"", label)
+			_step(host, 80)
+			assert_lt(host.actor_state(target).hp(), 10000, label)
+			host.stop()
+
+
+func test_saber_checks_each_targets_hp_on_contact() -> void:
+	var host := _host()
+	var hero := _hero(host, &"saber")
+	var target := _foe(host, Vector2(22, 0))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, &"w9_saber_normal")), &"")
+	_step(host, 34)
+	assert_eq(host.actor_state(target).hp(), 10000 - 99)
+	var fresh := _foe(host, Vector2(28, 2))
+	host.acquire_target(hero, TargetPolicy.any())
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	_step(host, 36)
+	assert_eq(host.actor_state(target).hp(), 10000 - 99 - 150)
+	assert_eq(host.actor_state(fresh).hp(), 10000 - 165)
+	host.stop()
+
+
+func test_claws_heal_only_applied_damage_per_hit() -> void:
+	for hp: int in [10000, 60]:
+		var host := _host()
+		var hero := _hero(host, &"claws")
+		var target := _foe(host, Vector2(22, 0), &"grunt", hp)
+		var state := host.actor_state(hero)
+		var wound := DamageRequest.create_v101(target, hero, StatBlock.create(1, 40, 0),
+			DamageRequest.PHYSICAL, StatRegistry.BPS)
+		assert_gt(state.apply_damage(wound).applied, 4)
+		var before := state.hp()
+		host.acquire_target(hero, TargetPolicy.any())
+		assert_eq(host.request_equipped_weapon_active(hero), &"")
+		_step(host, 15)
+		assert_eq(state.hp() - before, 4 if hp == 10000 else 1)
+		host.stop()
+
+
+func test_equipped_stat_passives_reach_live_rank_i_actor() -> void:
+	var diag := ValidationResult.new()
+	var policy := V101W2PlaytestPolicy.create_owner_kit(diag)
+	var ledger := AttributeAllocation.new()
+	assert_true(ledger.grant_levels(1, 30, AttributeAllocation.BASE))
+	for id: StringName in AttributeAllocation.IDS:
+		assert_true(ledger.allocate(id, 30))
+	var bonuses := {
+		&"sword": ["physical_atk", 5], &"wand": ["magic_atk", 5],
+		&"slingshot": ["attack_speed", 500], &"knuckle_dusters": ["attack_speed", 500],
+		&"rod": ["cast_speed", 500], &"bow": ["projectile_speed", 500],
+		&"hammer": ["physical_def", 0], &"curved_sword": ["move_speed", 0],
+		&"gloves": ["physical_atk", 0], &"dagger": ["physical_atk", 0],
+	}
+	for family: StringName in bonuses:
+		var profession: StringName = V101ItemTemplate.FAMILY_CLASSES[family]
+		var kit := policy.compile_loadout(family, 30, ledger, [], [], [], diag, null, profession)
+		assert_true(diag.is_valid(), diag.summary())
+		var reference := StatCalculator.calculate_v101(policy.stat_profile(profession), 30, [], diag)
+		var host := _host()
+		var actor := host.register_actor(kit.player_spawn(HERO, 30, Vector2.ZERO), diag)
+		assert_true(diag.is_valid(), diag.summary())
+		var actual := host.actor_state(actor).final_stats()
+		var key: String = bonuses[family][0]
+		if family == &"hammer":
+			assert_eq(actual.physical_def, floori(reference.physical_def * 1.08))
+		elif family == &"curved_sword":
+			assert_gt(actual.move_speed, reference.move_speed)
+		else:
+			assert_eq(actual.get(key) - reference.get(key), bonuses[family][1], String(family))
+		if family == &"bow":
+			assert_eq(actual.physical_atk, floori(reference.physical_atk * 1.03))
+		if family == &"gloves":
+			assert_eq(kit.primary.value_q(&"vit"), 30 * 10500)
+			assert_eq(kit.primary.value_q(&"str"), 30 * 10300)
+		if family in [&"dagger", &"curved_sword"]:
+			assert_eq(kit.primary.value_q(&"agi"), 30 * 11000)
+		host.stop()
+
+
+func test_all_class_actions_with_all_legal_weapons() -> void:
+	var count := 0
+	# Full resource isolates weapon eligibility from Rage and Chi generation.
+	for family: StringName in V101ItemTemplate.FAMILY_CLASSES:
+		var profession: StringName = V101ItemTemplate.FAMILY_CLASSES[family]
+		for node: SkillNodeDef in V101SkillCatalog.for_class(profession):
+			if node.kind != SkillNodeDef.ACTIVE:
+				continue
+			var id := node.skill_id
+			var compiled := ClassSkillCompiler.compile(profession, id, 1, family)
+			assert_true(compiled.accepted, String(id))
+			var host := _host()
+			var hero := _hero(host, family, 0, null, compiled.action)
+			_foe(host, Vector2(22, 0))
+			_foe(host, Vector2(60, 0))
+			host.acquire_target(hero, TargetPolicy.any())
+			assert_true(host.register_class_actions(hero, &"rank_1", [id], compiled.action.resource_id, 10000, 10000, 0, 30))
+			assert_true(host.set_weapon_active_autocast(hero, func() -> bool: return true))
+			var starts := _kind(_step(host, 12), SimEvent.ACTION_STARTED)
+			var started := starts.any(func(ev: SimEvent) -> bool: return ev.action_def_id == id)
+			assert_true(started, "%s %s" % [family, id])
+			if started:
+				count += 1
+			host.stop()
+	assert_eq(count, 90)

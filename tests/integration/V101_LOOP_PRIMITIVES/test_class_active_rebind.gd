@@ -124,14 +124,21 @@ func test_a_recompiled_class_action_replaces_the_data() -> void:
 	assert_eq([_bound().origin_family_id, _bound().coefficient_bps], [&"saber", 11500])
 
 
-func test_a_queued_class_request_survives_and_starts_with_the_new_definition() -> void:
+func test_a_queued_class_request_survives_and_starts_with_the_new_definition(
+		full_health: bool = use_parameters([true, false])) -> void:
 	_open()
+	if not full_health:
+		var wound := DamageRequest.create_v101(hero, foe, StatBlock.create(1, 1, 0),
+			DamageRequest.PHYSICAL, StatRegistry.BPS)
+		assert_eq(host.actor_state(foe).apply_damage(wound).applied, 1)
 	var actions := _lanes(&"saber")
 	actions.append(_bash(&"saber", 11500))
 	_use(BASH)
 	assert_true(_swap(actions))  # phase 0 of the step that starts the request
 	assert_eq(host.class_resource_amount(hero), 7000)
-	assert_eq(host.actor_state(foe).hp(), 1000 - 115)
+	# The queued Bash snapshots Saber at start. Full HP gives floor(110 × 1.15).
+	assert_eq(_bound().coefficient_bps, 11500)
+	assert_eq(host.actor_state(foe).hp(), 1000 - 126 if full_health else 999 - 115)
 
 
 func test_a_swap_cannot_add_retag_or_regroup_a_class_action() -> void:

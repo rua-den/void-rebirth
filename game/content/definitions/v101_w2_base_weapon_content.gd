@@ -291,6 +291,12 @@ static func complete_action_bundle(family: StringName, diag: ValidationResult) -
 static func contact_passive(family: StringName) -> ConditionalSkillEffect:
 	var effect := ConditionalSkillEffect.new()
 	match family:
+		&"saber":
+			effect.kind = ConditionalSkillEffect.Kind.FULL_HP_PHYSICAL_ATTACK
+			effect.value_bps = 1000
+		&"claws":
+			effect.kind = ConditionalSkillEffect.Kind.LIFE_STEAL
+			effect.value_bps = 200
 		&"crossbow":
 			effect.kind = ConditionalSkillEffect.Kind.TARGET_LARGE_OR_BOSS
 			effect.value_bps = 1000

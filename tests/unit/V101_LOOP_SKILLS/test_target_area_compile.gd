@@ -10,14 +10,16 @@ func _placement_row() -> Dictionary:
 	return row
 
 
-func _compiled(row: Dictionary) -> ClassSkillCompiler.Compiled:
-	var node := SkillNodeDef.active(&"fixture_target_area", &"warrior", &"berserker", 1, &"saber",
+func _compiled(row: Dictionary, family: StringName = &"saber") -> ClassSkillCompiler.Compiled:
+	var branch := &"berserker" if family == &"saber" else &"earthbreaker"
+	var node := SkillNodeDef.active(&"fixture_target_area", &"warrior", branch, 1, family,
 		&"rage", 1500, 90)
-	return ClassSkillCompiler.compile_definition(node, row, &"warrior", 1, &"saber")
+	return ClassSkillCompiler.compile_definition(node, row, &"warrior", 1, family)
 
 
-func test_target_circle_hits_a_foe_outside_the_caster_circle() -> void:
-	var out := _compiled(_placement_row())
+func test_target_circle_hits_a_foe_outside_the_caster_circle(
+		family: StringName = use_parameters([&"hammer", &"saber"])) -> void:
+	var out := _compiled(_placement_row(), family)
 	assert_true(out.accepted, out.reason)
 	assert_not_null(out.action)
 	if out.action == null:
@@ -25,22 +27,24 @@ func test_target_circle_hits_a_foe_outside_the_caster_circle() -> void:
 	assert_false(out.action.area_center_source)
 	assert_eq(out.action.range_units, 80.0)
 	_open(out.action)
-	assert_eq(_cast(out.action), [[14, 240]])
+	assert_eq(_cast(out.action), [[14, 264 if family == &"saber" else 240]])
 
 
-func test_a_target_zone_pulses_with_its_synergy_and_status() -> void:
+func test_a_target_zone_pulses_with_its_synergy_and_status(
+		family: StringName = use_parameters([&"hammer", &"saber"])) -> void:
 	var row := _placement_row()
 	row["coefficient_bps"] = [2500, 2500, 2500, 2500, 2500]
 	row["zone"] = {"duration": 120, "interval": 40, "coefficient_bps": row["coefficient_bps"],
 		"statuses": [{"id": StatusDef.SLOW, "magnitude_bps": 3000, "duration_ticks": 60}]}
-	var out := _compiled(row)
+	var out := _compiled(row, family)
 	assert_true(out.accepted, out.reason)
 	assert_not_null(out.action)
 	if out.action == null:
 		return
 	assert_eq(out.action.area_zone_coefficient_bps, 2875)
 	_open(out.action)
-	assert_eq(_cast(out.action), [[14, 35]])
+	# Only the initial contact can use the full-HP bonus, never the zone pulses.
+	assert_eq(_cast(out.action), [[14, 39 if family == &"saber" else 35]])
 	var pulses: Array[int] = []
 	var status_seen := false
 	for step: int in 121:
