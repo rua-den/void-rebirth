@@ -26,7 +26,7 @@ Read [V101-D01–D87](../../v1.0.1/DECISIONS.md), [master scope](../../v1.0.1/MA
 | Weapons | Multiple weapon families per profession with different playstyles. | Locked; preserve the existing 15 families, no new family approved. |
 | Death | Keep loot and EXP. | Locked direction; clarify uncollected ground loot, first-clear rewards and retry boundaries. |
 | Offline farming | Retain existing time-away rewards; reduce maximum eligible absence from 8 hours to 4 hours. | Locked (05.1), superseding the earlier no-offline direction. Keep reward channels, rate calculation and replay protection unchanged unless explicitly amended. |
-| Low-power play | Simulate combat without rendering gameplay while the game remains open. | Locked direction. Preserve the selected game speed in Simulation Mode (05.2). UI behavior remains open. |
+| Low-power play | Simulate combat without rendering gameplay while the game remains open. | Locked direction. Preserve selected game speed (05.2) and provide a full lightweight farm statistics dashboard (05.3). |
 
 ## 3. Findings from source inspection
 
@@ -51,8 +51,8 @@ Static inspection only; no new Godot runs or playtest claims.
 | 02 | Combat identity | Captured |
 | 03 | Idle versus full Action | Resolved: preserve Idle scope |
 | 04 | Roster and shared economy | 04.1–04.5 locked |
-| 05 | Open-game simulation and offline rewards | 05.1–05.2 locked; 05.3 next |
-| 06 | Death, loot and recovery | Open |
+| 05 | Open-game simulation and offline rewards | 05.1–05.3 locked |
+| 06 | Death, loot and recovery | 06.1 next |
 | 07 | Idle AI and combat readability | Open |
 | 08 | Existing weapon families and build diversity | Open |
 | 09 | Boss, farming and pacing | Open |
@@ -93,15 +93,23 @@ Owner decision, 2026-12-30: retain existing Offline Farming and reduce the maxim
 
 Owner decision, 2026-12-30: Simulation Mode retains the currently selected game speed. Entering or exiting the mode must not force a speed change, introduce a simulation-only speed multiplier, or restart the current run. Rendered gameplay and Simulation Mode use the same authoritative combat ticks, reward rules, death and retry logic. Disabling gameplay rendering is a presentation optimization. Character switching, pause, suspension and offline settlement must not duplicate elapsed combat or rewards. The implementation and equivalence tests remain pending.
 
-### 05.3 — Simulation Mode interface (OPEN)
+### 05.3 — Simulation Mode interface (LOCKED)
 
-Gameplay rendering is disabled, but the player still needs to know whether the character is progressing or failing. Choose the amount of visible information.
+Owner decision, 2026-12-30: provide a full lightweight statistics dashboard while Simulation Mode is active. Replace the battlefield presentation with the dashboard, showing the active character and level, HP/class resource, area/wave, status and current speed, session XP, Gold, Cogs, kill count, loot count, death count, elapsed farming time, and a control to restore normal combat rendering. The previous mockup illustrates the intended information; its sample values and visual layout are not balance or final UI specifications. Actor animation, VFX and gameplay rendering are disabled. Existing combat, loot, retry and progression rules remain authoritative. Dashboard refresh cadence, input availability, minimize/suspend behavior and performance measurements are implementation details to verify.
 
-- A: Compact dashboard replacing the battlefield, with character HP/resource, map/wave, session XP, Gold, Cogs and loot counts, run status, current speed, elapsed play time, and a button to return to normal rendering. Retain existing controls where safe and useful.
-- B: Minimal status screen showing only the active character, run status, elapsed time, and a button to resume normal rendering.
-- C: Hide the gameplay window in the system tray with a way to restore it and an optional status summary.
+### 06 — Death, loot and recovery
 
-Advisor recommendation: A. A lightweight dashboard makes farming and repeated failures visible without the cost of actor rendering, VFX, gameplay animations or per-frame presentation work. The refresh rate, input availability, performance qualification, pause/suspension behavior and exact interface remain implementation proposals.
+Preserve earned EXP and acquired loot on death as previously directed. The [Loop Systems specification §1.8a](../../v1.0.1/continuous-loop/LOOP_SYSTEMS.md) already distinguishes acquired items from uncollected floor loot: the current floor buffer holds up to 20 drops, evicts oldest first, survives same-area retry and Farm cycles, and clears on area change, return to menu or quit. The [continuous loop plan](../../v1.0.1/CONTINUOUS_LOOP_PLAN.md) defines two automatic same-wave Conquest retries, followed by fallback to Farm of the highest cleared area on the third death, with an option to disable auto-retry. Rift has a separate death/end-run policy. Preserve those existing rules pending an explicit amendment.
+
+### 06.1 — Ground loot when death forces an area change (OPEN)
+
+A death during a failed Conquest can trigger automatic fallback to a different area. Same-area retry already retains floor loot. The owner's previous decision to retain loot and XP on death needs clarification only for uncollected floor drops when automatic fallback changes the area.
+
+- A: Keep the existing floor buffer rules. Retain committed EXP, currency and acquired items. Uncollected drops survive same-area retry but are cleared if fallback changes area, as for other area exits.
+- B: Before an automatic death-triggered fallback to another area, attempt to collect existing floor drops under current pickup eligibility, filters and Pack capacity. Still-uncollected drops follow the normal area-exit rule.
+- C: Preserve the uncollected floor drops in a claimable recovery buffer on automatic death-triggered fallback, including when the Pack is full. This would extend ownership, persistence and overflow behavior and needs separate design.
+
+Advisor recommendation: A to preserve the previously approved floor-loot contract and current Idle mechanics. B is a small player-friendly extension if forced relocation losing uncollected drops is unacceptable. The chosen policy must behave identically in rendered combat and Simulation Mode. No implementation is approved by this question.
 
 ## 5. Planning guardrails
 
