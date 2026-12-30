@@ -21,7 +21,7 @@ Read [V101-D01–D87](../../v1.0.1/DECISIONS.md), [master scope](../../v1.0.1/MA
 | Future Action | Long-term free switching between Auto and Manual, equal combat power, with the earlier 70/30 preference as a design target. | Deferred to the Action discussion; controls, dodge and timing are unapproved. |
 | Class resources | Each profession has its own resource and accumulation mechanics. | Locked; retain existing Rage, Focus, Mana, Chi and Energy. |
 | Auto tactics | Presets for new players, Custom Rules for advanced players. | Locked; keep existing rules and improve usability/behavior. |
-| Characters | Five characters covering five professions; permanent profession selection and independent levels. | Locked direction; all five slots available immediately (04.1). Duplicate profession policy remains open. Preserve Base trial and Lv30 + Foundation Boss. |
+| Characters | Five characters covering five professions; permanent profession selection and independent levels. | Locked direction; all five slots available immediately (04.1). Duplicate professions permitted (04.2). Preserve Base trial and Lv30 + Foundation Boss. |
 | Shared account economy | Share money, stash and material between characters. | Locked direction; current wallet is character-owned. Migration, storage and implementation scope need planning. |
 | Weapons | Multiple weapon families per profession with different playstyles. | Locked; preserve the existing 15 families, no new family approved. |
 | Death | Keep loot and EXP. | Locked direction; clarify uncollected ground loot, first-clear rewards and retry boundaries. |
@@ -50,7 +50,7 @@ Static inspection only; no new Godot runs or playtest claims.
 | 01 | Core gameplay | Captured |
 | 02 | Combat identity | Captured |
 | 03 | Idle versus full Action | Resolved: preserve Idle scope |
-| 04 | Roster and shared economy | 04.1 locked; 04.2 next |
+| 04 | Roster and shared economy | 04.1–04.2 locked; 04.3 next |
 | 05 | Open-game simulation and offline rewards | Open |
 | 06 | Death, loot and recovery | Open |
 | 07 | Idle AI and combat readability | Open |
@@ -63,14 +63,19 @@ Static inspection only; no new Godot runs or playtest claims.
 
 Owner decision, 2026-12-30: all five character slots are available from the start. A player can create a Base character in any empty slot at any time, without a promotion prerequisite on another character. Each new character retains the existing Base trial, independent level and permanent Lv30 + Foundation Boss profession choice. This does not grant five pre-created characters, simultaneous farming or automatic Rank I promotion. The active-character limit remains a separate decision.
 
-### 04.2 — Profession uniqueness (OPEN)
+### 04.2 — Profession uniqueness (LOCKED)
 
-Once a character has promoted, should another Base character be allowed to choose the same profession?
+Owner decision, 2026-12-30: duplicate professions are permitted. A player may use any combination of professions across the five character slots, including five characters of the same profession. Promotion remains permanent for each character, with the existing independent level, Foundation Boss and eligibility requirements. Profession choice is unrestricted by other roster members. Shared stash and future shared wallet do not merge character progression or mastery.
 
-- A: One promoted character per profession per account. At promotion, professions already assigned to another character are unavailable; empty Base slots remain unrestricted.
-- B: Duplicate professions are allowed. Five roster slots are the only limit, and each character still has permanent class selection.
+### 04.3 — Concurrent character farming (OPEN)
 
-Advisor recommendation: A, consistent with the owner's five-character/five-profession direction and shared stash. B is useful if players want independently progressed builds of the same profession. The handling of deletion and existing saves must be planned after the choice; no change to the promotion transaction is authorized yet.
+The shared economy makes concurrent farming a significant balance decision. The owner previously chose open-game simulation with rendering disabled; the number of concurrent simulations was not decided.
+
+- A: One active character at a time, whether rendered or in low-power simulation. Switching characters stops the previous character's run.
+- B: One foreground character plus up to four background simulated characters while the game remains open.
+- C: Multiple concurrent characters in simulation, unlocked by account progression, with a cap to be designed.
+
+Advisor recommendation: A for the current Idle release. It preserves the current single-run economy and runtime model, and makes resource use predictable. B and C require separate per-character combat state, reward scheduling, save handling and economy rebalancing. Switching and checkpoint details remain open.
 
 ## 5. Planning guardrails
 
