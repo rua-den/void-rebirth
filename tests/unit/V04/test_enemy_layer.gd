@@ -376,12 +376,13 @@ func test_new_base_clarity_never_overwrites_shared_rig_variants() -> void:
 			assert_eq(view.rig().enemy_id, profiles[index])
 			var has_atlas := view.rig().parts().any(func(part: EnemyPart) -> bool:
 				return part.has_part_atlas())
-			assert_eq(has_atlas, enabled and index < 2)
+			var ash_caller: bool = profiles[index] == &"ash_caller"
+			assert_eq(has_atlas, enabled and (index < 2 or ash_caller))
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
 				paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
-			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and index >= 2)
-			if not enabled or index < 2:
+			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and index >= 2 and not ash_caller)
+			if not enabled or index < 2 or ash_caller:
 				assert_eq(paints, stock[index], "exact full-paint restoration: "+String(profiles[index]))
 			else:
 				assert_ne(paints, stock[index], "new target visible: "+String(profiles[index]))
@@ -455,6 +456,7 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 		&"splitter": ["ChestPlate", "ChestSeam", "BackSplitterSpur", "FrontSplitterSpurCore"],
 		&"cinder_bomber": ["Torso", "Head", "BackFore", "FrontFoot", "CinderVessel", "CinderFlue"],
 		&"splitter_child": ["Torso", "Head", "FrontClaw", "Stinger", "BackSplitterSpurCore", "FrontSplitterSpur"],
+		&"ash_caller": ["Head", "Gland", "NeckSeg", "AshCowl", "AshVent0", "AshVent1", "AshVent2"],
 	}
 	for id: StringName in IDS + [&"splitter_unregistered", &"lesson_rift_extra", &"unknown"]:
 		var supported := id in IDS
@@ -488,6 +490,10 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 				for joint: String in ["Handle", "Blade", "Edge"]:
 					var cleaver_part := rig.find_child(joint, true, false) as EnemyPart
 					assert_false(cleaver_part.has_part_atlas(), joint)
+			if id == &"ash_caller":
+				var glow := rig.find_child("MouthGlow", true, false) as EnemyPart
+				assert_eq(glow.shape, EnemyPart.Shape.GLOW)
+				assert_false(glow.has_part_atlas())
 			assert_eq(_rig_paint(spawned), _rig_paint(view), String(id))
 			if enabled and supported and not uses_atlas:
 				var current := _rig_paint(view)
