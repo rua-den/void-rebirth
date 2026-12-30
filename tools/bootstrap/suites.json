@@ -1143,7 +1143,8 @@
           "test_simulation_authored_stag_fan_preserves_visible_tuples_and_holds_over_capacity",
           "test_simulation_save_refusal_preserves_live_run_and_durable_retry",
           "test_simulation_intermission_and_auto_retry_preserve_current_attempt_scope",
-          "test_simulation_rift_terminal_returns_to_actual_menu_without_extra_action"
+          "test_simulation_rift_terminal_returns_to_actual_menu_without_extra_action",
+          "test_simulation_dashboard_cards_and_controls_fit_en_vi_720_and_1080"
         ]
       }
     }

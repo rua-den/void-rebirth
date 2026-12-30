@@ -4,6 +4,15 @@ extends "res://tests/integration/V101_LOOP_DIRECTOR/loop_rig.gd"
 ## not the real-clock measurement harness and never claims hardware performance.
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const LANG := preload("res://game/presentation/ui/shared/vietnamese.gd")
+const Widgets := preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const LONG_WALLET_GOLD := 123456789012
+const LONG_WALLET_COGS := 98765432109
+const DASHBOARD_FIELDS := [
+	"character","level","class","area","wave","cycle","hp","resource","sim","wall","kills","deaths",
+	"gross_xp","xp_applied","xp_reserve","xp_capped","xp_unknown_gross","direct_gold","direct_cogs",
+	"clear","filtered","capped","rift_cogs","rift_silver","rift_pending",
+	"wallet","pack","save","admitted","floor_pending","floor_lost","loot_rejected","filtered_count"]
+
 const SEED := 20261230
 
 class ProofMain extends "res://game/presentation/mvp/mvp_main.gd":
@@ -102,6 +111,11 @@ func _prepare(wave: int) -> MvpGame:
 	row.earned_attribute_points = AttributeAllocation.earned_for(30,AttributeAllocation.BASE)
 	row.unspent_attribute_points = row.earned_attribute_points
 	row.world_progress.areas.area_02.next_wave = wave
+	# A large *existing* legal wallet is a layout stress input, not a session
+	# earning. Session XP/kills are still earned by actual controller actions.
+	if _route == "reward":
+		row.wallet.gold = str(LONG_WALLET_GOLD)
+		row.wallet.cogs = str(LONG_WALLET_COGS)
 	assert_true(game.profile_store.save_snapshot(SaveSnapshot.create(candidate)).succeeded())
 	await _close_view()
 	game = await _mount_proof()
@@ -119,21 +133,38 @@ func _scope(game: MvpGame) -> Dictionary:
 		"speed": model.time_scale}
 
 
-## Inspect the actual rendered control's screen-space bounds, not the authored
-## minimum size. Text metadata supplements the PNG's independent visual review.
+## Use the physical rectangle the real SubViewport renders, including the
+## SurfaceStack paint bleed (the layout rectangle is only the inner content).
+func _physical_rect(control: Control, bleed: Vector2 = Vector2.ZERO) -> Rect2:
+	var logical := control.get_global_rect().grow_individual(bleed.x,bleed.y,bleed.x,bleed.y)
+	var stretch := _view.get_stretch_transform()
+	var origin := stretch * logical.position
+	var end := stretch * logical.end
+	return Rect2(origin,end-origin)
+
+
+func _rect_data(rect: Rect2) -> Array[float]:
+	return [rect.position.x,rect.position.y,rect.size.x,rect.size.y]
+
+
+func _inside(inner: Rect2, outer: Rect2, context: String) -> void:
+	assert_true(outer.grow(0.5).encloses(inner),context+" actual physical bounds "+str(inner)+" within "+str(outer))
+
+
+func _disjoint(a: Rect2, b: Rect2, context: String) -> void:
+	var overlap := a.intersection(b)
+	assert_true(overlap.size.x <= 0.5 or overlap.size.y <= 0.5,
+		context+" real overlap "+str(overlap)+" between "+str(a)+" and "+str(b))
+
+
 func _geometry(control: Control) -> Dictionary:
 	assert_not_null(control)
 	if control == null:
 		return {}
-	var rect := control.get_global_rect()
-	var transform := _view.get_stretch_transform()
-	var pixel_origin := transform * rect.position
-	var pixel_end := transform * rect.end
-	var physical := Rect2(pixel_origin,pixel_end-pixel_origin)
+	var physical := _physical_rect(control)
 	assert_true(control.is_visible_in_tree(),String(control.name)+" visible")
 	assert_true(physical.size.x > 0.0 and physical.size.y > 0.0)
-	assert_true(Rect2(Vector2.ZERO,Vector2(_dims)).grow(0.5).encloses(physical),
-		String(control.name)+" inside physical viewport: "+str(physical))
+	_inside(physical,Rect2(Vector2.ZERO,Vector2(_dims)),String(control.name)+" viewport")
 	var raw := ""
 	var translated := ""
 	var source := ""
@@ -145,12 +176,22 @@ func _geometry(control: Control) -> Dictionary:
 		else:
 			translated = String(TranslationServer.translate(StringName(raw)))
 			source = "active translation lookup from raw control caption"
-	var row := {"name":String(control.name),"pixel_rect":[physical.position.x,physical.position.y,
-		physical.size.x,physical.size.y],"raw_text":raw,"translated_text":translated,"translation_source":source}
+	var minimum := control.get_combined_minimum_size()
+	var row := {"name":String(control.name),"node_path":str(_main.get_path_to(control)),
+		"pixel_rect":_rect_data(physical),"raw_text":raw,"translated_text":translated,"translation_source":source,
+		"logical_minimum_size":[minimum.x,minimum.y],"logical_size":[control.size.x,control.size.y]}
+	if control is Label or control is Button:
+		assert_true(control.size.x+0.5 >= minimum.x and control.size.y+0.5 >= minimum.y,
+			String(control.name)+" text/icon fits actual allocated size")
 	if control is Label:
 		row["line_count"] = control.get_line_count()
 		row["visible_line_count"] = control.get_visible_line_count()
 		assert_eq(row.line_count,row.visible_line_count,String(control.name)+" visible text lines")
+	elif control is Button:
+		row["logical_hit_size"] = [control.size.x,control.size.y]
+		row["icon_max_width"] = control.get_theme_constant("icon_max_width")
+		row["has_icon"] = control.icon != null
+		assert_true(control.size.x >= 44.0 and control.size.y >= 44.0,String(control.name)+" usable hit area")
 	return row
 
 
@@ -161,28 +202,122 @@ func _named_visible(name: String) -> Control:
 	return null
 
 
-func _capture_controls() -> Array[Dictionary]:
+func _own_card(control: Control) -> Control:
+	var cursor: Node = control.get_parent()
+	while cursor != null and cursor != _main:
+		# SurfaceStack uses an expanded paint rectangle: tests on just the VBox
+		# global rect would miss the actual cover over a neighbor's value text.
+		if cursor is Widgets.SurfaceStack:
+			return cursor as Control
+		cursor = cursor.get_parent()
+	return null
+
+
+func _capture_controls(game: MvpGame) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	if not bool(_main.get("_simulation_active")):
 		rows.append(_geometry(_named_visible("EnterSimulation")))
 		return rows
-	for name: String in ["SimulationDashboard","SimulationReturnNormal","SimulationCycleSpeed",
-			"SimulationReturnToMenu","SimulationRunStatus"]:
-		rows.append(_geometry(_named_visible(name)))
-	for key: String in ["gross_xp","hp","sim","wall","wallet"]:
-		var label := _named_visible("SimulationValue_"+key)
-		rows.append(_geometry(label))
-		if label != null:
-			var caption := label.get_parent().get_child(0) as Label
-			var row := _geometry(caption)
-			row["caption_for"] = key
-			rows.append(row)
+	var dashboard := _named_visible("SimulationDashboard")
+	assert_not_null(dashboard)
+	if dashboard == null:
+		return rows
+	rows.append(_geometry(dashboard))
+	var viewport := Rect2(Vector2.ZERO,Vector2(_dims))
+	var card_by_id: Dictionary = {}
+	var value_keys: Dictionary = {}
+	var caption_keys: Dictionary = {}
+	for key: String in DASHBOARD_FIELDS:
+		var value := _named_visible("SimulationValue_"+key)
+		assert_not_null(value,"Required actual dashboard value "+key)
+		if value == null:
+			continue
+		var card := _own_card(value)
+		assert_not_null(card,"Own actual SurfaceStack for "+key)
+		if card == null:
+			continue
+		card_by_id[card.get_instance_id()] = card
+		var caption := value.get_parent().get_child(0) as Label
+		assert_not_null(caption,"Required caption "+key)
+		if caption == null:
+			continue
+		assert_true(caption != value and caption.is_visible_in_tree())
+		value_keys[value.get_instance_id()] = key
+		caption_keys[caption.get_instance_id()] = key
+		var inner := _physical_rect(card)
+		_inside(_physical_rect(caption),inner,key+" caption in own card content")
+		_inside(_physical_rect(value),inner,key+" value in own card content")
+		_disjoint(_physical_rect(caption),_physical_rect(value),key+" caption vs value")
+	assert_eq(card_by_id.size(),3,"Three distinct actual dashboard plates")
+	assert_eq(value_keys.size(),DASHBOARD_FIELDS.size(),"Every required field accounted for")
+	var cards: Array = card_by_id.values()
+	for i: int in cards.size():
+		var card: Control = cards[i]
+		var inner := _physical_rect(card)
+		var painted := _physical_rect(card,Widgets.PANEL_BLEED)
+		_inside(painted,viewport,String(card.name)+" actual painted plate")
+		rows.append({"name":String(card.name),"node_path":str(_main.get_path_to(card)),
+			"pixel_rect":_rect_data(inner),"painted_pixel_rect":_rect_data(painted),"kind":"card"})
+		for j: int in range(i+1,cards.size()):
+			var other: Control = cards[j]
+			var peer := _physical_rect(other,Widgets.PANEL_BLEED)
+			_disjoint(painted,peer,String(card.name)+" vs "+String(other.name)+" painted panels (including bleed)")
+			if minf(painted.end.y,peer.end.y)-maxf(painted.position.y,peer.position.y) > 0.5:
+				var gap := maxf(peer.position.x-painted.end.x,painted.position.x-peer.end.x)
+				assert_gte(gap,2.0,"Actual adjacent painted cards retain a visible physical gap.")
+	var leaves: Array[Control] = []
+	for node: Node in dashboard.find_children("*","Control",true,false):
+		if not (node is Label or node is Button) or node.is_queued_for_deletion() or not node.is_visible_in_tree():
+			continue
+		leaves.append(node as Control)
+		var row := _geometry(node as Control)
+		var id := node.get_instance_id()
+		if value_keys.has(id):
+			row["value_for"] = value_keys[id]
+		if caption_keys.has(id):
+			row["caption_for"] = caption_keys[id]
+		var owner := _own_card(node as Control)
+		if owner != null:
+			row["card_name"] = String(owner.name)
+			_inside(_physical_rect(node),_physical_rect(owner),str(node.name)+" inside card")
+		for other: Control in cards:
+			if other != owner:
+				_disjoint(_physical_rect(node),_physical_rect(other,Widgets.PANEL_BLEED),
+					str(node.name)+" not obscured by "+str(other.name))
+		if node is Button:
+			assert_true(node.icon != null,String(node.name)+" retains icon")
+			var cap: int = node.get_theme_constant("icon_max_width")
+			assert_true(cap > 0 and cap <= 28,String(node.name)+" icon cap without reducing hit rectangle")
+		rows.append(row)
+	# Titles, notices, footer buttons, every caption and every value are visible
+	# leaf controls. No distinct leaf may occupy a neighbor's physical pixels.
+	for i: int in leaves.size():
+		for j: int in range(i+1,leaves.size()):
+			_disjoint(_physical_rect(leaves[i]),_physical_rect(leaves[j]),
+				str(leaves[i].name)+" vs "+str(leaves[j].name)+" actual leaf controls")
+	for required: String in ["SimulationReturnNormal","SimulationCycleSpeed","SimulationReturnToMenu","SimulationRunStatus"]:
+		assert_not_null(_named_visible(required),required)
+	if _route == "reward":
+		var wallet: Dictionary = game.get_simulation_dashboard_model().wallet
+		assert_gte(int(wallet.gold),LONG_WALLET_GOLD,"Staged prior balance remains a live wallet.")
+		assert_gte(int(wallet.cogs),LONG_WALLET_COGS)
+		var wallet_label := _named_visible("SimulationValue_wallet") as Label
+		assert_not_null(wallet_label)
+		if wallet_label != null:
+			assert_true(wallet_label.text.contains(str(int(wallet.gold))),"Exact long Gold value not truncated")
+			assert_true(wallet_label.text.contains(str(int(wallet.cogs))),"Exact long Cogs value not truncated")
 	return rows
 
 
 func _frame(game: MvpGame, stage: String, facts: Dictionary = {}) -> void:
 	if OS.get_environment("VOID_IDLE_LOGIC_ONLY") == "1":
 		print("IDLE_LOGIC_ONLY ",stage," ",JSON.stringify(_scope(game)))
+		# Optional preflight of real layout geometry (no pixels or native
+		# framebuffer claim). Reproduces old panel-bleed bugs independently.
+		if OS.get_environment("VOID_IDLE_GEOMETRY_ONLY") == "1":
+			await wait_process_frames(3)
+			var measured := _capture_controls(game)
+			print("IDLE_LAYOUT_ONLY ",stage," ",JSON.stringify(measured))
 		return
 	assert_ne(DisplayServer.get_name(),"headless")
 	if DisplayServer.get_name() == "headless":
@@ -191,7 +326,7 @@ func _frame(game: MvpGame, stage: String, facts: Dictionary = {}) -> void:
 	assert_eq(TranslationServer.get_locale(),_locale)
 	await wait_process_frames(3)
 	await RenderingServer.frame_post_draw
-	var controls := _capture_controls()
+	var controls := _capture_controls(game)
 	# Final VI/EN exact tree only. Dynamic numeric statuses are identical across
 	# locale; explicitly required human-language captions must really translate.
 	for control: Dictionary in controls:
@@ -260,16 +395,16 @@ func _reward_route(game: MvpGame) -> void:
 	assert_gt(int(session.get("gross_xp",0)),0,"Actual natural receipt")
 	if int(session.get("gross_xp",0)) <= 0:
 		return
-	await _frame(game,"01-normal-earned",{"gross_xp":session.gross_xp,"kills":session.kills})
+	await _frame(game,"01-normal-earned",{"gross_xp":session.gross_xp,"kills":session.kills,"seeded_prior_wallet":{"gold":LONG_WALLET_GOLD,"cogs":LONG_WALLET_COGS},"actual_wallet":game.get_simulation_dashboard_model().wallet})
 	var before := _scope(game)
 	assert_true(await _click_proof("EnterSimulation"))
 	assert_eq(_scope(game),before)
 	assert_true(bool(_main.get("_simulation_active")))
-	await _frame(game,"02-dashboard-earned",{"gross_xp":session.gross_xp,"kills":session.kills})
+	await _frame(game,"02-dashboard-earned",{"gross_xp":session.gross_xp,"kills":session.kills,"seeded_prior_wallet":{"gold":LONG_WALLET_GOLD,"cogs":LONG_WALLET_COGS},"actual_wallet":game.get_simulation_dashboard_model().wallet})
 	assert_true(await _click_proof("SimulationReturnNormal"))
 	assert_false(bool(_main.get("_simulation_active")))
 	assert_eq(_scope(game),before)
-	await _frame(game,"03-normal-restored",{"gross_xp":session.gross_xp,"kills":session.kills})
+	await _frame(game,"03-normal-restored",{"gross_xp":session.gross_xp,"kills":session.kills,"seeded_prior_wallet":{"gold":LONG_WALLET_GOLD,"cogs":LONG_WALLET_COGS},"actual_wallet":game.get_simulation_dashboard_model().wallet})
 
 
 func _matron(game: MvpGame) -> void:

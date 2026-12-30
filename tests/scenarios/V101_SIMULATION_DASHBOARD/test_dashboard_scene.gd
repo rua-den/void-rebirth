@@ -806,3 +806,57 @@ func test_simulation_rift_terminal_returns_to_actual_menu_without_extra_action()
 	assert_eq(game.last_message, "Void Rift ended. Return to Void Threshold Farm.")
 	assert_false(String((_main.get("_status") as Label).text).contains("Speed set"),
 		"An automatic terminal menu must not retain transient hidden speed feedback.")
+
+
+func test_simulation_dashboard_cards_and_controls_fit_en_vi_720_and_1080() -> void:
+	if not _guard():
+		return
+	var game := await _start_product()
+	var entry := _button("EnterSimulation")
+	assert_lte(entry.get_theme_constant("icon_max_width"), 28, "Entry uses a restrained HUD icon.")
+	assert_gt(entry.get_theme_constant("icon_max_width"), 0, "Entry icon has a bounded extent.")
+	assert_true(await _pointer_press("EnterSimulation"))
+	var dashboard := _main.find_child("SimulationDashboard", true, false) as Control
+	var widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+	var language = preload("res://game/presentation/ui/shared/vietnamese.gd")
+	for resolution: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		_view.size = resolution
+		for locale: int in [0, 1]:
+			language.apply(locale)
+			await wait_process_frames(4)
+			var scope := "%s %s" % [resolution, TranslationServer.get_locale()]
+			var card_rects: Array[Rect2] = []
+			var card_nodes: Array[Control] = []
+			for value: Label in dashboard.find_children("SimulationValue_*", "Label", true, false):
+				assert_true(value.is_visible_in_tree(), scope + " " + String(value.name))
+				var row := value.get_parent() as HBoxContainer
+				var card := row.get_parent() as Control
+				var content := card.get_global_rect()
+				var caption := row.get_child(0) as Label
+				assert_true(content.grow(0.1).encloses(value.get_global_rect()), scope + " value inside card")
+				assert_true(content.grow(0.1).encloses(caption.get_global_rect()), scope + " caption inside card")
+				assert_false(value.get_global_rect().intersects(caption.get_global_rect()), scope + " caption/value separate")
+				assert_gte(value.size.y + 0.1, value.get_minimum_size().y, scope + " value text height")
+				assert_gte(caption.size.y + 0.1, caption.get_minimum_size().y, scope + " caption text height")
+				if card not in card_nodes:
+					card_nodes.append(card)
+					# The actual shared SurfaceStack draws outside its layout bounds.
+					var bleed: Vector2 = widgets.PANEL_BLEED
+					card_rects.append(Rect2(content.position - bleed, content.size + bleed * 2.0))
+			assert_eq(card_rects.size(), 3, scope + " exactly three visible cards")
+			for i: int in card_rects.size():
+				assert_true(dashboard.get_global_rect().grow(0.1).encloses(card_rects[i]), scope + " painted card in dashboard")
+				for j: int in range(i + 1, card_rects.size()):
+					assert_false(card_rects[i].intersects(card_rects[j]), scope + " painted cards must not occlude adjacent values")
+			for name: String in ["SimulationReturnNormal", "SimulationCycleSpeed", "SimulationReturnToMenu"]:
+				var button := _button(name)
+				var rect := button.get_global_rect()
+				assert_gt(button.get_theme_constant("icon_max_width"), 0, scope + " bounded icon " + name)
+				assert_lte(button.get_theme_constant("icon_max_width"), 28, scope + " compact icon " + name)
+				assert_gte(rect.size.y, 44.0, scope + " usable button " + name)
+				assert_true(dashboard.get_global_rect().encloses(rect), scope + " button stays visible")
+				for paint: Rect2 in card_rects:
+					assert_false(paint.intersects(rect), scope + " card/button do not overlap")
+	language.apply(0)
+	assert_true(await _pointer_press("SimulationReturnNormal"))
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)

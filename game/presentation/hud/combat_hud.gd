@@ -363,6 +363,7 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		var entry := widgets.hud_button("Simulation", "speed", simulate)
 		entry.name = "EnterSimulation"
 		entry.custom_minimum_size = Vector2(160, 52)
+		entry.add_theme_constant_override("icon_max_width", 24)
 		row.add_child(entry)
 	var back := _exit_button(widgets, commands, typed, false)
 	if typed:

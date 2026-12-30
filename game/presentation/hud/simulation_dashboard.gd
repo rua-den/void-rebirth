@@ -45,6 +45,7 @@ func setup(widgets: Widgets, commands: Dictionary) -> void:
 	_normal.name = "SimulationReturnNormal"
 	_normal.theme_type_variation = &"PrimaryButton"
 	_normal.custom_minimum_size = Vector2(270, 66)
+	_normal.add_theme_constant_override("icon_max_width", 28)
 	headline.add_child(_normal)
 	_status = widgets.styled_label("", &"HeadingLabel")
 	_status.name = "SimulationRunStatus"
@@ -63,7 +64,7 @@ func setup(widgets: Widgets, commands: Dictionary) -> void:
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation", 18)
 	content.add_child(columns)
-	var progress := _card(columns, widgets, "Run")
+	var progress := _card(columns, widgets, "Run", "Run")
 	_row(progress, widgets, "character", "Character")
 	_row(progress, widgets, "level", "Level")
 	_row(progress, widgets, "class", "Class")
@@ -77,7 +78,7 @@ func setup(widgets: Widgets, commands: Dictionary) -> void:
 	_row(progress, widgets, "kills", "Kills")
 	_row(progress, widgets, "deaths", "Deaths")
 
-	var earnings := _card(columns, widgets, "Session earnings")
+	var earnings := _card(columns, widgets, "Session earnings", "Earnings")
 	_row(earnings, widgets, "gross_xp", "Gross XP")
 	_row(earnings, widgets, "xp_applied", "Applied XP")
 	_row(earnings, widgets, "xp_reserve", "Reserved XP")
@@ -92,7 +93,7 @@ func setup(widgets: Widgets, commands: Dictionary) -> void:
 	_row(earnings, widgets, "rift_silver", "Rift Silver")
 	_row(earnings, widgets, "rift_pending", "Pending Silver")
 
-	var items := _card(columns, widgets, "Current profile")
+	var items := _card(columns, widgets, "Current profile", "Profile")
 	_row(items, widgets, "wallet", "Current wallet")
 	var units := widgets.styled_label("Gold / Cogs", &"MutedLabel")
 	items.add_child(units)
@@ -109,9 +110,11 @@ func setup(widgets: Widgets, commands: Dictionary) -> void:
 	_speed = widgets.hud_button("", "speed", commands.speed)
 	_speed.name = "SimulationCycleSpeed"
 	_speed.custom_minimum_size = Vector2(120, 62)
+	_speed.add_theme_constant_override("icon_max_width", 24)
 	controls.add_child(_speed)
 	_retry = widgets.hud_button("RETRY", "retry", commands.retry)
 	_retry.name = "SimulationRetryWave"
+	_retry.add_theme_constant_override("icon_max_width", 28)
 	controls.add_child(_retry)
 	var spare := Control.new()
 	spare.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -119,6 +122,7 @@ func setup(widgets: Widgets, commands: Dictionary) -> void:
 	_menu = widgets.hud_button("Return to menu", "leave", commands.menu)
 	_menu.name = "SimulationReturnToMenu"
 	_menu.custom_minimum_size = Vector2(210, 62)
+	_menu.add_theme_constant_override("icon_max_width", 28)
 	controls.add_child(_menu)
 	var notices := HBoxContainer.new()
 	notices.add_theme_constant_override("separation", 18)
@@ -144,12 +148,25 @@ func _notice(parent: HBoxContainer, widgets: Widgets, caption: String) -> Label:
 	return label
 
 
-func _card(parent: HBoxContainer, widgets: Widgets, caption: String) -> VBoxContainer:
+func _card(parent: HBoxContainer, widgets: Widgets, caption: String, id: String) -> VBoxContainer:
+	# SurfaceStack paints beyond its content rectangle. Reserve that actual
+	# shared bleed in layout, rather than letting adjacent surfaces obscure
+	# one another's right-aligned numeric values.
+	var slot := MarginContainer.new()
+	slot.name = "SimulationCardSlot" + id
+	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for edge: String in ["left", "right"]:
+		slot.add_theme_constant_override("margin_" + edge, int(Widgets.PANEL_BLEED.x))
+	for edge: String in ["top", "bottom"]:
+		slot.add_theme_constant_override("margin_" + edge, int(Widgets.PANEL_BLEED.y))
+	parent.add_child(slot)
 	var card := widgets._panel()
+	card.name = "SimulationCard" + id
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.add_theme_constant_override("separation", 7)
-	parent.add_child(card)
+	slot.add_child(card)
 	var title := widgets.styled_label(caption, &"HeadingLabel")
 	title.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
 	card.add_child(title)
