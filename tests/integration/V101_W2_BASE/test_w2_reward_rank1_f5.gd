@@ -273,14 +273,24 @@ func _defeat_scheduled_boss() -> bool:
 
 func _prepare_playable_base_alternate() -> bool:
 	# Existing real menu transfers keep the same authored Wand instance.
-	if not await _click("MenuInventory") or not await _click("Deposit_item_3"):
+	if (not await _click("MenuInventory") or not await _click("Item_item_3")
+			or not await _click("MoreActions") or not await _click_step("Deposit_item_3")):
 		return false
+	assert_has(_runtime.stash_ids(), &"item_3")
+	assert_does_not_have(_runtime.inventory_ids(), &"item_3")
 	# The Pack is a modal: switch character only after closing it.
 	if not await _click("PackClose") or not await _click("Select_char_2") or not await _click("MenuInventory"):
 		return false
-	if not await _click("Withdraw_item_3") or not await _click("Equip_item_3") or not await _click("PackClose"):
+	if (not await _click("StashTab") or not await _click("StashItem_item_3")
+			or not await _click("MoreActions") or not await _click_step("Withdraw_item_3")):
+		return false
+	assert_does_not_have(_runtime.stash_ids(), &"item_3")
+	assert_has(_runtime.inventory_ids(), &"item_3")
+	if (not await _click("BagTab") or not await _click("Item_item_3")
+			or not await _click_step("Equip_item_3") or not await _click("PackClose")):
 		return false
 	assert_eq(_runtime.selected_id(), &"char_2")
+	assert_eq(_runtime.equipped_items().get(&"weapon"), &"item_3")
 	assert_eq(_runtime.weapon_family(), &"wand")
 	assert_true(_game.get_read_model().can_start)
 	if not await _click("Select_char_1"):
