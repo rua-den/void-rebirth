@@ -23,7 +23,8 @@ def brief(key):
     sheet, i = INDEX[key]
     return {
         "id": key,
-        "prompt": STYLE + " Subject: " + key.replace("_", " ") + ".",
+        "prompt": STYLE + " Subject: " + key.replace("_", " ") + "."
+                  + (" Add a small gold winged chevron and spark beneath the weapon." if sheet == "mastery" else ""),
         "reference": f"assets/ui/skills/{key}.png",
         "sheet": f"docs/art/skills/sheets/{sheet}.png",
         "row": i // 4 + 1, "column": i % 4 + 1,
@@ -64,8 +65,8 @@ def main():
     parser.add_argument("name", nargs="?")
     args = parser.parse_args()
     key = args.name
-    if len(INDEX) != 110 or sum(map(len, SLOTS.values())) != len(INDEX):
-        parser.error("Expected 110 unique IDs")
+    if len(INDEX) != 125 or sum(map(len, SLOTS.values())) != len(INDEX):
+        parser.error("Expected 125 unique IDs")
     for name in INDEX:
         if not name.isascii() or not name.isidentifier():
             parser.error("Invalid ID " + name)

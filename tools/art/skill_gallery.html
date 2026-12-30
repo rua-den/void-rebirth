@@ -18,7 +18,7 @@ code{color:#8fd5d6;overflow-wrap:anywhere}#status{color:#89e3c5}
 </style>
 <small>VOID REBIRTH · ART / 01</small><h1>Thư viện kỹ năng</h1>
 <p>Chọn biểu tượng, tải ảnh mẫu rồi dán yêu cầu vào phiên tạo ảnh. Giữ nguyên ID khi trả file về game.</p>
-<main><section><nav><input type="search" id="q" placeholder="Tìm tên hoặc ID…" aria-label="Tìm tên hoặc ID"><select id="filter" aria-label="Nhóm"><option value="">Tất cả</option><option value="skill">Vũ khí</option></select></nav><p id="count"></p><div id="grid"></div></section>
+<main><section><nav><input type="search" id="q" placeholder="Tìm tên hoặc ID…" aria-label="Tìm tên hoặc ID"><select id="filter" aria-label="Nhóm"><option value="">Tất cả</option><option value="skill">Vũ khí</option><option value="mastery">Tinh thông 5</option></select></nav><p id="count"></p><div id="grid"></div></section>
 <aside><img id="sample" width="108" alt=""><h2 id="name"></h2>
 <nav><button id="copy">Chép yêu cầu</button><a id="ref">Tải ảnh mẫu</a></nav><p id="status" role="status"></p>
 <textarea readonly id="brief" aria-label="Yêu cầu tạo ảnh"></textarea>
@@ -38,7 +38,7 @@ function select(item){
  for(const b of el('grid').children)b.setAttribute('aria-pressed',b.title===item.id)
 }
 function render(){
- const list=items.filter(x=>x.id.includes(el('q').value.trim().toLowerCase().replaceAll(' ','_'))&&x.id.startsWith(el('filter').value))
+ const list=items.filter(x=>x.id.includes(el('q').value.trim().toLowerCase().replaceAll(' ','_'))&&(el('filter').value==="mastery"?x.id.endsWith("_mastery"):x.id.startsWith(el('filter').value)))
  el('count').textContent=list.length+' / '+items.length+' biểu tượng'
  el('grid').replaceChildren()
  for(const x of list){

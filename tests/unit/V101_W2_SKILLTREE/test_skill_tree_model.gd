@@ -123,10 +123,17 @@ func test_projection_does_not_mutate_read_model() -> void:
 	assert_eq(Model.project(model)["professions"][0]["nodes"].size(), 7, "fresh detached rows each call")
 
 
-func test_attack_milestone_icon_matches_damage_type_of_family() -> void:
-	var projection := Model.project(_read())
-	assert_eq(_node(_profession(projection, &"wizard"), &"mastery_atk")["icon"], "stat_magic_atk")
-	assert_eq(_node(_profession(projection, &"warrior"), &"mastery_atk")["icon"], "stat_physical_atk")
+func test_attack_milestone_has_unique_art_for_each_family() -> void:
+	var seen := {}
+	for family: String in Model.Registry.FAMILIES:
+		var projection := Model.project(_read(12, family))
+		var row := _profession(projection, V101ItemTemplate.FAMILY_CLASSES[StringName(family)])
+		var icon: String = _node(row, &"mastery_atk")["icon"]
+		assert_eq(icon, "skill_%s_mastery" % family)
+		assert_eq(Model.Registry.texture(icon).resource_path, "res://assets/ui/skills/%s.png" % icon)
+		assert_eq(_node(row, &"mastery_splash")["icon"], "skill_%s_normal" % family)
+		seen[icon] = true
+	assert_eq(seen.size(), 15)
 
 
 func test_each_preview_uses_four_distinct_catalog_skills() -> void:
