@@ -348,7 +348,7 @@ class CellButton extends Button:
 	var arrangement: View
 
 	func _get_drag_data(_at_position: Vector2) -> Variant:
-		if arrangement == null:
+		if disabled or arrangement == null:
 			return null
 		var id := String(get_meta("item_id", ""))
 		if not arrangement.begin_drag(id):
@@ -743,6 +743,10 @@ class View extends RefCounted:
 	func focus_item(id: String) -> void:
 		if card_pinned or id.is_empty() or confirmation != null:
 			return
+		# Disabled buttons still receive mouse-enter signals in Godot.
+		var cell: CellButton = cells.get(id)
+		if cell != null and cell.disabled:
+			return
 		var entry: Dictionary = packed.get(id, stashed.get(id, worn.get(id, {})))
 		if entry.is_empty():
 			return
@@ -840,7 +844,8 @@ class View extends RefCounted:
 		ordered.resize(PACK_CELLS)
 		for index: int in mini(ids.size(), ordered.size()):
 			ordered[index] = ids[index]
-		pack_layout.slots = ordered
+		if not pack_layout.set_sorted_order(ordered):
+			return
 		var backdrop: SlotBackdrop = backdrops[0]
 		backdrop.clear_frames()
 		var ordered_cells: Array[CellButton] = []
@@ -2003,18 +2008,6 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 				stop.text = "FILTER OFF"
 				stop.disabled = true)
 		header.add_child(stop)
-	var close_action: Callable = actions.get("close_pack", Callable())
-	if not close_action.is_valid():
-		close_action = root.hide
-	var close := widgets._button("CLOSE", close_action)
-	close.name = "PackClose"
-	close.custom_minimum_size = Vector2(120.0, 44.0)
-	close.tooltip_text = "Close the Pack (Escape)."
-	close.icon = Look.icon("leave")
-	close.add_theme_constant_override(&"icon_max_width", 22)
-	view.close_button = close
-	close.gui_input.connect(view.zone_input.bind(close))
-	header.add_child(close)
 	var bag_tab := widgets._button(root.tr("BAG"), view.set_tab.bind(&"pack"))
 	bag_tab.name = "BagTab"
 	bag_tab.toggle_mode = true
@@ -2029,14 +2022,6 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 		header.add_child(stash_tab)
 		view.stash_tab = stash_tab
 		stash_tab.gui_input.connect(view.zone_input.bind(stash_tab))
-	var wallet: Dictionary = model.get("wallet", {})
-	if not wallet.is_empty():
-		for key: String in ["gold", "cogs"]:
-			var currency := HBoxContainer.new()
-			currency.name = "Currency_%s" % key.capitalize()
-			currency.add_child(Look.glyph("currency_" + key, 20.0, VoidTokens.GOLD_BRIGHT))
-			currency.add_child(widgets.styled_label("%d" % int(wallet.get(key, 0)), &"MutedLabel"))
-			header.add_child(currency)
 	var skills_action: Callable = actions.get("open_pack_skills", Callable())
 	if skills_action.is_valid():
 		var skills := widgets._button(root.tr("SKILLS"), skills_action)
@@ -2045,6 +2030,26 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 		header.add_child(skills)
 		view.skills_tab = skills
 		skills.gui_input.connect(view.zone_input.bind(skills))
+	var wallet: Dictionary = model.get("wallet", {})
+	if not wallet.is_empty():
+		for key: String in ["gold", "cogs"]:
+			var currency := HBoxContainer.new()
+			currency.name = "Currency_%s" % key.capitalize()
+			currency.add_child(Look.glyph("currency_" + key, 20.0, VoidTokens.GOLD_BRIGHT))
+			currency.add_child(widgets.styled_label("%d" % int(wallet.get(key, 0)), &"MutedLabel"))
+			header.add_child(currency)
+	var close_action: Callable = actions.get("close_pack", Callable())
+	if not close_action.is_valid():
+		close_action = root.hide
+	var close := widgets._button("CLOSE", close_action)
+	close.name = "PackClose"
+	close.custom_minimum_size = Vector2(120.0, 44.0)
+	close.tooltip_text = "Close the Pack (Escape)."
+	close.icon = Look.icon("leave")
+	close.add_theme_constant_override(&"icon_max_width", 22)
+	view.close_button = close
+	close.gui_input.connect(view.zone_input.bind(close))
+	header.add_child(close)
 	panel.add_child(header)
 	if warn_stash_at_header:
 		panel.add_child(_notice("Shared Stash is full.", "Shared Stash is full. Take an item to make space.",

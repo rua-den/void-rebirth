@@ -838,6 +838,56 @@ func test_tab_change_closes_a_pin_on_the_hidden_grid() -> void:
 	assert_true((root.find_child("StashTab", true, false) as Button).button_pressed)
 
 
+func _pointer_at(viewport: SubViewport, point: Vector2, delta := Vector2.ZERO, held := false) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	motion.relative = delta
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	viewport.push_input(motion, true)
+	await wait_process_frames(2)
+
+
+func _press_at(viewport: SubViewport, point: Vector2, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = point
+	event.global_position = point
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	viewport.push_input(event, true)
+	await wait_process_frames(2)
+
+
+func test_weapon_filter_rejects_pointer_hover_and_drag_of_dim_wearable_only() -> void:
+	var model := _typed_model(2)
+	model.inventory[1].slot_id = "helmet"
+	var built := await _in_viewport(Vector2i(1920, 1080), model, [])
+	var root: Control = built.root
+	var viewport: SubViewport = built.viewport
+	var view: PackPopup.View = root.get_meta("pack_view")
+	var wearable := root.find_child("Item_item_2", true, false) as Button
+	var cell_point := wearable.get_global_rect().get_center()
+	var offset := Vector2(22.0, 0.0)
+	for filtering: bool in [true, false]:
+		var filter := root.find_child("PackFilter_weapons" if filtering else "PackFilter_all", true, false) as Button
+		var tab_point := filter.get_global_rect().get_center()
+		await _pointer_at(viewport, tab_point)
+		await _press_at(viewport, tab_point, true)
+		await _press_at(viewport, tab_point, false)
+		assert_eq(wearable.disabled, filtering)
+		await _pointer_at(viewport, cell_point)
+		assert_eq(view.card_id == "item_2" and view.item_card.visible, not filtering,
+			"Only a matching item may show a hover card.")
+		await _press_at(viewport, cell_point, true)
+		await _pointer_at(viewport, cell_point + offset, offset, true)
+		assert_eq(viewport.gui_is_dragging(), not filtering,
+			"The same native drag can only start while the item matches its grid filter.")
+		if viewport.gui_is_dragging():
+			assert_eq(viewport.gui_get_drag_data().get("pack_item"), "item_2")
+		await _press_at(viewport, cell_point + offset, false)
+
+
 func test_hover_timeout_is_safe_after_popup_teardown() -> void:
 	var built := await _in_viewport(Vector2i(1280, 720), _typed_model(2), [])
 	var root := built["root"] as Control
@@ -901,6 +951,11 @@ func test_pack_layout_moves_exact_ids_preserves_gaps_and_admits_at_the_first_fre
 	assert_eq(layout.slots[1], "")
 	assert_eq(layout.slots[2], "item_1")
 	assert_eq(layout.slots[49], "item_2")
+	var invalid := layout.slots.duplicate()
+	invalid[0] = "item_1"
+	assert_false(layout.set_sorted_order(invalid), "Sort may not duplicate or replace an owned ID.")
+	assert_false(layout.set_sorted_order(original), "Sort may not truncate the displayed capacity.")
+	assert_eq(layout.slots[0], "item_3")
 	var persisted := Layout.new("layout_test_character", 50, path)
 	persisted.reconcile(PackedStringArray(["item_1", "item_3", "item_4", "item_5"]), {"helmet": "item_2"})
 	assert_eq(persisted.slots[0], "item_3")
@@ -917,12 +972,19 @@ func test_pack_layout_moves_exact_ids_preserves_gaps_and_admits_at_the_first_fre
 func test_pack_skills_action_is_reachable_and_optional() -> void:
 	var calls: Array[String] = []
 	var model := _typed_model(1)
+	model["wallet"] = {"gold": 1280, "cogs": 36}
 	var root := PackPopup.build(model, true, Widgets.new(), {
 		"unequip": Callable(), "equip": Callable(),
+		"transfer_stash": func(_id: String, _deposit: bool): pass,
 		"open_pack_skills": func(): calls.append("skills")})["root"] as Control
 	add_child_autofree(root)
 	var button := root.find_child("PackSkills", true, false) as Button
 	assert_not_null(button)
+	var header := root.find_child("InventoryHeader", true, false)
+	var ordered_names := header.get_children().map(func(child: Node) -> String: return String(child.name))
+	assert_eq(ordered_names.slice(ordered_names.find("BagTab")), [
+		"BagTab", "StashTab", "PackSkills", "Currency_Gold", "Currency_Cogs", "PackClose"
+	], "Navigation tabs stay together before currency and the trailing Close button.")
 	button.pressed.emit()
 	assert_eq(calls, ["skills"])
 	var without_action := PackPopup.build(model, true, Widgets.new(), {})["root"] as Control

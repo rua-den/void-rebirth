@@ -16,6 +16,7 @@ const REFRESHED_ICON_PINS := {
 	&"w2_trial_v2_gloves": ["res://assets/characters/equipment/w2_refresh/emberguard_gauntlets_r04_icon.png",
 		"114df87c5fb909fb3331678088e9e3dbc4d8d722a4e8a3d4aefea6f27d15e787"],
 }
+const SlotLayout := preload("res://game/presentation/screens/inventory/pack_slot_layout.gd")
 const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const PackPopup := preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const W2 := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
@@ -53,6 +54,9 @@ func _boot(size: Vector2i) -> bool:
 		assert_true(empty, directory)
 		if not empty:
 			return false
+	# Layout is an isolated UI preference, separate from profile/backup save data.
+	if FileAccess.file_exists(SlotLayout.PATH):
+		assert_eq(DirAccess.remove_absolute(SlotLayout.PATH), OK)
 	_quit_policy = get_tree().auto_accept_quit
 	_owns_save = true
 	_view = SubViewport.new()
@@ -334,6 +338,7 @@ func _capacity_case(size: Vector2i) -> void:
 	await _key(KEY_ESCAPE)
 	assert_not_null(_control("PackAndEquipment"), "Escape dismisses the card before the Bag.")
 	assert_eq(PackPopup.focus_anchor(_control("PackPopup")).get("pinned_id"), "")
+	var sorted_index := -1
 	var view := await _button("Item_item_3")
 	if view != null:
 		view.grab_focus()
@@ -342,7 +347,8 @@ func _capacity_case(size: Vector2i) -> void:
 		assert_eq(PackPopup.focus_anchor(_control("PackPopup")).get("pinned_id"), "item_3")
 		var before_sort := view.get_index()
 		await _click_step("PackSort")
-		assert_ne(view.get_index(), before_sort, "The physical sort click actually moved the pinned wand.")
+		sorted_index = view.get_index()
+		assert_ne(sorted_index, before_sort, "The physical sort click actually moved the pinned wand.")
 		assert_eq(PackPopup.focus_anchor(_control("PackPopup")).get("pinned_id"), "item_3")
 		await _click("PackShowRolls")
 		assert_string_contains(_text("SelectedItemRolls"), "Wand")
@@ -352,6 +358,11 @@ func _capacity_case(size: Vector2i) -> void:
 	assert_eq(_runtime.snapshot(), prior, "Keyboard inspection does not mutate in-memory ownership.")
 	assert_eq(_hashes(), saved, "Keyboard inspection does not write either save.")
 
+	await _key(KEY_ESCAPE)
+	await _click_step("PackClose")
+	await _click("MenuInventory")
+	assert_eq(_control("Item_item_3").get_index(), sorted_index,
+		"Native Pack sort persists after closing and reopening the modal.")
 	await _click("StashTab")
 	var stash_grid := _control("StashGrid")
 	assert_not_null(stash_grid)
@@ -366,6 +377,9 @@ func _capacity_case(size: Vector2i) -> void:
 	for index: int in 6:
 		var id := stash_ids[index]
 		await _click("Withdraw_" + String(id))
+		var remounted := _control("PackPopup").find_child("Item_item_3", true, false)
+		assert_eq(remounted.get_index(), sorted_index,
+			"Rebuilding the modal after a transfer does not reset the sorted layout.")
 		assert_eq(_runtime.inventory_ids().size(), 45 + index)
 		assert_eq(_runtime.stash_ids().size(), 23 - index)
 		assert_has(_runtime.inventory_ids(), id)

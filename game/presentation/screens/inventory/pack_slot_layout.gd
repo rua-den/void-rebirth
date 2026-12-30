@@ -51,14 +51,34 @@ func arrange(source: String, destination: int) -> bool:
 	var origin := slots.find(source)
 	if source.is_empty() or origin < 0 or destination < 0 or destination >= slots.size() or destination == origin:
 		return false
-	var replaced := slots[destination]
-	slots[destination] = source
-	slots[origin] = replaced
+	var ordered := slots.duplicate()
+	ordered[origin] = slots[destination]
+	ordered[destination] = source
+	return _commit_order(ordered)
+
+
+## Apply a complete sort only to this character's UI layout, not to inventory ownership.
+func set_sorted_order(ordered: PackedStringArray) -> bool:
+	if ordered.size() != slots.size():
+		return false
+	var owned := slots.duplicate()
+	var proposed := ordered.duplicate()
+	owned.sort()
+	proposed.sort()
+	if owned != proposed:
+		return false
+	return _commit_order(ordered)
+
+
+func _commit_order(ordered: PackedStringArray) -> bool:
+	if ordered == slots:
+		return true
+	var previous := slots
+	slots = ordered.duplicate()
 	var config := _load()
 	var equipped: Variant = config.get_value(_character, WORN_KEY, {})
 	if _save(config, equipped if equipped is Dictionary else {}) != OK:
-		slots[origin] = source
-		slots[destination] = replaced
+		slots = previous
 		return false
 	return true
 
