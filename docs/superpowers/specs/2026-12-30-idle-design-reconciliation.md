@@ -26,7 +26,7 @@ Read [V101-D01–D87](../../v1.0.1/DECISIONS.md), [master scope](../../v1.0.1/MA
 | Weapons | Multiple weapon families per profession with different playstyles. | Locked; preserve the existing 15 families, no new family approved. |
 | Death | Keep loot and EXP. | Locked direction; clarify uncollected ground loot, first-clear rewards and retry boundaries. |
 | Offline farming | Retain existing time-away rewards; reduce maximum eligible absence from 8 hours to 4 hours. | Locked (05.1), superseding the earlier no-offline direction. Keep reward channels, rate calculation and replay protection unchanged unless explicitly amended. |
-| Low-power play | Simulate combat without rendering gameplay while the game remains open. | Locked direction; exact pause/suspend, speed and UI behavior need clarification. |
+| Low-power play | Simulate combat without rendering gameplay while the game remains open. | Locked direction. Preserve the selected game speed in Simulation Mode (05.2). UI behavior remains open. |
 
 ## 3. Findings from source inspection
 
@@ -51,7 +51,7 @@ Static inspection only; no new Godot runs or playtest claims.
 | 02 | Combat identity | Captured |
 | 03 | Idle versus full Action | Resolved: preserve Idle scope |
 | 04 | Roster and shared economy | 04.1–04.5 locked |
-| 05 | Open-game simulation and offline rewards | 05.1 locked; 05.2 next |
+| 05 | Open-game simulation and offline rewards | 05.1–05.2 locked; 05.3 next |
 | 06 | Death, loot and recovery | Open |
 | 07 | Idle AI and combat readability | Open |
 | 08 | Existing weapon families and build diversity | Open |
@@ -89,15 +89,19 @@ The owner wants low-power simulation without gameplay rendering while the game i
 
 Owner decision, 2026-12-30: retain existing Offline Farming and reduce the maximum eligible time-away duration from eight hours to four hours. This supersedes the earlier no-offline decision. Preserve the current XP, Gold and Cogs reward channels, measured rate calculation, eligibility conditions, clock guards, and duplicate-claim protections unless separately amended by the owner. Do not revoke previously credited rewards. The proposed implementation changes the cap from 28,800 seconds to 14,400 seconds and updates cap/clock/replay tests; actual runtime code and saves remain untouched by this design update.
 
-### 05.2 — Open-game low-power simulation speed (OPEN)
+### 05.2 — Open-game low-power simulation speed (LOCKED)
 
-Normal gameplay already has a player-controlled game speed. When the player enables Simulation Mode (no gameplay rendering), what speed should it use?
+Owner decision, 2026-12-30: Simulation Mode retains the currently selected game speed. Entering or exiting the mode must not force a speed change, introduce a simulation-only speed multiplier, or restart the current run. Rendered gameplay and Simulation Mode use the same authoritative combat ticks, reward rules, death and retry logic. Disabling gameplay rendering is a presentation optimization. Character switching, pause, suspension and offline settlement must not duplicate elapsed combat or rewards. The implementation and equivalence tests remain pending.
 
-- A: Keep the selected existing game speed and the same combat ticks, rewards, failure and retry rules as rendered gameplay. Disable expensive gameplay presentation only.
-- B: Force simulation to 1x while it is active. Restore the previous game speed on exit.
-- C: Permit a separate, faster simulation-only speed. This would require explicit economy, performance and persistence balancing.
+### 05.3 — Simulation Mode interface (OPEN)
 
-Advisor recommendation: A, because disabling rendering should reduce GPU/presentation cost without changing progression incentives or combat results. The UI and performance acceptance criteria remain to be decided. No implementation is approved yet.
+Gameplay rendering is disabled, but the player still needs to know whether the character is progressing or failing. Choose the amount of visible information.
+
+- A: Compact dashboard replacing the battlefield, with character HP/resource, map/wave, session XP, Gold, Cogs and loot counts, run status, current speed, elapsed play time, and a button to return to normal rendering. Retain existing controls where safe and useful.
+- B: Minimal status screen showing only the active character, run status, elapsed time, and a button to resume normal rendering.
+- C: Hide the gameplay window in the system tray with a way to restore it and an optional status summary.
+
+Advisor recommendation: A. A lightweight dashboard makes farming and repeated failures visible without the cost of actor rendering, VFX, gameplay animations or per-frame presentation work. The refresh rate, input availability, performance qualification, pause/suspension behavior and exact interface remain implementation proposals.
 
 ## 5. Planning guardrails
 
