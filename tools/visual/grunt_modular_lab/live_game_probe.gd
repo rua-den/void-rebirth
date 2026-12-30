@@ -69,7 +69,7 @@ class MountObserver extends Node:
 				if view.profile_id == &"swarmer":
 					var claw := view.rig().find_child("FrontClaw", true, false) as EnemyPart
 					painted = claw != null and claw.has_part_atlas()
-				var forged := view.rig().has_meta(&"_brute_original_paint")
+				var forged := _has_brute_atlas(view)
 				var spitter := view.rig().has_meta(&"_spitter_original_paint")
 				var shield := view.rig().has_meta(&"_shieldbearer_original_paint")
 				var warden := view.rig().has_meta(&"_warden_original_paint")
@@ -146,13 +146,19 @@ class MountObserver extends Node:
 				view.rig().has_meta(&"_shieldbearer_original_paint"), view.guard_visible()])
 		return rows
 
+	func _has_brute_atlas(view: EnemyView) -> bool:
+		if view.profile_id != &"brute":
+			return false
+		var fist := view.rig().find_child("NearFist", true, false) as EnemyPart
+		return fist != null and fist.has_part_atlas()
+
 	func profile_screen_rows() -> Array:
 		# Renderer-projected anchors on the actual game canvas, not lab sheet positions.
 		var rows := []
 		for view: EnemyView in layer.get("_views").values():
 			var point := view.get_global_transform_with_canvas().origin
 			rows.append([String(view.profile_id), view.actor_ref.actor_id, point.x, point.y,
-				view.rig().has_meta(&"_brute_original_paint")])
+				_has_brute_atlas(view)])
 		return rows
 
 	func counts() -> Array:
