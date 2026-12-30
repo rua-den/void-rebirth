@@ -335,11 +335,11 @@ func test_exact_brute_r01_toggles_existing_and_new_without_repainting_rank_sibli
 	for id: int in [2, 3, 4]:
 		var sibling := layer.view_for(ActorRef.create(GEN, id))
 		assert_true(EnemyView.supports_enemy_clarity(sibling.profile_id))
-		var splitter := sibling.profile_id == &"splitter"
-		assert_eq(sibling.rig().has_meta(&"_roster_original_paint"), not splitter)
+		var variant_atlas := sibling.profile_id in [&"splitter", &"splitter_child"]
+		assert_eq(sibling.rig().has_meta(&"_roster_original_paint"), not variant_atlas)
 		var has_atlas := sibling.rig().parts().any(func(part: EnemyPart) -> bool:
 			return part.has_part_atlas())
-		assert_eq(has_atlas, splitter)
+		assert_eq(has_atlas, variant_atlas)
 		assert_false(sibling.rig().has_meta(&"_swarmer_original_paint"))
 	roster.append(Support.actor(5, &"brute", Vector2.ZERO))
 	layer.render(Support.snapshot(roster, 2))
@@ -454,6 +454,7 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 	const ATLAS_JOINTS := {
 		&"splitter": ["ChestPlate", "ChestSeam", "BackSplitterSpur", "FrontSplitterSpurCore"],
 		&"cinder_bomber": ["Torso", "Head", "BackFore", "FrontFoot", "CinderVessel", "CinderFlue"],
+		&"splitter_child": ["Torso", "Head", "FrontClaw", "Stinger", "BackSplitterSpurCore", "FrontSplitterSpur"],
 	}
 	for id: StringName in IDS + [&"splitter_unregistered", &"lesson_rift_extra", &"unknown"]:
 		var supported := id in IDS
