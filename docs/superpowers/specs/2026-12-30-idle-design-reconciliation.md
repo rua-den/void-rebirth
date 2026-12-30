@@ -54,8 +54,8 @@ Static inspection only; no new Godot runs or playtest claims.
 | 05 | Open-game simulation and offline rewards | 05.1–05.3 locked |
 | 06 | Death, loot and recovery | 06.1–06.2 locked |
 | 07 | Idle AI and combat readability | 07.1 locked |
-| 08 | Existing weapon families and build diversity | 08.1 next |
-| 09 | Boss, farming and pacing | Open |
+| 08 | Existing weapon families and build diversity | 08.1 locked |
+| 09 | Boss, farming and pacing | 09.1 next |
 | 10 | Endgame and Rank II boundaries | Open |
 | 11 | Consolidated design and delivery plan | Pending owner decisions |
 
@@ -87,7 +87,7 @@ The owner wants low-power simulation without gameplay rendering while the game i
 
 ### 05.1 — Offline reward cap (LOCKED)
 
-Owner decision, 2026-12-30: retain existing Offline Farming and reduce the maximum eligible time-away duration from eight hours to four hours. This supersedes the earlier no-offline decision. Preserve the current XP, Gold and Cogs reward channels, measured rate calculation, eligibility conditions, clock guards, and duplicate-claim protections unless separately amended by the owner. Do not revoke previously credited rewards. The proposed implementation changes the cap from 28,800 seconds to 14,400 seconds and updates cap/clock/replay tests; actual runtime code and saves remain untouched by this design update.
+Owner decision, 2026-12-30: retain existing Offline Farming and reduce the maximum eligible time-away duration from eight hours to four hours. This supersedes the earlier no-offline decision. Preserve the current XP, Gold and Cogs reward channels, measured rate calculation, eligibility conditions, clock guards, and duplicate-claim protections unless separately amended by the owner. Do not revoke previously credited rewards. The proposed implementation changes the cap from 28,800 seconds to 14,400 seconds and updates cap/clock/replay tests. Source audit also found the old 28,800-second bound in [farm_rates.gd](../../../game/application/farm/farm_rates.gd) `quote()`, in addition to `V101Offline.CAP_SECONDS`; check call sites and consolidate or update every relevant path so no eight-hour quote survives; actual runtime code and saves remain untouched by this design update.
 
 ### 05.2 — Open-game low-power simulation speed (LOCKED)
 
@@ -121,15 +121,23 @@ Owner decision, 2026-12-30: add a concise Battle Summary with optional expanded 
 
 Keep the existing five professions, fifteen weapon families, per-character/per-family mastery, hybrid stat scaling, learned skill slots and approved respec/economy rules. [W15](../../v1.0.1/roadmap/W15.md) already specifies family mechanics and matched-tier comparisons at authored campaign stages. [D17–D19 and D74](../../v1.0.1/DECISIONS.md) cover mastery and paid skill respec. Do not add new weapon families or replace the tree just to create more builds. Qualification should test all existing families at equivalent gear, level and legal skill investment, compare single-target/AOE/survival/resource use, and fix demonstrably weak or redundant families. The player-facing comparison workflow is separate from engineering fixtures.
 
-### 08.1 — Player build testing workflow (OPEN)
+### 08.1 — Player build testing workflow (LOCKED)
 
-The newly approved Battle Summary makes real farming runs useful for comparing builds. Decide whether a dedicated reward-free practice feature belongs in the current Idle improvement scope.
+Owner decision, 2026-12-30: test builds through actual gameplay (Conquest, Farm, Rift) and compare the outcomes using the approved Battle Summary. No dedicated Practice Mode or Build Sandbox in the current Idle scope. Retain legal equipment, skill investment, mastery, respec and rewards. Engineering balance fixtures remain separate from player gameplay and are required for qualifying all 15 weapon families.
 
-- A: Use existing Conquest, Farm, Rift and Battle Summary to compare legal builds through actual gameplay. No dedicated practice feature for this release.
-- B: Add a small repeatable Practice mode based on a previously unlocked area/wave or boss. Use the current character's legal equipment, skill slots and tactics, a repeatable scenario and Battle Summary; never award XP, mastery, currency, items, unlocks or quest/bounty credit.
-- C: Add a full build sandbox allowing hypothetical gear, attributes, skills and enemies, including configurations not owned by the player; this requires a separate isolated rules/configuration and UI design.
+### 09 — Boss, farming and pacing
 
-Advisor recommendation: A for the current Idle stabilization scope. Battle Summary plus existing content already provides useful player comparisons, and W15 requires engineering balance tests. B has value if players need reproducible comparisons without reward/progression effects, but adds a new entry/exit path. C is deferred unless the owner explicitly chooses it. Existing paid respec and progression requirements remain unchanged. No implementation is approved.
+Preserve the eight existing areas, area/level/boss gates, Boss Rematch, Target Farming (D35), and existing retry/fallback policies amended only by 06.1 and 06.2. The [Loop Systems specification](../../v1.0.1/continuous-loop/LOOP_SYSTEMS.md) already calls for area drop lists and a personal best Farm rate; [farm_rates.gd](../../../game/application/farm/farm_rates.gd) measures XP, Gold and Cogs per simulation tick across completed cycles, selecting the highest median XP rate from full five-sample windows. Distinguish this measured XP-rate selector from the Director's existing highest-cleared-area fallback. Verify runtime linkage and actual measurements before modifying either.
+
+### 09.1 — Farming area recommendation (OPEN)
+
+The highest cleared area may not give the highest XP or currency per hour for the current build. Decide how to use existing measured Farm data in the player's area selection.
+
+- A: Keep the existing area selection, drop-source list and fallback logic. Use Battle Summary to compare runs manually.
+- B: Display measured XP/Gold/Cogs farming efficiency per eligible cleared area and highlight the best measured area for a selected XP, Gold or Cogs goal. The player chooses where to farm. Item hunting continues to use existing authored drop-source lists. Mark unmeasured or stale samples; do not replace Director fallback or the offline XP-based source-selection rule.
+- C: Offer an optional automated area selection mode that switches to the best measured eligible area for the selected XP/Gold/Cogs goal. This requires explicit switch timing, sample freshness, minimum evidence and anti-oscillation rules. Existing target-farming/manual selection remain available.
+
+Advisor recommendation: B, allowing evidence-based player choice without increasing rewards or introducing a new controller. Reuse existing per-area samples where valid; distinguish rates normalized to simulation time from rates at a selected game speed. Never present unsupported rates as measured. Exact UI, comparison freshness, qualification and automated selection remain unapproved.
 
 ## 5. Planning guardrails
 
