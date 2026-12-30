@@ -1,6 +1,6 @@
 class_name SkillLoadoutTransaction
 extends RefCounted
-## Stages one skill command (learn, rank up, set or clear a slot, respec) on a stored Rank I row.
+## Stages a skill command or an entire class loadout on a stored Rank I row.
 ## Pure: returns a detached row or a stable reason; inputs are never mutated. Gates and costs
 ## belong to SkillPointLedger, slots to SkillLoadoutRules; the menu boundary and the save
 ## belong to the caller. It also turns a character's learned skills into what a run binds.
@@ -72,6 +72,32 @@ static func stage(row: Dictionary, operation: StringName, skill_id: StringName =
 	out.row["learned_skills"] = ledger.learned()
 	out.row[V101ProfileSaveCodec.CAPSTONE_FIELD] = ledger.known_capstones()
 	out.row["skill_points"] = ledger.unspent()
+	out.row["skill_loadout"] = slots
+	return out
+
+
+## Validate and replace all class slots together, in cast order. The caller owns the
+## character, revision and menu checks and commits the detached row in one save.
+static func stage_loadout(row: Dictionary, ordered_slots: Array) -> Staged:
+	if row.get("rank_id") != String(AttributeAllocation.RANK_1):
+		return _rejected(NOT_RANK_1)
+	if not row.get("class_id") is String or not row.get("level") is int \
+			or not row.get("skill_points") is int or not row.get("world_progress") is Dictionary \
+			or not row.get("learned_skills") is Dictionary:
+		return _rejected(INVALID_ROW)
+	var ledger := V101ProfileSaveCodec.skill_ledger(row, ValidationResult.new())
+	if ledger == null:
+		return _rejected(INVALID_ROW)
+	var reason := SkillLoadoutRules.check(ledger, ordered_slots)
+	if reason != SkillLoadoutRules.OK:
+		return _rejected(reason)
+	var slots: Array = []
+	for entry: Variant in ordered_slots:
+		if not ClassSkillCompiler.has_live_definition(StringName(entry)):
+			return _rejected(NOT_AVAILABLE)
+		slots.append(String(entry))
+	var out := Staged.new()
+	out.row = row.duplicate(true)
 	out.row["skill_loadout"] = slots
 	return out
 

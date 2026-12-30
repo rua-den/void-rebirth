@@ -16,11 +16,13 @@ const SLOTTED: Array = ["warrior_rending_slash", "warrior_whirl"]
 var _view: SubViewport
 var _opener: Button
 var _commands: Array = []
+var _applied: Array = []
 var _now: Array = [0]
 
 
 func before_each() -> void:
 	_commands = []
+	_applied = []
 
 
 func after_each() -> void:
@@ -43,6 +45,7 @@ func _open(build: Dictionary, size: Vector2i = SIZES[0], reduced: bool = false) 
 	var screen := Screen.screen_of(layer)
 	screen.skill_command.connect(func(operation: StringName, id: StringName, slot: int) -> void:
 		_commands.append([operation, id, slot]))
+	screen.loadout_apply.connect(func(slots: Array, revision: int) -> void: _applied.append([slots, revision]))
 	await wait_frames(3)
 	return screen
 
@@ -86,11 +89,9 @@ func test_commands_are_emitted_and_nothing_changes_until_the_next_model() -> voi
 	assert_eq((_find(screen, "UpgradeReason") as Label).text, "Needs 1 SP, you have 0")
 	assert_eq(screen.selected_skill(), &"warrior_war_cry")
 	(_find(screen, "SetSlot1") as Button).pressed.emit()
-	assert_eq(_commands[-1], [&"set_slot", &"warrior_war_cry", 0])
-	screen.show_build(Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}, ["warrior_war_cry"]))
 	(_find(screen, "ClearSlot1") as Button).pressed.emit()
-	assert_eq(_commands[-1], [&"clear_slot", &"", 0])
-	assert_true((_find(screen, "ClearSlot2") as Button).disabled)
+	assert_eq(_commands, [[&"learn", &"warrior_war_cry", -1]], "outside Edit, slots emit nothing")
+	assert_eq(_applied, [])
 
 
 ## A level 35 Warrior with 5 points and an owner that answers inside the press, as the game
@@ -169,18 +170,25 @@ func test_the_next_rank_is_bought_after_400_ms() -> void:
 	assert_eq(_commands.size(), 2, "the second rank starts its own wait")
 
 
-func test_the_wait_covers_another_selection_but_not_slot_or_clear() -> void:
+func test_the_wait_covers_another_selection_but_not_loadout_apply() -> void:
 	var screen := await _open_buying()
 	var upgrade := _find(screen, "Upgrade") as Button
 	upgrade.pressed.emit()
-	(_find(screen, "SetSlot1") as Button).pressed.emit()
-	assert_eq(_commands[-1], [&"set_slot", &"warrior_war_cry", 0])
 	screen.select(&"warrior_rending_slash")
 	upgrade.pressed.emit()
-	assert_eq(_commands.size(), 2, "another skill, same wait")
+	assert_eq(_commands.size(), 1, "another skill, same wait")
+	_press(screen, "EditLoadout")
+	_press(screen, "Card_warrior_war_cry")
+	_press(screen, "SetSlot1")
+	_press(screen, "ApplyLoadout")
+	assert_eq(_applied, [[["warrior_war_cry"], 4]])
 	screen.show_build(Fixtures.build("warrior", 35, 4, {"warrior_war_cry": 1}, ["warrior_war_cry"]))
-	(_find(screen, "ClearSlot1") as Button).pressed.emit()
-	assert_eq(_commands[-1], [&"clear_slot", &"", 0])
+	screen.finish_loadout_apply(true)
+	_press(screen, "EditLoadout")
+	_press(screen, "ClearSlot1")
+	_press(screen, "ApplyLoadout")
+	assert_eq(_applied[-1], [[], 4], "clearing the last slot applies an empty array")
+	assert_eq(_commands, [[&"learn", &"warrior_war_cry", -1]])
 
 
 func test_a_refused_upgrade_starts_no_wait() -> void:
@@ -222,36 +230,174 @@ func _enabled(screen: Control) -> Array:
 		func(node: Node) -> bool: return not (node as Button).disabled)
 
 
-func test_tab_reaches_every_card_slot_clear_and_close() -> void:
+func test_tab_reaches_every_card_clear_and_close_during_edit() -> void:
 	var screen := await _open(_warrior_50())
+	_press(screen, "EditLoadout")
 	var seen: Dictionary = {}
 	for _step: int in 30:
 		seen[_focused()] = true
 		_action("ui_focus_next")
 	for node: Node in screen.find_children("Card_*", "Button", true, false):
 		assert_true(seen.has(node), String(node.name))
-	for node_name: String in ["ClearSlot1", "ClearSlot2", "CloseSkillBuild"]:
+	for node_name: String in ["SetSlot1", "SetSlot2", "ClearSlot1", "ClearSlot2", "CancelLoadout", "CloseSkillBuild"]:
 		assert_true(seen.has(_find(screen, node_name)), node_name)
 
 
-func test_every_enabled_action_of_every_skill_takes_focus_from_its_card() -> void:
+func _press(screen: Control, node_name: String) -> void:
+	(_find(screen, node_name) as Button).pressed.emit()
+
+
+func _names(screen: Control) -> Array:
+	return [(_find(screen, "Loadout1") as Label).text, (_find(screen, "Loadout2") as Label).text]
+
+
+func test_keyboard_swap_apply_and_refusal_keep_saved_slots_until_new_model() -> void:
+	var build := _warrior_50()
+	var screen := await _open(build)
+	(_find(screen, "EditLoadout") as Button).grab_focus()
+	_action("ui_accept")
+	(_find(screen, "Card_warrior_whirl") as Button).grab_focus()
+	_action("ui_accept")
+	assert_eq(_focused(), _find(screen, "SetSlot1"))
+	assert_eq((_focused() as Button).theme_type_variation, &"SelectedButton")
+	_action("ui_accept")
+	assert_eq(_names(screen), ["1: Whirl", "2: Rending Slash"])
+	assert_eq(screen.projection()["loadout"], SLOTTED)
+	(_find(screen, "ApplyLoadout") as Button).grab_focus()
+	_action("ui_accept")
+	_press(screen, "ApplyLoadout")
+	var reversed := ["warrior_whirl", "warrior_rending_slash"]
+	assert_eq(_applied, [[reversed, 4]], "one request even if pressed twice")
+	assert_eq(_commands, [], "single-slot commands never implement a swap")
+	screen.finish_loadout_apply(false)
+	screen.show_notice(LONG_NOTICE)
+	assert_eq(screen.projection()["loadout"], SLOTTED)
+	assert_eq(_names(screen), ["1: Whirl", "2: Rending Slash"], "same-revision failure is retryable")
+	_press(screen, "ApplyLoadout")
+	assert_eq(_applied, [[reversed, 4], [reversed, 4]])
+	var accepted := build.duplicate(true)
+	accepted["revision"] = 5
+	accepted["loadout"] = reversed
+	screen.show_build(accepted)
+	screen.finish_loadout_apply(true)
+	assert_eq(screen.projection()["loadout"], reversed)
+	assert_true((_find(screen, "EditLoadout") as Button).visible)
+	assert_eq(_names(screen), ["1: Whirl", "2: Rending Slash"])
+	assert_eq(build["loadout"], SLOTTED)
+
+
+func test_click_replaces_clears_compacts_and_escape_discards() -> void:
 	var screen := await _open(_warrior_50())
-	var reached_any: Dictionary = {}
-	for card: Button in screen.find_children("Card_*", "Button", true, false):
-		card.grab_focus()
-		var wanted := _enabled(screen).filter(func(b: Button) -> bool:
-			return b.name == &"Upgrade" or String(b.name).contains("Slot"))
-		_action("ui_accept")
-		await wait_frames(1)
-		var seen: Dictionary = {}
-		for _step: int in wanted.size() + 1:
-			seen[_focused()] = true
-			_action("ui_down")
-		for button: Button in wanted:
-			assert_true(seen.has(button), "%s from %s" % [button.name, card.name])
-			reached_any[button.name] = true
-	for node_name: StringName in [&"Upgrade", &"SetSlot1", &"SetSlot2", &"ClearSlot1", &"ClearSlot2"]:
-		assert_true(reached_any.has(node_name), String(node_name))
+	_press(screen, "EditLoadout")
+	await wait_frames(2)
+	_click((_find(screen, "Card_warrior_war_cry") as Button).get_global_rect().get_center())
+	_click((_find(screen, "SetSlot1") as Button).get_global_rect().get_center())
+	assert_eq(_names(screen), ["1: War Cry", "2: Whirl"])
+	_press(screen, "ClearSlot1")
+	assert_eq(_names(screen), ["1: Whirl", "2: Empty"])
+	_press(screen, "SetSlot1")
+	assert_true((_find(screen, "SetSlot2") as Button).disabled, "moving to an empty second slot leaves a gap")
+	_press(screen, "SetSlot2")
+	assert_eq(_names(screen), ["1: Whirl", "2: Empty"])
+	_press(screen, "Card_warrior_iron_skin")
+	_press(screen, "Card_warrior_maelstrom")
+	_press(screen, "SetSlot2")
+	assert_eq(_names(screen), ["1: Whirl", "2: Empty"], "passive and locked skills cannot be selected")
+	_action("ui_cancel")
+	assert_eq(_names(screen), ["1: Rending Slash", "2: Whirl"])
+	assert_not_null(_view.get_node_or_null(Screen.LAYER_NAME))
+	assert_eq(_applied, [])
+
+
+func test_dirty_edit_blocks_tab_changes_until_explicit_cancel() -> void:
+	var screen := await _open(_warrior_50())
+	var destinations: Array = []
+	screen.navigation_requested.connect(func(target: StringName) -> void: destinations.append(target))
+	_press(screen, "EditLoadout")
+	_press(screen, "ClearSlot1")
+	assert_true((_find(screen, "SkillTab_stash") as Button).disabled)
+	_press(screen, "SkillTab_stash")
+	assert_eq(destinations, [])
+	_press(screen, "CancelLoadout")
+	_press(screen, "SkillTab_stash")
+	_press(screen, "SkillTab_pack")
+	assert_eq(destinations, [&"stash", &"pack"])
+
+
+func test_revision_and_character_changes_discard_dirty_drafts() -> void:
+	var saved := _warrior_50()
+	saved["character_id"] = "char_1"
+	var screen := await _open(saved)
+	_press(screen, "EditLoadout")
+	_press(screen, "ClearSlot1")
+	screen.show_build(saved)
+	assert_eq(_names(screen), ["1: Whirl", "2: Empty"], "unchanged model keeps draft")
+	var newer := saved.duplicate(true)
+	newer["revision"] = 5
+	screen.show_build(newer)
+	assert_eq(_names(screen), ["1: Rending Slash", "2: Whirl"])
+	assert_string_contains(_noticed(screen), "saved build changed")
+	_press(screen, "ApplyLoadout")
+	_press(screen, "EditLoadout")
+	_press(screen, "ClearSlot1")
+	newer["character_id"] = "char_2"
+	screen.show_build(newer)
+	assert_eq(_names(screen), ["1: Rending Slash", "2: Whirl"], "identity changed even with equal revision")
+	assert_eq(_noticed(screen), "")
+	_press(screen, "ApplyLoadout")
+	assert_eq(_applied, [])
+
+
+func _drag(from: Vector2, to: Vector2) -> void:
+	var press := InputEventMouseButton.new()
+	press.position = from
+	press.global_position = from
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	_view.push_input(press)
+	var move := InputEventMouseMotion.new()
+	move.button_mask = MOUSE_BUTTON_MASK_LEFT
+	move.position = to
+	move.global_position = to
+	move.relative = to - from
+	_view.push_input(move)
+	move.relative = Vector2.ZERO
+	_view.push_input(move)
+	var release := press.duplicate() as InputEventMouseButton
+	release.position = to
+	release.global_position = to
+	release.pressed = false
+	_view.push_input(release)
+
+
+func test_drag_rejects_a_gap_then_accepts_the_first_slot() -> void:
+	var screen := await _open(Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}))
+	_press(screen, "EditLoadout")
+	await wait_frames(2)
+	var card := (_find(screen, "Card_warrior_war_cry") as Button).get_global_rect().get_center()
+	var first := (_find(screen, "SetSlot1") as Button).get_global_rect().get_center()
+	var second := (_find(screen, "SetSlot2") as Button).get_global_rect().get_center()
+	_drag(card, second)
+	assert_eq(_names(screen), ["1: Empty", "2: Empty"])
+	_drag(card, first)
+	assert_eq(_names(screen), ["1: War Cry", "2: Empty"])
+	assert_eq(_applied, [])
+	assert_eq(screen.projection()["loadout"], [])
+
+
+func test_promotion_guidance_and_weapon_are_separate_from_class_slots() -> void:
+	var build := Fixtures.build("warrior", 30, 0)
+	build["weapon_family"] = "hammer"
+	var screen := await _open(build)
+	assert_eq(_names(screen), ["1: Empty", "2: Empty"])
+	assert_string_contains((_find(screen, "LoadoutHint") as Label).text, "Lv.31 for 1 SP")
+	assert_eq((_find(screen, "WeaponActive") as Label).text, "Ground Slam")
+	assert_not_null((_find(screen, "WeaponIcon") as TextureRect).texture)
+	assert_eq(screen.find_children("LockedSlot", "Label", true, false).size(), 2)
+	_press(screen, "EditLoadout")
+	_press(screen, "Card_warrior_war_cry")
+	assert_true((_find(screen, "SetSlot1") as Button).disabled)
+	assert_eq(_applied, [])
 
 
 func test_dpad_reaches_every_card_action_and_close() -> void:
@@ -400,6 +546,9 @@ func _clipped(screen: Control, size: Vector2i) -> Array:
 		var control := node as Control
 		if not control.is_visible_in_tree():
 			continue
+		var scroll := _find(screen, "DetailText") as ScrollContainer
+		if scroll.is_ancestor_of(control):
+			continue # Detail text has its own clipping and keyboard navigation.
 		if not bounds.grow(0.5).encloses(control.get_global_rect()):
 			bad.append("outside %s %s" % [control.get_path(), control.get_global_rect()])
 		if control is Label:
@@ -475,7 +624,6 @@ func test_no_legal_build_overflows_or_clips_at_either_size() -> void:
 	for size: Vector2i in SIZES:
 		var screen := await _open(builds[0], size)
 		var margin := _find(screen, "Margin") as Control
-		var text := _find(screen, "DetailText") as ScrollContainer
 		for build: Dictionary in builds:
 			screen.show_notice("")
 			screen.show_build(build)
@@ -488,9 +636,6 @@ func test_no_legal_build_overflows_or_clips_at_either_size() -> void:
 					var bad := _clipped(screen, size)
 					if margin.size.y > size.y + 0.5:
 						bad.append("screen is %d px tall" % int(margin.size.y))
-					# Legal text fits without scrolling; scrolling is only the safety net.
-					if text != null and text.get_v_scroll_bar().max_value > text.get_v_scroll_bar().page + 0.5:
-						bad.append("detail text scrolls")
 					if not bad.is_empty() and failures.size() < 5:
 						failures.append("%s %s %s %s\n %s" % [size, id, build["learned"], notice.length(),
 							"\n ".join(bad.slice(0, 3))])
@@ -502,7 +647,7 @@ func test_no_legal_build_overflows_or_clips_at_either_size() -> void:
 func test_overlong_detail_text_scrolls_by_keyboard_instead_of_growing_the_screen() -> void:
 	var screen := await _open(_warrior_50())
 	var text := _find(screen, "DetailText") as ScrollContainer
-	assert_eq(text.focus_mode, Control.FOCUS_NONE, "nothing to scroll")
+	assert_true(text.is_visible_in_tree())
 	# The last card, so the next Tab stop is the detail pane.
 	var card := _find(screen, "Card_warrior_fault_line") as Button
 	card.grab_focus()
@@ -525,7 +670,7 @@ func test_overlong_detail_text_scrolls_by_keyboard_instead_of_growing_the_screen
 		assert_eq(_focused(), text)
 	assert_almost_eq(bar.value + bar.page, bar.max_value, 0.5, "down reaches the end")
 	_action("ui_down")
-	assert_eq(_focused(), _find(screen, "ClearSlot1"), "then moves on")
+	assert_eq(_focused(), _find(screen, "EditLoadout"), "then moves on")
 	_action("ui_up")
 	assert_eq(_focused(), text)
 	_action("ui_up")

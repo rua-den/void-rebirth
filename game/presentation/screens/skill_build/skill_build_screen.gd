@@ -1,26 +1,27 @@
 extends Control
-## W3-13: Rank I skill build overlay. It shows the projection of the last `skill_build` read
-## model and emits `skill_command`; it applies nothing itself, so a refused command changes
-## nothing until the owner calls `show_build` with the next model; the owner reports a refusal
-## with `show_notice`. Keyboard and gamepad: arrows move between cards and buttons, accept on a
-## card jumps to its actions, cancel steps back and then closes. Focus taken by the screen
-## behind the overlay comes back to it.
+## Rank I skill tree. Learn and respec use the projected build; the loadout draft stays
+## here until Apply requests one ordered save. The owner synchronizes the stored build and
+## reports the save result. Focus stays inside the overlay.
 
 signal skill_command(operation: StringName, skill_id: StringName, slot: int)
+signal loadout_apply(ordered_slots: Array, expected_revision: int)
+signal navigation_requested(target: StringName)
 signal closed
 
 const Model = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
 const Transaction = preload("res://game/application/skills/skill_loadout_transaction.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Diagram = preload("res://game/presentation/screens/skill_tree/skill_diagram.gd")
+const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
 const Theme_ = preload("res://assets/ui/theme/void_theme.tres")
+const LOCK_ICON = preload("res://assets/ui/icons/icon_lock.svg")
 
 const LAYER_NAME: String = "SkillBuildLayer"
-const DETAIL_WIDTH: float = 380.0
-const CARD_HEIGHT: float = 100.0
+const DETAIL_WIDTH: float = 400.0
+const CARD_HEIGHT: float = 75.0
 const CARD_PAD: float = 10.0
-const CARD_ICON_SIZE: float = 68.0
+const CARD_ICON_SIZE: float = 48.0
 const DETAIL_ICON_SIZE: float = 42.0
 const SLOT_ICON_SIZE: float = 34.0
 ## The detail text takes what the fixed blocks leave, never less than this, and scrolls beyond.
@@ -64,7 +65,15 @@ var _diagram: Diagram
 var _upgrade: Button
 var _upgrade_reason: Label
 var _slot_buttons: Array[Button] = []
-var _slot_reason: Label
+var _loadout_hint: Label
+var _edit_status: Label
+var _weapon_caption: Label
+var _weapon_name: Label
+var _weapon_icon: TextureRect
+var _edit_loadout: Button
+var _apply_loadout: Button
+var _cancel_loadout: Button
+var _navigation: Array[Button] = []
 var _slot_names: Array[Label] = []
 var _slot_icons: Array[TextureRect] = []
 var _clear_buttons: Array[Button] = []
@@ -81,6 +90,13 @@ var _respec_cancel: Button
 var _confirming: bool = false
 var _confirm_wait_until: int = 0
 var _tree_key: StringName = &"?"
+var _editing: bool = false
+var _applying: bool = false
+var _edit_revision: int
+var _draft_generation: int = 0
+var _draft: Array = []
+var _picked: StringName = &""
+var _dragged: StringName = &""
 
 
 ## Opens the overlay in the opener's viewport and returns its layer; a second call returns the
@@ -119,11 +135,19 @@ func _ready() -> void:
 
 ## Replaces what is shown with the next read model. Focus and selection are kept.
 func show_build(skill_build: Dictionary) -> void:
-	if int(skill_build.get("revision", 0)) != int(_build_model.get("revision", 0)):
-		_confirming = false # What was asked about has changed.
+	var revision := int(skill_build.get("revision", 0))
+	var changed := revision != int(_build_model.get("revision", 0))
+	var changed_character: bool = skill_build.get("character_id") != _build_model.get("character_id") \
+		or skill_build.get("profession") != _build_model.get("profession")
+	var stale := _editing and not _applying and changed and not changed_character
+	if changed or changed_character:
+		_confirming = false
+		_reset_draft()
 	_build_model = skill_build.duplicate(true)
-	if int(_build_model.get("revision", 0)) != _notice_revision:
+	if revision != _notice_revision or changed_character:
 		_notice_text = ""
+	if stale:
+		show_notice(tr("The saved build changed. Edit again to update the loadout."))
 	if not is_node_ready():
 		return
 	_command_notice.text = _notice_text
@@ -157,6 +181,18 @@ func show_build(skill_build: Dictionary) -> void:
 		_focus_default()
 
 
+## Call with the outcome of the Apply request. A refusal at the same revision leaves the
+## draft available for retry or Cancel. A newer build has already invalidated the draft.
+func finish_loadout_apply(accepted: bool) -> void:
+	if not _applying:
+		return
+	_applying = false
+	if accepted:
+		_reset_draft()
+	_refresh()
+	_restore_action_focus()
+
+
 ## A line for the owner to say why a command was refused. It stays until `show_build` carries
 ## another revision, or until an empty text. Nothing else changes and focus does not move.
 func show_notice(text: String) -> void:
@@ -164,6 +200,8 @@ func show_notice(text: String) -> void:
 	_notice_revision = int(_build_model.get("revision", 0))
 	if is_node_ready():
 		_command_notice.text = text
+		if not _projection.is_empty():
+			_sync_notice()
 
 
 func projection() -> Dictionary:
@@ -199,15 +237,26 @@ func close() -> void:
 		_opener.grab_focus()
 
 
+
+func _request_close() -> void:
+	if _editing:
+		_cancel_edit()
+	elif not _applying:
+		close()
+
+
 func _input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
+	if _editing:
+		_cancel_edit()
+		return
 	if _confirming:
 		_cancel_respec()
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	if focused != null and (focused == _detail_scroll or focused == _upgrade or focused == _respec or _slot_buttons.has(focused) or _clear_buttons.has(focused)) \
+	if focused != null and (focused == _detail_scroll or focused == _upgrade or focused == _respec or focused == _edit_loadout) \
 			and _cards.has(_selected):
 		(_cards[_selected] as Button).grab_focus()
 	else:
@@ -274,42 +323,65 @@ func _build_frame() -> void:
 	header.add_theme_constant_override("separation", 14)
 	root.add_child(header)
 	header.add_child(_widgets.icon_rect("skill_tree", 36.0))
-	header.add_child(_widgets.styled_label("SKILL BUILD", &"HeadingLabel"))
-	_title = _label(header, "Subject", &"BodyLabel")
-	# Sits in the header's free width and within its height, so a refusal moves nothing.
-	_command_notice = _wrapped(header, "CommandNotice", &"BodyLabel", 16)
-	_command_notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_command_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_command_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_command_notice.max_lines_visible = 2
-	_command_notice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_command_notice.add_theme_color_override("font_color", VoidTokens.DANGER)
+	header.add_child(_widgets.styled_label("VOID REBIRTH", &"HeadingLabel"))
+	for entry: Array in [["Bag", &"pack"], ["Shared Stash", &"stash"]]:
+		var tab := _widgets._button(tr(entry[0]), _navigate.bind(entry[1]))
+		tab.name = "SkillTab_%s" % entry[1]
+		header.add_child(tab)
+		_navigation.append(tab)
+	var skill_tab := _widgets.chip(tr("Skills"), &"ChipGold")
+	header.add_child(skill_tab)
+	var header_space := Control.new()
+	header_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(header_space)
 	var chip := _widgets.chip("", &"ChipGold")
 	chip.name = "PointsChip"
 	_points = chip.get_child(0)
 	_points.add_theme_font_size_override("font_size", 20)
 	header.add_child(chip)
-	_close = _widgets._button("CLOSE  Esc", close)
+	_close = _widgets._button("CLOSE  Esc", _request_close)
 	_close.name = "CloseSkillBuild"
 	header.add_child(_close)
+	root.add_child(HSeparator.new())
 	root.add_child(_build_notes())
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
+	var branch_panel := _panel("SkillTreePane")
+	branch_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	branch_panel.size_flags_stretch_ratio = 1.8
+	body.add_child(branch_panel)
+	var tree := VBoxContainer.new()
+	tree.add_theme_constant_override("separation", 8)
+	branch_panel.add_child(tree)
+	var tree_heading := HBoxContainer.new()
+	tree.add_child(tree_heading)
+	_label(tree_heading, "TreeHeading", &"HeadingLabel").text = tr("Skill Tree")
+	_title = _label(tree_heading, "Subject", &"BodyLabel")
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_columns = HBoxContainer.new()
 	_columns.name = "Branches"
 	_columns.add_theme_constant_override("separation", 12)
-	_columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(_columns)
-	body.add_child(_build_detail())
+	_columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tree.add_child(_columns)
+	var side := VBoxContainer.new()
+	side.custom_minimum_size.x = DETAIL_WIDTH
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", 8)
+	body.add_child(side)
+	side.add_child(_build_loadout())
+	var detail := _build_detail()
+	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(detail)
 
 
 ## Core passive, the unavailable-profession notice and the refund controls share one line.
 func _build_notes() -> Control:
 	var row := HBoxContainer.new()
 	row.name = "Notes"
-	row.custom_minimum_size.y = CLEAR_HEIGHT
+	row.custom_minimum_size.y = 48.0
 	row.add_theme_constant_override("separation", 16)
 	_core_row = HBoxContainer.new()
 	_core_row.add_theme_constant_override("separation", 8)
@@ -319,6 +391,11 @@ func _build_notes() -> Control:
 	_core = _label(_core_row, "CorePassive", &"MutedLabel")
 	_core.add_theme_font_size_override("font_size", 18)
 	_notice = _label(row, "Notice", &"BodyLabel")
+	_command_notice = _wrapped(row, "CommandNotice", &"BodyLabel", 15)
+	_command_notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_command_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_command_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_command_notice.add_theme_color_override("font_color", VoidTokens.DANGER)
 	_respec_note = _wrapped(row, "RefundNote", &"BodyLabel", 17)
 	_respec_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_respec_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -341,10 +418,9 @@ func _respec_button(row: Control, button_name: String, text: String, pressed: Ca
 	return button
 
 
-func _build_detail() -> Control:
+func _panel(panel_name: String) -> PanelContainer:
 	var frame := PanelContainer.new()
-	frame.name = "DetailPane"
-	frame.custom_minimum_size.x = DETAIL_WIDTH
+	frame.name = panel_name
 	var surface := StyleBoxFlat.new()
 	surface.bg_color = VoidTokens.PANEL
 	surface.border_color = VoidTokens.PANEL_EDGE
@@ -352,6 +428,11 @@ func _build_detail() -> Control:
 	surface.set_corner_radius_all(VoidTokens.RADIUS_PANEL)
 	surface.set_content_margin_all(12)
 	frame.add_theme_stylebox_override("panel", surface)
+	return frame
+
+
+func _build_detail() -> Control:
+	var frame := _panel("DetailPane")
 	var pane := VBoxContainer.new()
 	pane.add_theme_constant_override("separation", 4)
 	frame.add_child(pane)
@@ -369,35 +450,116 @@ func _build_detail() -> Control:
 	pane.add_child(_upgrade)
 	_upgrade_reason = _wrapped(pane, "UpgradeReason", &"BodyLabel", 17)
 	_upgrade_reason.add_theme_color_override("font_color", VoidTokens.DANGER)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	pane.add_child(row)
-	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
-		var button := _widgets._button("Slot %d" % (index + 1), _press_slot.bind(index))
-		button.name = "SetSlot%d" % (index + 1)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size.y = ACTION_HEIGHT
-		row.add_child(button)
-		_slot_buttons.append(button)
-	_slot_reason = _wrapped(pane, "SlotReason", &"MutedLabel", 17)
-	_label(pane, "SlotsHeading", &"EyebrowLabel").text = "AUTO-CAST  ·  SLOT 1 FIRST"
+	return frame
+
+
+func _build_loadout() -> PanelContainer:
+	var frame := _panel("LoadoutPane")
+	var pane := VBoxContainer.new()
+	pane.add_theme_constant_override("separation", 5)
+	frame.add_child(pane)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 8)
+	pane.add_child(heading)
+	var title := _label(heading, "LoadoutHeading", &"HeadingLabel")
+	title.text = tr("Skill Loadout")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_edit_status = _label(heading, "EditStatus", &"MutedLabel")
+	_edit_status.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
+	_loadout_hint = _wrapped(pane, "LoadoutHint", &"MutedLabel", 15)
+	_loadout_hint.custom_minimum_size.y = 32.0
 	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
 		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 8)
+		line.add_theme_constant_override("separation", 6)
 		pane.add_child(line)
-		var icon := _skill_icon("LoadoutIcon%d" % (index + 1), SLOT_ICON_SIZE)
-		line.add_child(icon)
+		var button := _widgets._button("", _press_slot.bind(index))
+		button.name = "SetSlot%d" % (index + 1)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y = CLEAR_HEIGHT
+		button.set_drag_forwarding(_drag_slot.bind(index), _can_drop_skill.bind(index), _drop_skill.bind(index))
+		line.add_child(button)
+		_slot_buttons.append(button)
+		var content := HBoxContainer.new()
+		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_theme_constant_override("separation", 8)
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
+		button.add_child(content)
+		var icon := _skill_icon("LoadoutIcon%d" % (index + 1), 28.0)
+		content.add_child(icon)
 		_slot_icons.append(icon)
-		var slot_name := _label(line, "Loadout%d" % (index + 1), &"BodyLabel")
+		var slot_name := _label(content, "Loadout%d" % (index + 1), &"BodyLabel")
+		slot_name.add_theme_font_size_override("font_size", 17)
+		slot_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		slot_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		slot_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_slot_names.append(slot_name)
-		var clear := _widgets._button("Clear", _press_clear.bind(index))
+		var clear := _widgets._button(tr("Clear"), _press_clear.bind(index))
 		clear.name = "ClearSlot%d" % (index + 1)
-		clear.tooltip_text = "Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1." if index == 0 else "Clear Slot 2."
+		clear.tooltip_text = tr("Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1.") if index == 0 else tr("Clear Slot 2.")
 		clear.custom_minimum_size.y = CLEAR_HEIGHT
 		line.add_child(clear)
 		_clear_buttons.append(clear)
+	var future := HBoxContainer.new()
+	future.add_theme_constant_override("separation", 6)
+	pane.add_child(future)
+	_locked_slot(future, tr("Slot 3 · Rank II"))
+	_locked_slot(future, tr("Slot 4 · Rank III"))
+	pane.add_child(HSeparator.new())
+	var weapon := HBoxContainer.new()
+	weapon.add_theme_constant_override("separation", 8)
+	pane.add_child(weapon)
+	_weapon_icon = _skill_icon("WeaponIcon", SLOT_ICON_SIZE)
+	weapon.add_child(_weapon_icon)
+	var weapon_text := VBoxContainer.new()
+	weapon_text.add_theme_constant_override("separation", 0)
+	weapon.add_child(weapon_text)
+	_weapon_caption = _label(weapon_text, "WeaponCaption", &"MutedLabel")
+	_weapon_caption.add_theme_font_size_override("font_size", 14)
+	_weapon_name = _label(weapon_text, "WeaponActive", &"BodyLabel")
+	_weapon_name.add_theme_font_size_override("font_size", 17)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	pane.add_child(actions)
+	var automatic := _wrapped(actions, "AutomaticPassives", &"MutedLabel", 14)
+	automatic.text = tr("Learned passives apply automatically.")
+	automatic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	automatic.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_edit_loadout = _widgets._button(tr("Edit"), _begin_edit, true)
+	_edit_loadout.name = "EditLoadout"
+	_cancel_loadout = _widgets._button(tr("Cancel"), _cancel_edit)
+	_cancel_loadout.name = "CancelLoadout"
+	_apply_loadout = _widgets._button(tr("Apply"), _apply_edit, true)
+	_apply_loadout.name = "ApplyLoadout"
+	for button: Button in [_edit_loadout, _cancel_loadout, _apply_loadout]:
+		button.custom_minimum_size.y = CLEAR_HEIGHT
+		button.add_theme_font_size_override("font_size", 17)
+		actions.add_child(button)
 	return frame
+
+
+func _locked_slot(parent: HBoxContainer, caption: String) -> void:
+	var slot := PanelContainer.new()
+	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var border := StyleBoxFlat.new()
+	border.bg_color = VoidTokens.STONE_DEEP
+	border.border_color = VoidTokens.PANEL_EDGE
+	border.set_border_width_all(1)
+	border.set_corner_radius_all(5)
+	border.set_content_margin_all(3)
+	slot.add_theme_stylebox_override("panel", border)
+	parent.add_child(slot)
+	var content := HBoxContainer.new()
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(content)
+	var icon := _skill_icon("LockIcon", 16.0)
+	icon.texture = LOCK_ICON
+	content.add_child(icon)
+	var text := _label(content, "LockedSlot", &"MutedLabel")
+	text.text = caption
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.add_theme_font_size_override("font_size", 14)
+	slot.tooltip_text = tr("Locked")
 
 
 ## Kind and effect of the selected skill in a bounded area, so no text can grow the screen.
@@ -495,6 +657,7 @@ func _card(skill_id: StringName) -> Button:
 	card.custom_minimum_size = Vector2(0.0, CARD_HEIGHT)
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.focus_entered.connect(select.bind(skill_id))
+	card.set_drag_forwarding(_drag_card.bind(skill_id), Callable(), Callable())
 	var icon := _skill_icon("SkillIcon", CARD_ICON_SIZE)
 	icon.texture = Glyphs.texture(skill_id)
 	icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
@@ -510,20 +673,18 @@ func _card(skill_id: StringName) -> Button:
 	if icon.visible:
 		lines.offset_left += CARD_ICON_SIZE + CARD_PAD
 	card.add_child(lines)
-	var title := _label(lines, "Name", &"BodyLabel")
-	title.add_theme_font_size_override("font_size", 18)
-	_label(lines, "Rank", &"MutedLabel").add_theme_font_size_override("font_size", 17)
-	_wrapped(lines, "Status", &"BodyLabel", 17)
-	for line: Label in lines.get_children():
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	for key: String in ["Name", "Rank", "Status"]:
+		var line := _label(lines, key, &"BodyLabel" if key == "Name" else &"MutedLabel")
+		line.add_theme_font_size_override("font_size", 17 if key == "Name" else 15)
+		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_cards[skill_id] = card
 	return card
 
 
-## Leave the text column wide enough for the longest gates at 720p.
+## Full names and gates stay in the tooltip and detail pane when cards have to truncate.
 func _fit_card(card: Button) -> void:
 	var icon := card.get_node("SkillIcon") as TextureRect
-	var extent := clampf(minf(card.size.x * 0.24, card.size.y - 42.0), CARD_ICON_SIZE, 110.0)
+	var extent := clampf(minf(card.size.x * 0.24, card.size.y - 26.0), CARD_ICON_SIZE, 56.0)
 	icon.size = Vector2.ONE * extent
 	icon.position = Vector2(CARD_PAD + 4, (card.size.y - extent) * 0.5 - 5)
 	(card.get_node("Lines") as Control).offset_left = icon.position.x + extent + CARD_PAD + 4
@@ -552,7 +713,7 @@ func _draw_progress(card: Button, id: StringName, connected: bool) -> void:
 		card.draw_rect(rect, VoidTokens.HP_GOOD if i < skill.rank else VoidTokens.PANEL_EDGE)
 		if skill.can_upgrade and i == skill.rank:
 			card.draw_rect(rect, VoidTokens.GOLD_BRIGHT, false, 1.5)
-	if _selected == id:
+	if _selected == id or _picked == id:
 		card.draw_rect(Rect2(0, 8, 4, card.size.y - 16), VoidTokens.GOLD_BRIGHT)
 
 
@@ -600,6 +761,7 @@ func _refresh() -> void:
 			_refresh_card(skill)
 	_refresh_detail()
 	_refresh_respec()
+	_refresh_loadout()
 	_wire_focus()
 
 
@@ -615,11 +777,12 @@ func _refresh_card(skill: Dictionary) -> void:
 	title.add_theme_color_override("font_color", VoidTokens.INK_MUTED if locked else VoidTokens.INK)
 	card.tooltip_text = "%s\n%s" % [skill.name, skill.effect if not skill.effect.is_empty() else skill.status]
 	card.queue_redraw()
-	var rank := "Rank %d/%d" % [skill["rank"], skill["max_rank"]]
-	if skill["slot_index"] >= 0:
-		rank += " · Slot %d" % (skill["slot_index"] + 1)
-	elif skill["kind"] != SkillNodeDef.ACTIVE:
-		rank += " · %s" % String(skill["kind"]).capitalize()
+	var rank: String = tr("Rank %d/%d") % [skill["rank"], skill["max_rank"]]
+	var slot_index := _shown_slots().find(String(skill["id"]))
+	if slot_index >= 0:
+		rank += " · " + tr("Slot %d") % (slot_index + 1)
+	else:
+		rank += " · %s" % tr(String(skill["kind"]).capitalize())
 	(card.get_node("Lines/Rank") as Label).text = rank
 	var status: Label = card.get_node("Lines/Status")
 	status.text = skill["status"]
@@ -653,24 +816,53 @@ func _refresh_detail() -> void:
 	var can: bool = not empty and skill["can_upgrade"]
 	var verb := "Learn" if empty or skill["rank"] == 0 else "Rank up"
 	_upgrade.text = "%s (%d SP)" % [verb, skill["cost"]] if not empty and skill["cost"] > 0 else verb
-	Widgets.set_disabled(_upgrade, not can)
+	Widgets.set_disabled(_upgrade, not can or _editing or _applying)
 	_upgrade_reason.text = "" if empty else String(skill["reason"])
 	_upgrade_reason.visible = not _upgrade_reason.text.is_empty()
-	# One line: why Slot 1 is closed, otherwise why Slot 2 is.
-	var slot_reason := ""
+
+
+
+func _refresh_loadout() -> void:
+	var slots := _shown_slots()
+	var source := _dragged if _dragged != &"" else _picked
+	var level: int = _projection["level"]
+	_edit_status.text = tr("Editing") if _editing else ""
+	if _editing:
+		_loadout_hint.text = tr("Drag or select a learned active, then choose a slot.")
+	elif level == AttributeAllocation.BASE_CAP:
+		_loadout_hint.text = tr("Lv.30 → 31 · Learn your first active at Lv.31 for 1 SP.")
+	else:
+		_loadout_hint.text = tr("Auto-cast order: slot 1, slot 2, weapon skill.")
 	for index: int in _slot_buttons.size():
-		var action: Dictionary = {"enabled": false, "reason": ""} if empty else skill["slots"][index]
-		Widgets.set_disabled(_slot_buttons[index], not action["enabled"])
-		if slot_reason.is_empty():
-			slot_reason = action["reason"]
-	_slot_reason.text = slot_reason
-	_slot_reason.visible = not slot_reason.is_empty()
-	for index: int in _slot_names.size():
-		var row: Dictionary = {} if _projection["loadout"].is_empty() else _projection["loadout"][index]
-		var filled: bool = not row.is_empty() and not String(row["name"]).is_empty()
-		_slot_icons[index].texture = Glyphs.texture(row["skill_id"]) if filled else null
-		_slot_names[index].text = "%d: %s" % [index + 1, row["name"] if filled else "Empty"]
-		Widgets.set_disabled(_clear_buttons[index], row.is_empty() or not row["can_clear"])
+		var id := StringName(slots[index]) if index < slots.size() else &""
+		var name_text: String = tr("Empty") if id == &"" else tr(Model.skill_name(id))
+		var button := _slot_buttons[index]
+		var valid := _valid_target(source, index)
+		var chosen := id != &"" and id == source
+		_slot_icons[index].texture = null if id == &"" else Glyphs.texture(id)
+		_slot_names[index].text = "%d: %s" % [index + 1, name_text]
+		button.accessibility_name = tr("Slot %d") % (index + 1) + " · " + name_text
+		button.theme_type_variation = &"SelectedButton" if valid or chosen else &"Button"
+		Widgets.set_disabled(button, not _editing or _applying or not (valid or chosen or (source == &"" and id != &"")))
+		_clear_buttons[index].visible = _editing
+		Widgets.set_disabled(_clear_buttons[index], not _editing or _applying or id == &"")
+	_edit_loadout.visible = not _editing
+	Widgets.set_disabled(_edit_loadout, not _projection["valid"] or _applying or _confirming)
+	_cancel_loadout.visible = _editing
+	_apply_loadout.visible = _editing
+	Widgets.set_disabled(_cancel_loadout, _applying)
+	Widgets.set_disabled(_apply_loadout, _applying or _draft == _projection["loadout"])
+	for button: Button in _navigation:
+		Widgets.set_disabled(button, _applying or (_editing and _draft != _projection["loadout"]))
+	var family: StringName = _projection["weapon_family"]
+	_weapon_caption.text = tr("Weapon skill")
+	_weapon_name.text = tr("No weapon equipped")
+	_weapon_icon.texture = null
+	if family != &"":
+		var weapon: Dictionary = SkillFacts.for_family(family).active
+		_weapon_caption.text = tr("Weapon skill · %s") % tr(SkillFacts.family_name(family))
+		_weapon_name.text = tr(String(weapon["tip"]).get_slice(" · ", 0))
+		_weapon_icon.texture = _widgets.icon(String(weapon["icon_id"]))
 
 
 func _refresh_respec() -> void:
@@ -680,16 +872,21 @@ func _refresh_respec() -> void:
 	var shown: bool = _projection["valid"] and _notice.text.is_empty()
 	_confirming = _confirming and shown and reason.is_empty()
 	_core_row.visible = not _confirming and not _core.text.is_empty() # The question takes its room.
-	_respec_note.visible = shown
 	_respec_note.text = String(respec["ask"]) if _confirming else Model.REFUND_NOTE
 	_respec.visible = shown and not _confirming
 	# A disabled button says why on its face.
 	_respec.text = "Refund all · %d gold" % respec["cost"] if reason.is_empty() else String(respec["short"])
 	_respec.tooltip_text = reason if not reason.is_empty() else Model.REFUND_NOTE
-	Widgets.set_disabled(_respec, not reason.is_empty())
+	Widgets.set_disabled(_respec, not reason.is_empty() or _editing or _applying)
 	_respec_confirm.visible = _confirming
 	_respec_confirm.text = "Refund for %d gold" % respec["cost"]
 	_respec_cancel.visible = _confirming
+	_sync_notice()
+
+
+func _sync_notice() -> void:
+	_command_notice.visible = not _notice_text.is_empty() and not _confirming
+	_respec_note.visible = _projection["valid"] and _notice.text.is_empty() and not _command_notice.visible
 
 
 ## Explicit order for Tab and for the d-pad: cards by branch, the detail text when it scrolls,
@@ -698,10 +895,10 @@ func _wire_focus() -> void:
 	var actions: Array[Control] = []
 	if _detail_scroll.focus_mode != Control.FOCUS_NONE:
 		actions.append(_detail_scroll)
-	for button: Button in [_upgrade] + _slot_buttons + _clear_buttons:
-		if not button.disabled:
+	for button: Button in [_upgrade] + _slot_buttons + _clear_buttons + [_edit_loadout, _cancel_loadout, _apply_loadout]:
+		if button.visible and not button.disabled:
 			actions.append(button)
-	for button: Button in [_respec, _respec_confirm, _respec_cancel]:
+	for button: Button in [_respec, _respec_confirm, _respec_cancel] + _navigation:
 		if button.visible and not button.disabled:
 			actions.append(button)
 	var order: Array[Control] = []
@@ -745,7 +942,14 @@ func _neighbor(from: Control, side: Side, to: Control) -> void:
 # --- commands ------------------------------------------------------------------------------------
 func _press_card(skill_id: StringName) -> void:
 	select(skill_id)
-	for button: Button in [_upgrade] + _slot_buttons + _clear_buttons:
+	if _editing:
+		_pick(skill_id)
+		for index: int in _slot_buttons.size():
+			if _valid_target(_picked, index):
+				_slot_buttons[index].grab_focus()
+				break
+		return
+	for button: Button in [_upgrade, _edit_loadout]:
 		if not button.disabled:
 			button.grab_focus()
 			return
@@ -753,7 +957,7 @@ func _press_card(skill_id: StringName) -> void:
 
 ## A press during the wait is dropped; the button stays enabled, so nothing flickers.
 func _press_upgrade() -> void:
-	if int(clock_msec.call()) < _upgrade_wait_until:
+	if _editing or _applying or int(clock_msec.call()) < _upgrade_wait_until:
 		return
 	var skill: Dictionary = _skills.get(_selected, {})
 	if not skill.is_empty() and skill["can_upgrade"]:
@@ -761,7 +965,7 @@ func _press_upgrade() -> void:
 
 
 func _press_respec() -> void:
-	if not String(_projection["respec"]["reason"]).is_empty():
+	if _editing or _applying or not String(_projection["respec"]["reason"]).is_empty():
 		return
 	_confirming = true
 	_confirm_wait_until = int(clock_msec.call()) + UPGRADE_WAIT_MSEC
@@ -795,12 +999,150 @@ func _end_confirmation() -> void:
 		_focus_default()
 
 
+func _shown_slots() -> Array:
+	return _draft if _editing else _projection["loadout"]
+
+
+func _begin_edit() -> void:
+	if _editing or _applying or _confirming or not _projection["valid"]:
+		return
+	_draft = _projection["loadout"].duplicate()
+	_edit_revision = _projection["revision"]
+	_editing = true
+	show_notice("")
+	_refresh()
+	_focus_default()
+
+
+func _cancel_edit() -> void:
+	if not _editing or _applying:
+		return
+	_reset_draft()
+	_refresh()
+	_restore_action_focus()
+
+
+func _reset_draft() -> void:
+	_editing = false
+	_draft.clear()
+	_picked = &""
+	_dragged = &""
+	_draft_generation += 1
+
+
+func _apply_edit() -> void:
+	if not _editing or _applying or _draft == _projection["loadout"]:
+		return
+	_applying = true
+	_refresh()
+	loadout_apply.emit(_draft.duplicate(), _edit_revision)
+
+
+func _navigate(target: StringName) -> void:
+	if _applying or (_editing and _draft != _projection["loadout"]):
+		return
+	_reset_draft()
+	navigation_requested.emit(target)
+
+
+func _restore_action_focus() -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused != null and is_ancestor_of(focused) and focused.is_visible_in_tree():
+		return
+	if _edit_loadout.visible and not _edit_loadout.disabled:
+		_edit_loadout.grab_focus()
+	elif _apply_loadout.visible and not _apply_loadout.disabled:
+		_apply_loadout.grab_focus()
+	else:
+		_focus_default()
+
+
+func _can_pick(id: StringName) -> bool:
+	return _editing and not _applying and bool(_skills.get(id, {}).get("can_slot", false))
+
+
+func _pick(id: StringName) -> void:
+	if _can_pick(id):
+		_picked = &"" if _picked == id else id
+		_refresh()
+
+
+func _valid_target(id: StringName, index: int) -> bool:
+	return _can_pick(id) and index >= 0 and index < SkillLoadoutRules.RANK_1_SLOTS \
+		and index <= _draft.size() and _draft.find(String(id)) != index \
+		and (index < _draft.size() or not _draft.has(String(id)))
+
+
+func _place(id: StringName, index: int) -> void:
+	if not _valid_target(id, index):
+		return
+	var wire := String(id)
+	var source := _draft.find(wire)
+	if index == _draft.size():
+		_draft.append(wire)
+	else:
+		if source >= 0:
+			_draft[source] = _draft[index]
+		_draft[index] = wire
+	_picked = &""
+	_dragged = &""
+	_refresh()
+	_slot_buttons[index].grab_focus()
+
+
 func _press_slot(index: int) -> void:
-	var skill: Dictionary = _skills.get(_selected, {})
-	if not skill.is_empty() and skill["slots"][index]["enabled"]:
-		skill_command.emit(Transaction.SET_SLOT, _selected, index)
+	if not _editing or _applying:
+		return
+	var id := StringName(_draft[index]) if index < _draft.size() else &""
+	if _picked == &"" or _picked == id:
+		_pick(id)
+	else:
+		_place(_picked, index)
 
 
 func _press_clear(index: int) -> void:
-	if not _projection["loadout"].is_empty() and _projection["loadout"][index]["can_clear"]:
-		skill_command.emit(Transaction.CLEAR_SLOT, &"", index)
+	if not _editing or _applying or index >= _draft.size():
+		return
+	_draft.remove_at(index)
+	_picked = &""
+	_refresh()
+	_restore_action_focus()
+
+
+func _drag_card(_position: Vector2, id: StringName) -> Variant:
+	return _start_skill_drag(_cards[id], id)
+
+
+func _drag_slot(_position: Vector2, index: int) -> Variant:
+	if index >= _draft.size():
+		return null
+	return _start_skill_drag(_slot_buttons[index], StringName(_draft[index]))
+
+
+func _start_skill_drag(origin: Control, id: StringName) -> Variant:
+	if not _can_pick(id):
+		return null
+	_dragged = id
+	_picked = &""
+	_refresh_loadout()
+	var preview := _skill_icon("DraggedSkill", CARD_ICON_SIZE)
+	preview.texture = Glyphs.texture(id)
+	origin.set_drag_preview(preview)
+	return {"owner": get_instance_id(), "generation": _draft_generation, "id": id}
+
+
+func _can_drop_skill(_position: Vector2, data: Variant, index: int) -> bool:
+	return data is Dictionary and data.get("owner") == get_instance_id() \
+		and data.get("generation") == _draft_generation and data.get("id") == _dragged \
+		and _valid_target(_dragged, index)
+
+
+func _drop_skill(position: Vector2, data: Variant, index: int) -> void:
+	if _can_drop_skill(position, data, index):
+		_place(_dragged, index)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_END and _dragged != &"":
+		_dragged = &""
+		_refresh()

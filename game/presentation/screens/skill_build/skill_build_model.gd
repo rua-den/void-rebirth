@@ -2,7 +2,7 @@ extends RefCounted
 ## W3-13: pure projection of the `skill_build` read model (W3-11) into display data for the
 ## skill build screen. Names, branches, costs, gates and cooldowns come from V101SkillCatalog
 ## and SkillNodeDef; the reason of a locked command is the stable reason of a dry run on a
-## restored SkillPointLedger / SkillLoadoutRules; effect numbers come only from
+## restored SkillPointLedger; effect numbers come only from
 ## V101SkillCombatCatalog. The input is never mutated and no command is applied.
 ##
 ## Contract of `available`: every skill of the profession that has a live combat definition,
@@ -24,16 +24,18 @@ const STAT_NAMES: Dictionary = {&"physical_def": "Physical DEF", &"magic_def": "
 
 
 ## Returns `{valid, profession, profession_label, level, points, revision, core, notice,
-## branches: [{id, name, family_name, spent, skills}], loadout: [2 slot rows],
+## branches: [{id, name, family_name, spent, skills}], loadout: [ordered skill IDs],
 ## respec: {cost, gold, reason, short, ask}}`; an empty respec `reason` means it can run.
 ## `valid` is false for Base and unknown professions (no branches).
 static func project(skill_build: Dictionary) -> Dictionary:
 	var profession := StringName(String(skill_build.get("profession", "")))
 	var tree := V101SkillCatalog.for_class(profession)
+	var family := StringName(skill_build.get("weapon_family", ""))
 	var out := {"valid": not tree.is_empty(), "profession": profession,
 		"profession_label": Progression.profession_label(profession) if not tree.is_empty() else "No profession",
 		"level": int(skill_build.get("level", 0)), "points": int(skill_build.get("points", 0)),
 		"revision": int(skill_build.get("revision", 0)), "core": "", "notice": "", "branches": [], "loadout": [],
+		"weapon_family": family,
 		"respec": {"cost": 0, "gold": 0, "reason": "", "short": "", "ask": ""}}
 	if tree.is_empty():
 		out["notice"] = "Skills unlock with a Rank I profession."
@@ -51,7 +53,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 	out["respec"] = _respec(skill_build, tree, learned)
 	var context := {"tree": tree, "profession": profession, "level": out["level"],
 		"known_capstones": skill_build.get("known_capstones", []), "skill_books": int(skill_build.get("skill_books", 0)),
-		"points": out["points"], "learned": learned, "loadout": loadout, "available": available}
+		"points": out["points"], "learned": learned, "available": available}
 	var ledger := _ledger(context)
 	var by_branch: Dictionary = {}
 	for node: SkillNodeDef in tree:
@@ -65,11 +67,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 			by_branch[node.branch_id] = branch
 			out["branches"].append(branch)
 		by_branch[node.branch_id]["skills"].append(_skill(node, context, ledger != null))
-	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
-		var id: String = loadout[index] if index < loadout.size() else ""
-		out["loadout"].append({"slot": index, "skill_id": StringName(id),
-			"name": "" if id.is_empty() else skill_name(StringName(id)),
-			"can_clear": not id.is_empty() and _clear_reason(context, index) == &""})
+	out["loadout"] = loadout
 	if available.is_empty():
 		out["notice"] = "%s skills are not available yet. Your points are kept." % out["profession_label"]
 	return out
@@ -122,13 +120,6 @@ static func _ledger(context: Dictionary) -> SkillPointLedger:
 		ValidationResult.new(), context["known_capstones"])
 
 
-static func _clear_reason(context: Dictionary, index: int) -> StringName:
-	var ledger := _ledger(context)
-	if ledger == null:
-		return &"invalid"
-	return SkillLoadoutRules.clear_slot(ledger, context["loadout"], index).reason
-
-
 static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dictionary:
 	var id := String(node.skill_id)
 	# A rank outside 0..max_rank has no ledger (`valid` is false); keep it out of the tables.
@@ -156,15 +147,11 @@ static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dict
 					reason = "Defeat Weeping Stag for a Skill Book"
 				elif known_count == 2:
 					reason = "Defeat Herald of the Void for a Skill Book"
-	var slots: Array[Dictionary] = []
-	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
-		# An unavailable skill says only that; slot advice about it would be noise.
-		slots.append({"enabled": false, "reason": ""} if rank == 0 and not context["available"].has(id)
-			else _slot_action(node, context, index, valid))
 	return {"id": node.skill_id, "name": skill_name(node.skill_id), "kind": node.kind, "row": node.row,
 		"rank": rank, "max_rank": node.max_rank, "cost": cost, "operation": operation,
-		"can_upgrade": reason.is_empty(), "reason": reason, "slots": slots,
-		"slot_index": context["loadout"].find(id), "resource_line": _resource_line(node, context),
+		"can_upgrade": reason.is_empty(), "reason": reason,
+		"can_slot": valid and node.kind == SkillNodeDef.ACTIVE and rank > 0 and context["available"].has(id),
+		"resource_line": _resource_line(node, context),
 		"effect": effect_text(node.skill_id, rank, context["learned"]) if valid and context["available"].has(id) else "", "status": _status(node, rank, cost, reason)}
 
 
@@ -173,25 +160,6 @@ static func _status(node: SkillNodeDef, rank: int, cost: int, reason: String) ->
 	if not reason.is_empty():
 		return reason
 	return "%s: %d SP" % ["Learn" if rank == 0 else "Rank up", cost]
-
-
-static func _slot_action(node: SkillNodeDef, context: Dictionary, index: int, valid: bool) -> Dictionary:
-	if not valid:
-		return {"enabled": false, "reason": INVALID_TEXT}
-	var loadout: Array = context["loadout"]
-	if index < loadout.size() and loadout[index] == String(node.skill_id):
-		return {"enabled": false, "reason": "Already in Slot %d" % (index + 1)}
-	var reason := SkillLoadoutRules.set_slot(_ledger(context), loadout, index, node.skill_id).reason
-	var text := ""
-	match reason:
-		SkillLoadoutRules.OK: pass
-		SkillLoadoutRules.NOT_ACTIVE: text = "Only active skills use a slot" if node.kind != SkillNodeDef.PASSIVE \
-			else "Passives are always on once learned"
-		SkillLoadoutRules.NOT_LEARNED: text = "Learn it before slotting"
-		SkillLoadoutRules.BAD_SLOT: text = "Fill Slot 1 first"
-		SkillLoadoutRules.DUPLICATE_SKILL: text = "Already in Slot %d" % (loadout.find(String(node.skill_id)) + 1)
-		_: text = "Cannot be slotted"
-	return {"enabled": reason == SkillLoadoutRules.OK, "reason": text}
 
 
 static func _spend_text(reason: StringName, node: SkillNodeDef, cost: int, points: int) -> String:
