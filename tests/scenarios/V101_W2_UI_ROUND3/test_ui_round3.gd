@@ -188,24 +188,37 @@ func test_every_live_template_has_a_player_name() -> void:
 
 
 func test_arrow_keys_walk_the_grid_and_reach_every_control() -> void:
-	await _open(_with_wands(14))
+	var runtime := _with_wands(24)
+	await _open(runtime)
 	await _press("MenuInventory")
-	var occupied: Array[Node] = _node("PackGrid").get_children().filter(
+	var grid := _node("PackGrid") as GridContainer
+	var width := grid.columns
+	var occupied: Array[Node] = grid.get_children().filter(
 		func(c: Node) -> bool: return c.has_meta("item_id"))
 	var cells: Array = occupied.map(func(c: Node) -> String: return String(c.name))
-	assert_gt(cells.size(), 12, "Three rows are needed.")
+	assert_gt(cells.size(), 2 * width, "Three rows are needed.")
+	assert_ne(cells.size() % width, 0, "The fixture has a partial last row.")
 	assert_eq(await _walk(cells[0], [KEY_RIGHT]), cells[1])
 	assert_eq(await _walk(cells[1], [KEY_LEFT]), cells[0])
 	assert_eq(await _walk(cells[0], [KEY_LEFT]), cells[0], "The left edge keeps the focus.")
-	assert_eq(await _walk(cells[1], [KEY_DOWN]), cells[7])
-	assert_eq(await _walk(cells[7], [KEY_UP]), cells[1])
+	assert_eq(await _walk(cells[1], [KEY_DOWN]), cells[width + 1])
+	assert_eq(await _walk(cells[width + 1], [KEY_UP]), cells[1])
 	assert_eq(await _walk(cells[0], [KEY_UP]), "PackClose")
-	assert_eq(await _walk(cells[11], [KEY_DOWN]), cells[cells.size() - 1], "A short last row is still reached.")
-	assert_true((await _walk(cells[5], [KEY_RIGHT])).begins_with("Equip_"), "Right edge leads to the actions.")
-	_node(cells[3]).grab_focus()
-	await _key(KEY_ENTER)
+	var last_full := cells.size() - cells.size() % width - 1
+	assert_eq(await _walk(cells[last_full], [KEY_DOWN]), cells.back(), "A short last row is still reached.")
+	var edge: String = cells[width - 1]
+	var item_id := edge.trim_prefix("Item_")
+	var equip := "Equip_" + item_id
+	var deposit := "Deposit_" + item_id
+	assert_eq(await _walk(edge, [KEY_RIGHT]), "Slot_helmet", "Without a pinned card the edge leads to equipment.")
+	await _walk(edge, [KEY_ENTER])
 	var view: RefCounted = _node("PackPopup").get_meta("pack_view")
-	assert_eq(view.get("selected_id"), String(cells[3]).trim_prefix("Item_"), "Enter selects.")
+	assert_eq(view.get("card_id"), item_id, "Enter pins the exact item.")
+	assert_true(view.get("card_pinned"))
+	assert_eq(await _walk(edge, [KEY_RIGHT]), equip, "A pinned card gives the item its action stops.")
+	await _walk("MoreActions", [KEY_ENTER])
+	assert_eq(await _walk(edge, [KEY_RIGHT, KEY_RIGHT]), "MovePackItem")
+	assert_eq(await _walk(edge, [KEY_RIGHT, KEY_RIGHT, KEY_RIGHT]), deposit)
 
 	# Breadth-first over real key events: everything must be reachable from one cell.
 	var seen := {cells[0]: true}
@@ -222,12 +235,20 @@ func test_arrow_keys_walk_the_grid_and_reach_every_control() -> void:
 				queue.append(to)
 	for id: String in cells:
 		assert_true(seen.has(id), "reachable: " + id)
-	for id: String in ["PackClose", "Slot_weapon", "Unequip_weapon"]:
-		if _node(id) != null:
-			assert_true(seen.has(id), "reachable: " + id)
-	# Item-specific actions disappear when the breadth-first walk focuses another slot.
-	assert_eq(await _walk(cells[5], [KEY_RIGHT, KEY_RIGHT]), "MovePackItem")
-	assert_eq(await _walk(cells[5], [KEY_RIGHT, KEY_RIGHT, KEY_RIGHT]), "Deposit_" + cells[5].trim_prefix("Item_"))
+	for id: String in ["PackClose", "Slot_weapon", equip, "MovePackItem", deposit, "MoreActions"]:
+		assert_true(seen.has(id), "reachable: " + id)
+	await _walk(deposit, [KEY_ENTER])
+	await _settle()
+	assert_has(runtime.stash_ids(), StringName(item_id))
+	assert_eq(await _walk("PackClose", [KEY_TAB, KEY_TAB]), "StashTab")
+	await _key(KEY_ENTER)
+	assert_eq(_focused(), "StashItem_" + item_id, "Stash opens and focuses the transferred item.")
+	await _key(KEY_ENTER)
+	await _walk("MoreActions", [KEY_ENTER])
+	var withdraw := _node("Withdraw_" + item_id) as Button
+	assert_not_null(withdraw)
+	if withdraw != null:
+		assert_true(withdraw.is_visible_in_tree() and not withdraw.disabled)
 
 
 func test_full_pack_disables_unequip_with_a_reason() -> void:
@@ -237,14 +258,24 @@ func test_full_pack_disables_unequip_with_a_reason() -> void:
 	var first := String(_node("PackGrid").get_child(0).name)
 	await _press(first)
 	await _press("Equip_" + first.trim_prefix("Item_"))
-	await _press("Slot_weapon")
-	assert_false((_node("Unequip_weapon") as Button).disabled)
+	await _key(KEY_ESCAPE)
+	assert_not_null(_node("PackPopup"), "Escape dismisses the pinned card first.")
+	await _walk("Slot_weapon", [KEY_ENTER])
+	var available := _node("Unequip_weapon") as Button
+	assert_not_null(available)
+	if available != null:
+		assert_false(available.disabled)
 	_main.free()
 	_view.free()
-	await _open(_with_wands(V101ProfileItems.PACK_CAPACITY - _runtime().inventory_ids().size()))
+	runtime = _with_wands(V101ProfileItems.PACK_CAPACITY - _runtime().inventory_ids().size())
+	await _open(runtime)
 	await _press("MenuInventory")
-	await _press("Slot_weapon")
+	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY)
+	await _walk("Slot_weapon", [KEY_ENTER])
 	var unequip := _node("Unequip_weapon") as Button
+	assert_not_null(unequip)
+	if unequip == null:
+		return
 	assert_true(unequip.disabled)
 	assert_eq(unequip.tooltip_text, "Pack is full. Free a slot to unequip.")
 	assert_eq((_node("UnequipFullHint") as Label).text, "Pack is full. Free a slot to unequip.")
