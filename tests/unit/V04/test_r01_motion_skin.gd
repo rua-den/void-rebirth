@@ -244,6 +244,7 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	var matron := layer.view_for(ActorRef.create(Support.GEN, 9))
 	var colossus := layer.view_for(ActorRef.create(Support.GEN, 10))
 	var stag := layer.view_for(ActorRef.create(Support.GEN, 11))
+	var shield_slab := shield.rig().find_child("Slab", true, false) as EnemyPart
 	var swarmer_claw := swarmer.rig().find_child("FrontClaw", true, false) as EnemyPart
 	var brute_fist := brute.rig().find_child("NearFist", true, false) as EnemyPart
 	var charger_fist := charger.rig().find_child("NearFist", true, false) as EnemyPart
@@ -267,7 +268,7 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 		assert_false(charger.rig().has_meta(&"_brute_original_paint"))
 		assert_false(spitter.rig().has_meta(&"_brute_original_paint"))
 		assert_eq(spitter.rig().has_meta(&"_spitter_original_paint"), enabled)
-		assert_eq(shield.rig().has_meta(&"_shieldbearer_original_paint"), enabled)
+		assert_eq(shield_slab.has_part_atlas(), enabled)
 		assert_true(shield.is_guarded_kind())
 		assert_eq(warden.rig().has_meta(&"_warden_original_paint"), enabled)
 		assert_eq(matron.rig().has_meta(&"_matron_original_paint"), enabled)
@@ -287,7 +288,7 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	assert_false(spitter.has_node("R01Art"))
 	assert_true(spitter.rig().has_meta(&"_spitter_original_paint"))
 	assert_false(shield.has_node("R01Art"))
-	assert_true(shield.rig().has_meta(&"_shieldbearer_original_paint"))
+	assert_true(shield_slab.has_part_atlas())
 	assert_false(warden.has_node("R01Art"))
 	assert_false(matron.has_node("R01Art"))
 	assert_false(colossus.has_node("R01Art"))
@@ -307,7 +308,7 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	assert_true(spitter.has_node("R01Art"))
 	assert_true(shield.has_node("R01Art"))
 	assert_false(spitter.rig().has_meta(&"_spitter_original_paint"))
-	assert_false(shield.rig().has_meta(&"_shieldbearer_original_paint"))
+	assert_false(shield_slab.has_part_atlas())
 	assert_true(warden.has_node("R01Art"))
 	assert_true(matron.has_node("R01Art"))
 	assert_true(colossus.has_node("R01Art"))

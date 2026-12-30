@@ -11,6 +11,7 @@ const ColossusClarity := preload("res://game/presentation/enemies/rig/colossus_c
 const ColossusPartAtlas := preload("res://game/presentation/enemies/rig/colossus_part_atlas.gd")
 const GruntClarity := preload("res://game/presentation/enemies/rig/grunt_clarity.gd")
 const SpitterClarity := preload("res://game/presentation/enemies/rig/spitter_clarity.gd")
+const ShieldbearerPartAtlas := preload("res://game/presentation/enemies/rig/shieldbearer_part_atlas.gd")
 const ShieldbearerClarity := preload("res://game/presentation/enemies/rig/shieldbearer_clarity.gd")
 const BrutePartAtlas := preload("res://game/presentation/enemies/rig/brute_part_atlas.gd")
 const BruteClarity := preload("res://game/presentation/enemies/rig/brute_clarity.gd")
@@ -197,7 +198,8 @@ func _set_body_art(art_mode: R01Motion.Mode, clarity: bool) -> void:
 	elif profile_id == &"spitter":
 		SpitterClarity.set_enabled(_rig, clarity)
 	elif profile_id == &"shieldbearer":
-		ShieldbearerClarity.set_enabled(_rig, clarity)
+		var atlas_enabled := ShieldbearerPartAtlas.set_enabled(_rig, clarity)
+		ShieldbearerClarity.set_enabled(_rig, clarity and not atlas_enabled)
 	elif profile_id == &"hollow_warden":
 		WardenClarity.set_enabled(_rig, clarity)
 	elif profile_id == &"mire_matron":
