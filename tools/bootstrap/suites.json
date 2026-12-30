@@ -767,7 +767,13 @@
         "tests/scenarios/V101_LOOP_AREA_VIEW/test_run_boundary_area.gd",
         "tests/scenarios/V101_LOOP_AREA_VIEW/test_sim_timing.gd",
         "tests/scenarios/V101_LOOP_AREA_VIEW/test_telegraphs.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_colossus_fight.gd": [
+          "test_quarry_atlas_uses_the_same_rig_and_windup_in_both_facings",
+          "test_slam_position_and_guard_arc_through_exposed"
+        ]
+      }
     },
     {
       "id": "V101_LOOP_AREA_LIVE",

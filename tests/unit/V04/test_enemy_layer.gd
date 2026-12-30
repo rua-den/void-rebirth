@@ -418,12 +418,14 @@ func test_boss_clarity_preserves_phase_and_separates_shared_skeletons() -> void:
 			assert_eq(view.rig().enemy_id, profiles[i])
 			assert_eq(view.rig().has_meta(&"_warden_original_paint"),enabled and i==0)
 			assert_eq(view.rig().has_meta(&"_matron_original_paint"),enabled and i==1)
-			assert_eq(view.rig().has_meta(&"_colossus_original_paint"),enabled and i==2)
+			var head := view.rig().find_child("Head", true, false) as EnemyPart
+			if head != null:
+				assert_eq(head.has_part_atlas(), enabled and i == 2)
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
 				paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
 			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and i >= 3)
-			if not enabled:
+			if not enabled or i == 2:
 				assert_eq(paints,stock[i],"exact paint restoration: "+String(profiles[i]))
 			else:
 				assert_ne(paints,stock[i],"exact boss paint: "+String(profiles[i]))

@@ -2,6 +2,7 @@ extends GutTest
 ## A real Colossus fight up to its first Exposed window, through the real presentation.
 
 const Rig = preload("res://tests/integration/V101_LOOP_AREA_RUNTIME/area_rig.gd")
+const EnemyFixture = preload("res://tests/unit/V04/enemy_test_support.gd")
 
 var _owns := false
 var _rig: Rig
@@ -16,6 +17,54 @@ func after_each() -> void:
 		_owns = false
 
 
+func test_quarry_atlas_uses_the_same_rig_and_windup_in_both_facings() -> void:
+	var layer := EnemyLayer.new()
+	add_child_autofree(layer)
+	var quarry := EnemyFixture.actor(1, &"quarry_colossus", Vector2(56, 32))
+	var gearwright := EnemyFixture.actor(2, &"gearwright", Vector2.ZERO)
+	var ember_khan := EnemyFixture.actor(3, &"ember_khan", Vector2.ZERO)
+	layer.render(EnemyFixture.snapshot([quarry, gearwright, ember_khan]))
+	var boss := layer.view_for(quarry.actor.actor)
+	var rig := boss.rig()
+	var fist := rig.find_child("NearFist", true, false) as EnemyPart
+	var stock_bounds := boss.silhouette_bounds()
+	var stock_anchor := boss.hp_bar_anchor()
+	assert_false(fist.has_part_atlas(), "stock art before opt-in")
+	assert_true(boss.play_windup(1.0))
+	boss.restore_current_facing(Vector2.RIGHT, 1)
+	var rest := boss.to_local(fist.global_position)
+	boss.advance(0.70)
+	var wound := boss.to_local(fist.global_position)
+	assert_gt(rest.distance_to(wound), 10.0, "the original rig winds up the striking fist")
+	var progress := boss.windup_progress()
+	layer.set_enemy_motion(true, true)
+	assert_eq(boss.rig(), rig)
+	assert_true(rig.visible)
+	assert_false(boss.has_node("R01Art"), "High-detail takes precedence over full-frame motion")
+	for part_name: String in ["Head", "Torso", "NearFist", "BackFoot"]:
+		var part := rig.find_child(part_name, true, false) as EnemyPart
+		assert_true(part.has_part_atlas(), "paint is mounted on " + part_name)
+	for sibling: CombatantSnapshot in [gearwright, ember_khan]:
+		var sibling_rig := layer.view_for(sibling.actor.actor).rig()
+		for part: EnemyPart in sibling_rig.parts():
+			assert_false(part.has_part_atlas(), String(sibling_rig.enemy_id))
+	assert_almost_eq(boss.windup_progress(), progress, 0.0001)
+	assert_almost_eq(boss.to_local(fist.global_position), wound, Vector2.ONE * 0.001)
+	assert_eq(boss.silhouette_bounds(), stock_bounds)
+	assert_eq(boss.hp_bar_anchor(), stock_anchor)
+	boss.restore_current_facing(Vector2.LEFT, 2)
+	assert_true(boss.guard_visible())
+	assert_almost_eq(boss.guard_angle(), PI, 0.0001)
+	assert_almost_eq(boss.to_local(fist.global_position), Vector2(-wound.x, wound.y), Vector2.ONE * 0.001)
+	layer.set_enemy_motion(false, false)
+	assert_eq(boss.rig(), rig)
+	assert_true(rig.visible)
+	assert_false(boss.has_node("R01Art"))
+	assert_almost_eq(boss.windup_progress(), progress, 0.0001)
+	for part: EnemyPart in rig.parts():
+		assert_false(part.has_part_atlas(), "stock painter restored on " + String(part.name))
+
+
 func test_slam_position_and_guard_arc_through_exposed() -> void:
 	_owns = Rig.guard(self)
 	if not _owns:
@@ -25,6 +74,7 @@ func test_slam_position_and_guard_arc_through_exposed() -> void:
 	var view := ArenaView.new()
 	add_child_autofree(view)
 	view.set_area(&"area_03")
+	view.enemy_layer().set_enemy_motion(false, true)
 	var projection := CombatVisualProjection.new()
 	var seen := {"slam": 0, "hidden": 0, "shown_after": 0, "exposed": 0, "mismatch": 0, "angle_error": 0.0, "impact": -1, "at": Vector2.INF}
 	_rig.session.stepped.connect(func(result: StepResult) -> void:
