@@ -206,7 +206,7 @@ func test_pack_opens_as_a_centered_modal_with_title_capacity_close_and_fixed_gri
 	assert_eq(((_main.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "3 / 50")
 	assert_not_null(_main.find_child("PackClose", true, false))
 	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_meta("slots"), 50)
-	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).columns, 6)
+	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).columns, 10, "The personal Pack uses a compact ten-column layout.")
 	assert_eq((_main.find_child("StashGrid", true, false) as GridContainer).get_meta("slots"), 24)
 	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_child_count(), 50, "Empty cells remain available for drops.")
 	_press("PackClose")
@@ -309,6 +309,12 @@ func test_changes_and_rolls_are_keyboard_reachable_and_keep_action_identity() ->
 	await _press("Equip_item_2")
 	var item := _main.find_child("Item_item_3", true, false) as Button
 	item.grab_focus()
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
+	enter.pressed = true
+	get_viewport().push_input(enter)
+	await get_tree().process_frame
 	var view := get_viewport()
 	var changes := _main.find_child("PackShowChanges", true, false) as Button
 	var rolls := _main.find_child("PackShowRolls", true, false) as Button
