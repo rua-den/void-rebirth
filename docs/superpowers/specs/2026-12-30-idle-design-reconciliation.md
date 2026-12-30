@@ -24,7 +24,7 @@ Read [V101-D01–D87](../../v1.0.1/DECISIONS.md), [master scope](../../v1.0.1/MA
 | Characters | Up to five characters, each with one of five professions; permanent profession selection and independent levels. | Locked direction; all five slots available immediately (04.1). Duplicate professions permitted (04.2). Preserve Base trial and Lv30 + Foundation Boss. |
 | Character and shared storage | Each character has its own wallet, materials and personal inventory. Share assets through explicit deposits and withdrawals in the account-wide Shared Stash. | Locked direction (04.4), superseding the earlier automatically shared wallet concept. No balance aggregation or reset. Gold and Cogs are both explicitly transferable (04.5). |
 | Weapons | Multiple weapon families per profession with different playstyles. | Locked; preserve the existing 15 families, no new family approved. |
-| Death | Keep loot and EXP. | Locked direction; clarify uncollected ground loot, first-clear rewards and retry boundaries. |
+| Death | Keep loot and EXP. | Locked direction; before a forced death-triggered area change, attempt eligible ground-loot pickup (06.1). Other existing retry/reward rules remain. |
 | Offline farming | Retain existing time-away rewards; reduce maximum eligible absence from 8 hours to 4 hours. | Locked (05.1), superseding the earlier no-offline direction. Keep reward channels, rate calculation and replay protection unchanged unless explicitly amended. |
 | Low-power play | Simulate combat without rendering gameplay while the game remains open. | Locked direction. Preserve selected game speed (05.2) and provide a full lightweight farm statistics dashboard (05.3). |
 
@@ -52,7 +52,7 @@ Static inspection only; no new Godot runs or playtest claims.
 | 03 | Idle versus full Action | Resolved: preserve Idle scope |
 | 04 | Roster and shared economy | 04.1–04.5 locked |
 | 05 | Open-game simulation and offline rewards | 05.1–05.3 locked |
-| 06 | Death, loot and recovery | 06.1 next |
+| 06 | Death, loot and recovery | 06.1 locked; 06.2 next |
 | 07 | Idle AI and combat readability | Open |
 | 08 | Existing weapon families and build diversity | Open |
 | 09 | Boss, farming and pacing | Open |
@@ -99,17 +99,21 @@ Owner decision, 2026-12-30: provide a full lightweight statistics dashboard whil
 
 ### 06 — Death, loot and recovery
 
-Preserve earned EXP and acquired loot on death as previously directed. The [Loop Systems specification §1.8a](../../v1.0.1/continuous-loop/LOOP_SYSTEMS.md) already distinguishes acquired items from uncollected floor loot: the current floor buffer holds up to 20 drops, evicts oldest first, survives same-area retry and Farm cycles, and clears on area change, return to menu or quit. The [continuous loop plan](../../v1.0.1/CONTINUOUS_LOOP_PLAN.md) defines two automatic same-wave Conquest retries, followed by fallback to Farm of the highest cleared area on the third death, with an option to disable auto-retry. Rift has a separate death/end-run policy. Preserve those existing rules pending an explicit amendment.
+Preserve earned EXP and acquired loot on death as previously directed. The [Loop Systems specification §1.8a](../../v1.0.1/continuous-loop/LOOP_SYSTEMS.md) already distinguishes acquired items from uncollected floor loot: the current floor buffer holds up to 20 drops, evicts oldest first, survives same-area retry and Farm cycles, and clears on area change, return to menu or quit. The [continuous loop plan](../../v1.0.1/CONTINUOUS_LOOP_PLAN.md) defines two automatic same-wave Conquest retries, followed by fallback to Farm of the highest cleared area on the third death, with an option to disable auto-retry. Rift has a separate death/end-run policy. Preserve existing rules except the death-triggered pickup amendment in 06.1.
 
-### 06.1 — Ground loot when death forces an area change (OPEN)
+### 06.1 — Ground loot when death forces an area change (LOCKED)
 
-A death during a failed Conquest can trigger automatic fallback to a different area. Same-area retry already retains floor loot. The owner's previous decision to retain loot and XP on death needs clarification only for uncollected floor drops when automatic fallback changes the area.
+Owner decision, 2026-12-30: before automatic death-triggered fallback changes the Area, attempt to collect existing eligible floor drops using the current pickup settings/filters and available personal Pack capacity. Retain committed EXP, currencies and collected items. Uncollected drops retain normal area-exit behavior; no recovery mailbox, capacity bypass, forced salvage or new drop rolls. Same-area retry retains its existing floor buffer behavior. First-clear and Rift outcome rules remain unchanged. Apply the same policy in rendered and Simulation Mode; stage pickup and transition safely and prove no duplicate items or rewards on retries.
 
-- A: Keep the existing floor buffer rules. Retain committed EXP, currency and acquired items. Uncollected drops survive same-area retry but are cleared if fallback changes area, as for other area exits.
-- B: Before an automatic death-triggered fallback to another area, attempt to collect existing floor drops under current pickup eligibility, filters and Pack capacity. Still-uncollected drops follow the normal area-exit rule.
-- C: Preserve the uncollected floor drops in a claimable recovery buffer on automatic death-triggered fallback, including when the Pack is full. This would extend ownership, persistence and overflow behavior and needs separate design.
+### 06.2 — Full personal inventory during unattended farming (OPEN)
 
-Advisor recommendation: A to preserve the previously approved floor-loot contract and current Idle mechanics. B is a small player-friendly extension if forced relocation losing uncollected drops is unacceptable. The chosen policy must behave identically in rendered combat and Simulation Mode. No implementation is approved by this question.
+The existing plan says a full Pack does not stop the Director. W21 extends the Pack to 50 slots and adds configurable auto-pickup filters; rejected drops stay on the floor with existing capacity/lifetime rules. No automatic salvage of rejected items is implied by this question. Simulation Mode exposes statistics but may be left unattended for long periods.
+
+- A: Preserve uninterrupted farming when the Pack is full. Continue XP/currency rewards and normal floor-buffer behavior; show a prominent full-inventory warning and dropped/overflow count.
+- B: Preserve A as the default and offer an optional player setting to pause at the next safe wave boundary when the Pack is full. Show a clear reason and a resume action after inventory management.
+- C: Always pause farming at the next safe wave boundary when the Pack becomes full.
+
+Advisor recommendation: B. It preserves existing behavior for players who prioritize XP or currency while giving gear-focused players a way to avoid overflow during unattended farming. The warning, pause timing and resume state would need explicit runtime tests and identical rules in both presentation modes. No automatic item disposal, shared-stash transfer, or recovery capacity increase is approved.
 
 ## 5. Planning guardrails
 
