@@ -21,6 +21,7 @@ const BruteClarity := preload("res://game/presentation/enemies/rig/brute_clarity
 const RANK_PART_ATLASES := {
 	&"splitter": preload("res://game/presentation/enemies/rig/splitter_part_atlas.gd"),
 	&"cinder_bomber": preload("res://game/presentation/enemies/rig/cinder_bomber_part_atlas.gd"),
+	&"splitter_child": preload("res://game/presentation/enemies/rig/splitter_child_part_atlas.gd"),
 }
 const SwarmerClarity := preload("res://game/presentation/enemies/rig/swarmer_clarity.gd")
 const SwarmerPartAtlas := preload("res://game/presentation/enemies/rig/swarmer_part_atlas.gd")
