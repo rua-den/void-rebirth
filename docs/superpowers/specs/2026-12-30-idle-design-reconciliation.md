@@ -50,7 +50,7 @@ Static inspection only; no new Godot runs or playtest claims.
 | 01 | Core gameplay | Captured |
 | 02 | Combat identity | Captured |
 | 03 | Idle versus full Action | Resolved: preserve Idle scope |
-| 04 | Roster and shared economy | 04.1–04.2 locked; 04.3 next |
+| 04 | Roster and shared economy | 04.1–04.3 locked; 04.4 next |
 | 05 | Open-game simulation and offline rewards | Open |
 | 06 | Death, loot and recovery | Open |
 | 07 | Idle AI and combat readability | Open |
@@ -61,21 +61,25 @@ Static inspection only; no new Godot runs or playtest claims.
 
 ### 04.1 — Roster slot availability (LOCKED)
 
-Owner decision, 2026-12-30: all five character slots are available from the start. A player can create a Base character in any empty slot at any time, without a promotion prerequisite on another character. Each new character retains the existing Base trial, independent level and permanent Lv30 + Foundation Boss profession choice. This does not grant five pre-created characters, simultaneous farming or automatic Rank I promotion. The active-character limit remains a separate decision.
+Owner decision, 2026-12-30: all five character slots are available from the start. A player can create a Base character in any empty slot at any time, without a promotion prerequisite on another character. Each new character retains the existing Base trial, independent level and permanent Lv30 + Foundation Boss profession choice. This does not grant five pre-created characters, simultaneous farming or automatic Rank I promotion. The active-character limit is resolved in 04.3.
 
 ### 04.2 — Profession uniqueness (LOCKED)
 
 Owner decision, 2026-12-30: duplicate professions are permitted. A player may use any combination of professions across the five character slots, including five characters of the same profession. Promotion remains permanent for each character, with the existing independent level, Foundation Boss and eligibility requirements. Profession choice is unrestricted by other roster members. Shared stash and future shared wallet do not merge character progression or mastery.
 
-### 04.3 — Concurrent character farming (OPEN)
+### 04.3 — Concurrent character farming (LOCKED)
 
-The shared economy makes concurrent farming a significant balance decision. The owner previously chose open-game simulation with rendering disabled; the number of concurrent simulations was not decided.
+Owner decision, 2026-12-30: only one character may be active at any time. This applies to rendered combat and the future open-game low-power simulation. Switching characters must stop the previous character's run and settle its legitimate earned rewards exactly once before starting another run. Other characters do not farm concurrently. Safe switching, checkpoint and recovery details are implementation proposals to review; do not multiply reward rates.
 
-- A: One active character at a time, whether rendered or in low-power simulation. Switching characters stops the previous character's run.
-- B: One foreground character plus up to four background simulated characters while the game remains open.
-- C: Multiple concurrent characters in simulation, unlocked by account progression, with a cap to be designed.
+### 04.4 — Existing wallets during account economy transition (OPEN)
 
-Advisor recommendation: A for the current Idle release. It preserves the current single-run economy and runtime model, and makes resource use predictable. B and C require separate per-character combat state, reward scheduling, save handling and economy rebalancing. Switching and checkpoint details remain open.
+Save V8 stores gold and cogs in character rows, while the owner has chosen account-wide money, materials and stash. What happens to existing earned balances when the shared wallet is introduced?
+
+- A: Transfer all legitimate gold and cogs from all existing characters to one shared account wallet once. Preserve character progression, items and stash. Validate the exact pre/post totals, migrate transactionally, and prevent a repeated load from granting the old balances again.
+- B: Start the shared wallet empty and reset existing gold and cogs. Keep character progression and items.
+- C: Defer account-wide wallets until the next owner-approved clean beta reset; retain current per-character wallets until then.
+
+Advisor recommendation: A. This preserves the value of the current owner playtest and supports an incremental update without losing earned currencies. The migration implementation, future currency types, schema version and recovery tests are pending design and source review. No save migration is authorized by this note.
 
 ## 5. Planning guardrails
 
