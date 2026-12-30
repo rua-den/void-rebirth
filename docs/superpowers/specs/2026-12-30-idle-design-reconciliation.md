@@ -55,8 +55,8 @@ Static inspection only; no new Godot runs or playtest claims.
 | 06 | Death, loot and recovery | 06.1–06.2 locked |
 | 07 | Idle AI and combat readability | 07.1 locked |
 | 08 | Existing weapon families and build diversity | 08.1 locked |
-| 09 | Boss, farming and pacing | 09.1 next |
-| 10 | Endgame and Rank II boundaries | Open |
+| 09 | Boss, farming and pacing | 09.1 locked |
+| 10 | Endgame and Rank II boundaries | 10.1 next |
 | 11 | Consolidated design and delivery plan | Pending owner decisions |
 
 ### 04.1 — Roster slot availability (LOCKED)
@@ -129,15 +129,23 @@ Owner decision, 2026-12-30: test builds through actual gameplay (Conquest, Farm,
 
 Preserve the eight existing areas, area/level/boss gates, Boss Rematch, Target Farming (D35), and existing retry/fallback policies amended only by 06.1 and 06.2. The [Loop Systems specification](../../v1.0.1/continuous-loop/LOOP_SYSTEMS.md) already calls for area drop lists and a personal best Farm rate; [farm_rates.gd](../../../game/application/farm/farm_rates.gd) measures XP, Gold and Cogs per simulation tick across completed cycles, selecting the highest median XP rate from full five-sample windows. Distinguish this measured XP-rate selector from the Director's existing highest-cleared-area fallback. Verify runtime linkage and actual measurements before modifying either.
 
-### 09.1 — Farming area recommendation (OPEN)
+### 09.1 — Farming area recommendation (LOCKED)
 
-The highest cleared area may not give the highest XP or currency per hour for the current build. Decide how to use existing measured Farm data in the player's area selection.
+Owner decision, 2026-12-30: recommend the most efficient eligible cleared Area for the player's selected EXP, Gold or Cogs farming goal using measured per-character Farm rates. Display comparable rates per area and distinguish unmeasured and stale samples. The player decides where to farm; no automatic switching. Retain existing item drop-source/target-farming lists, Director fallback and offline reward source rules. Normalize comparisons to a consistent simulation-time basis; clearly label any estimates at selected speed. The specific sampling freshness policy, UI and qualification remain implementation details. Never invent measurements or increase rewards based on the recommendation.
 
-- A: Keep the existing area selection, drop-source list and fallback logic. Use Battle Summary to compare runs manually.
-- B: Display measured XP/Gold/Cogs farming efficiency per eligible cleared area and highlight the best measured area for a selected XP, Gold or Cogs goal. The player chooses where to farm. Item hunting continues to use existing authored drop-source lists. Mark unmeasured or stale samples; do not replace Director fallback or the offline XP-based source-selection rule.
-- C: Offer an optional automated area selection mode that switches to the best measured eligible area for the selected XP/Gold/Cogs goal. This requires explicit switch timing, sample freshness, minimum evidence and anti-oscillation rules. Existing target-farming/manual selection remain available.
+### 10 — Endgame and Rank II boundaries
 
-Advisor recommendation: B, allowing evidence-based player choice without increasing rewards or introducing a new controller. Reuse existing per-area samples where valid; distinguish rates normalized to simulation time from rates at a selected game speed. Never present unsupported rates as measured. Exact UI, comparison freshness, qualification and automated selection remain unapproved.
+Keep the current Idle release through Rank I Lv80 (D33). Rank II unlock criteria remain the previously approved future scope (D30–D32); no Rank II content, advancement, Action mode or PvP implementation is authorized. Preserve EXP Reserve, Farm, Boss Rematch, Void Rift records and legal starts. [W17](../../v1.0.1/roadmap/W17.md) documents a specific unresolved reward hold, and [v101_rift.gd](../../../game/application/composition/v101_rift.gd) contains the corresponding Cogs formula and T3 Silver offer path. The full runtime reward transaction and replay behavior still require qualification.
+
+### 10.1 — Void Rift rewards (OPEN)
+
+W17 retains restricted repeatable rewards pending a separate owner decision. The documented rules are 2 + floor(floor_id / 2) Cogs per completed floor, and one T3 Silver item per boss floor (every ten floors). No Gold currency, Gold-quality gear, XP, mastery, fragments, books or bounty rewards through Rift. Normal Farm remains the gear/progression route.
+
+- A: Keep the existing restricted reward schedule. Focus on qualifying the Rift and making its personal-best progression rewarding to play. No new reward channel.
+- B: Keep repeatable rewards unchanged but add separate one-time rewards for reaching specific personal-best floor milestones. Milestone thresholds and reward contents require owner approval; keep reward receipts per character and prevent duplicates on repeat runs.
+- C: Expand repeatable Rift boss-floor loot to include a chance of Gold-quality gear. This requires a new explicit rarity table and economy comparison against Farm; other held channels remain unchanged unless separately approved.
+
+Advisor recommendation: A for the immediate stabilization scope; B can provide long-term goals without turning repeated Rift runs into a replacement for Farm. The owner may choose B or C explicitly if current Rift incentives are insufficient. No new award, rarity probability or milestone threshold is approved yet.
 
 ## 5. Planning guardrails
 
