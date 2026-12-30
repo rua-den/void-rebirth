@@ -57,9 +57,13 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 					spur.name = "BackSplitterSpur" if side < 0 else "FrontSplitterSpur"
 					core.name = String(spur.name) + "Core"
 		&"cinder_bomber":
-			_disc(torso, Vector2(-11, -6), 12, Color("a83d24"))
-			_disc(torso, Vector2(-11, -6), 7, heat)
-			_poly(torso, [Vector2(-16, -16), Vector2(-21, -34), Vector2(-9, -20), Vector2(-10, -15)], heat)
+			var vessel := _disc(torso, Vector2(-11, -6), 12, Color("a83d24"))
+			var core := _disc(torso, Vector2(-11, -6), 7, heat)
+			var flue := _poly(torso,
+				[Vector2(-16, -16), Vector2(-21, -34), Vector2(-9, -20), Vector2(-10, -15)], heat)
+			vessel.name = "CinderVessel"
+			core.name = "CinderVesselCore"
+			flue.name = "CinderFlue"
 		&"ash_caller":
 			_poly(head, [Vector2(-16, -1), Vector2(-6, -26), Vector2(13, -6), Vector2(9, 3)], iron)
 			for i: int in 3:
