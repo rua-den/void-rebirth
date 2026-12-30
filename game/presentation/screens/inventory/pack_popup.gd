@@ -619,6 +619,8 @@ class View extends RefCounted:
 	var filter_buttons: Array[Button] = []
 	var sort_button: Button
 	var filter_mode: int = 0
+	var stash_filter_buttons: Array[Button] = []
+	var stash_sort_button: Button
 	var pack_section: Control
 	var notices: Control
 	var pack_full: bool = false
@@ -810,19 +812,7 @@ class View extends RefCounted:
 			cell.modulate.a = 1.0 if matches else 0.12
 
 	func sort_pack() -> void:
-		var ids: Array[String] = []
-		for key: Variant in packed.keys():
-			ids.append(String(key))
-		ids.sort_custom(func(a: String, b: String) -> bool:
-			var left: Dictionary = packed[a]
-			var right: Dictionary = packed[b]
-			var left_slot := String(left.get("slot_id", ""))
-			var right_slot := String(right.get("slot_id", ""))
-			if left_slot != right_slot:
-				return left_slot < right_slot
-			var left_template := String(left.get("template_id", ""))
-			var right_template := String(right.get("template_id", ""))
-			return left_template < right_template if left_template != right_template else a < b)
+		var ids := _sorted_ids(packed)
 		var ordered := PackedStringArray()
 		ordered.resize(PACK_CELLS)
 		for index: int in mini(ids.size(), ordered.size()):
@@ -840,6 +830,34 @@ class View extends RefCounted:
 			if cell != null:
 				pack_grid.move_child(cell, index)
 				cell.bind(backdrop, index)
+
+	func sort_stash() -> void:
+		if stash_section == null or grids.size() < 2 or backdrops.size() < 2:
+			return
+		var ids := _sorted_ids(stashed)
+		var stash_grid := grids[1] as GridContainer
+		var backdrop := backdrops[1] as SlotBackdrop
+		for index: int in mini(ids.size(), stash_grid.get_child_count()):
+			var cell: CellButton = cells.get(ids[index])
+			if cell != null:
+				stash_grid.move_child(cell, index)
+				cell.bind(backdrop, index)
+
+	func _sorted_ids(source: Dictionary) -> Array[String]:
+		var ids: Array[String] = []
+		for key: Variant in source.keys():
+			ids.append(String(key))
+		ids.sort_custom(func(a: String, b: String) -> bool:
+			var left: Dictionary = source[a]
+			var right: Dictionary = source[b]
+			var left_slot := String(left.get("slot_id", ""))
+			var right_slot := String(right.get("slot_id", ""))
+			if left_slot != right_slot:
+				return left_slot < right_slot
+			var left_template := String(left.get("template_id", ""))
+			var right_template := String(right.get("template_id", ""))
+			return left_template < right_template if left_template != right_template else a < b)
+		return ids
 
 	func set_tab(tab: StringName, focus_first: bool = true) -> bool:
 		if tab == &"stash" and (not show_stash or stash_section == null):
@@ -1488,10 +1506,11 @@ class View extends RefCounted:
 		for button: Button in [pack_tab, stash_tab, skills_tab]:
 			if button != null and button.is_visible_in_tree() and not button.disabled:
 				order.append(button)
-		if pack_section != null and pack_section.visible:
-			order.append_array(filter_buttons)
-			if sort_button != null:
-				order.append(sort_button)
+		var active_filters := stash_filter_buttons if stash_section != null and stash_section.visible else filter_buttons
+		order.append_array(active_filters)
+		var active_sort := stash_sort_button if stash_section != null and stash_section.visible else sort_button
+		if active_sort != null and active_sort.is_visible_in_tree():
+			order.append(active_sort)
 		var active_grid: Control = grids[1] if stash_section != null and stash_section.visible and grids.size() > 1 else (grids[0] if not grids.is_empty() else null)
 		if active_grid != null:
 			var cell: Control = cells.get(selected_id)
@@ -2442,6 +2461,20 @@ static func _add_stash_section(left: VBoxContainer, stash: Array, view: View, wi
 		stash.size(), V101ProfileItems.SHARED_STASH_CAPACITY], &"MutedLabel")
 	heading.name = "SharedStashHeading"
 	section.add_child(heading)
+	var tools := HBoxContainer.new()
+	tools.name = "StashTools"
+	for entry: Array in [["ALL", 0], ["WEAPONS", 1], ["WEARABLES", 2]]:
+		var filter_button := widgets._button(view.popup.tr(entry[0]), view.set_filter.bind(entry[1]))
+		filter_button.name = "StashFilter_%s" % String(entry[0]).to_lower()
+		filter_button.custom_minimum_size = Vector2(0.0, 32.0)
+		tools.add_child(filter_button)
+		view.stash_filter_buttons.append(filter_button)
+		filter_button.gui_input.connect(view.zone_input.bind(filter_button))
+	view.stash_sort_button = widgets._button(view.popup.tr("SORT"), view.sort_stash)
+	view.stash_sort_button.name = "StashSort"
+	view.stash_sort_button.custom_minimum_size = Vector2(0.0, 32.0)
+	tools.add_child(view.stash_sort_button)
+	section.add_child(tools)
 	var scroll := ScrollContainer.new()
 	scroll.name = "StashScroll"
 	_setup_grid_scroll(scroll)

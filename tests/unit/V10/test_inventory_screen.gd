@@ -632,8 +632,8 @@ func test_popup_is_light_no_per_cell_panels_theme_overrides_or_per_frame_work() 
 	var root: Control = _popup(_typed_model(50, 24), calls)["root"]
 	var nodes: Array[Node] = []
 	_walk(root, nodes)
-	# A button and icon per occupied cell plus the fixed chrome.
-	assert_lt(nodes.size(), 74 * 2 + 120, "Node budget for a full Pack and Stash.")
+	# A button and icon per occupied cell, the fixed chrome and active Stash tools.
+	assert_lt(nodes.size(), 74 * 2 + 124, "Node budget for a full Pack and Stash.")
 	var empty: Control = _popup(_typed_model(5, 0), calls)["root"]
 	var empty_nodes: Array[Node] = []
 	_walk(empty, empty_nodes)
@@ -1020,6 +1020,10 @@ func test_stash_tab_filters_sort_and_wallet_keep_instance_identity() -> void:
 	model["inventory"][1]["slot_id"] = "weapon"
 	model["inventory"][2]["template_id"] = "w1_starter_wand"
 	model["inventory"][2]["slot_id"] = "helmet"
+	model["stash"][0]["template_id"] = "w1_starter_wand"
+	model["stash"][0]["slot_id"] = "weapon"
+	model["stash"][1]["template_id"] = "w1_starter_sword"
+	model["stash"][1]["slot_id"] = "helmet"
 	model["wallet"] = {"gold": 1280, "cogs": 36}
 	var root := PackPopup.build(model, true, Widgets.new(), {"transfer_stash": func(_id: String, _deposit: bool): pass})["root"] as Control
 	add_child_autofree(root)
@@ -1029,6 +1033,29 @@ func test_stash_tab_filters_sort_and_wallet_keep_instance_identity() -> void:
 	stash_tab.pressed.emit()
 	assert_true((root.find_child("StashSection", true, false) as Control).visible)
 	assert_false((root.find_child("PackScroll", true, false) as Control).is_visible_in_tree())
+	var stash_weapon := root.find_child("StashItem_item_100", true, false) as Button
+	var stash_wearable := root.find_child("StashItem_item_101", true, false) as Button
+	var stash_grid := root.find_child("StashGrid", true, false) as GridContainer
+	var stash_sort := root.find_child("StashSort", true, false) as Button
+	assert_eq(stash_grid.get_meta("slots"), V101ProfileItems.SHARED_STASH_CAPACITY)
+	assert_not_null(root.find_child("StashFilter_all", true, false))
+	assert_not_null(root.find_child("StashFilter_weapons", true, false))
+	assert_not_null(root.find_child("StashFilter_wearables", true, false))
+	assert_not_null(stash_sort)
+	stash_tab.grab_focus()
+	stash_tab.gui_input.emit(_tab())
+	assert_same(get_viewport().gui_get_focus_owner(), root.find_child("StashFilter_all", true, false),
+		"Tab reaches the active Stash filter controls.")
+	(root.find_child("StashFilter_weapons", true, false) as Button).pressed.emit()
+	assert_false(stash_weapon.disabled)
+	assert_true(stash_wearable.disabled)
+	(root.find_child("StashFilter_all", true, false) as Button).pressed.emit()
+	var original_stash_cell := stash_wearable
+	stash_sort.pressed.emit()
+	assert_same(root.find_child("StashItem_item_101", true, false), original_stash_cell,
+		"Sort reorders the existing identity-bound Stash cell.")
+	assert_eq(String((stash_grid.get_child(0) as Control).get_meta("item_id")), "item_101",
+		"Stable Stash sort uses slot, template, then instance ID.")
 	(root.find_child("BagTab", true, false) as Button).pressed.emit()
 	var view: PackPopup.View = root.get_meta("pack_view")
 	view.set_filter(1)
