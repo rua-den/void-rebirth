@@ -159,6 +159,10 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	await _click(main, "Deposit_item_2")
 	assert_eq(runtime.inventory_ids().size(), 49)
 	assert_eq(runtime.stash_ids(), [&"item_2"])
+	var stored_popup := main.find_child("PackPopup", true, false) as Control
+	var stored_anchor := PackPopup.focus_anchor(stored_popup)
+	assert_eq(stored_anchor["active_tab"], "stash", "Store follows the same pinned ID into Stash.")
+	assert_eq(stored_anchor["pinned_id"], "item_2")
 	await _click(main, "StashTab")
 	_assert_copy_identity(main, "StashItem_item_2", "item_2")
 	await _click(main, "BagTab")
@@ -175,6 +179,10 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	assert_eq(runtime.inventory_ids().size(), 50)
 	assert_true(runtime.stash_ids().is_empty())
 	assert_eq(runtime.snapshot()["item_instances"]["item_2"], before)
+	var taken_popup := main.find_child("PackPopup", true, false) as Control
+	var taken_anchor := PackPopup.focus_anchor(taken_popup)
+	assert_eq(taken_anchor["active_tab"], "pack", "Take follows the same pinned ID into Bag.")
+	assert_eq(taken_anchor["pinned_id"], "item_2")
 	assert_null(main.find_child("NewLoot_item_2", true, false), "Withdrawal is not a new drop.")
 	assert_eq(_runtime(store).snapshot(), runtime.snapshot())
 	main.free()

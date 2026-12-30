@@ -166,6 +166,19 @@ class Surface extends VBoxContainer:
 		draw_polyline(PackedVector2Array([Vector2(b.x - span, b.y), b, Vector2(b.x, b.y - span)]), edge, 2.0)
 
 
+## Receives primary pointer input before a consuming child (including a sort/filter button)
+## can stop it, so an outside click consistently dismisses the floating item card.
+class PackRoot extends Control:
+	var outside_router: Callable
+
+	func _ready() -> void:
+		set_process_input(true)
+
+	func _input(event: InputEvent) -> void:
+		if outside_router.is_valid():
+			outside_router.call(event)
+
+
 ## Stacks its children at full size (backdrop behind a grid) with the largest child's minimum.
 class StackBox extends Container:
 	func _notification(what: int) -> void:
@@ -189,6 +202,7 @@ class SlotBackdrop extends Control:
 	var slots: int = 0
 	var extent: float = CELL_DEFAULT
 	var gap: int = 8
+	var grid_columns: int = COLUMNS
 	var frames: Dictionary = {}
 	var states: Dictionary = {}
 	var focus_index: int = -1
@@ -208,10 +222,18 @@ class SlotBackdrop extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func configure(count: int, cell: float, spacing: int) -> void:
+	func configure(count: int, cell: float, spacing: int, columns_count: int = COLUMNS) -> void:
 		slots = count
 		extent = cell
 		gap = spacing
+		grid_columns = maxi(1, columns_count)
+		queue_redraw()
+
+	func clear_frames() -> void:
+		frames.clear()
+		states.clear()
+		focus_index = -1
+		drop_index = -1
 		queue_redraw()
 
 	func set_frame(index: int, box: StyleBox, state: Chrome.State) -> void:
@@ -245,7 +267,7 @@ class SlotBackdrop extends Control:
 
 	@warning_ignore("integer_division")
 	func _slot_rect(index: int) -> Rect2:
-		return Rect2(Vector2((index % COLUMNS) * (extent + gap), (index / COLUMNS) * (extent + gap)),
+		return Rect2(Vector2((index % grid_columns) * (extent + gap), (index / grid_columns) * (extent + gap)),
 			Vector2(extent, extent))
 
 
@@ -819,17 +841,20 @@ class View extends RefCounted:
 			ordered[index] = ids[index]
 		pack_layout.slots = ordered
 		var backdrop: SlotBackdrop = backdrops[0]
-		for index: int in range(pack_grid.get_child_count()):
-			var wanted := String(ordered[index])
-			var cell: CellButton = cells.get(wanted) if not wanted.is_empty() else null
-			if cell == null:
-				for candidate: Node in pack_grid.get_children():
-					if candidate is CellButton and not (candidate as CellButton).has_meta("item_id"):
-						cell = candidate as CellButton
-						break
-			if cell != null:
-				pack_grid.move_child(cell, index)
-				cell.bind(backdrop, index)
+		backdrop.clear_frames()
+		var ordered_cells: Array[CellButton] = []
+		for id: String in ids:
+			var occupied: CellButton = cells.get(id)
+			if occupied != null:
+				ordered_cells.append(occupied)
+		for child: Node in pack_grid.get_children():
+			var empty := child as CellButton
+			if empty != null and not empty.has_meta("item_id"):
+				ordered_cells.append(empty)
+		for index: int in ordered_cells.size():
+			var cell := ordered_cells[index]
+			pack_grid.move_child(cell, index)
+			cell.bind(backdrop, index)
 
 	func sort_stash() -> void:
 		if stash_section == null or grids.size() < 2 or backdrops.size() < 2:
@@ -837,6 +862,7 @@ class View extends RefCounted:
 		var ids := _sorted_ids(stashed)
 		var stash_grid := grids[1] as GridContainer
 		var backdrop := backdrops[1] as SlotBackdrop
+		backdrop.clear_frames()
 		for index: int in mini(ids.size(), stash_grid.get_child_count()):
 			var cell: CellButton = cells.get(ids[index])
 			if cell != null:
@@ -860,6 +886,8 @@ class View extends RefCounted:
 		return ids
 
 	func set_tab(tab: StringName, focus_first: bool = true) -> bool:
+		if confirmation != null:
+			return false
 		if tab == &"stash" and (not show_stash or stash_section == null):
 			return false
 		var show_pack := tab != &"stash"
@@ -877,14 +905,14 @@ class View extends RefCounted:
 			if pack_scroll != null:
 				pack_scroll.scroll_vertical = 0
 				var first := _occupied(pack_grid)
-				if focus_first and first != null:
+				if focus_first and first != null and first.is_visible_in_tree() and first.focus_mode == Control.FOCUS_ALL and not first.disabled:
 					first.grab_focus()
 		else:
 			if stash_scroll != null:
 				stash_scroll.scroll_vertical = 0
 				var stash_grid := grids[1] as Control if grids.size() > 1 else null
 				var first_stash := _occupied(stash_grid) if stash_grid != null else null
-				if focus_first and first_stash != null:
+				if focus_first and first_stash != null and first_stash.is_visible_in_tree() and first_stash.focus_mode == Control.FOCUS_ALL and not first_stash.disabled:
 					first_stash.grab_focus()
 		if not card_id.is_empty():
 			var visible_anchor := _anchor_for(card_id)
@@ -893,13 +921,27 @@ class View extends RefCounted:
 		return true
 
 	func outside_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and item_card != null and item_card.visible:
-			var point := popup.get_global_mouse_position() if popup.is_inside_tree() else Vector2.ZERO
-			var anchor := _anchor_for(card_id)
-			if anchor != null and anchor.get_global_rect().has_point(point):
-				return # The activation click on the anchor must reach its pressed handler.
-			if not item_card.get_global_rect().has_point(point):
-				close_item_card()
+		if (confirmation != null or item_card == null or not item_card.visible
+				or not is_instance_valid(popup) or not popup.is_inside_tree()):
+			return
+		var point := Vector2.ZERO
+		if event is InputEventMouseButton:
+			var mouse := event as InputEventMouseButton
+			if not mouse.pressed or mouse.button_index != MOUSE_BUTTON_LEFT:
+				return
+			point = mouse.position
+		elif event is InputEventScreenTouch:
+			var touch := event as InputEventScreenTouch
+			if not touch.pressed:
+				return
+			point = touch.position
+		else:
+			return
+		var anchor := _anchor_for(card_id)
+		if anchor != null and anchor.get_global_rect().has_point(point):
+			return # The activation click on the anchor must reach its pressed handler.
+		if not item_card.get_global_rect().has_point(point):
+			close_item_card()
 
 	func select(id: String) -> void:
 		if id.is_empty() or (id == selected_id and not inspect.is_valid()):
@@ -1606,12 +1648,12 @@ class View extends RefCounted:
 		var cell: float = next["cell"]
 		var gap: int = next["gap"]
 		panel.custom_minimum_size = next["content"]
-		for grid: GridContainer in grids:
+		for grid_index: int in grids.size():
+			var grid := grids[grid_index] as GridContainer
+			var backdrop := backdrops[grid_index] as SlotBackdrop
+			backdrop.configure(backdrop.slots, cell, gap, grid.columns)
 			grid.add_theme_constant_override("h_separation", gap)
 			grid.add_theme_constant_override("v_separation", gap)
-		for backdrop: SlotBackdrop in backdrops:
-			backdrop.configure(backdrop.slots, cell, gap)
-		for grid: GridContainer in grids:
 			for child: Node in grid.get_children():
 				(child as CellButton).place(cell)
 			var backdrop_slots: int = grid.get_meta("slots")
@@ -1880,9 +1922,10 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 		String(model.get("pack_layout_path", PackSlotLayout.PATH)))
 	view.pack_layout.reconcile(PackedStringArray(view.packed.keys()), equipped_ids)
 
-	var root := Control.new()
+	var root := PackRoot.new()
 	root.name = "PackPopup"
 	view.popup = root
+	root.outside_router = view.outside_input
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.z_index = POPUP_Z_INDEX
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1893,7 +1936,6 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(scrim)
-	scrim.gui_input.connect(view.outside_input)
 	var center := CenterContainer.new()
 	center.name = "PackCenter"
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2020,6 +2062,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	view.sort_button = widgets._button(root.tr("SORT"), view.sort_pack)
 	view.sort_button.name = "PackSort"
 	view.sort_button.custom_minimum_size = Vector2(0.0, 32.0)
+	view.sort_button.gui_input.connect(view.zone_input.bind(view.sort_button))
 	pack_tools.add_child(view.sort_button)
 	pack_section.add_child(pack_tools)
 	var pack_items: Array = []
@@ -2108,7 +2151,6 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	view.item_card = item_card
 	root.add_child(item_card)
 	item_card.hide()
-	root.gui_input.connect(view.outside_input)
 	var salvage_prompt: Dictionary = model.get("salvage_confirmation", {}) if request_salvage.is_valid() else {}
 	if not salvage_prompt.is_empty():
 		detail_box.hide()
@@ -2184,16 +2226,21 @@ static func set_focus_anchor(root: Control, anchor: Dictionary) -> void:
 		view.focus_fallback = anchor
 		view.automatic_selection = String(anchor.get("automatic_selection", ""))
 		view.set_filter(int(anchor.get("filter_mode", 0)))
-		view.set_tab(StringName(anchor.get("active_tab", "pack")), false)
+		var pinned_id := String(anchor.get("pinned_id", ""))
+		var active_tab := StringName(anchor.get("active_tab", "pack"))
+		if view.stashed.has(pinned_id):
+			active_tab = &"stash"
+		elif view.packed.has(pinned_id):
+			active_tab = &"pack"
+		view.set_tab(active_tab, false)
 		if not view.automatic_selection.is_empty() and view.automatic_selection == view.selected_id and view.salvage_button != null:
 			Widgets.set_disabled(view.salvage_button, true)
 		var equipped: Dictionary = view.current_selection.get("equipped", {})
 		if anchor.get("id") == view.selected_id and anchor.get("equipped") == equipped.get("item_instance_id", ""):
 			view._set_changes(bool(anchor["show_changes"]))
 			view.compare_scroll.set_deferred(&"scroll_vertical", int(anchor["scroll"]))
-		var pinned_id := String(anchor.get("pinned_id", ""))
 		var pin_cell: CellButton = view.cells.get(pinned_id)
-		var pin_visible := pin_cell != null and pin_cell.is_visible_in_tree() and not pin_cell.disabled
+		var pin_visible := pin_cell != null and pin_cell.is_visible_in_tree()
 		if view.worn.has(pinned_id):
 			pin_visible = true
 		if not pinned_id.is_empty() and pin_visible:
@@ -2473,6 +2520,7 @@ static func _add_stash_section(left: VBoxContainer, stash: Array, view: View, wi
 	view.stash_sort_button = widgets._button(view.popup.tr("SORT"), view.sort_stash)
 	view.stash_sort_button.name = "StashSort"
 	view.stash_sort_button.custom_minimum_size = Vector2(0.0, 32.0)
+	view.stash_sort_button.gui_input.connect(view.zone_input.bind(view.stash_sort_button))
 	tools.add_child(view.stash_sort_button)
 	section.add_child(tools)
 	var scroll := ScrollContainer.new()

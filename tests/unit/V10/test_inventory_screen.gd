@@ -1036,8 +1036,13 @@ func test_stash_tab_filters_sort_and_wallet_keep_instance_identity() -> void:
 	var stash_weapon := root.find_child("StashItem_item_100", true, false) as Button
 	var stash_wearable := root.find_child("StashItem_item_101", true, false) as Button
 	var stash_grid := root.find_child("StashGrid", true, false) as GridContainer
+	var stash_backdrop: PackPopup.SlotBackdrop = root.get_meta("pack_view").backdrops[1]
 	var stash_sort := root.find_child("StashSort", true, false) as Button
 	assert_eq(stash_grid.get_meta("slots"), V101ProfileItems.SHARED_STASH_CAPACITY)
+	assert_eq(stash_backdrop.grid_columns, PackPopup.STASH_COLUMNS)
+	assert_eq(stash_backdrop._slot_rect(5).position.x, 5.0 * (stash_backdrop.extent + stash_backdrop.gap))
+	assert_eq(stash_backdrop._slot_rect(6).position, Vector2(0.0, stash_backdrop.extent + stash_backdrop.gap),
+		"Shared Stash backdrop follows its six-column grid.")
 	assert_not_null(root.find_child("StashFilter_all", true, false))
 	assert_not_null(root.find_child("StashFilter_weapons", true, false))
 	assert_not_null(root.find_child("StashFilter_wearables", true, false))
@@ -1066,6 +1071,88 @@ func test_stash_tab_filters_sort_and_wallet_keep_instance_identity() -> void:
 	assert_eq(view.pack_layout.slots[0], "item_3", "Stable sort orders by slot, template, then instance ID.")
 	assert_eq(String((view.pack_grid.get_child(0) as Control).get_meta("item_id", "")), "item_3")
 	assert_eq(String((view.cells["item_3"] as Control).get_meta("item_id")), "item_3")
+	for index: int in view.pack_grid.get_child_count():
+		var cell := view.pack_grid.get_child(index) as PackPopup.CellButton
+		assert_eq(cell.slot_index, index, "Every Pack cell, including empty drop cells, is rebound after sort.")
+		assert_eq(cell.get_index(), index)
+		if cell.has_meta("item_id"):
+			assert_eq(view.pack_layout.slots[index], String(cell.get_meta("item_id")))
+		else:
+			assert_eq(view.pack_layout.slots[index], "")
+
+
+func test_outside_pointer_routing_ignores_wheel_and_confirmation() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	var model := _typed_model(1, 1)
+	model["salvage_confirmation"] = {"item_id": "item_1", "template_id": "w1_starter_sword",
+		"quality_id": "bronze", "gold": 10, "cogs": 1, "action_id": 8}
+	var calls: Array[String] = []
+	var build := PackPopup.build(model, true, Widgets.new(), {
+		"equip": func(_id: String): pass,
+		"unequip": func(_slot: StringName): pass,
+		"transfer_stash": func(_id: String, _deposit: bool): pass,
+		"request_pack_salvage": func(_quote: Dictionary, _rect: Rect2): pass,
+		"confirm_pack_salvage": func(_token: int): calls.append("confirm"),
+		"cancel_pack_salvage": func(_token: int): calls.append("cancel")})
+	var root: Control = build["root"]
+	viewport.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	root.size = Vector2(viewport.size)
+	var view: PackPopup.View = root.get_meta("pack_view")
+	view.activate_item("item_1")
+	await wait_process_frames(2)
+	var card := root.find_child("ItemCard", true, false) as Control
+	assert_true(card.visible)
+	assert_not_null(root.find_child("PackSalvageConfirmation", true, false))
+	var bag_tab := root.find_child("BagTab", true, false) as Button
+	var point := bag_tab.get_global_rect().get_center()
+	var wheel := InputEventMouseButton.new()
+	wheel.position = point
+	wheel.global_position = point
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	viewport.push_input(wheel, true)
+	await wait_process_frames(1)
+	assert_true(card.visible, "Wheel events do not dismiss the card or confirmation.")
+	for pressed: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.position = point
+		click.global_position = point
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		click.pressed = pressed
+		viewport.push_input(click, true)
+		await wait_process_frames(1)
+	assert_true(card.visible, "A consuming tab click cannot abandon a live confirmation token.")
+	assert_not_null(root.find_child("PackSalvageConfirmation", true, false))
+	assert_eq(calls, [])
+	var plain := PackPopup.build(_typed_model(1, 1), true, Widgets.new(), {
+		"equip": func(_id: String): pass, "unequip": func(_slot: StringName): pass,
+		"transfer_stash": func(_id: String, _deposit: bool): pass})["root"] as Control
+	viewport.add_child(plain)
+	plain.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	plain.size = Vector2(viewport.size)
+	var plain_view: PackPopup.View = plain.get_meta("pack_view")
+	plain_view.focus_item("item_1")
+	var plain_card := plain.find_child("ItemCard", true, false) as Control
+	var consuming_control := Button.new()
+	consuming_control.name = "OutsideConsumingControl"
+	consuming_control.position = Vector2(1100.0, 640.0)
+	consuming_control.size = Vector2(100.0, 40.0)
+	plain.add_child(consuming_control)
+	var plain_point := consuming_control.get_global_rect().get_center()
+	var outside_click := InputEventMouseButton.new()
+	outside_click.position = plain_point
+	outside_click.global_position = plain_point
+	outside_click.button_index = MOUSE_BUTTON_LEFT
+	outside_click.button_mask = MOUSE_BUTTON_MASK_LEFT
+	outside_click.pressed = true
+	viewport.push_input(outside_click)
+	await wait_process_frames(1)
+	assert_false(plain_card.visible, "A left click on a consuming control outside the card dismisses it.")
 
 
 func test_pinned_item_card_restores_exact_id_across_popup_rebuild() -> void:
