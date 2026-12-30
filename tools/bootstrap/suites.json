@@ -1058,6 +1058,45 @@
         "tests/integration/V101_W10_RUST/test_rust_elites.gd",
         "tests/integration/V101_W10_RUST/test_turret_opening.gd"
       ]
+    },
+    {
+      "id": "V101_SIMULATION_DASHBOARD_UNIT",
+      "scripts": [
+        "tests/unit/V101_SIMULATION_DASHBOARD/test_farm_session_metrics.gd"
+      ],
+      "required_cases": {
+        "tests/unit/V101_SIMULATION_DASHBOARD/test_farm_session_metrics.gd": [
+          "test_scope_accepts_each_step_once_and_rejects_stale_attempts",
+          "test_continuation_freeze_and_new_session_preserve_or_reset_facts",
+          "test_reward_breakdown_and_floor_facts_are_bounded_and_detached",
+          "test_malformed_and_oversized_private_facts_fail_closed_without_wrapping",
+          "test_missing_currency_witness_is_not_the_same_as_verified_zero"
+        ]
+      }
+    },
+    {
+      "id": "V101_SIMULATION_DASHBOARD_INTEGRATION",
+      "scripts": [
+        "tests/integration/V101_SIMULATION_DASHBOARD/test_farm_session_runtime.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_SIMULATION_DASHBOARD/test_farm_session_runtime.gd": [
+          "test_rewarded_farm_dashboard_is_detached_and_matches_live_authorities",
+          "test_floor_admission_eviction_and_replay_count_actual_items_once",
+          "test_retry_and_explicit_end_checkpoint_scope",
+          "test_rift_floor_silver_claim_and_terminal_death_are_scoped",
+          "test_dashboard_only_and_normal_subscribers_keep_state_notifications",
+          "test_legacy_capture_absent_reports_unknown_breakdown_not_zero_entitlement",
+          "test_actual_auto_fallback_continues_and_reserved_launch_failure_freezes",
+          "test_rift_simultaneous_terminal_death_does_not_pay_uncleared_floor",
+          "test_failed_startup_does_not_expose_loaded_owner_as_playable",
+          "test_simulation_ticks_follow_live_clock_not_paused_wall_or_away_rewards",
+          "test_failed_reward_publication_counts_death_but_not_unaccepted_payment",
+          "test_first_clear_bonus_remains_separate_from_ordinary_currency",
+          "test_actual_filtered_roll_and_direct_currency_are_separate_at_wallet_cap",
+          "test_malformed_staged_currency_keeps_authority_but_marks_subtotal_incomplete"
+        ]
+      }
     }
   ]
 }

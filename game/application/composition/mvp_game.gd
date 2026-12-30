@@ -4,6 +4,7 @@ extends RefCounted
 ## it never mutates a domain object directly.
 
 signal state_changed(read_model: Dictionary)
+signal simulation_dashboard_changed(read_model: Dictionary)
 signal event_published(event: Dictionary)
 signal action_rejected(action_id: int, command: StringName, reason: StringName)
 signal action_completed(action_id: int, command: StringName, accepted: bool, reason: StringName)
@@ -102,6 +103,8 @@ var _rift: RiftContent
 var _previous_elites := true
 ## Area of the drops on the floor; an attempt elsewhere starts with an empty floor.
 var _floor_area_id: StringName = &""
+const FarmMetrics = preload("res://game/application/projection/farm_session_metrics.gd")
+var _farm_metrics := FarmMetrics.new()
 
 
 func _init(
@@ -114,6 +117,7 @@ func _init(
 	_player_source_factory = p_player_source_factory if p_player_source_factory.is_valid() else IdlePlayerSourceFactory.create
 	_v101 = p_v101
 	if _v101 != null:
+		_v101._farm_metrics = _farm_metrics
 		profile_store = _v101.bound_store()
 		_v101_store_conflict = p_profile_store != null and p_profile_store != profile_store
 	else:
@@ -232,6 +236,7 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 		result = _start_run(_v101.revision(), command["kind"], reserved, plan)
 	if not result.accepted:
 		_v101.clear_floor_loot()
+		_farm_metrics.freeze(Time.get_ticks_msec())
 		loop.menu()
 		_checkpoint("return_to_menu")
 		_publish_state()
@@ -382,6 +387,33 @@ func _initialize_v101() -> SaveLoadResult:
 	last_message = _v101_menu_notice() if _initialized else save_notice
 	_publish_state()
 	return result
+
+
+## Dashboard reads only selected scalar owner facts and one detached actor.
+func get_simulation_dashboard_model() -> Dictionary:
+	if _v101 == null or not _initialized or not _v101.is_ready() or not _v101.uses_w2_reward_playtest():
+		return {"available": false}
+	var facts := _v101.dashboard_owner_facts()
+	var run := director.run
+	var player := session.host().actor_snapshot(_player)
+	var resource := {}
+	var amount := session.host().class_resource_amount(_player)
+	if amount >= 0:
+		var rule := V101ClassCatalog.resource_row(_v101.selected_class())
+		resource = {"id": String(rule[&"resource_id"]), "amount_x100": amount,
+			"capacity_x100": int(rule[&"capacity_x100"])}
+	var selected_area := world_catalog.find(selected_area_id)
+	facts.merge({"app_state": _state_name(), "selected_character_id": String(_v101.selected_id()),
+		"class_id": String(selected_class_id), "generation": session.generation(),
+		"attempt_id": session.attempt_id(), "tick": session.host().tick(),
+		"area_id": String(selected_area_id), "area_name": "Void Rift" if _rift != null else ("" if selected_area == null else selected_area.display_name),
+		"wave": run.wave, "wave_total": run.final_wave, "farm_cycle": run.cycle,
+		"run_mode": "RIFT" if _rift != null else ("FARM" if run.farm else ("CONQUEST" if app_state != AppState.MENU else "NONE")),
+		"run_phase": _run_phase_name(), "time_scale": time_scale, "paused": _paused,
+		"presentation_paused": presentation_paused(), "save_notice": save_notice, "class_resource": resource,
+		"player": {} if player == null else {"hp": player.actor.hp, "max_hp": player.actor.max_hp},
+		"session": _farm_metrics.snapshot(Time.get_ticks_msec())})
+	return facts
 
 
 func get_read_model() -> Dictionary:
@@ -577,9 +609,12 @@ func select_character_id(character_id: StringName, expected_revision: int = -1) 
 		return select_character(V1Roster.class_for_character(character_id))
 	if not _require_initialized(&"select_character"):
 		return _last_rejection()
+	var old_character := _v101.selected_id()
 	var diag := ValidationResult.new()
 	if not _v101.select_character(character_id, expected_revision, app_state == AppState.MENU, diag):
 		return _v101_rejection(&"select_character", diag)
+	if _v101.selected_id() != old_character:
+		_farm_metrics.reset()
 	_select_v101_area()
 	save_notice = ""
 	last_message = _v101_menu_notice()
@@ -702,6 +737,7 @@ func _start_run(expected_revision: int, kind: StringName = &"", reserved: int = 
 		_publish_state()
 		return _reject(&"start_run", &"simulation_start_failed")
 	app_state = AppState.RUNNING
+	_begin_metrics(reserved > 0)
 	_drop_stale_failure_line()
 	_publish_state()
 	return _accept()
@@ -738,6 +774,7 @@ func _retry() -> Dictionary:
 	if loop != null and loop.active():
 		loop.note_retry(selected_area_id, director.run.farm, director.run.wave)
 	app_state = AppState.RUNNING
+	_begin_metrics(true)
 	_drop_stale_failure_line()
 	_publish_state()
 	return _accept()
@@ -766,6 +803,7 @@ func _return_to_menu() -> Dictionary:
 	if app_state == AppState.MENU:
 		return _reject(&"return_to_menu", &"not_running")
 	if _rift != null:
+		_farm_metrics.reset()
 		_end_rift("Void Rift closed. Completed floors saved.")
 		return _accept()
 	var captured: Dictionary = {} if loop == null else loop.capture()
@@ -781,6 +819,7 @@ func _return_to_menu() -> Dictionary:
 		return _reject(&"return_to_menu", &"save_failed")
 	var ended_swap := _leave_to_menu()
 	_v101.clear_floor_loot()
+	_farm_metrics.reset()
 	last_message = "Returned to menu. Progress saved automatically."
 	_publish_state()
 	_announce_live_weapon_swap(ended_swap)
@@ -1714,9 +1753,37 @@ func _abort_attempt_start() -> bool:
 	_pending_checkpoint = false
 	return false
 
+func _begin_metrics(continuation: bool) -> void:
+	if _v101 != null and _v101.uses_w2_reward_playtest():
+		_farm_metrics.begin(_run_character_id, session.generation(), session.attempt_id(),
+			continuation, Time.get_ticks_msec(), 0 if _rift == null else _rift.serial)
+
+
+func _observe_metrics_step(result: StepResult) -> void:
+	if _v101 == null or not _v101.uses_w2_reward_playtest() or not result.ran \
+			or session.host().is_quiescent() or result.tick + 1 != session.host().tick():
+		return
+	var dead := {}
+	var kills := 0
+	var deaths := 0
+	for event: SimEvent in result.events:
+		if event == null or event.actor == null or event.actor.is_none() or event.type != SimEvent.ACTOR_DIED \
+				or event.character_id != result.character_id or event.tick != result.tick \
+				or event.attempt_id != result.attempt_id or event.actor.generation != result.generation \
+				or dead.has(event.actor.actor_id):
+			continue
+		dead[event.actor.actor_id] = true
+		if event.actor.equals(_player):
+			deaths += 1
+		elif not session.spawner().spawn_id_of(event.actor).is_empty():
+			kills += 1
+	_farm_metrics.observe_step(result, kills, deaths)
+
+
 func _on_phase5_pre_spawn(result: StepResult) -> void:
 	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or result.character_id != _run_character_id or _run_character_id != _character_id(selected_class_id):
 		return
+	_observe_metrics_step(result)
 	if director.run.phase != ConquestRun.Phase.WAVE:
 		return
 	if _v101 != null:
@@ -1904,6 +1971,7 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 				and _record_run_event(event) == WorldSelectionService.Result.OK):
 			var bonus := _v101.note_conquest_completion(event.attempt_id, event.wave,
 				_world_state.snapshot(), _running_area_id())
+			_farm_metrics.first_clear(bonus)
 			if bonus != Vector2i.ZERO:
 				last_message = "First clear: +%d gold, +%d cogs." % [bonus.x, bonus.y]
 			_v101.note_retired_reward_scope(event, director)
@@ -2138,7 +2206,10 @@ func _publish_state() -> void:
 		_clear_first_advancement()
 	if not _salvage_confirmation.is_empty() and not _salvage_confirmation_matches(_salvage_confirmation):
 		_salvage_confirmation.clear()
-	state_changed.emit(get_read_model())
+	if state_changed.has_connections():
+		state_changed.emit(get_read_model())
+	if simulation_dashboard_changed.has_connections():
+		simulation_dashboard_changed.emit(get_simulation_dashboard_model())
 
 
 func _publish_event(event: Dictionary) -> void:
@@ -2389,6 +2460,7 @@ func start_rift(floor_id: int, expected_revision: int) -> Dictionary:
 			_end_rift(_START_FAILED_LINE)
 			return _reject(&"start_rift", &"simulation_start_failed")
 		app_state = AppState.RUNNING
+		_begin_metrics(false)
 		last_message = "Void Rift  ·  Floor %d" % floor_id
 		_publish_state()
 		return _accept())
@@ -2422,6 +2494,7 @@ func _settle_rift_floor() -> bool:
 
 
 func _end_rift(message: String) -> void:
+	_farm_metrics.freeze(Time.get_ticks_msec())
 	session.spawner().elites.enabled = _previous_elites
 	_rift = null
 	_run_area = null
