@@ -71,14 +71,19 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 				vent.name = "AshVent%d" % i
 		&"coal_warden", &"ember_khan":
 			var k := 1.6 if id == &"ember_khan" else 0.92
+			var prefix := "Khan" if id == &"ember_khan" else "Coal"
 			var crown := _poly(head, [Vector2(-13, -5), Vector2(-20, -28), Vector2(-6, -16),
 				Vector2(0, -34), Vector2(6, -16), Vector2(20, -28), Vector2(13, -5)], Color("cc6230"))
 			crown.scale = Vector2.ONE * k
-			_disc(crown, Vector2(0, -14), 5, heat)
+			var crown_core := _disc(crown, Vector2(0, -14), 5, heat)
+			crown.name = prefix + "Crown"
+			crown_core.name = prefix + "CrownCore"
 			for side: float in [-1.0, 1.0]:
 				var fin := _poly(torso, [Vector2(8, 1), Vector2(15, -12), Vector2(37, -18), Vector2(27, 3)], iron)
 				fin.scale = Vector2(k * side, k)
-				_disc(fin, Vector2(23, -7), 4, heat)
+				var fin_core := _disc(fin, Vector2(23, -7), 4, heat)
+				fin.name = prefix + ("BackFin" if side < 0 else "NearFin")
+				fin_core.name = String(fin.name) + "Core"
 
 
 ## Abbey members reuse the stock articulated rigs except the stationary shrine, which
