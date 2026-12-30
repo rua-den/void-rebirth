@@ -1936,6 +1936,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	bag_tab.button_pressed = true
 	header.add_child(bag_tab)
 	view.pack_tab = bag_tab
+	bag_tab.gui_input.connect(view.zone_input.bind(bag_tab))
 	if show_stash:
 		var stash_tab := widgets._button(root.tr("STASH"), view.set_tab.bind(&"stash"))
 		stash_tab.name = "StashTab"
@@ -2685,7 +2686,9 @@ static func _build_comparison(view: View, widgets: Widgets) -> void:
 	var scroll := ScrollContainer.new()
 	scroll.name = "ItemComparisonScroll"
 	scroll.accessibility_name = "Item comparison"
-	scroll.custom_minimum_size.y = 84.0
+	# Keep the first comparison's selected/equipped values visible beside its delta at
+	# 720p. Longer comparisons still scroll inside this viewport, below the fixed headers.
+	scroll.custom_minimum_size.y = 144.0
 	scroll.focus_mode = Control.FOCUS_ALL
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

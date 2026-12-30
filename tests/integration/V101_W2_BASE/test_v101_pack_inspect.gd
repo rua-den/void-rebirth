@@ -357,7 +357,12 @@ func test_many_changes_scroll_together_beneath_fixed_headers_at_720() -> void:
 		{"equip": func(_id: String): pass, "unequip": func(_slot: StringName): pass})
 	var popup: Control = build["root"]
 	viewport.add_child(popup)
+	# Match the production mount point: the full-rect popup is parented under a
+	# viewport-sized UI layer, which SubViewport children do not supply implicitly.
+	popup.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	popup.size = Vector2(viewport.size)
 	build["inspect"].call({"selected": selected, "equipped": equipped})
+	(popup.find_child("Item_item_3", true, false) as Button).pressed.emit()
 	for frame: int in 3:
 		await get_tree().process_frame
 	var headers := [popup.find_child("SelectedItemHeader", true, false) as Control,

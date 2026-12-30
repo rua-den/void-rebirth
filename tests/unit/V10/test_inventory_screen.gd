@@ -920,6 +920,40 @@ func test_item_card_focus_is_read_only_activation_pins_and_repeat_closes() -> vo
 	assert_true(PackPopup.cancel_item_card(root) == false, "Escape cancellation is idempotent after close.")
 
 
+func test_short_comparison_keeps_both_roll_values_visible_at_720() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	var selected := {"item_instance_id": "item_1", "template_id": "w1_starter_wand", "slot_id": "weapon",
+		"tier": 1, "quality_id": "silver", "weapon_family": "wand",
+		"main_rolls": [{"stat_id": "physical_atk", "kind": "flat", "value": 39, "affix_id": ""}]}
+	var equipped := {"item_instance_id": "item_2", "template_id": "w1_starter_sword", "slot_id": "weapon",
+		"tier": 1, "quality_id": "bronze", "weapon_family": "sword",
+		"main_rolls": [{"stat_id": "physical_atk", "kind": "flat", "value": 20, "affix_id": ""}]}
+	var model := _typed_model(1)
+	model["inventory"] = [selected]
+	model["equipment"] = {"weapon": equipped}
+	var build := PackPopup.build(model, true, Widgets.new(), {"equip": func(_id: String): pass,
+		"unequip": func(_slot: StringName): pass})
+	var root: Control = build["root"]
+	viewport.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	root.size = Vector2(viewport.size)
+	build["inspect"].call({"selected": selected, "equipped": equipped})
+	(root.find_child("Item_item_1", true, false) as Button).pressed.emit()
+	await wait_process_frames(3)
+	var scroll := root.find_child("ItemComparisonScroll", true, false) as ScrollContainer
+	var row := (root.find_child("ItemChangeRows", true, false) as Control).get_child(0) as Control
+	var values := row.get_child(1) as Control
+	assert_true(root.get_viewport_rect().encloses((root.find_child("ItemCard", true, false) as Control).get_global_rect()))
+	assert_gte(scroll.size.y, 144.0, "The comparison leaves room for short roll values on the first screen.")
+	assert_lte(values.get_global_rect().end.y, scroll.get_global_rect().end.y,
+		"Selected and equipped values are visible without scrolling for a one-row comparison.")
+	assert_string_contains((values.get_child(0) as Label).text, "+39")
+	assert_string_contains((values.get_child(1) as Label).text, "+20")
+
+
 func test_item_card_flips_and_clamps_near_viewport_edges() -> void:
 	var calls: Array[String] = []
 	var built := await _in_viewport(Vector2i(1280, 720), _typed_model(50), calls)
