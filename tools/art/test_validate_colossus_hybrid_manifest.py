@@ -103,6 +103,12 @@ class ManifestTest(unittest.TestCase):
                 with self.subTest(field=field, value=value), self.assertRaises(ValueError):
                     self.valid(m)
 
+    def test_scale_preserves_aspect_and_projects_to_bounded_nonempty_extent(self):
+        for scale in ([1e308, 1e308], [1, 2], [1e-300, 1e-300], [64, 64]):
+            with self.subTest(scale=scale), self.assertRaises(ValueError):
+                self.m["parts"][0]["scale"] = scale
+                self.valid()
+
     def test_missing_duplicate_order_and_clearance(self):
         parts=self.m["parts"]
         for alternate in [parts[1:], parts+[parts[0]], parts[:1]+parts[:1]+parts[2:], parts[::-1]]:

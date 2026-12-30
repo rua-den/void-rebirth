@@ -150,7 +150,12 @@ def validate(manifest, folder, *, synthetic=False, size_exception=None):
              f"{name}: invalid untrimmed cell or trim offset")
         pivot, scale = row["pivot"], row["scale"]
         need(numbers(pivot, 2) and 0 <= pivot[0] < w and 0 <= pivot[1] < h, f"{name}: invalid pivot")
-        need(numbers(scale, 2) and all(k > 0 for k in scale), f"{name}: invalid scale or extra mirror")
+        # Fixture staging guard, not registration for future painted art. Uniform scale
+        # preserves authored aspect; each projected extent must be 1..page units. Divide
+        # bounds first: multiplying arbitrary positive finite inputs can overflow.
+        need(numbers(scale, 2) and scale[0] == scale[1] and
+             all(1.0/span <= scale[0] <= page[0]/span for span in original),
+             f"{name}: unsafe scale, stretch or extra mirror")
     return len(parts)
 
 
