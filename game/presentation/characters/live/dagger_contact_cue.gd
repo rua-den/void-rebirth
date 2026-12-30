@@ -41,6 +41,61 @@ func bind(player: ActorRef, attempt: int, character: StringName, look: Looks.Loo
 		clear_action()
 
 
+## Current-state admission is not an event. Keep only the authoritative
+## next expected contact ordinal; earlier planned impacts are never confirmed.
+func hydrate_current(row: Dictionary, scope: Dictionary, tick: int) -> bool:
+	if (not _equipped or not row.is_read_only() or not scope.is_read_only()
+			or scope.get("status") != &"ok" or scope.get("generation") != _generation
+			or scope.get("attempt_id") != _attempt or scope.get("character_id") != _character
+			or scope.get("resolved_tick") != tick or scope.get("next_tick") != tick + 1
+			or not row in scope.get("actions", []) or row.has("event_id") or row.has("type")
+			or row.get("actor_id") != _player_id or row.get("origin_family_id") != FAMILY):
+		return false
+	var id: StringName = row.get("action_def_id", &"")
+	var class_cast: bool = row.get("action_category") == ActionDef.CLASS_ACTIVE
+	var active := id == Definitions.active_id(FAMILY)
+	if not class_cast and (row.get("delivery_kind") != ActionDef.MELEE
+			or (not active and id != Definitions.normal_id(FAMILY))):
+		return false
+	var sequence := int(row.get("action_instance_id", 0))
+	var start := int(row.get("start_tick", -1))
+	var release := int(row.get("release_tick", -1))
+	var end := int(row.get("end_tick", -1))
+	var next := int(row.get("next_impact_index", -1))
+	if (sequence <= _last_sequence or int(row.get("target_id", -1)) <= 0
+			or start > tick or release < start or end <= tick or end <= release):
+		return false
+	var planned: Array[int] = [release]
+	if active and not class_cast:
+		var incoming: Variant = row.get("planned_impact_ticks")
+		if (not incoming is Array or not incoming.is_read_only() or incoming.size() != ACTIVE_CONTACTS
+				or incoming[0] != release or int(incoming[1]) <= release
+				or int(incoming[2]) <= int(incoming[1]) or int(incoming[2]) >= end):
+			return false
+		planned.assign(incoming)
+	# Single impacts do not increment the multi-impact index. The live
+	# next_release_tick is authoritative; a released action has no next hit.
+	if planned.size() == 1:
+		next = 1 if int(row.get("next_release_tick", -1)) < 0 else 0
+	if next < 0 or next > planned.size():
+		return false
+	for i: int in planned.size():
+		if (i < next) != (planned[i] <= tick):
+			return false
+	if next < planned.size() and int(row.get("next_release_tick", -1)) != planned[next]:
+		return false
+	planned.make_read_only()
+	_last_sequence = sequence
+	_action = row
+	_next_index = next
+	_plan = planned
+	return true
+
+
+func current_plan() -> Array[int]:
+	return _plan.duplicate()
+
+
 ## Consume authoritative read-only projection at its resolved tick. No cue is
 ## emitted for planned contacts, late replays, secondary hits, or another aim.
 func observe(row: Dictionary, tick: int) -> Dictionary:

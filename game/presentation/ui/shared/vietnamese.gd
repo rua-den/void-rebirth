@@ -1759,4 +1759,51 @@ class_1|Nghề 1
 class_2|Nghề 2
 Busy|Đang bận
 per pulse|mỗi đợt
+Simulation|Mô phỏng
+Return to Normal|Về chế độ thường
+Simulation · low power|Mô phỏng · tiết kiệm tài nguyên
+Arena visuals paused; combat continues.|Tạm tắt hiển thị trận; chiến đấu vẫn tiếp diễn.
+Session earnings|Thu được trong phiên
+Current profile|Nhân vật hiện tại
+Direct Gold|Vàng trực tiếp
+Direct Cogs|Bánh răng trực tiếp
+Gross XP|Tổng KN kiếm được
+Applied XP|KN đã cộng
+Reserved XP|KN dự trữ
+Capped XP|KN vượt giới hạn
+XP breakdown incomplete|Chưa đủ dữ liệu phân loại KN
+Currency breakdown incomplete|Chưa đủ dữ liệu phân loại tiền
+First-clear bonus|Thưởng vượt lần đầu
+Filtered loot bonus|Thưởng lọc đồ
+Wallet overflow|Vượt giới hạn ví
+Floor pending|Đồ đang trên sân
+Floor lost|Đồ trên sân đã mất
+Items admitted|Đồ đã thu nhận
+Loot rejected|Đồ không nhận được
+Rift Cogs|Bánh răng từ khe nứt
+Rift Silver|Đồ Bạc từ khe nứt
+Pending Silver|Đồ Bạc chờ nhận
+Simulation time|Thời gian mô phỏng
+Wall time (includes pauses)|Thời gian thực (kể cả tạm dừng)
+Checkpoint pending|Đang chờ lưu
+Unsaved progress|Tiến trình chưa lưu
+Saved|Đã lưu
+Return to Normal to use other controls.|Về chế độ thường để dùng chức năng khác.
+Close open panels and wait for pending actions.|Đóng bảng đang mở và chờ thao tác hoàn tất.
+Visual restore is unavailable.|Chưa thể khôi phục hiển thị trận.
+No active session|Không có phiên đang chạy
+Frozen session|Phiên đã dừng
+Kills|Quái đã hạ
+Deaths|Lần tử trận
+Current wallet|Ví hiện tại
+Cycle|Vòng
+Unknown|Chưa rõ
+Run|Phiên chiến đấu
+Class|Nghề
+Class resource|Tài nguyên nghề
+Unclassified XP|KN chưa phân loại
+Gold / Cogs|Vàng / Bánh răng
+Checkpoint|Trạng thái lưu
+Items filtered|Đồ đã lọc
+Too many active threats to restore safely.|Quá nhiều mối nguy để hiện lại trận an toàn.
 """

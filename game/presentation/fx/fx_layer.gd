@@ -759,8 +759,62 @@ func _contact_flight_lift(sequence: int, impact_index: int, continues: bool) -> 
 
 
 func _spawn_typed_flight(row: Dictionary) -> void:
+	_build_typed_bolt(row, int(row["generation"]), int(row["event_id"]), false, int(row["release_tick"]))
+
+
+## No event synthesis, release art, sound, CAST, or replay. Current cosmetic
+## pool selects every hostile flight when they fit, then newest friendly.
+func current_flight_capacity(cues: Dictionary, speed: int) -> Dictionary:
+	var cap := int(_KIND_CAPS[FxEffect.Kind.BOLT])
+	if speed >= 4:
+		cap = maxi(1, ceili(float(cap) * 0.5))
+	if _reduced:
+		cap = maxi(1, ceili(float(cap) * 0.5))
+	var hostile := 0
+	for row: Dictionary in cues.get("flights", []):
+		if row.source_team == Combatant.Team.ENEMY:
+			hostile += 1
+	return {"hostile": hostile, "bolt_cap": cap, "authoritative": cues.get("flights", []).size()}
+
+
+func can_restore_current_flights(cues: Dictionary, speed: int) -> bool:
+	var capacity := current_flight_capacity(cues, speed)
+	return int(capacity.hostile) <= int(capacity.bolt_cap)
+
+
+func restore_current_flights(cues: Dictionary) -> Dictionary:
+	if cues.get("status") != &"ok" or not can_restore_current_flights(cues, _speed):
+		return {"ok": false}
+	var selected: Array[Dictionary] = []
+	for row: Dictionary in cues.get("flights", []):
+		selected.append(row)
+	selected.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.source_team != b.source_team:
+			return a.source_team == Combatant.Team.ENEMY
+		for key: String in ["release_tick", "sequence", "impact_index", "fan_index"]:
+			if a[key] != b[key]:
+				return a[key] > b[key]
+		return false)
+	var total := selected.size()
+	var cap := _kind_cap(FxEffect.Kind.BOLT)
+	var shown := mini(total, cap)
+	var actual := 0
+	var hostile := 0
+	for i: int in range(shown - 1, -1, -1):
+		var row: Dictionary = selected[i]
+		# Stable visual seed from real identity only; no invented event_id.
+		var seed_value := hash([row.sequence, row.impact_index, row.fan_index])
+		var effect := _build_typed_bolt(row, int(cues.generation), seed_value, true, int(cues.resolved_tick))
+		if effect != null:
+			actual += 1
+			if row.source_team == Combatant.Team.ENEMY:
+				hostile += 1
+	return {"ok": actual == shown, "authoritative": total, "selected": actual, "omitted": total - actual,
+		"selected_hostile": hostile}
+
+
+func _build_typed_bolt(row: Dictionary, generation: int, seed_value: int, silent: bool, now: int) -> FxEffect:
 	var path: Dictionary = row["trajectory"]
-	var generation := int(row["generation"])
 	var actor_id := int(row["actor_id"])
 	var target_id := int(row.get("target_id", -1))
 	# Existing body-height offsets are purely visual; both ground endpoints
@@ -772,11 +826,11 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	var to_lift := from_lift if first_body else _lift(target_id, generation)
 	var origin: Vector2 = path["origin"] + from_lift
 	var endpoint: Vector2 = path["endpoint"] + to_lift
-	if actor_id == _player_id:
+	if actor_id == _player_id and not silent:
 		_skill_fx.release(row, -from_lift.y / CHEST_FRACTION, -to_lift.y / CHEST_FRACTION)
 	var effect := _spawn(FxEffect.Kind.BOLT, origin)
 	if effect == null:
-		return
+		return null
 	effect.actor_id = actor_id
 	effect.flight_action_id = int(row["action_instance_id"])
 	effect.flight_impact_index = int(row.get("impact_index", -1))
@@ -794,26 +848,35 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	var travel_ticks := (float(path["travel_ticks_exact"]) if first_body
 		else float(visual_end - effect.flight_launch_tick))
 	effect.ttl = travel_ticks / float(CombatConstants.TICK_RATE)
-	effect.seed_value = int(row["event_id"])
+	effect.seed_value = seed_value
 	if effect.flight_guided:
 		effect.flight_end_lift = to_lift
 		effect.flight_previous = origin
 		effect.flight_current = origin
 		effect.to = origin
+		if silent:
+			_observe_guided_segment(effect, now, row["guided_segment"])
+			effect.pos = effect.flight_previous
+			effect.to = effect.flight_current
+			effect.age = maxf(0.0, float(now - effect.flight_launch_tick)) / float(CombatConstants.TICK_RATE)
 	else:
-		_sample_typed_bolt(effect, float(effect.flight_launch_tick))
+		_sample_typed_bolt(effect, float(now if silent else effect.flight_launch_tick))
 	_typed_bolts_possible = true
 	var axis := origin.direction_to(endpoint)
 	# A hostile shot is a heavy glob, never the player's bolt or cast art.
-	if _player_id >= 0 and actor_id != _player_id:
+	if (row.get("source_team") == Combatant.Team.ENEMY if silent else _player_id >= 0 and actor_id != _player_id):
 		match row.get("action_def_id"):
 			&"v101_caster_orb", &"v101_briar_hart_orb", &"v101_weeping_stag_volley":
 				effect.variant = FxPainter.CANOPY_ORB
 			&"v101_abbess_of_tides_attack": effect.variant = FxPainter.TIDE_ORB
 			&"v101_turret_attack", &"v101_riveter_attack": effect.variant = FxPainter.FORGE_RIVET
 			_: effect.variant = FxPainter.ENEMY_SHOT
-		return
+		return effect
 	effect.color = _SHOT_COLORS.get(StringName(row.get("origin_family_id", &"")), VoidTokens.MAGE_GLOW)
+	# A current flight has no release event; default bolt art is a
+	# decorative fallback while its trajectory/contact data remain exact.
+	if silent:
+		return effect
 	_bind_raster(effect, _skill_art.cue_for(row, ActiveSkillArt.Phase.FLIGHT, _player_id), row, axis)
 	var cast := _spawn(FxEffect.Kind.CAST, origin)
 	if cast != null:
@@ -822,6 +885,7 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 		cast.to = axis
 		_bind_raster(cast, _skill_art.cue_for(row, ActiveSkillArt.Phase.RELEASE, _player_id), row, axis)
 
+	return effect
 
 func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	var typed: bool = bool(row.get("typed", false))

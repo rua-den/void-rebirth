@@ -358,6 +358,12 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 	cycle.add_theme_constant_override("icon_max_width", 24)
 	cycle.pressed.connect(func(): speed.call(int(cycle.get_meta("next_scale"))))
 	row.add_child(cycle)
+	var simulate: Callable = commands.get("simulate", Callable())
+	if typed and simulate.is_valid() and model.get("w2_reward_mode") == "approved_trial":
+		var entry := widgets.hud_button("Simulation", "speed", simulate)
+		entry.name = "EnterSimulation"
+		entry.custom_minimum_size = Vector2(160, 52)
+		row.add_child(entry)
 	var back := _exit_button(widgets, commands, typed, false)
 	if typed:
 		# Keep the save-and-return action away from repeated speed taps. The run

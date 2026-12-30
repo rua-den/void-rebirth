@@ -12,6 +12,7 @@ var _suspended := false
 const Codex = preload("res://game/presentation/screens/menu/codex_screen.gd")
 const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
+const SimulationDashboard = preload("res://game/presentation/hud/simulation_dashboard.gd")
 const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
 const ProjectileTrace = preload("res://game/presentation/telemetry/playtest_projectile_trace.gd")
 const RankMenu = preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_menu.gd")
@@ -82,6 +83,14 @@ var _inventory_feedback: Label
 var _inventory_toggle_button: Button
 var _menu_inventory_button: Button
 var _last_model: Dictionary = {}
+# Simulation is a presentation choice only, never a saved game mode.
+var _simulation_active := false
+var _dashboard: SimulationDashboard
+var _dashboard_model: Dictionary = {}
+var _dashboard_elapsed := 0.0
+var _dashboard_hidden: Dictionary = {}
+var _restore_requested := false
+var _restore_layout_signature := ""
 var _layout_signature: String = ""
 var _confirm_action: int = -1
 var _salvage_prompt: Dictionary = {}
@@ -227,12 +236,12 @@ func _initialize_host() -> void:
 			_show_startup_failure(result.diagnostics)
 		return
 	_profile_ready = true
-	_guide.begin(_game.get_read_model(), result.status == SaveLoadResult.STATUS_NEW_PROFILE)
+	_guide.begin(_read_normal_model(), result.status == SaveLoadResult.STATUS_NEW_PROFILE)
 	_game.clock().frame_advanced.connect(_arena_view.present_frame)
 	_game.attach_clock(self)
-	_refresh(_game.get_read_model(), true)
+	_refresh(_read_normal_model(), true)
 	_show_away(_game.resume_on_launch)
-	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
+	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_read_normal_model().get("selected_character_id", "")))
 
 
 ## Stored settings apply before the first sound and run; the card sits above the loop card.
@@ -323,11 +332,15 @@ func _show_startup_failure(diag: ValidationResult) -> void:
 func _process(delta: float) -> void:
 	if _suspended or is_instance_valid(_away_panel):
 		return
-	if _camera.is_animating():
+	if not _simulation_active and _camera.is_animating():
 		_advance_arena_camera(delta)
 	if _profile_ready:
 		_game.poll_async_checkpoint() # Menu-state frames too; outcomes never wait for a run.
 		_game.advance_loop(delta)
+	if _simulation_active:
+		_process_simulation(delta)
+		return
+	if _profile_ready:
 		_update_loop_toast()
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
@@ -350,6 +363,12 @@ func _process(delta: float) -> void:
 
 
 func _trace_context() -> Dictionary:
+	if _simulation_active:
+		return {"state": _dashboard_model.get("app_state", ""), "wave": _dashboard_model.get("wave", 0),
+			"speed": _game.time_scale, "area": _dashboard_model.get("area_id", ""),
+			"level": _dashboard_model.get("level", 0), "pack_count": _dashboard_model.get("pack_count", 0),
+			"floor_count": _dashboard_model.get("session", {}).get("floor_pending", 0),
+			"pack_open": false, "rendered_enemies": 0, "visual_mode": "simulation"}
 	return {"state": String(_last_model.get("app_state", "")), "wave": int(_last_model.get("wave", 0)),
 		"speed": _game.time_scale if _game != null else 0, "arena_scale": snappedf(_arena_view.scale.x, 0.001) if _arena_view != null else 0.0,
 		"area": _last_model.get("area_id", ""), "family": _last_model.get("weapon_family", ""),
@@ -413,12 +432,14 @@ func _update_render_fps() -> void:
 func _sample_performance() -> void:
 	if not _profile_ready or _arena_view == null:
 		return
-	var running: bool = String(_last_model.get("app_state", "")) == "RUNNING" and not _game.presentation_paused()
-	_performance.sample(_last_model, running, _game.time_scale, _game.clock(), _arena_view, get_viewport_rect().size)
+	var model := _dashboard_model if _simulation_active else _last_model
+	var running: bool = String(model.get("app_state", "")) == "RUNNING" and not _game.presentation_paused()
+	_performance.sample(model, running, _game.time_scale, _game.clock(), _arena_view, get_viewport_rect().size,
+		"simulation" if _simulation_active else "normal")
 
 
 func _flush_performance() -> void:
-	_performance.flush(_last_model, _arena_view)
+	_performance.flush(_dashboard_model if _simulation_active else _last_model, _arena_view)
 
 func _exit_tree() -> void:
 	PlaytestTrace.flush()
@@ -508,11 +529,14 @@ func _attempt_checkpoint_and_quit() -> void:
 		_quit_stale_profile = true
 		if _quit_button != null:
 			_quit_button.text = "QUIT WITHOUT SAVING"
-		_update_status(_last_model)
+		if _simulation_active:
+			_set_feedback("SAVE FAILED  ·  QUIT WITHOUT SAVING")
+		else:
+			_update_status(_last_model)
 	else:
 		_quit_checkpointed = false
 		_quit_retry_required = true
-		var detail: String = String(_last_model.get("save_notice", ""))
+		var detail: String = String((_dashboard_model if _simulation_active else _last_model).get("save_notice", ""))
 		if detail.is_empty():
 			detail = result.diagnostics.summary()
 		if detail.is_empty():
@@ -524,7 +548,10 @@ func _attempt_checkpoint_and_quit() -> void:
 		_feedback_expires_msec = 2147483647
 		if _quit_button != null:
 			_quit_button.text = retry_caption
-		_update_status(_last_model)
+		if _simulation_active:
+			_render_dashboard()
+		else:
+			_update_status(_last_model)
 
 
 func _quit_application() -> void:
@@ -573,6 +600,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if not _rank_picker_scope.is_empty():
 		_close_rank_picker()
+		get_viewport().set_input_as_handled()
+		return
+	if _simulation_active:
+		_request_normal_presentation()
 		get_viewport().set_input_as_handled()
 		return
 	# Back navigation in the menu: Escape closes the open pack before anything else.
@@ -678,7 +709,9 @@ func _build_shell() -> void:
 	_loop_panel.settings_closed.connect(_restore_after_rebuild.bind("OpenLoopSettings"))
 	_loop_panel.z_index = 420
 	add_child(_loop_panel)
-	_hud_status.item_rect_changed.connect(func() -> void: _loop_panel.place_strip(_hud_status.get_global_rect()))
+	_hud_status.item_rect_changed.connect(func() -> void:
+		if not _simulation_active:
+			_loop_panel.place_strip(_hud_status.get_global_rect()))
 	_loop_panel.go_pressed.connect(func(scope: Dictionary): _dispatch(
 		func(): return _game.loop_go(scope), "Advancing after this farm cycle"))
 	_loop_panel.stay_pressed.connect(func(scope: Dictionary): _dispatch(
@@ -696,7 +729,306 @@ func _build_shell() -> void:
 	toast_layer.add_child(_loop_toast)
 
 
-func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
+## Mode lifecycle is owned by the shell. The game and its clock keep all
+## existing listeners except these four presentation consumers.
+func _disconnect_normal_presentation() -> void:
+	_game.state_changed.disconnect(_on_state_changed)
+	_game.simulation_advanced.disconnect(_on_simulation_advanced)
+	_game.combat_events_resolved.disconnect(_on_combat_events_resolved)
+	_game.clock().frame_advanced.disconnect(_arena_view.present_frame)
+
+
+func _connect_normal_presentation() -> void:
+	_game.state_changed.connect(_on_state_changed)
+	_game.simulation_advanced.connect(_on_simulation_advanced)
+	_game.combat_events_resolved.connect(_on_combat_events_resolved)
+	_game.clock().frame_advanced.connect(_arena_view.present_frame)
+
+
+func _enter_simulation() -> void:
+	if _simulation_active or not _profile_ready or not _product_composed_runtime:
+		return
+	if (_suspended or is_instance_valid(_away_panel) or _inventory_open or _menu_inventory_open
+			or is_instance_valid(_pack_popup) or is_instance_valid(_codex) or _skill_screen() != null
+			or not _rank_picker_scope.is_empty() or not _salvage_prompt.is_empty() or _confirm_action >= 0
+			or _skill_queued or not _pending_actions.is_empty() or _quit_retry_required
+			or (_audio_panel != null and _audio_panel.is_open()) or (_loop_panel != null and _loop_panel.is_open())):
+		_set_feedback("Close open panels and wait for pending actions.")
+		return
+	var current := _game.get_simulation_dashboard_model()
+	if not current.get("available", false) or not current.get("live_attempt_available", false):
+		return
+	_flush_performance()
+	_performance.reset_mode()
+	_simulation_active = true
+	_dashboard_model = current
+	_dashboard_elapsed = 0.0
+	_disconnect_normal_presentation()
+	_game.simulation_dashboard_changed.connect(_on_dashboard_changed)
+	_camera.reset()
+	_camera_animate_next = false
+	_arena_fit_queued = false
+	_arena_view.clear_presentation()
+	_floor_loot.update([], false, false)
+	_reset_kill_streak()
+	_loop_toast.reset()
+	_toast_chips.clear()
+	_toast_strip.clear()
+	_reward_scope.clear()
+	_shown_level = -1
+	_new_pack_item = ""
+	_feedback = ""
+	_feedback_chips = false
+	_expired_message = ""
+	if _audio != null:
+		_audio.quiet_combat_presentation()
+	if _projectile_trace != null:
+		_projectile_trace.clear(&"simulation_enter")
+	# Retain process modes and visibility for actual menu/normal return.
+	for control: Node in [_root.get_parent(), _arena_view, _backdrop, _low_hp,
+			_floor_loot, _loop_panel, _kill_streak_view, _loop_toast.get_parent()]:
+		_dashboard_hidden[control] = [control.process_mode, control.get("visible")]
+		control.set("visible", false)
+		control.process_mode = Node.PROCESS_MODE_DISABLED
+	_last_model.clear()
+	if not is_instance_valid(_dashboard):
+		_dashboard = SimulationDashboard.new()
+		add_child(_dashboard)
+		_dashboard.setup(_widgets, {"normal": _request_normal_presentation, "speed": _simulation_speed,
+			"retry": _simulation_retry, "menu": _simulation_menu})
+	_dashboard.show()
+	_render_dashboard()
+	_dashboard.find_child("SimulationCycleSpeed", true, false).grab_focus()
+	PlaytestTrace.event("visual_mode", {"mode": "simulation", "attempt": current.get("attempt_id"),
+		"generation": current.get("generation")})
+
+
+func _on_dashboard_changed(model: Dictionary) -> void:
+	if not _simulation_active:
+		return
+	var boundary: bool = (model.get("app_state") != _dashboard_model.get("app_state")
+		or model.get("time_scale") != _dashboard_model.get("time_scale")
+		or model.get("generation") != _dashboard_model.get("generation")
+		or model.get("attempt_id") != _dashboard_model.get("attempt_id")
+		or model.get("run_mode") != _dashboard_model.get("run_mode"))
+	if boundary:
+		_flush_performance()
+		_performance.reset_mode()
+	var immediate: bool = (model.get("app_state") != _dashboard_model.get("app_state")
+		or model.get("time_scale") != _dashboard_model.get("time_scale")
+		or model.get("generation") != _dashboard_model.get("generation")
+		or model.get("attempt_id") != _dashboard_model.get("attempt_id")
+		or model.get("save_notice") != _dashboard_model.get("save_notice")
+		or model.get("presentation_paused") != _dashboard_model.get("presentation_paused"))
+	_dashboard_model = model
+	if model.get("app_state") == "MENU":
+		call_deferred("_end_simulation_menu")
+	elif immediate:
+		_render_dashboard()
+
+
+func _render_dashboard() -> void:
+	if _simulation_active and is_instance_valid(_dashboard):
+		_dashboard.update_model(_dashboard_model, _feedback, not _pending_actions.is_empty() or _restore_requested,
+			not _suspended and (bool(_dashboard_model.get("live_attempt_available", false))
+				or bool(_dashboard_model.get("terminal_attempt_available", false))))
+
+
+func _process_simulation(delta: float) -> void:
+	if not _feedback.is_empty() and _pending_actions.is_empty() and Time.get_ticks_msec() >= _feedback_expires_msec:
+		_feedback = ""
+		_render_dashboard()
+	_dashboard_elapsed += delta
+	if _dashboard_elapsed >= 0.25:
+		_dashboard_elapsed = 0.0
+		_dashboard_model = _game.get_simulation_dashboard_model()
+		_render_dashboard()
+	if not _restore_requested:
+		_sample_performance()
+	_trace.frame(delta, _trace_context())
+
+
+func _simulation_speed() -> void:
+	if _simulation_active and _dashboard_model.get("live_attempt_available", false) and _pending_actions.is_empty():
+		var next := int(_dashboard_model.get("time_scale", 1)) % 4 + 1
+		_dispatch(func(): return _game.set_time_scale(next), "Speed set to ×%d" % next)
+
+
+func _simulation_retry() -> void:
+	if _simulation_active and _dashboard_model.get("terminal_attempt_available", false) and _pending_actions.is_empty():
+		_dispatch(_game.retry, "Retrying wave")
+
+
+func _simulation_menu() -> void:
+	if _simulation_active and _pending_actions.is_empty():
+		_dispatch(_game.return_to_menu, "Returned to menu. Progress saved automatically.")
+
+
+func _request_normal_presentation() -> void:
+	if not _simulation_active or _restore_requested or not _pending_actions.is_empty() or _suspended or is_instance_valid(_away_panel):
+		return
+	# Close the warmed Simulation window before any normal layout work,
+	# including the deferred staging frame and silent actor/FX hydration.
+	_flush_performance()
+	_performance.reset_mode()
+	_restore_requested = true
+	_render_dashboard()
+	call_deferred("_prepare_normal_restore")
+
+
+## Prepare the normal layout behind an opaque dashboard. The arena and all
+## visual listeners stay disabled; the simulation continues at its own speed.
+func _prepare_normal_restore() -> void:
+	if not _simulation_active or not _restore_requested:
+		return
+	if _suspended or is_instance_valid(_away_panel):
+		_block_normal_restore()
+		return
+	_dashboard_model = _game.get_simulation_dashboard_model()
+	if _dashboard_model.get("app_state") == "MENU":
+		_end_simulation_menu()
+		return
+	if not _dashboard_model.get("live_attempt_available", false) and not _dashboard_model.get("terminal_attempt_available", false):
+		_block_normal_restore()
+		return
+	var model := _read_normal_model()
+	_root.get_parent().show()
+	_refresh(model, true, true)
+	_restore_layout_signature = _make_layout_signature(model)
+	get_tree().process_frame.connect(_finish_normal_restore, CONNECT_ONE_SHOT)
+
+
+## The first visible frame uses the freshest same-frame ordinary and current
+## cue snapshots. A changed run layout is never applied to a stale attempt.
+func _finish_normal_restore() -> void:
+	if not _simulation_active or not _restore_requested:
+		return
+	if _suspended or is_instance_valid(_away_panel):
+		_block_normal_restore()
+		return
+	_dashboard_model = _game.get_simulation_dashboard_model()
+	if _dashboard_model.get("app_state") == "MENU":
+		_end_simulation_menu()
+		return
+	var model := _read_normal_model()
+	if _make_layout_signature(model) != _restore_layout_signature:
+		# A run boundary during layout allows one fresh stage, not an old pose.
+		# The owner can explicitly retry once that transition finishes.
+		_block_normal_restore()
+		return
+	var live := bool(_dashboard_model.get("live_attempt_available", false))
+	var terminal := bool(_dashboard_model.get("terminal_attempt_available", false))
+	var current := _game.snapshot(true)
+	var cues := _game.snapshot_visual_state() if live else {}
+	if live:
+		if (cues.get("status") != &"ok" or cues.get("character_id") != model.get("selected_character_id")
+				or cues.get("attempt_id") != model.get("attempt_id") or cues.get("generation") != model.get("generation")
+				or current.tick != model.get("tick")):
+			_block_normal_restore()
+			return
+		var capacity := _arena_view.current_restore_capacity(cues, _game.time_scale)
+		if not bool(capacity.ok):
+			capacity.merge({"selected": 0, "omitted": int(capacity.authoritative),
+				"attempt": int(cues.attempt_id), "tick": int(cues.next_tick)})
+			PlaytestTrace.event("visual_restore_capacity_hold", capacity)
+			_block_normal_restore("Too many active threats to restore safely.")
+			return
+		if not _game.prime_current_visual_projection(current, cues):
+			_block_normal_restore()
+			return
+	if not live and not terminal:
+		_block_normal_restore()
+		return
+	_bind_player_visuals(model)
+	if _audio != null:
+		_audio.clear()
+		_audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
+		_audio.set_area(StringName(model.get("area_id", "area_01")))
+	var report: Dictionary = {"ok": true, "terminal": true}
+	if live:
+		report = _arena_view.restore_current(current, cues, _game.presentation_paused(),
+			_game.time_scale, bool(model.get("boss", {}).get("enraged", false)))
+	else:
+		# Terminal snapshot can be empty. No dead body or last hit is fabricated.
+		_arena_view.clear_presentation()
+		_arena_view.render(current, false)
+	if not report.get("ok", false):
+		_block_normal_restore()
+		return
+	_performance.reset_mode() # The staged normal rebuild is not a warmed frame.
+	_game.simulation_dashboard_changed.disconnect(_on_dashboard_changed)
+	_simulation_active = false
+	_restore_requested = false
+	_dashboard_model.clear()
+	_restore_shell_visibility()
+	_connect_normal_presentation()
+	_reward_scope.clear()
+	_shown_level = int(model.get("level", 1))
+	_feedback = ""
+	_feedback_chips = false
+	_render_accumulator = 0.0
+	_camera_fit_area = &""
+	_camera.reset()
+	_camera_animate_next = false
+	_arena_fit_queued = false
+	_refresh(model)
+	_fit_arena()
+	_loop_panel.place_strip(_hud_status.get_global_rect())
+	if _projectile_trace != null:
+		_projectile_trace.observe_model(model)
+	PlaytestTrace.event("visual_restore", report)
+	PlaytestTrace.event("visual_mode", {"mode": "normal", "attempt": model.get("attempt_id"),
+		"generation": model.get("generation")})
+	_focus_default()
+
+
+func _block_normal_restore(message: String = "Visual restore is unavailable.") -> void:
+	_performance.reset_mode()
+	_restore_requested = false
+	_restore_layout_signature = ""
+	_root.get_parent().hide()
+	_arena_view.hide()
+	_arena_view.clear_presentation()
+	_last_model.clear()
+	_layout_signature = ""
+	_set_feedback(message)
+
+
+func _restore_shell_visibility() -> void:
+	for control: Node in _dashboard_hidden:
+		if is_instance_valid(control):
+			var previous: Array = _dashboard_hidden[control]
+			control.process_mode = int(previous[0])
+			control.set("visible", bool(previous[1]))
+	_dashboard_hidden.clear()
+	_dashboard.hide()
+
+
+func _end_simulation_menu() -> void:
+	if not _simulation_active or _dashboard_model.get("app_state") != "MENU":
+		return
+	_flush_performance()
+	_performance.reset_mode()
+	_game.simulation_dashboard_changed.disconnect(_on_dashboard_changed)
+	_simulation_active = false
+	_restore_requested = false
+	_dashboard_model.clear()
+	_restore_shell_visibility()
+	_connect_normal_presentation()
+	_layout_signature = ""
+	_camera_fit_area = &""
+	_shown_level = -1
+	_reward_scope.clear()
+	_arena_view.clear_presentation()
+	if _audio != null:
+		_audio.clear()
+	_refresh(_read_normal_model(), true)
+	PlaytestTrace.event("visual_mode", {"mode": "normal", "reason": "menu"})
+
+
+func _refresh(model: Dictionary, force_rebuild: bool = false, staging_restore: bool = false) -> void:
+	if _simulation_active and not staging_restore:
+		return
 	_guide.observe(model)
 	_note_pack_room(model)
 	_last_model = model.duplicate(true)
@@ -706,8 +1038,9 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 		_render_fps_text = CombatHud.RENDER_FPS_UNAVAILABLE
 	if _arena_view != null:
 		_bind_player_visuals(model)
-	_arena_view.visible = String(model.get("app_state", "MENU")) != "MENU"
-	if not _arena_view.visible:
+	var show_arena := String(model.get("app_state", "MENU")) != "MENU"
+	_arena_view.visible = show_arena and not staging_restore
+	if not show_arena:
 		_camera.reset()
 		_camera_fit_area = &""
 		_boss_safe_fit = false
@@ -728,21 +1061,22 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	# boss-free and can use its larger ground-only framing.
 	var fit_area := StringName(model.get("area_id", "area_01"))
 	var run_mode := String(model.get("run_mode", ""))
-	if _arena_view.visible and _camera_fit_area != fit_area:
+	if show_arena and _camera_fit_area != fit_area:
 		_camera_fit_area = fit_area
 		_camera.reset()
 		_boss_safe_fit = run_mode != "FARM" or boss_present
 		_camera_animate_next = false
 		_request_arena_fit()
-	elif _arena_view.visible and boss_present and not _boss_safe_fit:
+	elif show_arena and boss_present and not _boss_safe_fit:
 		# Defensive rare case: reserve clearance if a boss is introduced in
 		# a previously boss-free route; then do not oscillate on death.
 		_boss_safe_fit = true
 		_camera_animate_next = _camera.has_value()
 		_request_arena_fit()
-	_set_boss_enraged(boss_present and bool(boss.get("enraged", false)))
-	_announce_level(model)
-	if _audio != null:
+	if not staging_restore:
+		_set_boss_enraged(boss_present and bool(boss.get("enraged", false)))
+		_announce_level(model)
+	if not staging_restore and _audio != null:
 		_audio.set_area(StringName(model.get("area_id", "area_01")))
 		_audio.set_scene_mode(&"menu" if String(model.get("app_state", "MENU")) == "MENU" else &"combat")
 	var signature: String = _make_layout_signature(model)
@@ -758,9 +1092,10 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 		call_deferred("_restore_after_rebuild", focus_name)
 	else:
 		_update_dynamic_hud(model)
-	_update_floor_loot(model)
+	if not staging_restore:
+		_update_floor_loot(model)
+		_update_loop_panel(model)
 	_update_status(model)
-	_update_loop_panel(model)
 	_update_goal(model)
 
 
@@ -987,7 +1322,7 @@ func _debug_labels() -> bool:
 ## Coalesce resize/rebuild requests after containers have settled. In particular,
 ## do not retarget from an intermediate minimum size produced by reparenting.
 func _request_arena_fit() -> void:
-	if _arena_fit_queued or not is_inside_tree():
+	if _simulation_active or _arena_fit_queued or not is_inside_tree():
 		return
 	_arena_fit_queued = true
 	# A one-shot signal connected directly to this instance is automatically
@@ -998,7 +1333,7 @@ func _request_arena_fit() -> void:
 
 func _fit_after_layout() -> void:
 	_arena_fit_queued = false
-	if is_inside_tree():
+	if is_inside_tree() and not _simulation_active:
 		_fit_arena()
 
 
@@ -1055,6 +1390,8 @@ func _apply_arena_camera() -> void:
 
 
 func _toggle_inventory() -> void:
+	if _simulation_active:
+		return
 	# Keep the pack closed during normal combat so the central arena stays visible.
 	_inventory_open = not _inventory_open
 	if not _inventory_open:
@@ -1074,6 +1411,8 @@ func _toggle_inventory() -> void:
 
 
 func _toggle_menu_inventory() -> void:
+	if _simulation_active:
+		return
 	if not _profile_ready or bool(_last_model.get("w2_rank1_read_only", false)): return
 	if _skill_screen() != null: return # Two modals pulling focus from each other never stop.
 	_reset_rank_picker()
@@ -1156,6 +1495,8 @@ func _begin_discard(item_id: String) -> void:
 
 
 func _on_state_changed(model: Dictionary) -> void:
+	if _simulation_active:
+		return
 	if _projectile_trace != null:
 		_projectile_trace.observe_model(model)
 	var previous_state: String = String(_last_model.get("app_state", ""))
@@ -1231,6 +1572,8 @@ func _bind_player_visuals(model: Dictionary) -> void:
 
 
 func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
+	if _simulation_active:
+		return
 	CombatPresentationBridge.observe_snapshot(_arena_view, snapshot)
 	var count := _kill_streak.count
 	_kill_streak.advance(snapshot.tick - 1)
@@ -1249,6 +1592,8 @@ func _write_playtest_projectile(row: Dictionary) -> void:
 
 
 func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
+	if _simulation_active:
+		return
 	if _projectile_trace != null:
 		_projectile_trace.observe_events(events)
 	var accepted: Array[Dictionary] = CombatPresentationBridge.apply_resolved(_arena_view, events, _last_model)
@@ -1285,6 +1630,15 @@ static func _pack_has_item(model: Dictionary, id: String) -> bool:
 
 
 func _on_event(event: Dictionary) -> void:
+	if _simulation_active:
+		# Keep the actual accepted owner event in the diagnostic stream, not a
+		# reconstructed scope from an earlier normal frame. No visual/audio replay.
+		PlaytestTrace.event("simulation_event", {"type": event.get("type", ""),
+			"character": event.get("character_id", ""), "generation": event.get("session_generation", -1),
+			"attempt": event.get("attempt_id", -1), "spawn": event.get("spawn_id", ""),
+			"exp": event.get("exp", 0), "wallet_credit": event.get("wallet_credit", {}),
+			"loot": event.get("loot_status", "")})
+		return
 	if _audio != null and String(event.get("type", "")) == "chest_opened":
 		_audio.play_ui(&"rare")
 	# Claims and milestones belong to the profile, not to an attempt: they also arrive in the menu.
@@ -1407,7 +1761,7 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 	if command == &"skill":
 		return # The skill screen says why.
 	if command == &"return_to_menu" and reason == &"save_failed":
-		_set_feedback(String(_last_model.get("save_notice", "Could not checkpoint. Try Return to Menu again.")))
+		_set_feedback(String((_dashboard_model if _simulation_active else _last_model).get("save_notice", "Could not checkpoint. Try Return to Menu again.")))
 		return
 	if command == &"loop_advance" and reason == &"area_not_open":
 		_set_feedback(_game.last_message) # Nothing failed to save; say it as the game did.
@@ -1465,14 +1819,14 @@ func _on_action_completed(action_id: int, command: StringName, succeeded: bool, 
 	if command == &"live_weapon_swap":
 		if succeeded and _audio != null:
 			_audio.play_ui(&"confirm")
-		var newer_save_notice: String = String(_last_model.get("save_notice", ""))
+		var newer_save_notice: String = String((_dashboard_model if _simulation_active else _last_model).get("save_notice", ""))
 		_set_feedback(("Weapon swapped." if newer_save_notice.is_empty() else newer_save_notice)
 			if succeeded else _live_weapon_rejection(reason))
 		_show_pack_feedback(succeeded)
 		return
 	var completion: String = ""
 	if succeeded:
-		var save_notice: String = String(_last_model.get("save_notice", ""))
+		var save_notice: String = String((_dashboard_model if _simulation_active else _last_model).get("save_notice", ""))
 		completion = save_notice if not save_notice.is_empty() else String(pending.get("success_message", "Action completed"))
 	else:
 		completion = _rejection_text(command, reason)
@@ -1528,13 +1882,15 @@ func _dispatch(action: Callable, success_message: String, show_in_pack: bool = f
 			_pending_actions[int(result.get("action_id", -1))] = {"success_message": success_message}
 			_set_pending_feedback()
 		else:
-			var save_notice: String = String(_last_model.get("save_notice", ""))
+			var save_notice: String = String((_dashboard_model if _simulation_active else _last_model).get("save_notice", ""))
 			_set_feedback(save_notice if not save_notice.is_empty() else success_message)
 	if show_in_pack:
 		_show_pack_feedback(bool(result.get("accepted", false)))
 
 
 func _show_pack_feedback(accepted: bool) -> void:
+	if _simulation_active:
+		return
 	if is_instance_valid(_inventory_feedback):
 		_inventory_feedback.text = _feedback
 		_inventory_feedback.add_theme_color_override("font_color", VoidTokens.INK if accepted else VoidTokens.DANGER)
@@ -1546,6 +1902,10 @@ func _set_feedback(message: String, as_chips: bool = false) -> void:
 	_feedback_chips = as_chips
 	PlaytestTrace.event("feedback", {"text": message})
 	_feedback_expires_msec = Time.get_ticks_msec() + 4000 if _pending_actions.is_empty() else 2147483647
+	if _simulation_active:
+		_dashboard_model = _game.get_simulation_dashboard_model()
+		_render_dashboard()
+		return
 	if _status != null: _status.text = Widgets.humanize_message(_feedback)
 	if not as_chips:
 		_present_toast_text(_status.text if _status != null else "")
@@ -1662,6 +2022,12 @@ func _present_toast_chips() -> void:
 func _current_read_model() -> Dictionary:
 	if not _profile_ready:
 		return _fallback_menu_model()
+	if _simulation_active:
+		return _dashboard_model
+	return _read_normal_model()
+
+
+func _read_normal_model() -> Dictionary:
 	return _game.get_read_model()
 
 
@@ -1724,6 +2090,8 @@ func _set_boss_enraged(enraged: bool) -> void:
 
 
 func _restore_after_rebuild(control_name: String) -> void:
+	if _simulation_active:
+		return
 	if control_name.is_empty() or not _restore_focus(control_name):
 		_focus_default()
 
@@ -1764,6 +2132,13 @@ func _focus_default() -> void:
 	if viewport == null:
 		return
 	var current := viewport.gui_get_focus_owner()
+	if _simulation_active:
+		if not is_instance_valid(_dashboard):
+			return
+		if current == null or not _dashboard.is_ancestor_of(current):
+			if not _restore_focus("SimulationReturnNormal"):
+				_restore_focus("SimulationCycleSpeed")
+		return
 	if current != null and _can_focus(current):
 		return
 	if is_instance_valid(_pack_popup):
@@ -1802,6 +2177,8 @@ func _skill_screen() -> Control:
 
 
 func _open_skill_build(opener: Control) -> void:
+	if _simulation_active:
+		return
 	var model := _current_read_model()
 	var build: Dictionary = model.get("skill_build", {})
 	if (build.is_empty() or String(model.get("app_state", "")) != "MENU" or _menu_inventory_open
@@ -1912,12 +2289,15 @@ func _screen_actions() -> Dictionary:
 		"open_bounties": func(opener: Control): MenuScreen.BountyScreen.open(opener, _game, _widgets),
 		"open_skill_build": _open_skill_build,
 		"open_tactics": func() -> void:
+			if _simulation_active:
+				return
 			var screen := MenuScreen.TacticsScreen.new()
 			_content.add_child(screen)
-			screen.setup(_game.get_read_model(), _widgets, func(draft: Dictionary) -> bool:
+			screen.setup(_read_normal_model(), _widgets, func(draft: Dictionary) -> bool:
 				return _game.apply_tactics(character, revision, draft)),
 		"pause": func(paused: bool): _dispatch(func(): return _game.set_paused(paused), "Paused" if paused else "Resumed"),
 		"speed": func(scale: int): _dispatch(func(): return _game.set_time_scale(scale), "Speed set to ×%d" % scale),
+		"simulate": _enter_simulation if _product_composed_runtime else Callable(),
 		"retry": func(): _dispatch(_game.retry, "Retrying wave"),
 		"return_to_menu": func(): _dispatch(_game.return_to_menu, "Returned to menu. Progress saved automatically."),
 		"leave": func(): _dispatch(_game.leave_run, "Returned to menu · progress saved"),
@@ -1972,6 +2352,8 @@ func _cancel_discard_command() -> void:
 
 
 func _open_codex(template := "") -> void:
+	if _simulation_active:
+		return
 	if is_instance_valid(_codex) or not _rank_picker_scope.is_empty() or not _salvage_prompt.is_empty():
 		return
 	var model := _current_read_model()
@@ -2207,6 +2589,8 @@ func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
 
 
 func _request_w2_active() -> void:
+	if _simulation_active:
+		return
 	if _game == null or not _profile_ready:
 		return
 	var view: Dictionary = _last_model.get("w2_panel_scope", {})
@@ -2215,7 +2599,7 @@ func _request_w2_active() -> void:
 	if bool(result.get("accepted", false)):
 		_set_feedback(_SKILL_QUEUED)
 		_skill_queued = true
-		_update_w2_active(_game.get_read_model())
+		_update_w2_active(_read_normal_model())
 
 
 ## Drives the icon skill button from the authoritative status. A real cooldown draws the sweep; busy

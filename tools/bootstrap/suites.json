@@ -1122,6 +1122,27 @@
           "test_assassin_adaptive_leg_does_not_invent_a_committed_endpoint"
         ]
       }
+    },
+    {
+      "id": "V101_SIMULATION_DASHBOARD_SCENE",
+      "scripts": [
+        "tests/scenarios/V101_SIMULATION_DASHBOARD/test_dashboard_scene.gd"
+      ],
+      "required_cases": {
+        "tests/scenarios/V101_SIMULATION_DASHBOARD/test_dashboard_scene.gd": [
+          "test_simulation_dashboard_preserves_run_and_quiets_arena",
+          "test_simulation_suspend_resume_settles_once",
+          "test_simulation_restores_current_matron_warning_and_zone_without_replay",
+          "test_simulation_restores_current_hostile_projectile_with_same_visible_identity",
+          "test_simulation_restores_dagger_future_contact_without_old_hit",
+          "test_simulation_restores_paired_future_contact_after_hidden_windup",
+          "test_simulation_restores_shooter_future_release_without_recoil_replay",
+          "test_simulation_respects_modal_refusal_and_terminal_retry",
+          "test_simulation_dashboard_distinguishes_incomplete_breakdowns_from_current_wallet",
+          "test_simulation_perf_window_closes_before_restore_layout",
+          "test_simulation_authored_stag_fan_preserves_visible_tuples_and_holds_over_capacity"
+        ]
+      }
     }
   ]
 }

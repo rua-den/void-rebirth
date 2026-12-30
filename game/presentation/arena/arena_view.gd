@@ -129,6 +129,60 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 	queue_redraw()
 
 
+## Restore a detached current state while hidden. No authority or event replay;
+## all area geometry/projectile paths are admitted application facts.
+func current_restore_capacity(cues: Dictionary, speed: int) -> Dictionary:
+	var capacity := _fx_layer.current_flight_capacity(cues, speed)
+	capacity["required_ground_slots"] = _telegraphs.current_ground_slots(cues)
+	capacity["ground_cap"] = TelegraphLayer.POOL_SIZE
+	capacity["ok"] = (cues.get("status") == &"ok"
+		and int(capacity.required_ground_slots) <= int(capacity.ground_cap)
+		and int(capacity.hostile) <= int(capacity.bolt_cap))
+	return capacity
+
+
+func can_restore_current(cues: Dictionary, speed: int) -> bool:
+	return bool(current_restore_capacity(cues, speed).ok)
+
+
+func restore_current(snapshot: SimulationSnapshot, cues: Dictionary, paused: bool, speed: int,
+		enraged: bool) -> Dictionary:
+	if snapshot == null or snapshot.generation != cues.get("generation") or snapshot.tick != cues.get("next_tick") or not can_restore_current(cues, speed):
+		return {"ok": false}
+	clear_presentation()
+	set_presentation_clock(paused, speed)
+	render(snapshot, false)
+	_fx_layer.set_scope(int(cues.generation), StringName(cues.character_id), int(cues.attempt_id))
+	if audio != null:
+		audio.set_scope(int(cues.generation), StringName(cues.character_id), int(cues.attempt_id))
+	set_boss_enraged(enraged, false)
+	for entry: CombatantSnapshot in snapshot.actors:
+		if entry.team == Combatant.Team.PLAYER and _player_rig is LiveRig:
+			(_player_rig as LiveRig).restore_current_facing(entry.facing)
+		elif entry.team == Combatant.Team.ENEMY:
+			var view := _enemy_layer.view_for(entry.actor.actor)
+			if view != null:
+				view.restore_current_facing(entry.facing, snapshot.tick - 1)
+	var fallback := 0
+	for row: Dictionary in cues.get("actions", []):
+		if row.source_team == Combatant.Team.PLAYER:
+			# The specialised action fence can restore current future contacts
+			# in a separate presentation adapter; never restart an old action.
+			if not (_player_rig is LiveRig and (_player_rig as LiveRig).restore_current_action(row, cues)):
+				fallback += 1
+		else:
+			var view := _enemy_layer.view_for(ActorRef.create(snapshot.generation, int(row.actor_id)))
+			if view == null or not view.restore_current_phase(row, int(cues.resolved_tick)):
+				fallback += 1
+	if not _telegraphs.restore_current(cues):
+		return {"ok": false}
+	var result := _fx_layer.restore_current_flights(cues)
+	result["decorative_fallback"] = fallback
+	result["ground_slots"] = _telegraphs.active_slots().size()
+	_fx_layer.yield_to_warnings(_telegraphs.active_count() > 0)
+	return result
+
+
 func _sync_player_rig() -> void:
 	var player_entry: CombatantSnapshot
 	for entry: CombatantSnapshot in _snapshot.actors:
@@ -234,11 +288,11 @@ func set_presentation_clock(paused: bool, speed: int) -> void:
 
 
 ## Presentation-only D15-j mood for the Hollow Warden.
-func set_boss_enraged(enraged: bool) -> void:
+func set_boss_enraged(enraged: bool, animate: bool = true) -> void:
 	if _boss_enraged == enraged:
 		return
 	_boss_enraged = enraged
-	_enemy_layer.set_boss_enraged(enraged)
+	_enemy_layer.set_boss_enraged(enraged, animate)
 	_floor_art.set_boss_enraged(enraged)
 	queue_redraw()
 
