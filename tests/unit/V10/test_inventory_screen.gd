@@ -780,11 +780,14 @@ func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void
 	var changes := root.find_child("ItemChangeRows", true, false) as Control
 	assert_true(changes.is_visible_in_tree())
 	assert_eq(changes.get_child_count(), 1)
-	var loss := changes.get_child(0).get_child(0) as HBoxContainer
+	var loss_row := changes.get_child(0) as Control
+	var loss := loss_row.get_child(0) as HBoxContainer
 	assert_same((loss.get_child(0) as TextureRect).texture, Widgets.icon("stat_physical_atk"))
 	assert_eq((loss.get_node("StatTitle") as Label).text, "Physical attack")
 	assert_eq((loss.get_node("StatDelta") as Label).text, "-9")
 	assert_string_contains(loss.tooltip_text, "Physical Atk -9")
+	assert_eq((loss_row.get_child(1).get_node("StatTransition") as Label).text, "+30 → +21",
+		"Changes runs from the worn value to the candidate value.")
 	(root.find_child("PackShowRolls", true, false) as Button).pressed.emit()
 	var selected := root.find_child("SelectedItemRolls", true, false) as Label
 	assert_true(selected.is_visible_in_tree())
@@ -795,14 +798,56 @@ func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void
 	assert_string_contains(worn.text, "Physical Atk: +30")
 	equipped["main_rolls"][0]["value"] = 10
 	built["inspect"].call(_detail("item_3", equipped))
-	var gain := changes.get_child(0).get_child(0) as HBoxContainer
+	var gain_row := changes.get_child(0) as Control
+	var gain := gain_row.get_child(0) as HBoxContainer
 	assert_same((gain.get_child(0) as TextureRect).texture, Widgets.icon("stat_physical_atk"))
 	assert_eq((gain.get_node("StatTitle") as Label).text, "Physical attack")
 	assert_eq((gain.get_node("StatDelta") as Label).text, "+11")
 	assert_string_contains(gain.tooltip_text, "Physical Atk +11")
+	assert_eq((gain_row.get_child(1).get_node("StatTransition") as Label).text, "+10 → +21")
 	built["inspect"].call({})
 	assert_true(root.find_child("ItemPrompt", true, false).visible)
 	assert_false(root.find_child("ItemComparison", true, false).visible)
+
+
+func test_empty_slot_changes_compare_candidate_rolls_against_zero() -> void:
+	var calls: Array[String] = []
+	var root := _popup(_typed_model(1), calls, {"detail_for": func(id: String) -> Dictionary:
+		var row: Dictionary = _detail(id)["selected"]
+		row["affixes"] = [{"affix_id": "warding", "stat_id": "magic_def", "kind": "flat", "value": 5}]
+		return {"selected": row, "equipped": {}}})["root"] as Control
+	(root.find_child("Item_item_1", true, false) as Button).pressed.emit()
+	var modes := root.find_child("ItemComparison", true, false) as Control
+	var changes := root.find_child("ItemChangeRows", true, false) as Control
+	assert_true(modes.is_visible_in_tree())
+	assert_eq(changes.get_child_count(), 2)
+	assert_eq((changes.get_child(0).get_child(1).get_node("StatTransition") as Label).text, "0 → +21")
+	assert_eq((changes.get_child(1).get_child(1).get_node("StatTransition") as Label).text, "0 → +5",
+		"An affix absent from the empty slot compares against zero.")
+
+
+func test_tab_change_closes_a_pin_on_the_hidden_grid() -> void:
+	var root := _popup(_typed_model(2, 2), [])["root"] as Control
+	var view: PackPopup.View = root.get_meta("pack_view")
+	view.activate_item("item_1")
+	assert_true(view.card_pinned)
+	assert_true(view.item_card.visible)
+	assert_true(PackPopup.select_tab(root, &"stash"))
+	assert_false(view.card_pinned)
+	assert_false(view.item_card.visible, "A pinned Pack card cannot remain at the hidden Pack cell.")
+	assert_true((root.find_child("StashTab", true, false) as Button).button_pressed)
+
+
+func test_hover_timeout_is_safe_after_popup_teardown() -> void:
+	var built := await _in_viewport(Vector2i(1280, 720), _typed_model(2), [])
+	var root := built["root"] as Control
+	var view: PackPopup.View = root.get_meta("pack_view")
+	view.focus_item("item_1")
+	assert_true(view.item_card.visible)
+	view.leave_item("item_1")
+	root.queue_free()
+	await get_tree().create_timer(0.22).timeout
+	assert_false(is_instance_valid(root))
 
 func test_pack_chrome_shares_one_atlas_and_keeps_focus_separate() -> void:
 	var regions := {}
@@ -950,8 +995,8 @@ func test_short_comparison_keeps_both_roll_values_visible_at_720() -> void:
 	assert_gte(scroll.size.y, 144.0, "The comparison leaves room for short roll values on the first screen.")
 	assert_lte(values.get_global_rect().end.y, scroll.get_global_rect().end.y,
 		"Selected and equipped values are visible without scrolling for a one-row comparison.")
-	assert_string_contains((values.get_child(0) as Label).text, "+39")
-	assert_string_contains((values.get_child(1) as Label).text, "+20")
+	assert_eq((values.get_child(0) as Label).text, "+20 → +39",
+		"The first stat remains visible as worn → candidate without scrolling.")
 
 
 func test_item_card_flips_and_clamps_near_viewport_edges() -> void:

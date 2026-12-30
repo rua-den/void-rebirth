@@ -744,8 +744,11 @@ class View extends RefCounted:
 		focus_item(id)
 
 	func leave_item(id: String) -> void:
-		if not card_pinned and card_id == id:
+		if not card_pinned and card_id == id and is_instance_valid(popup) and popup.is_inside_tree():
 			await popup.get_tree().create_timer(0.16).timeout
+			if (not is_instance_valid(popup) or not popup.is_inside_tree()
+					or not is_instance_valid(item_card) or not item_card.is_inside_tree()):
+				return
 			if not card_pinned and card_id == id and not item_card.get_global_rect().has_point(popup.get_global_mouse_position()):
 				close_item_card()
 
@@ -865,6 +868,10 @@ class View extends RefCounted:
 				var first_stash := _occupied(stash_grid) if stash_grid != null else null
 				if focus_first and first_stash != null:
 					first_stash.grab_focus()
+		if not card_id.is_empty():
+			var visible_anchor := _anchor_for(card_id)
+			if visible_anchor == null or not visible_anchor.is_visible_in_tree():
+				close_item_card()
 		return true
 
 	func outside_input(event: InputEvent) -> void:
@@ -1035,7 +1042,7 @@ class View extends RefCounted:
 		var id := String(left["item_instance_id"])
 		var slot := String(left.get("slot_id", ""))
 		var same: bool = id == right.get("item_instance_id", "")
-		var comparable := not same and not right.is_empty()
+		var comparable := not same and not mismatched
 		View._show_column(selected_header, "SELECTED", left)
 		View._show_column(selected_rolls, "SELECTED", left)
 		if same:
@@ -1102,8 +1109,7 @@ class View extends RefCounted:
 				title = "Attack speed"
 			var delta_text := _stat_amount(entry["stat_id"], entry["kind"], entry["delta"], true) if entry["delta"] != 0 else "Same"
 			var summary := String(entry["difference"]) if Widgets.STAT_TITLES.has(stat) else "%s · %s" % [title, delta_text]
-			var detail := "%s\n%s" % [summary,
-				"Selected %s  ·  Equipped %s" % [entry["selected"], entry["equipped"]]]
+			var detail := "%s\nEquipped %s → Selected %s" % [summary, entry["equipped"], entry["selected"]]
 			line.tooltip_text = detail
 			line.accessibility_name = popup.tr(detail)
 			if Widgets.STAT_TITLES.has(stat):
@@ -1123,11 +1129,12 @@ class View extends RefCounted:
 			line.add_child(difference)
 			row.add_child(line)
 			var values := _compare_pair()
-			for key: String in ["selected", "equipped"]:
-				var value := _detail_label(entry[key])
-				value.accessibility_name = "%s · %s · %s" % [popup.tr(key.capitalize()), popup.tr(title), popup.tr(entry[key])]
-				value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				values.add_child(value)
+			var transition := _detail_label("%s → %s" % [entry["equipped"], entry["selected"]])
+			transition.name = "StatTransition"
+			transition.accessibility_name = "%s · %s · %s → %s" % [popup.tr(title),
+				popup.tr("Equipped"), popup.tr(entry["equipped"]), popup.tr(entry["selected"])]
+			transition.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			values.add_child(transition)
 			row.add_child(values)
 			changes.add_child(row)
 
@@ -1740,7 +1747,7 @@ class View extends RefCounted:
 	## A detached, ordered union: selected main rolls, selected affixes, then worn-only keys.
 	static func comparison_rows(selected: Dictionary, equipped: Dictionary) -> Array[Dictionary]:
 		var rows: Array[Dictionary] = []
-		if (selected.is_empty() or equipped.is_empty() or selected.get("slot_id") != equipped.get("slot_id")
+		if (selected.is_empty() or (not equipped.is_empty() and selected.get("slot_id") != equipped.get("slot_id"))
 				or selected.get("item_instance_id") == equipped.get("item_instance_id")):
 			return rows
 		var incoming := _stat_totals(selected)
@@ -1764,8 +1771,8 @@ class View extends RefCounted:
 					difference = "%s %s %s" % ["Gain" if delta > 0 else "Lose",
 						_stat_amount(stat, kind, absi(delta), true, false), name]
 			rows.append({"stat_id": stat, "kind": kind, "name": name, "delta": delta,
-				"selected": _stat_amount(stat, kind, lhs) if selected_present else "—",
-				"equipped": _stat_amount(stat, kind, rhs) if equipped_present else "—",
+				"selected": _stat_amount(stat, kind, lhs) if selected_present else "0",
+				"equipped": _stat_amount(stat, kind, rhs) if equipped_present else "0",
 				"difference": difference})
 		return rows
 
