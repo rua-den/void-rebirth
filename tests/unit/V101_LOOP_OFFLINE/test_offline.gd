@@ -68,7 +68,12 @@ func test_area_windows_rates_tie_break_and_validation() -> void:
 
 
 func test_elapsed_boundaries_receipt_and_rollback() -> void:
-	for seconds: int in [59, 60, 3600, 28799, 28800, 28801, 259200]:
+	# Literal independent oracles: [observed, credited, XP hundredths, Gold, Cogs].
+	for sample: Array in [[59, 0, 0, 0, 0], [60, 60, 11226, 63, 14],
+			[3600, 3600, 673596, 3780, 864], [14399, 14399, 2694196, 15118, 3455],
+			[14400, 14400, 2694384, 15120, 3456], [14401, 14400, 2694384, 15120, 3456],
+			[259200, 14400, 2694384, 15120, 3456]]:
+		var seconds: int = sample[0]
 		var candidate := _profile()
 		_now += seconds
 		var result := _time.settle(candidate, ValidationResult.new())
@@ -77,11 +82,10 @@ func test_elapsed_boundaries_receipt_and_rollback() -> void:
 		assert_true(candidate.offline_clock.active)
 		if seconds < 60:
 			assert_eq(result, {})
+			assert_eq(candidate.offline_clock.last_grant_id, "")
 			continue
-		assert_eq(result.seconds, mini(seconds, 28800))
-		assert_eq(result.xp, floori(6237 * result.seconds * 0.03))
-		assert_eq(result.gold, floori(35 * result.seconds * 0.03))
-		assert_eq(result.cogs, floori(8 * result.seconds * 0.03))
+		assert_eq([result.seconds, result.xp, result.gold, result.cogs], sample.slice(1), str(seconds))
+		assert_eq(result.area, "area_01")
 		assert_eq(candidate.offline_clock.last_grant_id, "offline|1700000000")
 		assert_eq(candidate.characters.char_1.mastery_by_family, {})
 		assert_eq(candidate.characters.char_1.economy.kills, {})
@@ -149,6 +153,7 @@ func test_failed_replacement_preserves_anchor_and_allows_one_retry() -> void:
 	store.fault_hook = func(phase: String): return phase == "after_temp_verify"
 	assert_false(runtime.settle_away(rev, ValidationResult.new()))
 	assert_eq(runtime.snapshot(), staged)
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), staged)
 	assert_eq(_time.summary, {})
 	store.fault_hook = Callable()
 	assert_true(runtime.settle_away(rev, diag), diag.summary())

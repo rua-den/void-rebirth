@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Acknowledgement only. The balance has already been checkpointed.
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Offline = preload("res://game/application/composition/v101_offline.gd")
 
 
 static func progress(measured: Dictionary) -> String:
@@ -33,8 +34,8 @@ func setup(report: Dictionary, widgets: Widgets, done: Callable, retry := false)
 		var heading := widgets.styled_label(area.display_name, &"HeadingLabel")
 		heading.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
 		panel.add_child(heading)
-		panel.add_child(widgets.styled_label("%d min credited · 50%% of best Farm rate · 8 h cap" % [
-			int(report.seconds / 60.0)], &"MutedLabel"))
+		panel.add_child(widgets.styled_label("%d min credited · 50%% of best Farm rate · %d h cap" % [
+			int(report.seconds / 60.0), int(Offline.CAP_SECONDS / 3600.0)], &"MutedLabel"))
 		for key: String in ["xp", "gold", "cogs"]:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 12)

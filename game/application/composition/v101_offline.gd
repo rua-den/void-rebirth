@@ -2,9 +2,9 @@ extends RefCounted
 ## Hosted Farm evidence. One clock epoch per running application. Only complete cycles enter saves.
 const VERSION := 1
 const WINDOW := 5
-const CAP_SECONDS := 8 * 3600
+const CAP_SECONDS := preload("res://game/application/farm/farm_rates.gd").CAP_SECONDS
 const CHANNELS := ["xp", "gold", "cogs"]
-# Even the maximum rate times eight hours of ticks fits in a signed 64-bit product.
+# Even the maximum rate times the capped tick count fits in a signed 64-bit product.
 const RATE_LIMIT := 1000000000
 const UTC_LIMIT := 253402300799
 

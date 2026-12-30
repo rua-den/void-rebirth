@@ -1181,7 +1181,7 @@ BOSS CLEARS %d|ĐÃ HẠ TRÙM %d LẦN
 NEXT WAVE %d / %d|ĐỢT TIẾP %d / %d
 %d of 5 Farm cycles measured|Đã đo %d/5 vòng cày
 Away rewards|Thưởng khi vắng mặt
-%d min credited · 50%% of best Farm rate · 8 h cap|Tính %d phút · 50%% tốc độ cày tốt nhất · Tối đa 8 giờ
+%d min credited · 50%% of best Farm rate · %d h cap|Tính %d phút · 50%% tốc độ cày tốt nhất · Tối đa %d giờ
 %s over cap|%s vượt giới hạn
 Levels gained · %d|Cấp đã tăng · %d
 Milestones · +%d gold · +%d cogs|Cột mốc · +%d vàng · +%d bánh răng
