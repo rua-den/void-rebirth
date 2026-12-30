@@ -61,9 +61,11 @@ class MountObserver extends Node:
 			var id := view.get_instance_id()
 			var variant := view.rig().has_meta(&"_roster_original_paint")
 			var expected_variant := integrated and EnemyView.RosterClarity.supports(view.profile_id)
-			if view.profile_id == &"splitter":
-				if _has_atlas(view, &"splitter", "ChestPlate") != integrated:
-					problem = "Splitter atlas selection mismatch"
+			if EnemyView.RANK_PART_ATLASES.has(view.profile_id):
+				var mounted := view.rig().parts().any(func(part: EnemyPart) -> bool:
+					return part.has_part_atlas())
+				if mounted != integrated:
+					problem = "Rank Part Atlas selection mismatch: " + String(view.profile_id)
 					return
 				expected_variant = false
 			if variant != expected_variant:

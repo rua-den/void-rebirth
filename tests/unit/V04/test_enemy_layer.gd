@@ -451,6 +451,10 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 		&"undertow", &"drowned_prior", &"abbess_of_tides", &"riveter", &"vent_keeper",
 		&"turret", &"iron_bailiff", &"gearwright", &"briar_hart", &"weeping_stag",
 		&"rift_keeper", &"lesson_rift", &"herald_of_the_void", &"encounter_rift"]
+	const ATLAS_JOINTS := {
+		&"splitter": ["ChestPlate", "ChestSeam", "BackSplitterSpur", "FrontSplitterSpurCore"],
+		&"cinder_bomber": ["Torso", "Head", "BackFore", "FrontFoot", "CinderVessel", "CinderFlue"],
+	}
 	for id: StringName in IDS + [&"splitter_unregistered", &"lesson_rift_extra", &"unknown"]:
 		var supported := id in IDS
 		assert_eq(EnemyView.supports_enemy_clarity(id), supported, String(id))
@@ -471,16 +475,20 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 			var spawned := layer.view_for(ActorRef.create(GEN, 2))
 			assert_eq(view.rig(), rig)
 			assert_eq(view.hp_bar_anchor(), anchor)
-			var splitter := id == &"splitter"
-			assert_eq(rig.has_meta(&"_roster_original_paint"), enabled and supported and not splitter)
-			assert_eq(spawned.rig().has_meta(&"_roster_original_paint"), enabled and supported and not splitter)
-			if splitter:
+			var uses_atlas := ATLAS_JOINTS.has(id)
+			assert_eq(rig.has_meta(&"_roster_original_paint"), enabled and supported and not uses_atlas)
+			assert_eq(spawned.rig().has_meta(&"_roster_original_paint"), enabled and supported and not uses_atlas)
+			if uses_atlas:
 				for target: EnemyView in [view, spawned]:
-					for joint: String in ["ChestPlate", "ChestSeam", "BackSplitterSpur", "FrontSplitterSpurCore"]:
+					for joint: String in ATLAS_JOINTS[id]:
 						var paint := target.rig().find_child(joint, true, false) as EnemyPart
 						assert_eq(paint.has_part_atlas(), enabled, joint)
+			if id == &"cinder_bomber":
+				for joint: String in ["Handle", "Blade", "Edge"]:
+					var cleaver_part := rig.find_child(joint, true, false) as EnemyPart
+					assert_false(cleaver_part.has_part_atlas(), joint)
 			assert_eq(_rig_paint(spawned), _rig_paint(view), String(id))
-			if enabled and supported and not splitter:
+			if enabled and supported and not uses_atlas:
 				var current := _rig_paint(view)
 				assert_ne(current, stock, String(id))
 				var changed_polygon := false

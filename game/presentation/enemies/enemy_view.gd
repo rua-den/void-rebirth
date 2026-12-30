@@ -18,7 +18,10 @@ const ShieldbearerPartAtlas := preload("res://game/presentation/enemies/rig/shie
 const ShieldbearerClarity := preload("res://game/presentation/enemies/rig/shieldbearer_clarity.gd")
 const BrutePartAtlas := preload("res://game/presentation/enemies/rig/brute_part_atlas.gd")
 const BruteClarity := preload("res://game/presentation/enemies/rig/brute_clarity.gd")
-const SplitterPartAtlas := preload("res://game/presentation/enemies/rig/splitter_part_atlas.gd")
+const RANK_PART_ATLASES := {
+	&"splitter": preload("res://game/presentation/enemies/rig/splitter_part_atlas.gd"),
+	&"cinder_bomber": preload("res://game/presentation/enemies/rig/cinder_bomber_part_atlas.gd"),
+}
 const SwarmerClarity := preload("res://game/presentation/enemies/rig/swarmer_clarity.gd")
 const SwarmerPartAtlas := preload("res://game/presentation/enemies/rig/swarmer_part_atlas.gd")
 const R01Motion := preload("res://game/presentation/review/r01/r01_motion.gd")
@@ -214,11 +217,10 @@ func _set_body_art(art_mode: R01Motion.Mode, clarity: bool) -> void:
 	elif profile_id == &"quarry_colossus":
 		var atlas_enabled := ColossusPartAtlas.set_enabled(_rig, clarity)
 		ColossusClarity.set_enabled(_rig, clarity and not atlas_enabled)
-	elif profile_id == &"splitter":
-		var atlas_enabled := SplitterPartAtlas.set_enabled(_rig, clarity)
-		RosterClarity.set_enabled(_rig, profile_id, clarity and not atlas_enabled)
 	elif RosterClarity.supports(profile_id):
-		RosterClarity.set_enabled(_rig, profile_id, clarity)
+		var atlas: GDScript = RANK_PART_ATLASES.get(profile_id)
+		var atlas_enabled: bool = atlas != null and atlas.set_enabled(_rig, clarity)
+		RosterClarity.set_enabled(_rig, profile_id, clarity and not atlas_enabled)
 	if clarity and supports_enemy_clarity(profile_id):
 		_rig.show()
 		if profile_id == &"grunt":
