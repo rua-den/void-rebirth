@@ -114,7 +114,7 @@ jobs:
                   assert rows[0]['scope']==rows[1]['scope'] and rows[0]['facts']['action_instance_id']==rows[1]['facts']['action_instance_id'] and rows[1]['facts']['age_ticks']>0
               if route=='stag':
                   deferred,restored=rows
-                  captions={c['raw_text'] for c in deferred['controls']}
+                  captions={c.get('raw_text') for c in deferred['controls']}
                   assert 'SimulationResume' in {c['name'] for c in deferred['controls']}
                   assert 'Too many active threats to restore safely.' in captions
                   assert deferred['simulation'] and not restored['simulation']
@@ -125,7 +125,7 @@ jobs:
               if route=='full-pack':
                   simulation,normal=rows
                   for row,button,caption in [(simulation,'SimulationResume','Farm paused after a full Pack. Return to Normal to make room.'),(normal,'FarmPackResume','Farm paused after a full Pack')]:
-                      assert button in {c['name'] for c in row['controls']} and caption in {c['raw_text'] for c in row['controls']}
+                      assert button in {c['name'] for c in row['controls']} and caption in {c.get('raw_text') for c in row['controls']}
                       assert row['facts']['paused'] and row['facts']['durable'] and row['facts']['pack']==50
                       assert row['facts']['gross_xp']>0 and row['facts']['intermission']>0
                   assert simulation['simulation'] and not normal['simulation']

@@ -268,7 +268,8 @@ func _apply_display_preferences() -> void:
 	preload("res://game/presentation/ui/shared/vietnamese.gd").apply(_display_prefs.language)
 	if v101_profile_runtime != null:
 		v101_profile_runtime.configure_pickup(_display_prefs.pickup_rules())
-	_game.configure_stop_on_full_pack(_display_prefs.stop_on_full_pack)
+	if _game != null:
+		_game.configure_stop_on_full_pack(_display_prefs.stop_on_full_pack)
 	PlaytestTrace.event("display", {"enemy_motion": _display_prefs.enemy_motion,
 		"floor_items": _display_prefs.floor_items, "show_fps": _display_prefs.show_fps,
 		"kill_streak": _display_prefs.kill_streak, "reduced_effects": _display_prefs.reduced_effects})
