@@ -25,7 +25,7 @@ Read [V101-D01–D87](../../v1.0.1/DECISIONS.md), [master scope](../../v1.0.1/MA
 | Character and shared storage | Each character has its own wallet, materials and personal inventory. Share assets through explicit deposits and withdrawals in the account-wide Shared Stash. | Locked direction (04.4), superseding the earlier automatically shared wallet concept. No balance aggregation or reset. Gold and Cogs are both explicitly transferable (04.5). |
 | Weapons | Multiple weapon families per profession with different playstyles. | Locked; preserve the existing 15 families, no new family approved. |
 | Death | Keep loot and EXP. | Locked direction; clarify uncollected ground loot, first-clear rewards and retry boundaries. |
-| Offline farming | No rewards for time with game closed. | Locked direction from the earlier discussion; conflicts with current offline reward code. |
+| Offline farming | Retain existing time-away rewards; reduce maximum eligible absence from 8 hours to 4 hours. | Locked (05.1), superseding the earlier no-offline direction. Keep reward channels, rate calculation and replay protection unchanged unless explicitly amended. |
 | Low-power play | Simulate combat without rendering gameplay while the game remains open. | Locked direction; exact pause/suspend, speed and UI behavior need clarification. |
 
 ## 3. Findings from source inspection
@@ -40,7 +40,7 @@ Static inspection only; no new Godot runs or playtest claims.
 | Weapons | [Item template](../../../game/content/items/v101_item_template.gd) | Three families for each of five professions. Review meaningful differences. |
 | World | [Area catalog](../../../game/content/areas/area_catalog.gd) | Eight area IDs, eight main boss IDs. Verify runtime and pacing separately. |
 | Save | [V8 codec](../../../game/persistence/v101_profile_save_codec.gd), [profile runtime](../../../game/application/composition/v101_profile_runtime.gd), [bootstrap](../../../game/application/composition/v101_profile_bootstrap.gd) | Character rows hold wallets; bootstrap initializes char_1; the profile has a shared stash. Retain per-character wallets and inventory. Shared Stash item transfers exist; explicit shared currency storage/transfer is an extension and must be transactional. |
-| Offline | [Offline implementation](../../../game/application/composition/v101_offline.gd), [integration test](../../../tests/integration/V101_LOOP_OFFLINE/test_offline_runtime.gd) | Existing cold-launch time-away reward grants XP, gold and cogs with an eight-hour cap. Reconcile with the new no-offline direction and retain save safety. |
+| Offline | [Offline implementation](../../../game/application/composition/v101_offline.gd), [integration test](../../../tests/integration/V101_LOOP_OFFLINE/test_offline_runtime.gd) | Existing cold-launch time-away reward grants XP, gold and cogs with an eight-hour cap. Retain the system and reduce cap to four hours (05.1). Preserve save safety. |
 | Qualification | [W18](../../v1.0.1/roadmap/W18.md) and [W21](../../v1.0.1/W21_WINDOWS_FEEDBACK.md) | Do not infer owner-device qualification or distribution approval from code presence. |
 
 ## 4. Discussion queue
@@ -51,7 +51,7 @@ Static inspection only; no new Godot runs or playtest claims.
 | 02 | Combat identity | Captured |
 | 03 | Idle versus full Action | Resolved: preserve Idle scope |
 | 04 | Roster and shared economy | 04.1–04.5 locked |
-| 05 | Open-game simulation and offline rewards | 05.1 next |
+| 05 | Open-game simulation and offline rewards | 05.1 locked; 05.2 next |
 | 06 | Death, loot and recovery | Open |
 | 07 | Idle AI and combat readability | Open |
 | 08 | Existing weapon families and build diversity | Open |
@@ -83,16 +83,21 @@ Owner decision, 2026-12-30: both Gold and Cogs can be deliberately deposited int
 
 ### 05 — Open-game simulation and offline rewards
 
-The owner previously chose no farming while the game is closed and a gameplay-render-free simulation while the game is open. Existing V8 cold-launch time-away rewards conflict with that direction. Preserve the same combat and reward authority, existing character-specific balances and the one-active-character rule.
+The owner wants low-power simulation without gameplay rendering while the game is open. Existing time-away rewards are retained with a reduced cap under 05.1. Preserve the same combat and reward authority, existing personal balances, and the one-active-character rule. Open-game combat ticks and time-away rewards must never credit the same elapsed interval twice.
 
-### 05.1 — Existing time-away reward behavior (OPEN)
+### 05.1 — Offline reward cap (LOCKED)
 
-The no-offline direction is already recorded. Decide whether to remove cold-launch time-away rewards from the current Idle scope, or retain the existing capped system alongside open-game simulation as an explicit amendment.
+Owner decision, 2026-12-30: retain existing Offline Farming and reduce the maximum eligible time-away duration from eight hours to four hours. This supersedes the earlier no-offline decision. Preserve the current XP, Gold and Cogs reward channels, measured rate calculation, eligibility conditions, clock guards, and duplicate-claim protections unless separately amended by the owner. Do not revoke previously credited rewards. The proposed implementation changes the cap from 28,800 seconds to 14,400 seconds and updates cap/clock/replay tests; actual runtime code and saves remain untouched by this design update.
 
-- A: Disable new rewards for time away when closed or suspended. Earn only from actual combat ticks while open; preserve already granted rewards and read existing saves safely.
-- B: Keep the current capped time-away system alongside open-game simulation, counting elapsed time without running combat separately and preventing double credit.
+### 05.2 — Open-game low-power simulation speed (OPEN)
 
-Advisor recommendation: A, consistent with the previous owner direction. This is a confirmation of the intended treatment of an existing implemented feature, not approval to erase V8 data. Exact suspension and speed behavior, mode entry/exit, and acceptance evidence remain to be discussed.
+Normal gameplay already has a player-controlled game speed. When the player enables Simulation Mode (no gameplay rendering), what speed should it use?
+
+- A: Keep the selected existing game speed and the same combat ticks, rewards, failure and retry rules as rendered gameplay. Disable expensive gameplay presentation only.
+- B: Force simulation to 1x while it is active. Restore the previous game speed on exit.
+- C: Permit a separate, faster simulation-only speed. This would require explicit economy, performance and persistence balancing.
+
+Advisor recommendation: A, because disabling rendering should reduce GPU/presentation cost without changing progression incentives or combat results. The UI and performance acceptance criteria remain to be decided. No implementation is approved yet.
 
 ## 5. Planning guardrails
 
