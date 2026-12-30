@@ -3,6 +3,10 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'assets/characters/colossus_part_atlas/**'
+      - 'game/presentation/enemies/enemy_view.gd'
+      - 'game/presentation/enemies/rig/colossus_part_atlas.gd'
+      - 'game/presentation/enemies/rig/enemy_part.gd'
       - 'game/presentation/mvp/mvp_main.gd'
       - 'game/presentation/hud/combat_hud.gd'
       - 'tests/scenarios/V101_LOOP_AREA_LIVE/test_live_area_route.gd'
