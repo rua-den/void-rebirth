@@ -64,9 +64,11 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 			core.name = "CinderVesselCore"
 			flue.name = "CinderFlue"
 		&"ash_caller":
-			_poly(head, [Vector2(-16, -1), Vector2(-6, -26), Vector2(13, -6), Vector2(9, 3)], iron)
+			var cowl := _poly(head, [Vector2(-16, -1), Vector2(-6, -26), Vector2(13, -6), Vector2(9, 3)], iron)
+			cowl.name = "AshCowl"
 			for i: int in 3:
-				_disc(head, Vector2(-12 + i * 9, -23 - 6 * (i % 2)), 3, heat)
+				var vent := _disc(head, Vector2(-12 + i * 9, -23 - 6 * (i % 2)), 3, heat)
+				vent.name = "AshVent%d" % i
 		&"coal_warden", &"ember_khan":
 			var k := 1.6 if id == &"ember_khan" else 0.92
 			var crown := _poly(head, [Vector2(-13, -5), Vector2(-20, -28), Vector2(-6, -16),
