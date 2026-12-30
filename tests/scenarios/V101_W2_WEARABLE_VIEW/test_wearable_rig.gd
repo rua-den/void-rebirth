@@ -296,6 +296,25 @@ func test_floating_loot_cue_uses_the_readable_wearable_name() -> void:
 	assert_eq(event["loot_template_id"], "w2_wear_t1_chest", "The published row is not mutated.")
 
 
+func _pointer_tap(view: SubViewport, target: Control) -> void:
+	var point := target.get_global_rect().get_center()
+	assert_true(target.is_visible_in_tree() and view.get_visible_rect().has_point(point))
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	view.push_input(motion, true)
+	await wait_process_frames(1)
+	for down: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		click.pressed = down
+		click.position = point
+		click.global_position = point
+		view.push_input(click, true)
+		await wait_process_frames(1)
+
+
 func test_pack_try_on_changes_only_the_private_portrait_and_restores_on_selection() -> void:
 	const Pack = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 	const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
@@ -317,7 +336,11 @@ func test_pack_try_on_changes_only_the_private_portrait_and_restores_on_selectio
 		"equip": func(id: String): commands.append(id),
 		"transfer_stash": func(id: String, _deposit: bool): commands.append(id)})
 	var popup: Control = built["root"]
-	add_child_autofree(popup)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	add_child_autofree(viewport)
+	viewport.add_child(popup)
+	await wait_process_frames(3)
 	var portrait := popup.find_child("EquippedKane", true, false) as ClassPreview
 	var rig := portrait.rig as LiveRig
 	var button := popup.find_child("PackTryOn", true, false) as Button
@@ -328,17 +351,19 @@ func test_pack_try_on_changes_only_the_private_portrait_and_restores_on_selectio
 	assert_false(popup.find_child("Slot_ring", true, false).has_node("PreviewMarker"))
 	var inspect: Callable = built["inspect"]
 	assert_false(button.visible)
-	inspect.call({"selected": chest})
+	await _pointer_tap(viewport, popup.find_child("Item_item_chest", true, false))
+	assert_eq(Pack.focus_anchor(popup)["pinned_id"], "item_chest")
 	assert_true(button.visible)
 	assert_eq(_visible_names(rig), ["helmet_cap"])
-	button.pressed.emit()
+	await _pointer_tap(viewport, button)
+	assert_eq(Pack.focus_anchor(popup)["pinned_id"], "item_chest")
 	assert_eq(_visible_names(rig), ["helmet_cap", "chest_shell"])
 	assert_true(marker.visible)
 	assert_false(helmet_marker.visible)
 	assert_eq(portrait.viewport.render_target_update_mode, SubViewport.UPDATE_ONCE)
 	assert_eq(Pack.selection(popup)["equipped"], {})
 	assert_eq((popup.find_child("Slot_chest", true, false) as Button).get_meta("item_id"), "")
-	button.pressed.emit()
+	await _pointer_tap(viewport, button)
 	assert_eq(_visible_names(rig), ["helmet_cap"])
 	assert_false(marker.visible)
 	inspect.call({"selected": swap, "equipped": helmet})

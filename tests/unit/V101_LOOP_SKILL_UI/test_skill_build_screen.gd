@@ -309,6 +309,43 @@ func test_click_replaces_clears_compacts_and_escape_discards() -> void:
 	assert_eq(_applied, [])
 
 
+func test_clicking_an_ineligible_card_disarms_the_previously_picked_active() -> void:
+	var screen := await _open(_warrior_50())
+	_press(screen, "EditLoadout")
+	await wait_frames(2)
+	for rejected: String in ["warrior_iron_skin", "warrior_maelstrom"]:
+		_click((_find(screen, "Card_warrior_war_cry") as Button).get_global_rect().get_center())
+		_click((_find(screen, "Card_" + rejected) as Button).get_global_rect().get_center())
+		assert_eq(screen.selected_skill(), StringName(rejected), "the ineligible card is shown")
+		_click((_find(screen, "SetSlot1") as Button).get_global_rect().get_center())
+		assert_eq(_names(screen), ["1: Rending Slash", "2: Whirl"], "do not equip the previously picked skill")
+		assert_true((_find(screen, "ApplyLoadout") as Button).disabled)
+	assert_eq(_applied, [])
+
+
+func test_invalid_keyboard_pick_and_drag_cannot_leave_an_armed_empty_slot() -> void:
+	var screen := await _open(Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}, []))
+	_press(screen, "EditLoadout")
+	await wait_frames(2)
+	var valid := _find(screen, "Card_warrior_war_cry") as Button
+	var locked := _find(screen, "Card_warrior_whirl") as Button
+	var first := _find(screen, "SetSlot1") as Button
+	for use_drag: bool in [false, true]:
+		valid.grab_focus()
+		_action("ui_accept")
+		assert_false(first.disabled, "a real learned active enables the empty destination")
+		if use_drag:
+			_drag(locked.get_global_rect().get_center(), first.get_global_rect().get_center())
+		else:
+			locked.grab_focus()
+			_action("ui_accept")
+		assert_true(first.disabled, "an ineligible source cannot leave a previous destination armed")
+		_click(first.get_global_rect().get_center())
+		assert_eq(_names(screen), ["1: Empty", "2: Empty"])
+	assert_eq(screen.projection()["loadout"], [])
+	assert_eq(_applied, [])
+
+
 func test_dirty_edit_blocks_tab_changes_until_explicit_cancel() -> void:
 	var screen := await _open(_warrior_50())
 	var destinations: Array = []

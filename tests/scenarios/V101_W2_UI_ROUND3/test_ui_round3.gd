@@ -243,12 +243,21 @@ func test_arrow_keys_walk_the_grid_and_reach_every_control() -> void:
 	assert_eq(await _walk("PackClose", [KEY_TAB, KEY_TAB]), "StashTab")
 	await _key(KEY_ENTER)
 	assert_eq(_focused(), "StashItem_" + item_id, "Stash opens and focuses the transferred item.")
-	await _key(KEY_ENTER)
+	view = _node("PackPopup").get_meta("pack_view")
+	assert_true(view.get("card_pinned"), "Transfer preserves the pin; pressing Enter on the item here would unpin it.")
+	assert_eq(view.get("card_id"), item_id, "The card follows the same instance into Stash.")
 	await _walk("MoreActions", [KEY_ENTER])
 	var withdraw := _node("Withdraw_" + item_id) as Button
 	assert_not_null(withdraw)
 	if withdraw != null:
 		assert_true(withdraw.is_visible_in_tree() and not withdraw.disabled)
+		await _walk(String(withdraw.name), [KEY_ENTER])
+		await _settle()
+		assert_false(runtime.stash_ids().has(StringName(item_id)))
+		assert_eq(runtime.inventory_ids().count(StringName(item_id)), 1)
+		view = _node("PackPopup").get_meta("pack_view")
+		assert_true(view.get("card_pinned"))
+		assert_eq(view.get("card_id"), item_id, "The same pinned instance returns to Pack.")
 
 
 func test_full_pack_disables_unequip_with_a_reason() -> void:

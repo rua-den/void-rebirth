@@ -1062,9 +1062,9 @@ func _can_pick(id: StringName) -> bool:
 
 
 func _pick(id: StringName) -> void:
-	if _can_pick(id):
-		_picked = &"" if _picked == id else id
-		_refresh()
+	# Inspecting a passive or locked active must disarm the previous source.
+	_picked = id if _can_pick(id) and _picked != id else &""
+	_refresh()
 
 
 func _valid_target(id: StringName, index: int) -> bool:
@@ -1121,6 +1121,8 @@ func _drag_slot(_position: Vector2, index: int) -> Variant:
 
 func _start_skill_drag(origin: Control, id: StringName) -> Variant:
 	if not _can_pick(id):
+		if _picked != &"":
+			_pick(&"") # A rejected drag does not emit the usual card press.
 		return null
 	_dragged = id
 	_picked = &""

@@ -713,8 +713,7 @@ class View extends RefCounted:
 	var card_pinned: bool = false
 	var card_id: String = ""
 
-	## User gesture (click, Enter or focus). Same-item repeats are ignored, so the
-	## focus + press of one pointer click asks the read-only inspection once.
+	## Explicit click or Enter toggles a pin. Hover and focus only inspect.
 	func activate_item(id: String) -> void:
 		if id.is_empty():
 			return
@@ -777,6 +776,9 @@ class View extends RefCounted:
 				close_item_card()
 
 	func close_item_card() -> void:
+		# A live quote must remain reachable until explicitly confirmed or cancelled.
+		if confirmation != null:
+			return
 		card_pinned = false
 		card_id = ""
 		if item_card != null:
@@ -786,12 +788,11 @@ class View extends RefCounted:
 			var close_button := item_card.find_child("CloseItemCard", true, false) as Control
 			if close_button != null:
 				close_button.show()
-		if confirmation == null:
-			_apply_selection("")
-			prompt.visible = true
-			columns.visible = false
-			current_selection = {}
-			_notify_selection()
+		_apply_selection("")
+		prompt.visible = true
+		columns.visible = false
+		current_selection = {}
+		_notify_selection()
 
 	func _anchor_for(id: String) -> Control:
 		var anchor: Control = cells.get(id)
@@ -855,6 +856,7 @@ class View extends RefCounted:
 			var cell := ordered_cells[index]
 			pack_grid.move_child(cell, index)
 			cell.bind(backdrop, index)
+		_reanchor_sorted_pin.call_deferred(pack_scroll)
 
 	func sort_stash() -> void:
 		if stash_section == null or grids.size() < 2 or backdrops.size() < 2:
@@ -868,6 +870,15 @@ class View extends RefCounted:
 			if cell != null:
 				stash_grid.move_child(cell, index)
 				cell.bind(backdrop, index)
+		_reanchor_sorted_pin.call_deferred(stash_scroll)
+
+	func _reanchor_sorted_pin(scroll: ScrollContainer) -> void:
+		if not card_pinned or confirmation != null or not is_instance_valid(popup) or not popup.is_inside_tree():
+			return
+		var anchor := _anchor_for(card_id)
+		if is_instance_valid(anchor) and anchor.is_visible_in_tree() and scroll.is_ancestor_of(anchor):
+			scroll.ensure_control_visible(anchor)
+			_place_item_card(anchor)
 
 	func _sorted_ids(source: Dictionary) -> Array[String]:
 		var ids: Array[String] = []
@@ -937,6 +948,12 @@ class View extends RefCounted:
 			point = touch.position
 		else:
 			return
+		# These buttons act on the current selection or move its anchor. Dispatch them
+		# before treating a press elsewhere on the panel as an outside dismissal.
+		if card_pinned:
+			for action: Button in [try_on, sort_button, stash_sort_button]:
+				if is_instance_valid(action) and action.is_visible_in_tree() and action.get_global_rect().has_point(point):
+					return
 		var anchor := _anchor_for(card_id)
 		if anchor != null and anchor.get_global_rect().has_point(point):
 			return # The activation click on the anchor must reach its pressed handler.
