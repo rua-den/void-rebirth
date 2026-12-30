@@ -782,3 +782,38 @@ func test_death_fallback_keeps_the_committed_item_on_cold_reopen_after_a_refused
 	assert_eq(game.selected_area_id, &"area_01")
 	assert_eq(_counter(game), counter + 1, "The cold retry has no floor entry to re-admit.")
 	assert_true(_stored_row(game)["inventory"].has(item_id))
+
+
+func test_manual_retry_preserves_death_fallback_pickup_during_the_hold() -> void:
+	if not _guard():
+		return
+	var fixture := _death_floor_fixture()
+	var game: MvpGame = fixture.game
+	var counter := _counter(game)
+	var attempt := game.session.attempt_id()
+	var item_id := "item_%d" % counter
+	_die(game)
+	_block_saves()
+	var refused := game.retry()
+	_unblock_saves()
+	assert_eq([refused.accepted, refused.reason], [false, &"save_failed"])
+	assert_eq(game.selected_area_id, &"area_02")
+	assert_eq(game.session.attempt_id(), attempt)
+	assert_eq(_counter(game), counter + 1, "Retry before any frame stages the exact same admission.")
+	assert_false(_stored_row(game)["inventory"].has(item_id))
+	assert_true(game.loop.pending_command().is_empty(), "The automatic hold is still active.")
+	var held: Dictionary = game.loop.capture().command
+	var stale := held.duplicate()
+	stale["attempt"] = attempt - 1
+	game.loop.hold(stale)
+	var stale_result := game.retry()
+	assert_eq([stale_result.accepted, stale_result.reason], [false, &"stale_scope"])
+	assert_eq(game.selected_area_id, &"area_02")
+	game.loop.hold(held)
+	assert_true(game.retry().accepted, "Explicit Retry can retry the durable departure during the hold.")
+	assert_eq(game.selected_area_id, &"area_01")
+	assert_eq(game.session.attempt_id(), attempt + 1)
+	assert_eq(_counter(game), counter + 1)
+	assert_eq(_pack(game).size(), PACK)
+	assert_true(_stored_row(game)["inventory"].has(item_id))
+	assert_eq(_floor(game).size(), 0)

@@ -238,3 +238,199 @@ func test_boss_rematch_returns_to_farm_on_clear_and_on_death() -> void:
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING, "T16 death, no retry loop")
 	assert_true(game.director.run.farm)
 	assert_eq(_mode(game), MODE.FARM)
+
+
+func _farm_with_pack(count: int = V101ProfileItems.PACK_CAPACITY - 1) -> MvpGame:
+	var game := _fresh(AreaCatalog.live(), 30, _area_01_cleared)
+	var candidate := game._v101.snapshot()
+	var diag := ValidationResult.new()
+	var id := game._v101.selected_id()
+	var items := V101ItemWireCodec.decode(candidate, game._v101._catalog, diag)
+	var item := items.item(&"item_2")
+	while items.inventory(id).size() < count:
+		items = items.stage_admit(id, item.template_id(), item.quality_id(),
+			item.main_stats(), item.affixes(), diag)
+	assert_true(diag.is_valid(), diag.summary())
+	candidate.merge(V101ItemWireCodec.encode_item_fields(items, diag), true)
+	candidate.characters[String(id)].merge(V101ItemWireCodec.encode_location(items, id), true)
+	var saved := game.profile_store.save_snapshot(SaveSnapshot.create(candidate))
+	assert_true(saved.succeeded(), saved.diagnostics.summary())
+	_close(game)
+	return _open(AreaCatalog.live())
+
+
+func _fill_pack_during_farm(game: MvpGame) -> bool:
+	game._v101.configure_pickup({"enabled": false})
+	_start(game)
+	assert_true(game.director.run.farm)
+	assert_eq(game._v101.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY - 1)
+	var found := _win_until(game, func() -> bool:
+		return not game._v101.floor_loot_rows().is_empty())
+	assert_true(found, "A real Farm drop is available.")
+	if not found:
+		return false
+	assert_eq(game.director.run.phase, ConquestRun.Phase.WAVE, "Fill the Pack mid-wave.")
+	assert_true(game.pick_up_floor_loot(game._v101.floor_loot_rows()[0].floor_id).accepted)
+	assert_eq(game._v101.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY)
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_false(game.get_read_model().farm_pack_hold)
+	return true
+
+
+func test_full_pack_farm_pause_waits_for_wave_commit_and_resumes_once() -> void:
+	if not _guard():
+		return
+	var game := _farm_with_pack()
+	game.configure_stop_on_full_pack(true)
+	if not _fill_pack_during_farm(game):
+		return
+
+	game.async_boundary_checkpoint = true
+	var store := game.profile_store
+	var primary := store.save_directory + ProfileSaveStore.FILE_NAME
+	var before_bytes := FileAccess.get_file_as_bytes(primary)
+	# Keep the real worker pending until observed, with a deadline if it runs synchronously.
+	var finish := Semaphore.new()
+	store.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_verify":
+			return false
+		var deadline := Time.get_ticks_msec() + 5000
+		while Time.get_ticks_msec() < deadline and not finish.try_wait():
+			OS.delay_msec(1)
+		return true
+	var attempt := game.session.attempt_id()
+	var completed := _count_events("wave_completed")
+	assert_true(_win_until(game, func() -> bool: return _count_events("wave_completed") > completed))
+	assert_eq(game.app_state, MvpGame.AppState.PAUSED, "Pause at the completed and paid wave.")
+	assert_true(game.get_read_model().get("farm_pack_hold", false))
+	assert_true(game.get_simulation_dashboard_model().get("farm_pack_hold", false))
+	assert_true(game.get_read_model().checkpoint_pending)
+	assert_true(game.get_simulation_dashboard_model().checkpoint_pending)
+	var refused := game.set_paused(false)
+	assert_eq([refused.accepted, refused.reason], [false, &"checkpoint_pending"])
+	finish.post()
+	assert_eq(game.director.run.phase, ConquestRun.Phase.INTERMISSION)
+	var held_tick := game.session.host().tick()
+	var intermission := game.director.run.intermission_left
+	var rewards := _count_events("enemy_reward")
+	var paid_profile := game._v101.snapshot()
+	assert_gt(rewards, 0)
+	assert_eq(game.clock().advance_frame(0.5), 0)
+	assert_null(game.step())
+	game.advance_loop(5.0)
+	assert_eq(game.session.host().tick(), held_tick)
+	assert_eq(game.director.run.intermission_left, intermission)
+	assert_eq(game.session.attempt_id(), attempt)
+
+	store.wait_async()
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	game.poll_async_checkpoint()
+	assert_true(game.save_notice.begins_with("Save failed"))
+	assert_eq(FileAccess.get_file_as_bytes(primary), before_bytes)
+	refused = game.set_paused(false)
+	assert_eq([refused.accepted, refused.reason], [false, &"save_failed"])
+	assert_eq(game.app_state, MvpGame.AppState.PAUSED)
+	assert_eq(game._v101.snapshot().characters, paid_profile.characters)
+	assert_eq(_count_events("enemy_reward"), rewards)
+	assert_eq(_count_events("wave_completed"), completed + 1)
+
+	store.fault_hook = Callable()
+	refused = game.set_paused(false)
+	assert_eq([refused.accepted, refused.reason], [false, &"pack_full"])
+	assert_eq(game._v101.durable_revision(), game._v101.revision())
+	assert_ne(FileAccess.get_file_as_bytes(primary), before_bytes)
+	assert_true(game.save_notice.is_empty())
+	assert_true(game.get_simulation_dashboard_model().farm_pack_hold)
+	var salvage_id: StringName = game._v101.inventory_ids().back()
+	for id: StringName in game._v101.inventory_ids():
+		if game._v101.item(id).quality_id() == &"bronze":
+			salvage_id = id
+			break
+	assert_true(game.salvage_pack_now(salvage_id, game._v101.selected_id(), game._v101.revision()).accepted)
+	assert_eq(game._v101.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY - 1)
+	assert_true(game.set_paused(false).accepted)
+	assert_true(game.set_paused(false).accepted)
+	assert_false(game.get_simulation_dashboard_model().farm_pack_hold)
+	assert_eq(game.director.run.intermission_left, intermission)
+	assert_eq(game.session.host().tick(), held_tick)
+	assert_eq(_count_events("enemy_reward"), rewards)
+	assert_eq(_count_events("wave_completed"), completed + 1)
+	var cycle := game.director.run.cycle
+	assert_true(_win_until(game, func() -> bool: return game.director.run.cycle > cycle))
+	assert_eq(game.session.attempt_id(), attempt)
+	assert_eq(_count_events("wave_completed"), completed + 1)
+
+	assert_true(game.return_to_menu().accepted)
+	var committed := game._v101.snapshot()
+	_close(game)
+	game = _open(AreaCatalog.live())
+	assert_false(game.get_simulation_dashboard_model().farm_pack_hold)
+	assert_eq(game._v101.snapshot().characters, committed.characters)
+	assert_eq(_count_events("wave_completed"), completed + 1)
+
+
+
+func test_full_pack_farm_defaults_to_continuing() -> void:
+	if not _guard():
+		return
+	var game := _farm_with_pack()
+	if not _fill_pack_during_farm(game):
+		return
+	var attempt := game.session.attempt_id()
+	var cycle := game.director.run.cycle
+	var rewards := _count_events("enemy_reward")
+	assert_true(_win_until(game, func() -> bool: return game.director.run.cycle > cycle))
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_false(game.get_simulation_dashboard_model().farm_pack_hold)
+	assert_eq(game.session.attempt_id(), attempt)
+	assert_gt(_count_events("enemy_reward"), rewards, "Full Pack does not stop XP and currency rewards.")
+	assert_eq(game._v101.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY)
+	assert_not_null(game.step(), "The next wave can start with the default setting.")
+
+
+func test_full_pack_farm_disabling_the_preference_still_requires_durable_resume() -> void:
+	if not _guard():
+		return
+	var game := _farm_with_pack(V101ProfileItems.PACK_CAPACITY)
+	game.configure_stop_on_full_pack(true)
+	_start(game)
+	game.profile_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	assert_true(_win_until(game, func() -> bool: return game.get_simulation_dashboard_model().farm_pack_hold))
+	var held_tick := game.session.host().tick()
+	var paid := _count_events("wave_completed")
+	game.configure_stop_on_full_pack(false)
+	assert_true(game.get_simulation_dashboard_model().farm_pack_hold, "Disabling the preference does not resume automatically.")
+	assert_eq(game.clock().advance_frame(0.5), 0)
+	assert_eq(game.set_paused(false).reason, &"save_failed")
+	assert_eq(game.session.host().tick(), held_tick)
+	game.profile_store.fault_hook = Callable()
+	assert_true(game.set_paused(false).accepted, "Once the wave is durable, an explicit Resume honors the disabled preference.")
+	assert_eq(game._v101.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY)
+	assert_eq(game._v101.durable_revision(), game._v101.revision())
+	assert_eq(game.session.host().tick(), held_tick)
+	assert_eq(_count_events("wave_completed"), paid)
+
+
+func test_full_pack_farm_hold_yields_to_death_and_boss_rematch() -> void:
+	if not _guard():
+		return
+	var game := _farm_with_pack(V101ProfileItems.PACK_CAPACITY)
+	game.configure_stop_on_full_pack(true)
+	_start(game)
+	var reached := _win_until(game, func() -> bool:
+		return game.session.spawner().pending_count() == 0 and game.get_read_model().enemies.size() > 0)
+	assert_true(reached, "All authored wave spawns have been admitted.")
+	if not reached:
+		return
+	var completed := _count_events("wave_completed")
+	_kill_enemies(game)
+	_die(game)
+	assert_eq(_count_events("wave_completed"), completed, "Simultaneous death takes precedence over the clear.")
+	assert_false(game.get_simulation_dashboard_model().farm_pack_hold)
+	assert_true(game.return_to_menu().accepted)
+	assert_true(game.start_boss_rematch(game._v101.revision()).accepted)
+	assert_eq(_mode(game), MODE.BOSS_REMATCH)
+	assert_true(_win_until(game, func() -> bool: return _mode(game) == MODE.FARM))
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_false(game.get_simulation_dashboard_model().farm_pack_hold)
+	assert_eq(game._v101.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY)

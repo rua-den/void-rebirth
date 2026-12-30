@@ -134,8 +134,10 @@ func test_full_pack_blocks_reentry_until_exact_reward_is_claimed() -> void:
 		data.next_item_counter = int(data.next_item_counter) + 1
 	assert_true(game.profile_store.save_snapshot(SaveSnapshot.create(data)).succeeded())
 	game = _reopen(game)
+	game.configure_stop_on_full_pack(true)
 	assert_true(game.start_rift(1, game._v101.revision()).accepted)
 	assert_true(_win_until(game, func() -> bool: return game.app_state == MvpGame.AppState.MENU, 12000))
+	assert_false(game.get_simulation_dashboard_model().farm_pack_hold)
 	var pending: Dictionary = _row(game).rift.pending
 	assert_false(pending.is_empty())
 	if pending.is_empty():

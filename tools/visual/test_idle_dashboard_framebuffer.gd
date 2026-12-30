@@ -27,6 +27,9 @@ var _dims: Vector2i
 var _locale: String
 var _dir: String
 var _route: String
+const STAG_DEFER := "Too many active threats to restore safely."
+const PACK_REASON := "Farm paused after a full Pack"
+const PACK_DASHBOARD_REASON := "Farm paused after a full Pack. Return to Normal to make room."
 
 func after_each() -> void:
 	await _close_view()
@@ -202,6 +205,13 @@ func _named_visible(name: String) -> Control:
 	return null
 
 
+func _visible_label_text(caption: String) -> Label:
+	for node: Node in _main.find_children("*","Label",true,false):
+		if not node.is_queued_for_deletion() and node.is_visible_in_tree() and node.text == caption:
+			return node as Label
+	return null
+
+
 func _own_card(control: Control) -> Control:
 	var cursor: Node = control.get_parent()
 	while cursor != null and cursor != _main:
@@ -217,6 +227,9 @@ func _capture_controls(game: MvpGame) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	if not bool(_main.get("_simulation_active")):
 		rows.append(_geometry(_named_visible("EnterSimulation")))
+		if _route == "full-pack":
+			rows.append(_geometry(_named_visible("FarmPackResume")))
+			rows.append(_geometry(_visible_label_text(PACK_REASON)))
 		return rows
 	var dashboard := _named_visible("SimulationDashboard")
 	assert_not_null(dashboard)
@@ -309,6 +322,20 @@ func _capture_controls(game: MvpGame) -> Array[Dictionary]:
 	return rows
 
 
+func _capture_localized_controls(game: MvpGame) -> Array[Dictionary]:
+	var controls := _capture_controls(game)
+	# Final VI/EN exact tree only. Dynamic numeric statuses are identical across
+	# locale; explicitly required human-language captions must really translate.
+	for control: Dictionary in controls:
+		if control.get("name") in ["EnterSimulation","SimulationReturnNormal","SimulationReturnToMenu","SimulationResume","FarmPackResume"] \
+				or control.get("caption_for","") in ["gross_xp","sim","wall","wallet"] \
+				or control.get("raw_text") in [STAG_DEFER, PACK_REASON, PACK_DASHBOARD_REASON]:
+			assert_false(String(control.get("translated_text","")).is_empty())
+			if _locale == "vi":
+				assert_ne(control.get("translated_text"),control.get("raw_text"),"VI caption translated")
+	return controls
+
+
 func _frame(game: MvpGame, stage: String, facts: Dictionary = {}) -> void:
 	if OS.get_environment("VOID_IDLE_LOGIC_ONLY") == "1":
 		print("IDLE_LOGIC_ONLY ",stage," ",JSON.stringify(_scope(game)))
@@ -316,7 +343,7 @@ func _frame(game: MvpGame, stage: String, facts: Dictionary = {}) -> void:
 		# framebuffer claim). Reproduces old panel-bleed bugs independently.
 		if OS.get_environment("VOID_IDLE_GEOMETRY_ONLY") == "1":
 			await wait_process_frames(3)
-			var measured := _capture_controls(game)
+			var measured := _capture_localized_controls(game)
 			print("IDLE_LAYOUT_ONLY ",stage," ",JSON.stringify(measured))
 		return
 	assert_ne(DisplayServer.get_name(),"headless")
@@ -326,15 +353,7 @@ func _frame(game: MvpGame, stage: String, facts: Dictionary = {}) -> void:
 	assert_eq(TranslationServer.get_locale(),_locale)
 	await wait_process_frames(3)
 	await RenderingServer.frame_post_draw
-	var controls := _capture_controls(game)
-	# Final VI/EN exact tree only. Dynamic numeric statuses are identical across
-	# locale; explicitly required human-language captions must really translate.
-	for control: Dictionary in controls:
-		if control.get("name") in ["EnterSimulation","SimulationReturnNormal","SimulationReturnToMenu"] \
-				or control.get("caption_for","") in ["gross_xp","sim","wall","wallet"]:
-			assert_false(String(control.get("translated_text","")).is_empty())
-			if _locale == "vi":
-				assert_ne(control.get("translated_text"),control.get("raw_text"),"VI caption translated")
+	var controls := _capture_localized_controls(game)
 	var image := _view.get_texture().get_image()
 	assert_not_null(image)
 	if image == null:
@@ -348,7 +367,7 @@ func _frame(game: MvpGame, stage: String, facts: Dictionary = {}) -> void:
 	assert_eq(image.save_png(path),OK)
 	var row := {"stage":stage,"scope":_scope(game),"locale":_locale,
 		"dimensions":[image.get_width(),image.get_height()],"sha256":FileAccess.get_sha256(path),
-		"route":_route,"seed":SEED,"kind":"real Godot framebuffer; deterministic staged manual ticks",
+		"route":_route,"seed":game._v101.selected_row().run_seed,"kind":"real Godot framebuffer; deterministic staged manual ticks",
 		"simulation":bool(_main.get("_simulation_active")),"facts":facts,"controls":controls}
 	var report := FileAccess.open(_dir.path_join(stage+".json"),FileAccess.WRITE)
 	assert_not_null(report)
@@ -460,6 +479,165 @@ func _spitter(game: MvpGame) -> void:
 	await _frame(game,"02-spitter-restored",_cue_facts(game,shot))
 
 
+func _stag_frontier() -> MvpGame:
+	var game := await _mount_proof()
+	assert_true(game.equip(&"item_1",game._v101.revision()).accepted)
+	var candidate := game._v101.snapshot()
+	var row: Dictionary = candidate.characters[String(game._v101.selected_id())]
+	_both_cleared(row)
+	for i: int in range(3,9):
+		var area := "area_%02d" % i
+		row.world_progress.area_unlocks.append(area)
+		row.world_progress.areas[area] = {"next_wave":21,"cleared":true,"boss_clears":1}
+	row.class_id = "warrior"
+	row.rank_id = "rank_1"
+	row.level = 70
+	row.earned_attribute_points = AttributeAllocation.earned_for(70,AttributeAllocation.RANK_1)
+	row.unspent_attribute_points = row.earned_attribute_points
+	row.skill_points = SkillPointLedger.earned_for(70,AttributeAllocation.RANK_1,
+		V101ProfileSaveCodec.cleared_area_ids(row.world_progress))
+	assert_true(game.profile_store.save_snapshot(SaveSnapshot.create(candidate)).succeeded())
+	await _close_view()
+	game = await _mount_proof()
+	assert_true(game.select_area(&"area_07").accepted)
+	assert_true(game.start_boss_rematch(game._v101.revision()).accepted)
+	return game
+
+
+func _stag_fan(cues: Dictionary) -> Array:
+	return cues.get("flights",[]).filter(func(row: Dictionary) -> bool:
+		return row.source_team == Combatant.Team.ENEMY and row.action_def_id == &"v101_weeping_stag_volley")
+
+
+func _stag() -> void:
+	var game := await _stag_frontier()
+	var volley: Dictionary = {}
+	for ignored: int in 1500:
+		var cues := game.snapshot_visual_state()
+		if cues.status == &"ok" and _stag_fan(cues).size() == 5:
+			volley = cues
+			break
+		if game.step() == null:
+			break
+	assert_false(volley.is_empty(),"Actual simultaneous authored Stag volley")
+	if volley.is_empty():
+		return
+	var arena: ArenaView = _main.get("_arena_view")
+	assert_true(game.set_time_scale(4).accepted)
+	arena.set_reduced_effects(true)
+	assert_true(game.set_paused(true).accepted)
+	assert_true(await _click_proof("EnterSimulation"))
+	var before := _scope(game)
+	assert_true(await _click_proof("SimulationReturnNormal"))
+	assert_eq(_scope(game),before)
+	assert_true(bool(_main.get("_simulation_active")))
+	assert_false(arena.visible)
+	assert_true(game.presentation_paused())
+	assert_null(game.step())
+	assert_eq(int(arena.current_restore_capacity(volley,game.time_scale).bolt_cap),2)
+	var feedback := _visible_label_text(STAG_DEFER)
+	assert_not_null(feedback)
+	await _frame(game,"01-stag-deferred",{"paused":true,"hostile_fan":5,"bolt_cap":2})
+	if not await _click_proof("SimulationResume"):
+		return
+	assert_false(game.presentation_paused())
+	var current: Dictionary = {}
+	for ignored: int in 150:
+		if game.step() == null:
+			break
+		var cues := game.snapshot_visual_state()
+		if arena.can_restore_current(cues,game.time_scale):
+			current = cues
+			break
+	assert_false(current.is_empty(),"Genuine stepped clearance")
+	if current.is_empty():
+		return
+	var after_steps := _scope(game)
+	assert_gt(int(after_steps.tick),int(before.tick))
+	assert_eq(after_steps.attempt_id,before.attempt_id)
+	assert_eq(after_steps.generation,before.generation)
+	assert_true(bool(_main.get("_simulation_active")))
+	assert_true(game.set_paused(true).accepted)
+	assert_true(await _click_proof("SimulationReturnNormal"))
+	assert_eq(_scope(game),after_steps)
+	assert_false(bool(_main.get("_simulation_active")))
+	assert_true(arena.visible)
+	var cap := arena.current_restore_capacity(current,game.time_scale)
+	var ground := arena.telegraph_layer().active_slots()
+	assert_gt(ground.size(),0,"Current ground danger still restored")
+	assert_eq(ground.size(),int(cap.required_ground_slots))
+	var hostile: Array = current.flights.filter(func(row: Dictionary) -> bool:
+		return row.source_team == Combatant.Team.ENEMY)
+	for cue: Dictionary in hostile:
+		assert_eq(_visible_bolts(arena,cue).size(),1,"Every current hostile tuple is visible")
+	assert_eq(arena.fx_layer().count_kind(FxEffect.Kind.CAST),0)
+	await _frame(game,"02-stag-restored",{"paused":game.presentation_paused(),
+		"current_hostile":hostile.size(),"ground":ground.size(),"bolt_cap":int(cap.bolt_cap)})
+
+
+func _pack_farm() -> MvpGame:
+	var game := await _mount_proof()
+	assert_true(game.equip(&"item_1",game._v101.revision()).accepted)
+	var candidate := game._v101.snapshot()
+	var recipient := game._v101.selected_id()
+	var row: Dictionary = candidate.characters[String(recipient)]
+	_area_01_cleared(row)
+	row.level = 30
+	row.run_seed = SEED
+	row.earned_attribute_points = AttributeAllocation.earned_for(30,AttributeAllocation.BASE)
+	row.unspent_attribute_points = row.earned_attribute_points
+	var diag := ValidationResult.new()
+	var items := V101ItemWireCodec.decode(candidate,game._v101._catalog,diag)
+	var template := items.item(&"item_2")
+	while items.inventory(recipient).size() < V101ProfileItems.PACK_CAPACITY - 1:
+		items = items.stage_admit(recipient,template.template_id(),template.quality_id(),
+			template.main_stats(),template.affixes(),diag)
+	assert_true(diag.is_valid(),diag.summary())
+	candidate.merge(V101ItemWireCodec.encode_item_fields(items,diag),true)
+	row.merge(V101ItemWireCodec.encode_location(items,recipient),true)
+	assert_true(game.profile_store.save_snapshot(SaveSnapshot.create(candidate)).succeeded())
+	await _close_view()
+	game = await _mount_proof()
+	assert_true(game.select_area(&"area_01").accepted)
+	game._v101.configure_pickup({"enabled":false})
+	game.configure_stop_on_full_pack(true)
+	assert_true(await _click_proof("StartRun"))
+	assert_true(game.director.run.farm)
+	return game
+
+
+func _full_pack() -> void:
+	var game := await _pack_farm()
+	assert_true(await _click_proof("EnterSimulation"))
+	assert_true(_win_until(game,func() -> bool: return not game._v101.floor_loot_rows().is_empty()))
+	var drops := game._v101.floor_loot_rows()
+	if drops.is_empty():
+		return
+	assert_eq(game.director.run.phase,ConquestRun.Phase.WAVE)
+	assert_true(game.pick_up_floor_loot(drops[0].floor_id).accepted)
+	assert_eq(game._v101.inventory_ids().size(),V101ProfileItems.PACK_CAPACITY)
+	assert_false(game.get_simulation_dashboard_model().farm_pack_hold)
+	assert_true(_win_until(game,func() -> bool: return game.get_simulation_dashboard_model().farm_pack_hold))
+	game.profile_store.wait_async()
+	game.poll_async_checkpoint()
+	assert_eq(game.app_state,MvpGame.AppState.PAUSED)
+	assert_eq(game.director.run.phase,ConquestRun.Phase.INTERMISSION)
+	assert_eq(game._v101.durable_revision(),game._v101.revision())
+	var held := _scope(game)
+	var gross := int(game.get_simulation_dashboard_model().session.gross_xp)
+	assert_gt(gross,0)
+	assert_not_null(_visible_label_text(PACK_DASHBOARD_REASON))
+	var facts := {"paused":true,"pack":game._v101.inventory_ids().size(),
+		"gross_xp":gross,"intermission":game.director.run.intermission_left,"durable":true}
+	await _frame(game,"01-full-pack-simulation",facts)
+	assert_true(await _click_proof("SimulationReturnNormal"))
+	assert_false(bool(_main.get("_simulation_active")))
+	assert_eq(_scope(game),held)
+	assert_true(game.get_read_model().farm_pack_hold)
+	assert_not_null(_visible_label_text(PACK_REASON))
+	await _frame(game,"02-full-pack-normal",facts)
+
+
 func test_idle_dashboard_real_framebuffers() -> void:
 	if not _guard():
 		return
@@ -467,7 +645,7 @@ func test_idle_dashboard_real_framebuffers() -> void:
 	_locale = OS.get_environment("VOID_IDLE_LANG")
 	_dir = OS.get_environment("VOID_IDLE_CAPTURE_DIR")
 	_route = OS.get_environment("VOID_IDLE_CAPTURE_ROUTE")
-	var valid := dim in ["1280x720","1920x1080"] and _locale in ["en","vi"] and _route in ["reward","matron","spitter"]
+	var valid := dim in ["1280x720","1920x1080"] and _locale in ["en","vi"] and _route in ["reward","matron","spitter","stag","full-pack"]
 	assert_true(valid,"Explicit capture leg required")
 	if not valid:
 		return
@@ -477,6 +655,12 @@ func test_idle_dashboard_real_framebuffers() -> void:
 		assert_true(_dir.is_absolute_path() and DirAccess.dir_exists_absolute(_dir))
 		if not _dir.is_absolute_path() or not DirAccess.dir_exists_absolute(_dir):
 			return
+	if _route == "stag":
+		await _stag()
+		return
+	if _route == "full-pack":
+		await _full_pack()
+		return
 	var game := await _prepare(21 if _route == "matron" else 3)
 	match _route:
 		"reward": await _reward_route(game)

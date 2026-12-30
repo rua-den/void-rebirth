@@ -187,6 +187,11 @@ func farms_next() -> bool:
 
 
 func farm_command() -> Dictionary:
+	# Explicit Retry may retry a held departure, using the original death scope.
+	var queued := _scoped_pending_command()
+	if queued.has("fallback_generation") and queued.get("kind") == &"farm" \
+			and queued.get("area") == state.area_id:
+		return queued.duplicate()
 	return {"kind": &"farm", "area": state.area_id, "rollback": state.copy(),
 		"character": _runtime.selected_id(), "attempt": _runtime.selected_attempt_counter()}
 
@@ -288,12 +293,18 @@ func tick_frame(delta: float, _time_scale: int) -> void:
 		_apply(State.Event.ticks(State.EventType.RETRY_TICK, whole))
 
 
-## The pending command, or empty. A command made for another character or attempt is dropped.
+## The pending command, or empty until its retry delay expires.
 func pending_command() -> Dictionary:
+	var queued := _scoped_pending_command()
+	return {} if _hold_seconds > 0.0 else queued
+
+
+## A command made for another character or attempt is dropped even while held.
+func _scoped_pending_command() -> Dictionary:
 	if not _command.is_empty() and (_command["character"] != _runtime.selected_id()
 			or _command["attempt"] != _runtime.selected_attempt_counter()):
 		_command.clear()
-	return {} if _hold_seconds > 0.0 else _command
+	return _command
 
 
 ## A command that could not save yet is kept and offered again shortly.

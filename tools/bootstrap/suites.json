@@ -298,7 +298,12 @@
         "tests/unit/V14/test_audio_director.gd",
         "tests/unit/V14/test_audio_synth.gd",
         "tests/scenarios/V14/test_audio_scenarios.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/unit/V14/test_audio_settings.gd": [
+          "test_stop_on_full_pack_default_off_and_retains_other_display_preferences"
+        ]
+      }
     },
     {
       "id": "V101_W1_ACTIONS",
@@ -689,7 +694,15 @@
         "tests/integration/V101_LOOP_DIRECTOR/test_loop_lifecycle.gd",
         "tests/integration/V101_LOOP_DIRECTOR/test_loop_transitions.gd",
         "tests/scenarios/V101_LOOP_DIRECTOR/test_loop_scene.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_LOOP_DIRECTOR/test_loop_transitions.gd": [
+          "test_full_pack_farm_pause_waits_for_wave_commit_and_resumes_once",
+          "test_full_pack_farm_defaults_to_continuing",
+          "test_full_pack_farm_disabling_the_preference_still_requires_durable_resume",
+          "test_full_pack_farm_hold_yields_to_death_and_boss_rematch"
+        ]
+      }
     },
     {
       "id": "V101_LOOP_DIRECTOR_SOAK",
@@ -809,7 +822,8 @@
           "test_death_fallback_retry_after_checkpoint_and_reservation_failure",
           "test_death_fallback_leaves_floor_unadmitted_when_auto_pickup_is_disabled",
           "test_death_fallback_refuses_a_stale_generation_and_departure_is_cold_safe",
-          "test_death_fallback_keeps_the_committed_item_on_cold_reopen_after_a_refused_reservation"
+          "test_death_fallback_keeps_the_committed_item_on_cold_reopen_after_a_refused_reservation",
+          "test_manual_retry_preserves_death_fallback_pickup_during_the_hold"
         ]
       }
     },

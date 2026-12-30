@@ -168,6 +168,14 @@ Continue|Tiếp tục
 Stay|Ở lại
 Back|Quay lại
 Resume|Tiếp tục
+Pause Farm when Pack fills|Tạm dừng Farm khi túi đầy
+Finish the current Farm wave before pausing. Make room in the Pack, then resume.|Hoàn thành đợt Farm hiện tại rồi tạm dừng. Dọn chỗ trong túi rồi tiếp tục.
+Farm paused after a full Pack|Đã tạm dừng Farm vì túi đầy
+Farm paused after a full Pack. Return to Normal to make room.|Đã tạm dừng Farm vì túi đầy. Quay lại trận để dọn túi.
+Lower the speed, then return to Normal to make room in the Pack.|Giảm tốc độ rồi quay lại trận để dọn túi.
+Make room in the Pack before resuming.|Dọn chỗ trong túi trước khi tiếp tục.
+Saving the completed Farm wave.|Đang lưu đợt Farm vừa hoàn thành.
+Could not save the Farm wave. Press Resume to retry.|Chưa lưu được đợt Farm. Bấm Tiếp tục để thử lưu lại.
 Pause|Tạm dừng
 Paused|Tạm dừng
 Retry|Thử lại

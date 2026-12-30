@@ -268,6 +268,7 @@ func _apply_display_preferences() -> void:
 	preload("res://game/presentation/ui/shared/vietnamese.gd").apply(_display_prefs.language)
 	if v101_profile_runtime != null:
 		v101_profile_runtime.configure_pickup(_display_prefs.pickup_rules())
+	_game.configure_stop_on_full_pack(_display_prefs.stop_on_full_pack)
 	PlaytestTrace.event("display", {"enemy_motion": _display_prefs.enemy_motion,
 		"floor_items": _display_prefs.floor_items, "show_fps": _display_prefs.show_fps,
 		"kill_streak": _display_prefs.kill_streak, "reduced_effects": _display_prefs.reduced_effects})
@@ -1773,6 +1774,17 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 		return
 	if command == &"skill":
 		return # The skill screen says why.
+	if command == &"set_paused":
+		match reason:
+			&"pack_full":
+				_set_feedback("Make room in the Pack before resuming.")
+				return
+			&"checkpoint_pending":
+				_set_feedback("Saving the completed Farm wave.")
+				return
+			&"save_failed":
+				_set_feedback("Could not save the Farm wave. Press Resume to retry.")
+				return
 	if command == &"return_to_menu" and reason == &"save_failed":
 		_set_feedback(String((_dashboard_model if _simulation_active else _last_model).get("save_notice", "Could not checkpoint. Try Return to Menu again.")))
 		return

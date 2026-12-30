@@ -240,6 +240,12 @@ func update_model(model: Dictionary, feedback: String, pending: bool, can_restor
 	_normal.disabled = pending or not can_restore
 	_normal.tooltip_text = "" if can_restore else "Visual restore is unavailable."
 	_explanation.text = "Return to Normal to use other controls." if can_restore else "Visual restore is unavailable."
+	if model.get("farm_pack_hold", false):
+		_explanation.text = "Farm paused after a full Pack. Return to Normal to make room."
+		if feedback == "Too many active threats to restore safely." and int(model.get("time_scale", 1)) == 4:
+			_explanation.text = "Lower the speed, then return to Normal to make room in the Pack."
+	elif live and model.get("run_mode") == "FARM" and int(model.get("pack_count", 0)) >= int(model.get("pack_limit", 1)):
+		_explanation.text = "Pack full. Drops stay on the floor."
 	_put("character", String(model.get("selected_character_id", _UNAVAILABLE)))
 	_put("level", str(model.get("level", _UNAVAILABLE)))
 	_put("class", String(model.get("class_id", _UNAVAILABLE)).capitalize())

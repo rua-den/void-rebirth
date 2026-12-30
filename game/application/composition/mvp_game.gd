@@ -80,6 +80,9 @@ var _v101_autosave_observed_revision: int = -1
 var _v101_autosave_time_source: Callable = Callable(Time, &"get_ticks_msec")
 var _pending_checkpoint: bool = false
 var _paused: bool = false
+var _stop_on_full_pack: bool = false
+## The paid wave's revision must be durable before releasing this in-memory hold.
+var _farm_pack_hold_revision: int = -1
 var _skip_retry_sample := false
 var _quit_checkpoint_frame: int = -1
 var _quit_checkpoint_result: SaveResult
@@ -449,6 +452,7 @@ func get_simulation_dashboard_model() -> Dictionary:
 		"run_mode": ("RIFT" if _rift != null else ("FARM" if run.farm else "CONQUEST")) if scoped else "NONE",
 		"run_phase": _run_phase_name() if scoped else "NONE", "time_scale": time_scale,
 		"paused": _paused if scoped else false, "presentation_paused": presentation_paused(),
+		"farm_pack_hold": live and _farm_pack_hold_revision >= 0,
 		"save_notice": save_notice, "class_resource": resource,
 		"player": {} if player == null else {"hp": player.actor.hp, "max_hp": player.actor.max_hp},
 		"session": elapsed_facts})
@@ -498,6 +502,8 @@ func get_read_model() -> Dictionary:
 		"equipment": {} if typed else _equipment.snapshot().get("equipment", {}),
 		"stats": _stats_read_model(player_view), "save_notice": save_notice,
 		"last_message": last_message, "time_scale": time_scale, "paused": _paused,
+		"farm_pack_hold": _farm_pack_hold_revision >= 0,
+		"checkpoint_pending": typed and _v101.bound_store() != null and _v101.bound_store().has_pending_async(),
 		"presentation_paused": presentation_paused(),
 		"generation": session.generation(), "attempt_id": session.attempt_id(),
 		"floor_loot": _v101.floor_loot_rows() if typed and _rift == null and app_state != AppState.MENU else ([] as Array[Dictionary]),
@@ -819,7 +825,10 @@ func retry() -> Dictionary:
 func _retry_chosen() -> Dictionary:
 	if loop != null and loop.active() and app_state == AppState.FAILED and director.is_failed() \
 			and not director.run.farm and loop.farms_next():
-		return _run_loop_command(loop.farm_command())
+		var command := loop.farm_command()
+		if command.area != _running_area_id() and not command.has("fallback_generation"):
+			return _reject(&"retry", &"stale_scope")
+		return _run_loop_command(command)
 	return _retry()
 
 
@@ -927,14 +936,45 @@ func _leave_to_menu() -> Dictionary:
 	return ended_swap
 
 
+## Device settings apply to future completed waves. A current hold requires explicit Resume.
+func configure_stop_on_full_pack(enabled: bool) -> void:
+	_stop_on_full_pack = enabled
+
+
 func set_paused(paused: bool) -> Dictionary:
 	if session.host().weapon_rebind_in_progress():
 		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
 	if app_state not in [AppState.RUNNING, AppState.PAUSED]:
 		return _reject(&"set_paused", &"not_running")
+	if not paused and _farm_pack_hold_revision >= 0:
+		return _run_lifecycle_command(_resume_farm_pack_hold)
+	_set_manual_pause(paused)
+	_publish_state()
+	return _accept()
+
+
+func _set_manual_pause(paused: bool) -> void:
 	_paused = paused
 	app_state = AppState.PAUSED if paused else AppState.RUNNING
 	session.clock().set_manual_pause(paused)
+
+
+func _resume_farm_pack_hold() -> Dictionary:
+	poll_async_checkpoint()
+	if _v101.bound_store().has_pending_async():
+		return _reject(&"set_paused", &"checkpoint_pending")
+	if _v101.durable_revision() < _farm_pack_hold_revision or _v101.has_checkpoint_changes():
+		# Retry the very same paid wave, including any manual Pack edits, before advancing.
+		var saved := _checkpoint("farm_pack_resume")
+		if not saved.succeeded():
+			last_message = save_notice
+			_publish_state()
+			return _reject(&"set_paused", &"save_failed")
+	if _stop_on_full_pack and _v101.inventory_ids().size() >= V101ProfileItems.PACK_CAPACITY:
+		_publish_state()
+		return _reject(&"set_paused", &"pack_full")
+	_farm_pack_hold_revision = -1
+	_set_manual_pause(false)
 	_publish_state()
 	return _accept()
 
@@ -1923,10 +1963,13 @@ func _on_stepped(result: StepResult) -> void:
 	elif loop != null:
 		loop.on_step(newly_failed, director.run, result.generation)
 	if newly_failed:
+		_farm_pack_hold_revision = -1
 		app_state = AppState.FAILED
 		_discard_confirmation.clear()
 		last_message = RUN_FAILED_LINE if _v101 != null else "Run failed. Retry or Leave."
 		_pending_checkpoint = true
+	elif _farm_pack_hold_revision >= 0:
+		_set_manual_pause(true)
 	if _pending_checkpoint:
 		_pending_checkpoint = false
 		var saved := _checkpoint("step_boundary")
@@ -2033,6 +2076,9 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 				_v101.note_conquest_completion(event.attempt_id, event.wave, [], _running_area_id())
 			_v101.note_retired_reward_scope(event, director)
 			_pending_checkpoint = true
+			if (_stop_on_full_pack and director.run.farm
+					and _v101.inventory_ids().size() >= V101ProfileItems.PACK_CAPACITY):
+				_farm_pack_hold_revision = _v101.revision()
 		elif (_v101.has_reward_pilot() and event.type == ConquestEvent.CONQUEST_COMPLETED
 				and director.run.conquered() and director.run.is_boss_wave()
 				and _record_run_event(event) == WorldSelectionService.Result.OK):
@@ -2312,6 +2358,7 @@ func _next_action() -> int:
 
 
 func _stop_session() -> Dictionary:
+	_farm_pack_hold_revision = -1
 	_v101_autosave_observed_ms = -1
 	_v101_death_checkpoint_failed = false
 	_visual_projection.clear()
