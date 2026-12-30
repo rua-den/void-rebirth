@@ -1,6 +1,6 @@
 # VOID REBIRTH — Idle design reconciliation
 
-**Status:** Owner discussion in progress. This document records decisions and open questions; it does not authorize runtime implementation, release, migration, asset promotion or merge into main.
+**Status:** All 11 design discussion groups are settled. [Production plan and proposed team](../plans/2026-12-30-idle-production-plan.md) await owner approval. This document records design decisions; it does not authorize runtime implementation, release, migration, asset promotion or merge into main.
 
 - Planning handoff: Codex started this branch; Dot continues the same discussion with the game owner.
 - Branch: `plan/idle-design-reconciliation`.
@@ -57,7 +57,7 @@ Static inspection only; no new Godot runs or playtest claims.
 | 08 | Existing weapon families and build diversity | 08.1 locked |
 | 09 | Boss, farming and pacing | 09.1 locked |
 | 10 | Endgame and Rank II boundaries | 10.1 locked |
-| 11 | Consolidated design and delivery plan | First playtest milestone order proposed; not locked |
+| 11 | Consolidated design and delivery plan | 11.1 locked; production plan and team pending approval |
 
 ### 04.1 — Roster slot availability (LOCKED)
 
@@ -141,23 +141,28 @@ Keep the current Idle release through Rank I Lv80 (D33). Rank II unlock criteria
 
 Owner decision, 2026-12-30: keep the current restricted W17 rewards for Idle V1.0.1. Each completed floor pays `2 + floor(floor_id / 2)` Cogs; every tenth floor is a boss floor and also offers one T3 Silver item. Floors 1–10 therefore pay 45 Cogs and one Silver item in total. No new one-time milestone rewards or Gold-quality drops. No Gold currency, XP, mastery, Class Fragments, books, area receipts or bounty rewards from Rift. Farm remains the reliable equipment and progression route. This settles the W17 reward choice, not the runtime verification: qualify exactly-once credit per character/run/floor and the existing pending-item behavior with a full Pack. Rank II/III, Action and PvP remain deferred.
 
-### 11 — Consolidation and delivery order (PROPOSED, not an implementation plan approval)
+### 11 — Consolidation and delivery order (owner priority locked; plan and team proposed)
 
-Decision groups 01–10 are settled. Group 11 orders the work; it does not reopen those decisions. Proposed breakdown for owner review:
+Decision groups 01–10 are settled. Group 11 orders the work; it does not reopen those decisions. Consolidated breakdown:
 
 | Keep and verify | Amend existing behavior | Add to the existing systems |
 | --- | --- | --- |
 | One rewarded Battle Core; Idle with manual skill requests; five professions, fifteen weapon families; Rank I Lv80 ceiling; Conquest, Farm and W17 Rift reward rules. | Four-hour offline cap in both calculation paths; collect eligible ground loot before death forces travel; optional stop after the current wave on full Pack (default: continue). | Five immediately available character slots, one active character, explicit Shared Stash transfers for Gold and Cogs; open-game Simulation dashboard at selected speed; optional Battle Summary details and measured Area suggestions with manual selection. |
 
-**Proposed sequence, independent of which slice the owner tries first:**
+**Delivery sequence (owner chose Farm first):**
 
 1. Establish the safety baseline: record a legacy save's owned items, personal balances and rewards; check single-active-character ownership, time accounting, crash/reload and one payment per earned event. Do not convert old wallets into shared money or retroactively alter rewards.
-2. Deliver both playtest slices, in the order selected below. **Farm slice:** compare the same run with the battlefield visible and with the dashboard, then close/reopen; confirm identical combat, no double pay and a four-hour cap. Include death-transition pickup and full-Pack handling. **Roster slice:** create a second character, switch safely, deposit and withdraw Gold/Cogs, then reload; verify both characters' independent progression, wallet and item ownership. Extend the same checks across all five slots and duplicate professions.
-3. Use real run data for Battle Summary and Area recommendations. Verify the fifteen weapon families in legal gameplay, Rift payouts, no duplicate rewards, and actual Windows behavior. Distinguish deterministic checks, physical-device measurements and owner playtest; a green suite is not release approval.
+2. First playtest slice (05–06), **Farm:** compare the same run with the battlefield visible and with the dashboard, then close/reopen; confirm identical combat, no double pay and a four-hour cap. Include death-transition pickup and full-Pack handling.
+3. Second playtest slice (04), **Roster:** create a second character, switch safely, deposit and withdraw Gold/Cogs, then reload; verify both characters' independent progression, wallet and item ownership. Extend the same checks across all five slots and duplicate professions.
+4. Use real run data for Battle Summary and Area recommendations. Verify the fifteen weapon families in legal gameplay, Rift payouts, no duplicate rewards, and actual Windows behavior. Distinguish deterministic checks, physical-device measurements and owner playtest; a green suite is not release approval.
 
 Proposed roles when separately authorized: OC owns scope and integration; gameplay/save developer owns reward and save transactions; UI developer projects existing data without issuing rewards; independent QA checks replay/reload and parity. Owner-device performance and visual acceptance remain separate. No team launch is requested by this document.
 
-**11.1 — First owner playtest (OPEN):** after the common safety checks, should the first Windows build demonstrate (A) unattended farming with the Simulation dashboard, or (B) five-slot roster switching and Shared Stash transfers? Both remain in V1.0.1. A tests the central idle loop and its intended power saving sooner; B lets players try alternate characters and exposes ownership/transfer problems sooner. Recommendation: A. Confirm the actual rendering/load change on device rather than presuming a saving.
+### 11.1 — First owner playtest (LOCKED)
+
+Owner decision, 2026-12-30 16:22 ICT: A — Simulation and Farm first. After common save and reward correctness checks, the first Windows playtest must demonstrate unattended farming with the Simulation dashboard, selected speed retained, death/Pack handling and the four-hour offline cap. Five-slot roster switching plus explicit Shared Stash Gold and Cogs transfers follow as the second playtest; neither slice is removed from V1.0.1. Battle Summary, measured area recommendations, existing class/family/Rift qualification and integrated acceptance follow. Confirm the actual rendering/load reduction on device; no performance saving is presumed.
+
+All 15 explicit numbered locks in groups 04–11 are recorded. Groups 01–03 retain the earlier agreed direction. The [consolidated production plan](../plans/2026-12-30-idle-production-plan.md) provides the Keep/Amend/Add map, M0–M4 gates, concrete tests, migration/rollback, branch discipline and a proposed lean team. It is a proposal requiring explicit owner approval before execution.
 
 ## 5. Planning guardrails
 
