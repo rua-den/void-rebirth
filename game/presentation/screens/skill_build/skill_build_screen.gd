@@ -147,7 +147,7 @@ func show_build(skill_build: Dictionary) -> void:
 	if revision != _notice_revision or changed_character:
 		_notice_text = ""
 	if stale:
-		show_notice(tr("The saved build changed. Edit again to update the loadout."))
+		show_notice("The saved build changed. Edit again to update the loadout.")
 	if not is_node_ready():
 		return
 	_command_notice.text = _notice_text
@@ -301,6 +301,9 @@ func _reclaim_focus() -> void:
 		_focus_default()
 
 
+# Keep label, button and tooltip sources in English. Godot auto-translates them once,
+# including when the locale changes. Translating a fragment first can corrupt Vietnamese
+# (e.g. Chiến → Khíến when Chi is translated as the Monk resource).
 # --- construction --------------------------------------------------------------------------------
 func _build_frame() -> void:
 	var dim := ColorRect.new()
@@ -325,11 +328,11 @@ func _build_frame() -> void:
 	header.add_child(_widgets.icon_rect("skill_tree", 36.0))
 	header.add_child(_widgets.styled_label("VOID REBIRTH", &"HeadingLabel"))
 	for entry: Array in [["Bag", &"pack"], ["Shared Stash", &"stash"]]:
-		var tab := _widgets._button(tr(entry[0]), _navigate.bind(entry[1]))
+		var tab := _widgets._button(entry[0], _navigate.bind(entry[1]))
 		tab.name = "SkillTab_%s" % entry[1]
 		header.add_child(tab)
 		_navigation.append(tab)
-	var skill_tab := _widgets.chip(tr("Skills"), &"ChipGold")
+	var skill_tab := _widgets.chip("Skills", &"ChipGold")
 	header.add_child(skill_tab)
 	var header_space := Control.new()
 	header_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -357,7 +360,7 @@ func _build_frame() -> void:
 	branch_panel.add_child(tree)
 	var tree_heading := HBoxContainer.new()
 	tree.add_child(tree_heading)
-	_label(tree_heading, "TreeHeading", &"HeadingLabel").text = tr("Skill Tree")
+	_label(tree_heading, "TreeHeading", &"HeadingLabel").text = "Skill Tree"
 	_title = _label(tree_heading, "Subject", &"BodyLabel")
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -462,7 +465,7 @@ func _build_loadout() -> PanelContainer:
 	heading.add_theme_constant_override("separation", 8)
 	pane.add_child(heading)
 	var title := _label(heading, "LoadoutHeading", &"HeadingLabel")
-	title.text = tr("Skill Loadout")
+	title.text = "Skill Loadout"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_edit_status = _label(heading, "EditStatus", &"MutedLabel")
 	_edit_status.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
@@ -493,17 +496,17 @@ func _build_loadout() -> PanelContainer:
 		slot_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		slot_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_slot_names.append(slot_name)
-		var clear := _widgets._button(tr("Clear"), _press_clear.bind(index))
+		var clear := _widgets._button("Clear", _press_clear.bind(index))
 		clear.name = "ClearSlot%d" % (index + 1)
-		clear.tooltip_text = tr("Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1.") if index == 0 else tr("Clear Slot 2.")
+		clear.tooltip_text = "Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1." if index == 0 else "Clear Slot 2."
 		clear.custom_minimum_size.y = CLEAR_HEIGHT
 		line.add_child(clear)
 		_clear_buttons.append(clear)
 	var future := HBoxContainer.new()
 	future.add_theme_constant_override("separation", 6)
 	pane.add_child(future)
-	_locked_slot(future, tr("Slot 3 · Rank II"))
-	_locked_slot(future, tr("Slot 4 · Rank III"))
+	_locked_slot(future, "Slot 3 · Rank II")
+	_locked_slot(future, "Slot 4 · Rank III")
 	pane.add_child(HSeparator.new())
 	var weapon := HBoxContainer.new()
 	weapon.add_theme_constant_override("separation", 8)
@@ -521,14 +524,14 @@ func _build_loadout() -> PanelContainer:
 	actions.add_theme_constant_override("separation", 8)
 	pane.add_child(actions)
 	var automatic := _wrapped(actions, "AutomaticPassives", &"MutedLabel", 14)
-	automatic.text = tr("Learned passives apply automatically.")
+	automatic.text = "Learned passives apply automatically."
 	automatic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	automatic.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_edit_loadout = _widgets._button(tr("Edit"), _begin_edit, true)
+	_edit_loadout = _widgets._button("Edit", _begin_edit, true)
 	_edit_loadout.name = "EditLoadout"
-	_cancel_loadout = _widgets._button(tr("Cancel"), _cancel_edit)
+	_cancel_loadout = _widgets._button("Cancel", _cancel_edit)
 	_cancel_loadout.name = "CancelLoadout"
-	_apply_loadout = _widgets._button(tr("Apply"), _apply_edit, true)
+	_apply_loadout = _widgets._button("Apply", _apply_edit, true)
 	_apply_loadout.name = "ApplyLoadout"
 	for button: Button in [_edit_loadout, _cancel_loadout, _apply_loadout]:
 		button.custom_minimum_size.y = CLEAR_HEIGHT
@@ -559,7 +562,7 @@ func _locked_slot(parent: HBoxContainer, caption: String) -> void:
 	text.text = caption
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.add_theme_font_size_override("font_size", 14)
-	slot.tooltip_text = tr("Locked")
+	slot.tooltip_text = "Locked"
 
 
 ## Kind and effect of the selected skill in a bounded area, so no text can grow the screen.
@@ -777,12 +780,12 @@ func _refresh_card(skill: Dictionary) -> void:
 	title.add_theme_color_override("font_color", VoidTokens.INK_MUTED if locked else VoidTokens.INK)
 	card.tooltip_text = "%s\n%s" % [skill.name, skill.effect if not skill.effect.is_empty() else skill.status]
 	card.queue_redraw()
-	var rank: String = tr("Rank %d/%d") % [skill["rank"], skill["max_rank"]]
+	var rank: String = "Rank %d/%d" % [skill["rank"], skill["max_rank"]]
 	var slot_index := _shown_slots().find(String(skill["id"]))
 	if slot_index >= 0:
-		rank += " · " + tr("Slot %d") % (slot_index + 1)
+		rank += " · Slot %d" % (slot_index + 1)
 	else:
-		rank += " · %s" % tr(String(skill["kind"]).capitalize())
+		rank += " · %s" % String(skill["kind"]).capitalize()
 	(card.get_node("Lines/Rank") as Label).text = rank
 	var status: Label = card.get_node("Lines/Status")
 	status.text = skill["status"]
@@ -826,22 +829,22 @@ func _refresh_loadout() -> void:
 	var slots := _shown_slots()
 	var source := _dragged if _dragged != &"" else _picked
 	var level: int = _projection["level"]
-	_edit_status.text = tr("Editing") if _editing else ""
+	_edit_status.text = "Editing" if _editing else ""
 	if _editing:
-		_loadout_hint.text = tr("Drag or select a learned active, then choose a slot.")
+		_loadout_hint.text = "Drag or select a learned active, then choose a slot."
 	elif level == AttributeAllocation.BASE_CAP:
-		_loadout_hint.text = tr("Lv.30 → 31 · Learn your first active at Lv.31 for 1 SP.")
+		_loadout_hint.text = "Lv.30 → 31 · Learn your first active at Lv.31 for 1 SP."
 	else:
-		_loadout_hint.text = tr("Auto-cast order: slot 1, slot 2, weapon skill.")
+		_loadout_hint.text = "Auto-cast order: slot 1, slot 2, weapon skill."
 	for index: int in _slot_buttons.size():
 		var id := StringName(slots[index]) if index < slots.size() else &""
-		var name_text: String = tr("Empty") if id == &"" else tr(Model.skill_name(id))
+		var name_text: String = "Empty" if id == &"" else Model.skill_name(id)
 		var button := _slot_buttons[index]
 		var valid := _valid_target(source, index)
 		var chosen := id != &"" and id == source
 		_slot_icons[index].texture = null if id == &"" else Glyphs.texture(id)
 		_slot_names[index].text = "%d: %s" % [index + 1, name_text]
-		button.accessibility_name = tr("Slot %d") % (index + 1) + " · " + name_text
+		button.accessibility_name = "Slot %d · %s" % [index + 1, name_text]
 		button.theme_type_variation = &"SelectedButton" if valid or chosen else &"Button"
 		Widgets.set_disabled(button, not _editing or _applying or not (valid or chosen or (source == &"" and id != &"")))
 		_clear_buttons[index].visible = _editing
@@ -855,13 +858,13 @@ func _refresh_loadout() -> void:
 	for button: Button in _navigation:
 		Widgets.set_disabled(button, _applying or (_editing and _draft != _projection["loadout"]))
 	var family: StringName = _projection["weapon_family"]
-	_weapon_caption.text = tr("Weapon skill")
-	_weapon_name.text = tr("No weapon equipped")
+	_weapon_caption.text = "Weapon skill"
+	_weapon_name.text = "No weapon equipped"
 	_weapon_icon.texture = null
 	if family != &"":
 		var weapon: Dictionary = SkillFacts.for_family(family).active
-		_weapon_caption.text = tr("Weapon skill · %s") % tr(SkillFacts.family_name(family))
-		_weapon_name.text = tr(String(weapon["tip"]).get_slice(" · ", 0))
+		_weapon_caption.text = "Weapon skill · %s" % SkillFacts.family_name(family)
+		_weapon_name.text = String(weapon["tip"]).get_slice(" · ", 0)
 		_weapon_icon.texture = _widgets.icon(String(weapon["icon_id"]))
 
 

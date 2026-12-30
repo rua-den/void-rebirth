@@ -6,6 +6,7 @@ on:
       - 'game/presentation/screens/inventory/**'
       - 'game/presentation/screens/skill_build/**'
       - 'tools/visual/test_w215_framebuffer.gd'
+      - 'tools/visual/test_w215_gameplay_route.gd'
       - '.github/workflows/w215-ui-evidence.yml'
 permissions:
   contents: read
@@ -39,6 +40,13 @@ jobs:
           engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
           printf '[application]\nconfig/custom_user_dir_name="void-rebirth-test-w215-ui"\n' > override.cfg
           XDG_DATA_HOME="$RUNNER_TEMP/import-home" "$engine" --headless --editor --import --path .
+          # The same player and save traverse every screen before an actual cast and cold scene re-open.
+          export XDG_DATA_HOME="$RUNNER_TEMP/home-continuous" XDG_CONFIG_HOME="$RUNNER_TEMP/config-continuous"
+          export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/void-rebirth-test-w215-ui"
+          timeout 180 "$engine" --headless --path . -s addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tools/visual/test_w215_gameplay_route.gd -gdisable_colors -gexit 2>&1 | tee "$out/continuous-route.log"
+          grep -q 'All tests passed' "$out/continuous-route.log"
+          grep -q 'W215_ACTUAL_CHAIN' "$out/continuous-route.log"
+          if grep -E '^(SCRIPT ERROR|ERROR):' "$out/continuous-route.log"; then exit 1; fi
           for dims in 1280x720 1920x1080; do
             for lang in en vi; do
               dest="$out/$dims-$lang"; mkdir -p "$dest"

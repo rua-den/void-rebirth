@@ -868,3 +868,57 @@ func test_diagram_previews_capstone_without_mutating_authored_shape_and_respects
 	diagram.preview(&"warrior_whirl")
 	assert_eq(diagram._shape, base.shape)
 	assert_eq(V101SkillCombatCatalog.definition(&"warrior_whirl"), base)
+
+
+func test_live_skill_labels_translate_once_and_keep_their_source_across_locale_changes() -> void:
+	var language := preload("res://game/presentation/ui/shared/vietnamese.gd")
+	var previous := TranslationServer.get_locale()
+	language.apply(1)
+	var build := Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}, ["warrior_war_cry"])
+	build["weapon_family"] = "sword"
+	var screen := await _open(build)
+	var card := screen.find_child("Card_warrior_war_cry", true, false) as Button
+	var card_name := card.get_node("Lines/Name") as Label
+	var slot_name := _find(screen, "Loadout1") as Label
+	var detail_name := _find(screen, "SkillName") as Label
+	var weapon := _find(screen, "WeaponActive") as Label
+	var weapon_caption := _find(screen, "WeaponCaption") as Label
+	var heading := _find(screen, "LoadoutHeading") as Label
+	var edit := _find(screen, "EditLoadout") as Button
+	var slot := _find(screen, "SetSlot1") as Button
+	var clear := _find(screen, "ClearSlot1") as Button
+	var rank := card.get_node("Lines/Rank") as Label
+	screen.select(&"warrior_war_cry")
+	await wait_frames(2)
+	# atr() is Godot's auto-translation path on the actual displayed Label or Button.
+	# Do not use tr() on an already localized source: fragments such as Chi would be translated twice.
+	assert_eq(card_name.atr(card_name.text), "Chiến hống")
+	assert_eq(detail_name.atr(detail_name.text), "Chiến hống")
+	assert_eq(slot_name.atr(slot_name.text), "1: Chiến hống")
+	assert_eq(weapon.atr(weapon.text), "Chiêu chủ động của kiếm")
+	assert_eq(weapon_caption.atr(weapon_caption.text), "Kỹ năng vũ khí · Kiếm")
+	assert_eq(heading.atr(heading.text), "Bộ kỹ năng")
+	assert_eq(rank.atr(rank.text), "Bậc 1/5 · Ô 1")
+	assert_eq(slot.accessibility_name, "Ô 1 · Chiến hống")
+	assert_eq(clear.atr(clear.tooltip_text), "Gỡ chiêu ở ô 1. Nếu ô 2 có chiêu, chiêu đó sẽ chuyển lên ô 1.")
+	assert_eq(edit.atr(edit.text), tr("Edit"))
+	assert_eq(tr("Chi"), "Khí", "The legitimate Monk resource remains translated")
+	language.apply(0)
+	await wait_frames(2)
+	assert_eq(card_name.atr(card_name.text), "War Cry")
+	assert_eq(detail_name.atr(detail_name.text), "War Cry")
+	assert_eq(slot_name.atr(slot_name.text), "1: War Cry")
+	assert_eq(weapon.atr(weapon.text), "Sword active skill")
+	assert_eq(weapon_caption.atr(weapon_caption.text), "Weapon skill · Sword")
+	assert_eq(heading.atr(heading.text), "Skill Loadout")
+	assert_eq(rank.atr(rank.text), "Rank 1/5 · Slot 1")
+	assert_eq(slot.accessibility_name, "Slot 1 · War Cry")
+	assert_eq(clear.atr(clear.tooltip_text), "Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1.")
+	assert_eq(edit.atr(edit.text), "Edit")
+	language.apply(1)
+	await wait_frames(2)
+	assert_eq(slot_name.atr(slot_name.text), "1: Chiến hống")
+	assert_eq(weapon.atr(weapon.text), "Chiêu chủ động của kiếm")
+	assert_eq(screen.projection()["loadout"], ["warrior_war_cry"])
+	assert_eq(_applied, [])
+	TranslationServer.set_locale(previous)
