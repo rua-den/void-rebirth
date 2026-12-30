@@ -91,6 +91,10 @@ var _rig: EnemyRig
 var _rig_checked: bool = false
 var _lit_side: float = -1.0
 var _grunt_atlas_path: String = ""
+var _part_atlas: Texture2D
+var _part_atlas_source: Rect2
+var _part_atlas_bounds: Rect2
+var _part_atlas_hidden: bool = false
 ## Cached triangulation of `points` for the batched fill (rebuilt when the points change).
 var _fill_triangles: PackedInt32Array = PackedInt32Array()
 var _fill_cached: bool = false
@@ -151,8 +155,27 @@ func _scale_factor() -> float:
 	return 1.0 + enrage_grow * _enrage()
 
 
+## Draw replacement art at the original joint without changing the rig or its bounds.
+func set_part_atlas(texture: Texture2D, source: Rect2 = Rect2(), bounds: Rect2 = Rect2(), hide_painter: bool = false) -> void:
+	_part_atlas = texture
+	_part_atlas_source = source
+	_part_atlas_bounds = bounds
+	_part_atlas_hidden = hide_painter
+	queue_redraw()
+
+
+func has_part_atlas() -> bool:
+	return _part_atlas != null or _part_atlas_hidden
+
+
 func _draw() -> void:
-	if shape == Shape.NONE:
+	if shape == Shape.NONE or _part_atlas_hidden:
+		return
+	if _part_atlas != null:
+		var r := rig()
+		var brightness := 1.0 + r.flash * 0.8 if r != null else 1.0
+		draw_texture_rect_region(_part_atlas, _part_atlas_bounds, _part_atlas_source,
+			Color(brightness, brightness, brightness), false, true)
 		return
 	if GruntAtlas.try_load() and _draw_grunt_atlas():
 		return
