@@ -21,8 +21,8 @@ Read [V101-D01–D87](../../v1.0.1/DECISIONS.md), [master scope](../../v1.0.1/MA
 | Future Action | Long-term free switching between Auto and Manual, equal combat power, with the earlier 70/30 preference as a design target. | Deferred to the Action discussion; controls, dodge and timing are unapproved. |
 | Class resources | Each profession has its own resource and accumulation mechanics. | Locked; retain existing Rage, Focus, Mana, Chi and Energy. |
 | Auto tactics | Presets for new players, Custom Rules for advanced players. | Locked; keep existing rules and improve usability/behavior. |
-| Characters | Five characters covering five professions; permanent profession selection and independent levels. | Locked direction; all five slots available immediately (04.1). Duplicate professions permitted (04.2). Preserve Base trial and Lv30 + Foundation Boss. |
-| Shared account economy | Share money, stash and material between characters. | Locked direction; current wallet is character-owned. Migration, storage and implementation scope need planning. |
+| Characters | Up to five characters, each with one of five professions; permanent profession selection and independent levels. | Locked direction; all five slots available immediately (04.1). Duplicate professions permitted (04.2). Preserve Base trial and Lv30 + Foundation Boss. |
+| Character and shared storage | Each character has its own wallet, materials and personal inventory. Share assets through explicit deposits and withdrawals in the account-wide Shared Stash. | Locked direction (04.4), superseding the earlier automatically shared wallet concept. No balance aggregation or reset. Currency/material transfer details remain open (04.5). |
 | Weapons | Multiple weapon families per profession with different playstyles. | Locked; preserve the existing 15 families, no new family approved. |
 | Death | Keep loot and EXP. | Locked direction; clarify uncollected ground loot, first-clear rewards and retry boundaries. |
 | Offline farming | No rewards for time with game closed. | Locked direction from the earlier discussion; conflicts with current offline reward code. |
@@ -39,7 +39,7 @@ Static inspection only; no new Godot runs or playtest claims.
 | Tactics | [Rule vocabulary](../../../game/controllers/idle/tactics_rules.gd) | Three presets, six rule slots, typed conditions and actions. Review effectiveness and usability. |
 | Weapons | [Item template](../../../game/content/items/v101_item_template.gd) | Three families for each of five professions. Review meaningful differences. |
 | World | [Area catalog](../../../game/content/areas/area_catalog.gd) | Eight area IDs, eight main boss IDs. Verify runtime and pacing separately. |
-| Save | [V8 codec](../../../game/persistence/v101_profile_save_codec.gd), [profile runtime](../../../game/application/composition/v101_profile_runtime.gd), [bootstrap](../../../game/application/composition/v101_profile_bootstrap.gd) | Character rows hold wallets; bootstrap initializes char_1; the profile has a shared stash. Multi-character lifecycle and shared economy require a single consistent save transaction. |
+| Save | [V8 codec](../../../game/persistence/v101_profile_save_codec.gd), [profile runtime](../../../game/application/composition/v101_profile_runtime.gd), [bootstrap](../../../game/application/composition/v101_profile_bootstrap.gd) | Character rows hold wallets; bootstrap initializes char_1; the profile has a shared stash. Retain per-character wallets and inventory. Shared Stash item transfers exist; explicit shared currency storage/transfer is an extension and must be transactional. |
 | Offline | [Offline implementation](../../../game/application/composition/v101_offline.gd), [integration test](../../../tests/integration/V101_LOOP_OFFLINE/test_offline_runtime.gd) | Existing cold-launch time-away reward grants XP, gold and cogs with an eight-hour cap. Reconcile with the new no-offline direction and retain save safety. |
 | Qualification | [W18](../../v1.0.1/roadmap/W18.md) and [W21](../../v1.0.1/W21_WINDOWS_FEEDBACK.md) | Do not infer owner-device qualification or distribution approval from code presence. |
 
@@ -50,7 +50,7 @@ Static inspection only; no new Godot runs or playtest claims.
 | 01 | Core gameplay | Captured |
 | 02 | Combat identity | Captured |
 | 03 | Idle versus full Action | Resolved: preserve Idle scope |
-| 04 | Roster and shared economy | 04.1–04.3 locked; 04.4 next |
+| 04 | Roster and shared economy | 04.1–04.4 locked; 04.5 next |
 | 05 | Open-game simulation and offline rewards | Open |
 | 06 | Death, loot and recovery | Open |
 | 07 | Idle AI and combat readability | Open |
@@ -65,21 +65,26 @@ Owner decision, 2026-12-30: all five character slots are available from the star
 
 ### 04.2 — Profession uniqueness (LOCKED)
 
-Owner decision, 2026-12-30: duplicate professions are permitted. A player may use any combination of professions across the five character slots, including five characters of the same profession. Promotion remains permanent for each character, with the existing independent level, Foundation Boss and eligibility requirements. Profession choice is unrestricted by other roster members. Shared stash and future shared wallet do not merge character progression or mastery.
+Owner decision, 2026-12-30: duplicate professions are permitted. A player may use any combination of professions across the five character slots, including five characters of the same profession. Promotion remains permanent for each character, with the existing independent level, Foundation Boss and eligibility requirements. Profession choice is unrestricted by other roster members. Shared Stash transfers do not merge character progression, wallet balances or mastery.
 
 ### 04.3 — Concurrent character farming (LOCKED)
 
 Owner decision, 2026-12-30: only one character may be active at any time. This applies to rendered combat and the future open-game low-power simulation. Switching characters must stop the previous character's run and settle its legitimate earned rewards exactly once before starting another run. Other characters do not farm concurrently. Safe switching, checkpoint and recovery details are implementation proposals to review; do not multiply reward rates.
 
-### 04.4 — Existing wallets during account economy transition (OPEN)
+### 04.4 — Personal wallets and explicit shared storage (LOCKED)
 
-Save V8 stores gold and cogs in character rows, while the owner has chosen account-wide money, materials and stash. What happens to existing earned balances when the shared wallet is introduced?
+Owner correction, 2026-12-30: each character keeps its own currency, materials and inventory. Only the Shared Stash is account-wide. A player may deliberately deposit currency into shared storage to transfer it to another character, who then withdraws it into their personal wallet. Currency earned or spent during normal play stays on the active character and is not automatically pooled. Equipment and other transferable items are exchanged via the existing Shared Stash ownership boundary. This supersedes the earlier suggestion of a single pooled account wallet.
 
-- A: Transfer all legitimate gold and cogs from all existing characters to one shared account wallet once. Preserve character progression, items and stash. Validate the exact pre/post totals, migrate transactionally, and prevent a repeated load from granting the old balances again.
-- B: Start the shared wallet empty and reset existing gold and cogs. Keep character progression and items.
-- C: Defer account-wide wallets until the next owner-approved clean beta reset; retain current per-character wallets until then.
+Preserve existing V8 character balances, item instances and owned inventories; no automatic balance aggregation or reset. Proposed implementation guardrail: any new shared currency balance starts empty for legacy profiles; deposit/withdraw is one atomic debit/credit operation with nonnegative balances, overflow checks, durable checkpoints and replay protection. The new storage capacity, transfer access timing, material eligibility and exact schema are implementation questions, not approved changes.
 
-Advisor recommendation: A. This preserves the value of the current owner playtest and supports an incremental update without losing earned currencies. The migration implementation, future currency types, schema version and recovery tests are pending design and source review. No save migration is authorized by this note.
+### 04.5 — Shared storage currency/material eligibility (OPEN)
+
+Gold and Cogs are currently numeric fields in the personal wallet, while equipment is represented as item instances. The owner has approved explicit currency deposit and withdrawal. Decide whether Cogs can also be deposited as shared materials.
+
+- A: Gold and Cogs can both be manually deposited into Shared Stash balances and withdrawn; normal earnings and spending remain personal.
+- B: Only Gold can be manually deposited and withdrawn. Cogs remain bound to the earning character. Transferable item instances still use Shared Stash.
+
+Advisor recommendation: A, so character-specific ownership remains intact while players may deliberately transfer both types of earned assets. The exact storage and transfer UI remain proposals.
 
 ## 5. Planning guardrails
 
