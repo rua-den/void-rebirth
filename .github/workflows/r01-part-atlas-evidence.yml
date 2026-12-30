@@ -1,0 +1,73 @@
+name: R01 Part Atlas native comparison
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'assets/characters/*_part_atlas/**'
+      - 'game/presentation/enemies/enemy_view.gd'
+      - 'game/presentation/enemies/rig/*part_atlas.gd'
+      - 'game/presentation/enemies/rig/enemy_part.gd'
+      - 'tools/visual/enemy_clarity_probe.gd'
+      - '.github/workflows/r01-part-atlas-evidence.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r01-parts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  staged-rig:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        profiles: [quarry_colossus, swarmer]
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      PROFILES: ${{ matrix.profiles }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Capture and compare both facings and all staged rig phases
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          out="$RUNNER_TEMP/r01-parts"
+          mkdir -p "$out"
+          git rev-parse HEAD 'HEAD^{tree}' > "$out/source.txt"
+          python tools/bootstrap/setup.py --engine
+          godot="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          "$godot" --version > "$out/godot-version.txt"
+          XDG_DATA_HOME="$RUNNER_TEMP/import" "$godot" --headless --editor --path . --import > "$out/import.log" 2>&1
+          if grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/import.log"; then exit 1; fi
+          for mode in stock clarity; do
+            art=--stock-actor-art
+            if [ "$mode" = clarity ]; then art=--enemy-clarity; fi
+            XDG_DATA_HOME="$RUNNER_TEMP/$mode" xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' \
+              timeout 300 "$godot" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
+              --resolution 1920x1080 --fixed-fps 30 --path . --script tools/visual/enemy_clarity_probe.gd \
+              -- "$out/$mode" "$art" "--profiles=$PROFILES" --must-bind-part-atlas > "$out/$mode.log" 2>&1
+            grep -q 'ENEMY_CLARITY_NATIVE PASS' "$out/$mode.log"
+            if grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/$mode.log"; then exit 1; fi
+            (cd "$out/$mode"; sha256sum *.png > SHA256SUMS)
+          done
+          python tools/visual/compare_enemy_clarity.py "$out/stock" "$out/clarity" \
+            "--profiles=$PROFILES" "--targets=$PROFILES" | tee "$out/metrics.json"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: r01-parts-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/r01-parts
+          if-no-files-found: error
+          retention-days: 14

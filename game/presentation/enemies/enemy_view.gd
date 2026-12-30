@@ -14,6 +14,7 @@ const SpitterClarity := preload("res://game/presentation/enemies/rig/spitter_cla
 const ShieldbearerClarity := preload("res://game/presentation/enemies/rig/shieldbearer_clarity.gd")
 const BruteClarity := preload("res://game/presentation/enemies/rig/brute_clarity.gd")
 const SwarmerClarity := preload("res://game/presentation/enemies/rig/swarmer_clarity.gd")
+const SwarmerPartAtlas := preload("res://game/presentation/enemies/rig/swarmer_part_atlas.gd")
 const R01Motion := preload("res://game/presentation/review/r01/r01_motion.gd")
 const R01 := preload("res://game/presentation/review/r01/r01_skins.gd")
 const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
@@ -187,7 +188,8 @@ func _set_body_art(art_mode: R01Motion.Mode, clarity: bool) -> void:
 		if args.has("--enemy-clarity") and not args.has("--stock-actor-art"):
 			clarity = true
 	if profile_id == &"swarmer":
-		SwarmerClarity.set_enabled(_rig, clarity)
+		var atlas_enabled := SwarmerPartAtlas.set_enabled(_rig, clarity)
+		SwarmerClarity.set_enabled(_rig, clarity and not atlas_enabled)
 	elif profile_id == &"brute":
 		BruteClarity.set_enabled(_rig, clarity)
 	elif profile_id == &"spitter":

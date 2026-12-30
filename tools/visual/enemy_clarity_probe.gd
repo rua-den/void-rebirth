@@ -11,6 +11,7 @@ var row_floors: Array = [294,535,1010]
 var row_edges: Array = [100,374,664,1080]
 var large_scale := 1.8
 var custom_page := false
+var require_part_atlas := false
 var stride := 1
 const RATE := 30
 # Frame 105 starts death. Allow 2 s for the longest clip (Colossus, 1.8 s).
@@ -67,6 +68,10 @@ func _stage(clarity: bool) -> void:
 			stage.add_child(view)
 			# Same actor tone and gait on both sides, independently instantiated.
 			view.configure(ActorRef.create(1, 5 + 16 * views.size()), profiles[row])
+			if require_part_atlas:
+				var atlas_bound := view.rig().parts().any(func(part: EnemyPart) -> bool:
+					return part.has_part_atlas())
+				_check(atlas_bound == clarity, "part atlas choice for " + String(profiles[row]))
 			view.set_process(false)
 			view.facing = 1.0 if col % 2 == 0 else -1.0
 			views.append(view)
@@ -135,6 +140,7 @@ func _run() -> void:
 		quit(2)
 		return
 	var out := args[0]
+	require_part_atlas = args.has("--must-bind-part-atlas")
 	DirAccess.make_dir_recursive_absolute(out)
 	trace = FileAccess.open(out.path_join("motion.jsonl"), FileAccess.WRITE)
 	hashes = FileAccess.open(out.path_join("regions.jsonl"), FileAccess.WRITE)
