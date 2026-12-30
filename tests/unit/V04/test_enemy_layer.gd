@@ -335,9 +335,11 @@ func test_exact_brute_r01_toggles_existing_and_new_without_repainting_rank_sibli
 	for id: int in [2, 3, 4]:
 		var sibling := layer.view_for(ActorRef.create(GEN, id))
 		assert_true(EnemyView.supports_enemy_clarity(sibling.profile_id))
-		assert_true(sibling.rig().has_meta(&"_roster_original_paint"))
-		for part: EnemyPart in sibling.rig().parts():
-			assert_false(part.has_part_atlas())
+		var splitter := sibling.profile_id == &"splitter"
+		assert_eq(sibling.rig().has_meta(&"_roster_original_paint"), not splitter)
+		var has_atlas := sibling.rig().parts().any(func(part: EnemyPart) -> bool:
+			return part.has_part_atlas())
+		assert_eq(has_atlas, splitter)
 		assert_false(sibling.rig().has_meta(&"_swarmer_original_paint"))
 	roster.append(Support.actor(5, &"brute", Vector2.ZERO))
 	layer.render(Support.snapshot(roster, 2))
@@ -469,10 +471,16 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 			var spawned := layer.view_for(ActorRef.create(GEN, 2))
 			assert_eq(view.rig(), rig)
 			assert_eq(view.hp_bar_anchor(), anchor)
-			assert_eq(rig.has_meta(&"_roster_original_paint"), enabled and supported)
-			assert_eq(spawned.rig().has_meta(&"_roster_original_paint"), enabled and supported)
+			var splitter := id == &"splitter"
+			assert_eq(rig.has_meta(&"_roster_original_paint"), enabled and supported and not splitter)
+			assert_eq(spawned.rig().has_meta(&"_roster_original_paint"), enabled and supported and not splitter)
+			if splitter:
+				for target: EnemyView in [view, spawned]:
+					for joint: String in ["ChestPlate", "ChestSeam", "BackSplitterSpur", "FrontSplitterSpurCore"]:
+						var paint := target.rig().find_child(joint, true, false) as EnemyPart
+						assert_eq(paint.has_part_atlas(), enabled, joint)
 			assert_eq(_rig_paint(spawned), _rig_paint(view), String(id))
-			if enabled and supported:
+			if enabled and supported and not splitter:
 				var current := _rig_paint(view)
 				assert_ne(current, stock, String(id))
 				var changed_polygon := false

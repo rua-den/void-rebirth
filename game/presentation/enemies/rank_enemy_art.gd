@@ -52,7 +52,10 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 			for side: float in [-1.0, 1.0]:
 				var spur := _poly(torso, [Vector2(-6, -4), Vector2(-27, -29), Vector2(-21, -5), Vector2(-10, 3)], iron)
 				spur.scale = Vector2(k * side, k)
-				_disc(spur, Vector2(-15, -10), 3, heat)
+				var core := _disc(spur, Vector2(-15, -10), 3, heat)
+				if id == &"splitter":
+					spur.name = "BackSplitterSpur" if side < 0 else "FrontSplitterSpur"
+					core.name = String(spur.name) + "Core"
 		&"cinder_bomber":
 			_disc(torso, Vector2(-11, -6), 12, Color("a83d24"))
 			_disc(torso, Vector2(-11, -6), 7, heat)

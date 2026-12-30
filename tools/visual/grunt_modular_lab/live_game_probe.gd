@@ -60,7 +60,13 @@ class MountObserver extends Node:
 				view.advance(CombatConstants.DT)
 			var id := view.get_instance_id()
 			var variant := view.rig().has_meta(&"_roster_original_paint")
-			if variant != (integrated and EnemyView.RosterClarity.supports(view.profile_id)):
+			var expected_variant := integrated and EnemyView.RosterClarity.supports(view.profile_id)
+			if view.profile_id == &"splitter":
+				if _has_atlas(view, &"splitter", "ChestPlate") != integrated:
+					problem = "Splitter atlas selection mismatch"
+					return
+				expected_variant = false
+			if variant != expected_variant:
 				problem = "missing or stray roster paint: " + String(view.profile_id)
 				return
 			if integrated:

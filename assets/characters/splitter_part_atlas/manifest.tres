@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/brute.tscn"
+bake_scale = 1
+atlas_size = Vector2i(1024, 887)
+parts = {
+"Torso": [4, 4, 370, 338, -38, -48, 74.00, 67.60],
+"BackArm": [378, 4, 258, 311, -17, -11, 38.96, 46.96],
+"NearArm": [640, 4, 227, 272, -18, -10, 35.19, 42.16],
+"Head": [4, 346, 292, 222, -24, -9, 49.64, 37.74],
+"ChestPlate": [300, 346, 240, 219, -65, -84, 48.00, 43.80],
+"ChestSeam": [544, 346, 198, 210, -45, -95, 37.62, 39.90],
+"BackFore": [746, 346, 220, 186, -18, -8, 39.60, 33.48],
+"NearFore": [4, 572, 287, 185, -20, -8, 51.09, 32.93],
+"BackFist": [295, 572, 233, 155, -22, -16, 39.61, 26.35],
+"NearFist": [532, 572, 255, 155, -23, -17, 42.59, 25.89],
+"FrontThigh": [791, 572, 159, 133, -15, -10, 31.80, 26.60],
+"BackThigh": [4, 761, 137, 122, -14, -10, 27.40, 24.40],
+"BackCalf": [145, 761, 110, 113, -13, -7, 29.70, 30.51],
+"FrontCalf": [259, 761, 97, 99, -13, -5, 27.16, 27.72],
+"BackFoot": [360, 761, 155, 59, -11, -4.98, 31.47, 11.98],
+"FrontFoot": [519, 761, 151, 58, -12, -6.34, 34.73, 13.34],
+"Belt": [674, 761, 104, 64, -20, 4, 29.12, 17.92]
+}
