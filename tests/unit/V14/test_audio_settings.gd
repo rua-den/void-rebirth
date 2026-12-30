@@ -193,6 +193,23 @@ func test_victory_fanfare_plays_for_the_first_boss_kill_of_a_run_only() -> void:
 	assert_eq(_a.ambient_state()["stinger"], &"victory", "next run")
 
 
+func test_high_detail_enemies_default_on_and_upgrade_old_settings() -> void:
+	assert_true(AudioPrefs.load_from(PATH).enemy_clarity)
+	_panel.open()
+	assert_true((_panel.find_child("enemy_clarity", true, false) as Button).button_pressed)
+	_panel.close()
+	for old: String in ["", "enemy_clarity=false", "enemy_clarity=true", "enemy_clarity_v2=bad"]:
+		_write("[display]\nlanguage=1\n" + old + "\nenemy_motion=true\n")
+		var prefs := AudioPrefs.load_from(PATH)
+		assert_true(prefs.enemy_clarity, old)
+		prefs.enemy_clarity = false
+		assert_eq(prefs.save(), OK)
+		var saved := AudioPrefs.load_from(PATH)
+		assert_false(saved.enemy_clarity)
+		assert_true(saved.enemy_motion)
+		assert_eq(saved.language, 1)
+
+
 func test_display_options_persist_independently() -> void:
 	_panel.open()
 	for key: String in AudioPrefs.DISPLAY_FLAGS:
@@ -204,7 +221,7 @@ func test_display_options_persist_independently() -> void:
 	_panel.close()
 	var saved := AudioPrefs.load_from(PATH)
 	assert_true(saved.enemy_motion)
-	assert_true(saved.enemy_clarity)
+	assert_false(saved.enemy_clarity)
 	assert_false(saved.floor_items)
 	assert_true(saved.show_fps)
 	assert_false(saved.kill_streak)

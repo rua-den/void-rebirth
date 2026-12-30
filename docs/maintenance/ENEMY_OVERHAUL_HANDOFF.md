@@ -1,6 +1,6 @@
 # Enemy overhaul resume checkpoint
 
-Owner scope in [DOT_ENEMY_OVERHAUL](DOT_ENEMY_OVERHAUL.md), [plan](ENEMY_OVERHAUL_PLAN.md) and [33 exact IDs](ENEMY_OVERHAUL_STATUS.md). Owner skips Windows. Keep High-detail enemies opt-in and preserve the stock fallback, combat, camera and save contracts. No public release.
+Owner scope in [DOT_ENEMY_OVERHAUL](DOT_ENEMY_OVERHAUL.md), [plan](ENEMY_OVERHAUL_PLAN.md) and [33 exact IDs](ENEMY_OVERHAUL_STATUS.md). Owner skips Windows. High-detail enemies now defaults on by owner request. Preserve the stock fallback, combat, camera and save contracts. No public release.
 
 PR45 main 5de8ae82795c9afd341a437ce8c110d0b5b72bbf postmerge [Phase 00](https://github.com/rua-den/void-rebirth/actions/runs/52521996230) passed. The first PR46 native run showed an incomplete staged death. Its 45 frames allowed 1.5 s for 1.6–1.8 s clips. The corrected test records 60 frames after death and still requires zero opacity and no final pixel difference.
 
@@ -8,13 +8,13 @@ PR46 head c63af9cf6ef2bdac43a42ed0253e60e4a7f71277. Independent pinned Godot 4.8
 
 Earlier unpushed patches were unavailable on resume. Codex rig and presentation workers prepared fresh exact-ID paint and contour changes on dressed rigs for 25 profiles. This supersedes historical module counts. A04–08 have 13 checkpoint routes, including split children, both portals and all five final bosses. See compare_enemy_area.py RANK_ROUTES for ticks, targets and phases.
 
-PR46 and PR47 are merged. All 33 exact profiles passed independent visual, functional and technical review on the heads in the [ledger](ENEMY_OVERHAUL_STATUS.md). The final game tree is 0c771ea0436b3ce6344b99ce2531bf76f37be2de on main 199b1c4bf49ed2937c8cef350557b268cc4bda22. No implementation batches remain. The owner requested no Windows testing. Preserve the opt-in preference pending a separate default decision.
+PR46 and PR47 are merged. All 33 exact profiles passed independent visual, functional and technical review on the heads in the [ledger](ENEMY_OVERHAUL_STATUS.md). The final game tree is 0c771ea0436b3ce6344b99ce2531bf76f37be2de on main 199b1c4bf49ed2937c8cef350557b268cc4bda22. No implementation batches remain. The owner requested no Windows testing. The owner subsequently approved enabling all 33 by default. Legacy enemy_clarity settings reset once. The menu still saves opt-outs under enemy_clarity_v2.
 
 The enlarged Warden diagnostic can clip the sword tip. Crowds and effects occasionally occlude Riveter and Phaser in both modes. Both issues were reviewed at gameplay scale. CI archives expire, so retain the campaign and clip exports separately.
 
 ## Consolidated timing complete
 
-[Main CI passed 4/4](https://github.com/rua-den/void-rebirth/actions/runs/52565040097). One 16-run campaign on this game tree used pinned Godot 4.8 at 1920×1080, Linux Xvfb and llvmpipe. Each set ran stock, enhanced, enhanced, stock. W29 ended at T1400 and Colossus at T1100. No captures during measurement. Both modes were slow on CPU rendering. At 4× enhanced p95 increased in both sets. Performance qualification remains **HOLD**. Windows NOT_RUN by owner request. No default switch or release.
+[Main CI passed 4/4](https://github.com/rua-den/void-rebirth/actions/runs/52565040097). One 16-run campaign on this game tree used pinned Godot 4.8 at 1920×1080, Linux Xvfb and llvmpipe. Each set ran stock, enhanced, enhanced, stock. W29 ended at T1400 and Colossus at T1100. No captures during measurement. Both modes were slow on CPU rendering. At 4× enhanced p95 increased in both sets. Performance qualification remains **HOLD**. Windows NOT_RUN by owner request. The campaign predates the default change. No public release.
 
 Pooled matched frames share a 120-tick window, wave and live/dying counts including Grunts across all four runs. The last column reports median texture MiB. Times are milliseconds. Hitch counts use thresholds of 16.7, 33.3 and 50 ms in order. Draw calls and nodes are medians. Deferred steps are summed across sampled frames.
 
