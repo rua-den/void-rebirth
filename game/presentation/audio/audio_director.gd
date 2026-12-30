@@ -250,6 +250,13 @@ func clear() -> void:
 	_stat_paused = 0
 
 
+## Presentation is hidden, not the game clock. Purge only transient combat
+## cues; preserve volume, mode and current music preference.
+func quiet_combat_presentation() -> void:
+	_purge_voices()
+	_stop_stinger()
+
+
 ## Pause freezes simulation cues in place and drops new ones; speed trims loudness, polyphony and rate.
 func set_presentation_clock(paused: bool, speed: int) -> void:
 	_paused = paused

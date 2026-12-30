@@ -3,6 +3,7 @@ extends RefCounted
 ## Supply only uninterrupted Farm kills and direct drops after the entire rest elapsed.
 const CHANNELS := ["xp_x100", "gold", "cogs"]
 const WINDOW := 5
+const CAP_SECONDS := 4 * 3600
 const LIMIT := SaveWireNumbers.MAX_SAFE_INTEGER
 
 
@@ -67,7 +68,7 @@ static func best(windows: Dictionary) -> Dictionary:
 static func quote(rate: Dictionary, elapsed_seconds: int) -> Dictionary:
 	if not _valid(rate):
 		return {}
-	var seconds := 0 if elapsed_seconds < 60 else mini(elapsed_seconds, 28800)
+	var seconds := 0 if elapsed_seconds < 60 else mini(elapsed_seconds, CAP_SECONDS)
 	var amounts := {}
 	for key: String in CHANNELS:
 		var value: int = rate[key]

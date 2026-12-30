@@ -23,12 +23,13 @@ var reduced_effects: bool = false
 # Older builds wrote enemy_clarity=false even for unrelated audio edits.
 # Start everyone on the new art once, then persist any opt-out under the new key.
 const CLARITY_KEY := "enemy_clarity_v2"
-const DISPLAY_FLAGS := ["enemy_motion", "enemy_clarity", "floor_items", "show_fps", "kill_streak"]
+const DISPLAY_FLAGS := ["enemy_motion", "enemy_clarity", "floor_items", "show_fps", "kill_streak", "stop_on_full_pack"]
 var enemy_motion := false
 var enemy_clarity := true
 var floor_items := true
 var show_fps := false
 var kill_streak := true
+var stop_on_full_pack := false
 var auto_pickup := true
 var loot_grade := 0
 var loot_tier := 0

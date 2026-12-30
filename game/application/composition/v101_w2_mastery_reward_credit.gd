@@ -5,7 +5,8 @@ extends RefCounted
 
 static func reconcile(before: Dictionary, after: Dictionary, claims: Array[Dictionary],
 		receipts: Array[Dictionary], table: LevelingTable, capture: V101ConquestRewards.W2ExpCapture,
-		session: CombatSession, step: StepResult, player: ActorRef) -> Dictionary:
+		session: CombatSession, step: StepResult, player: ActorRef, facts: Dictionary = {}) -> Dictionary:
+	facts.clear()
 	var bank: Dictionary = before["mastery_by_family"].duplicate(true)
 	var rank := StringName(before["rank_id"])
 	var career: StringName = career_family(StringName(before.get("class_id", "base"))) \
@@ -22,7 +23,7 @@ static func reconcile(before: Dictionary, after: Dictionary, claims: Array[Dicti
 		return bank
 	var accepted := capture.entries()
 	var cap := AttributeAllocation.RANK_1_CAP if rank == AttributeAllocation.RANK_1 else AttributeAllocation.BASE_CAP
-	if not _matches_awarded_exp(before, after, claims, receipts, table, accepted, cap):
+	if not _matches_awarded_exp(before, after, claims, receipts, table, accepted, cap, facts):
 		return bank
 	for index: int in accepted.size():
 		var entry: V101ConquestRewards.W2AcceptedExp = accepted[index]
@@ -57,13 +58,18 @@ static func career_family(class_id: StringName) -> StringName:
 ## before using any of the optional information. Never recreate an award.
 static func _matches_awarded_exp(before: Dictionary, after: Dictionary, claims: Array[Dictionary],
 		receipts: Array[Dictionary], table: LevelingTable,
-		accepted: Array[V101ConquestRewards.W2AcceptedExp], cap: int) -> bool:
+		accepted: Array[V101ConquestRewards.W2AcceptedExp], cap: int, facts: Dictionary = {}) -> bool:
+	facts.clear()
 	if (table == null or table.max_level != cap
 			or accepted.size() != claims.size() or accepted.size() != receipts.size()):
 		return false
 	var level: int = int(before["level"])
 	var exp: int = int(before["exp"])
 	var reserve: int = int(before["exp_reserve"])
+	var applied := 0
+	var capped := 0
+	var reserved := 0
+	var facts_valid := true
 	for index: int in accepted.size():
 		var claim := claims[index]
 		var entry := accepted[index]
@@ -99,5 +105,18 @@ static func _matches_awarded_exp(before: Dictionary, after: Dictionary, claims: 
 			return false
 		exp = remaining
 		level = award.new_level
+		var grant := mini(SaveWireNumbers.MAX_SAFE_INTEGER - reserve, award.discarded)
 		reserve = mini(SaveWireNumbers.MAX_SAFE_INTEGER, reserve + award.discarded)
-	return level == int(after["level"]) and exp == int(after["exp"]) and reserve == int(after["exp_reserve"])
+		var overflow := award.discarded - grant
+		if facts_valid:
+			var limit := SaveWireNumbers.MAX_SAFE_INTEGER
+			if grant > limit - reserved or award.applied > limit - applied or overflow > limit - capped:
+				facts_valid = false
+			else:
+				reserved += grant
+				applied += award.applied
+				capped += overflow
+	var valid := level == int(after["level"]) and exp == int(after["exp"]) and reserve == int(after["exp_reserve"])
+	if valid and facts_valid:
+		facts.merge({"applied": applied, "reserve": reserved, "capped": capped})
+	return valid

@@ -6,6 +6,8 @@ extends RefCounted
 
 const Offline = preload("res://game/application/composition/v101_offline.gd")
 var offline: Offline
+const FarmMetrics = preload("res://game/application/projection/farm_session_metrics.gd")
+var _farm_metrics: FarmMetrics
 const Codex = preload("res://game/application/composition/v101_codex.gd")
 var _codex_revision := -1
 var _codex_model := {}
@@ -276,6 +278,22 @@ func item(id: StringName) -> V101ItemInstance:
 
 func weapon_family() -> StringName:
 	return _items.weapon_family(selected_id()) if is_ready() else &""
+
+
+## Detached scalar projection without copying the profile, receipt ledger or item graph.
+func dashboard_owner_facts() -> Dictionary:
+	if not is_ready():
+		return {"available": false}
+	var row: Dictionary = _profile.get("characters", {}).get(String(selected_id()), {})
+	if not _is_playable(row):
+		return {"available": false}
+	return {"available": true, "level": int(row.get("level", 1)),
+		"wallet": {"gold": int(row.wallet.gold), "cogs": int(row.wallet.cogs)},
+		"pack_count": row.inventory.size(), "pack_limit": V101ProfileItems.PACK_CAPACITY,
+		"profile_revision": _revision, "durable_revision": _durable_revision,
+		"checkpoint_pending": _store.has_pending_async(),
+		"checkpoint_dirty": _revision != _durable_revision or _closed_receipt_prefix > 0,
+		"rank_id": String(row.rank_id), "exp_scale": ProgressionRecord.POINTS_X100_SCALE}
 
 
 ## Detached reader view. `world_progress` is the derived Area 01 shape that W2
@@ -753,6 +771,23 @@ func floor_loot_rows() -> Array[Dictionary]:
 
 func clear_floor_loot() -> void:
 	_floor.clear()
+	if _farm_metrics != null:
+		_farm_metrics.floor_cleared()
+
+
+## Uses the current automatic pickup preferences for a guarded death departure.
+## All admission, roll preservation and removal still go through the normal staged publication.
+func pick_up_fallback_floor_loot(character: StringName, expected_revision: int) -> bool:
+	if character != selected_id() or expected_revision != revision():
+		return false
+	if _w2_memory_rewards == null:
+		return true
+	var eligible: Array[int] = []
+	for entry: FloorLoot.Entry in _floor.entries():
+		if entry.character_id == character and _items.matches_pickup(
+				entry.template_id, entry.quality_id, _w2_memory_rewards.pickup_rules):
+			eligible.append(entry.floor_id)
+	return eligible.is_empty() or pick_up_floor_loot(eligible, ValidationResult.new()).reason != &"invalid_state"
 
 
 ## Admits floor entries in the given order until the Pack is full, as one publication. An entry
@@ -799,6 +834,8 @@ func pick_up_floor_loot(floor_ids: Array[int], diag: ValidationResult) -> Dictio
 		return {"reason": &"invalid_state", "item_ids": [] as Array[String]}
 	for floor_id: int in taken:
 		_floor.remove(floor_id)
+	if _farm_metrics != null:
+		_farm_metrics.floor_picked(taken)
 	_announce_loop(staged.unlocked)
 	return {"reason": &"ok", "item_ids": picked}
 
@@ -834,6 +871,8 @@ func _drop_to_floor(lost: V101ConquestRewards.W2LostCapture, step: StepResult,
 		entry.main.assign(offer.main)
 		entry.affixes.assign(offer.affixes)
 		receipt["loot_floor_id"] = _floor.add(entry)
+		if _farm_metrics != null:
+			_farm_metrics.floor_added(int(receipt["loot_floor_id"]))
 
 
 ## The live exception is an occupied, eligible weapon replacement.
@@ -1496,10 +1535,11 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		return none
 	if not _valid_memory_reward_delta(candidate, selected, current_row, fresh, keys, receipts, table, diag):
 		return none
+	var accepted_xp_facts := {}
 	if _w2_mastery_binding_enabled and staged.mastery_exp != null:
 		var next_row: Dictionary = candidate["characters"][selected]
 		var bank := V101W2MasteryRewardCredit.reconcile(current_row, next_row, fresh, receipts,
-			table, staged.mastery_exp, session, step, player)
+			table, staged.mastery_exp, session, step, player, accepted_xp_facts)
 		if bank != next_row["mastery_by_family"]:
 			next_row["mastery_by_family"] = bank
 			if not _store.validate_v101_candidate(candidate, false).is_valid():
@@ -1533,6 +1573,12 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		return none
 	var events := _memory_reward_events(receipts, candidate, selected, current_row)
 	var next_row: Dictionary = candidate["characters"][selected]
+	# Witness the ordinary accepted arc before optional milestone/bounty credits.
+	var ordinary_delta := {}
+	if _farm_metrics != null:
+		for coin: String in V101ProfileSaveCodec.WALLET_FIELDS:
+			ordinary_delta[coin] = int(next_row.wallet[coin]) - int(current_row.wallet[coin])
+		ordinary_delta["complete"] = _matches_memory_currency(receipts, events)
 	var reached := MilestoneRules.kills(fresh)
 	for event: Dictionary in events:
 		if event["loot_status"] == LootDelivery.STATUS_ADMITTED:
@@ -1569,6 +1615,8 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 	_publish(candidate, owner, _revision + 1)
 	rng.state = draws.state
 	_drop_to_floor(staged.lost_offers, step, events)
+	if _farm_metrics != null:
+		_farm_metrics.accept_rewards(step, events, accepted_xp_facts, ordinary_delta)
 	_announce_loop(unlocked)
 	return events
 
@@ -1655,6 +1703,25 @@ func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
 			event["wallet_credit"] = wallet
 		result.append(event)
 	return result
+
+
+## The public event palette intentionally clamps/omits untrusted reward metadata.
+## Preserve that contract, but do not call the private dashboard subtotal complete
+## if any proposed direct/capped value was missing, malformed or altered.
+static func _matches_memory_currency(receipts: Array[Dictionary], events: Array[Dictionary]) -> bool:
+	if receipts.size() != events.size():
+		return false
+	for index: int in receipts.size():
+		var proposed: Variant = receipts[index].get("wallet_credit")
+		var accepted: Variant = events[index].get("wallet_credit")
+		if not proposed is Dictionary or not accepted is Dictionary:
+			return false
+		for key: String in ["gold", "cogs", "capped_gold", "capped_cogs"]:
+			var amount: Variant = proposed.get(key)
+			if typeof(amount) != TYPE_INT or amount < 0 or amount > SaveWireNumbers.MAX_SAFE_INTEGER \
+					or accepted.get(key) != amount:
+				return false
+	return true
 
 
 static func _public_reward_integer(raw: Variant) -> int:
@@ -2435,6 +2502,8 @@ func rift_write(operation: StringName, expected_revision: int, floor_id: int = 0
 	var row: Dictionary = candidate.characters[String(selected_id())]
 	var state: Dictionary = row.rift
 	var staged := _items
+	var paid := 0
+	var admitted_silver := false
 	match operation:
 		&"start":
 			if not Rift.legal(row, floor_id) or not can_start_conquest():
@@ -2447,7 +2516,7 @@ func rift_write(operation: StringName, expected_revision: int, floor_id: int = 0
 			if serial < 1 or state.runs != serial or not state.pending.is_empty() or floor_id != next \
 					or not Rift.representable(row, floor_id):
 				return false
-			var paid := Rift.cogs(floor_id)
+			paid = Rift.cogs(floor_id)
 			if int(row.wallet.cogs) > SaveWireNumbers.MAX_SAFE_INTEGER - paid:
 				return false
 			row.wallet.cogs = str(int(row.wallet.cogs) + paid)
@@ -2470,9 +2539,16 @@ func rift_write(operation: StringName, expected_revision: int, floor_id: int = 0
 		if staged == null:
 			return false
 		state.pending = {}
+		admitted_silver = true
 		candidate.merge(V101ItemWireCodec.encode_item_fields(staged, diag), true)
 		row.merge(V101ItemWireCodec.encode_location(staged, selected_id()), true)
-	return diag.is_valid() and _commit_menu_update(candidate, staged, expected_revision, diag)
+	var accepted := diag.is_valid() and _commit_menu_update(candidate, staged, expected_revision, diag)
+	if accepted and _farm_metrics != null:
+		if operation == &"clear":
+			_farm_metrics.rift_cleared(selected_id(), serial, floor_id, paid, admitted_silver, not state.pending.is_empty())
+		elif operation == &"claim" and admitted_silver:
+			_farm_metrics.rift_claimed(selected_id(), int(state.runs), int(state.last_floor))
+	return accepted
 
 
 func rift_model(current: int) -> Dictionary:

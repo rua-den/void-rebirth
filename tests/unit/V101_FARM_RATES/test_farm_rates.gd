@@ -10,9 +10,9 @@ func test_threshold_example_and_clock_boundaries() -> void:
 		assert_eq(Rates.quote(rate, seconds), {"xp_x100": 0, "gold": 0, "cogs": 0})
 	assert_eq(Rates.quote(rate, 60), {"xp_x100": 11226, "gold": 63, "cogs": 14})
 	assert_eq(Rates.quote(rate, 3600), {"xp_x100": 673596, "gold": 3780, "cogs": 864})
-	assert_eq(Rates.quote(rate, 28799).gold, 30238)
-	for seconds in [28800, 28801, 259200]:
-		assert_eq(Rates.quote(rate, seconds), {"xp_x100": 5388768, "gold": 30240, "cogs": 6912})
+	assert_eq(Rates.quote(rate, 14399), {"xp_x100": 2694196, "gold": 15118, "cogs": 3455})
+	for seconds in [14400, 14401, 259200]:
+		assert_eq(Rates.quote(rate, seconds), {"xp_x100": 2694384, "gold": 15120, "cogs": 3456})
 
 
 func test_rolling_medians_never_mix_areas_and_break_ties_in_catalog_order() -> void:
@@ -41,4 +41,4 @@ func test_corrupt_or_incomplete_samples_and_large_products() -> void:
 	assert_eq(Rates.best({"area_01": [{"xp_x100": true, "gold": 0, "cogs": 0}]}), {})
 	assert_eq(Rates.sample(1, 180, Rates.LIMIT, 0, 0), {})
 	var maximum := Rates.sample(820, 180, Rates.LIMIT, 0, 0)
-	assert_eq(Rates.quote(maximum, 28800).xp_x100, Rates.LIMIT * 864)
+	assert_eq(Rates.quote(maximum, 14401).xp_x100, Rates.LIMIT * 432)

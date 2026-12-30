@@ -187,6 +187,11 @@ func farms_next() -> bool:
 
 
 func farm_command() -> Dictionary:
+	# Explicit Retry may retry a held departure, using the original death scope.
+	var queued := _scoped_pending_command()
+	if queued.has("fallback_generation") and queued.get("kind") == &"farm" \
+			and queued.get("area") == state.area_id:
+		return queued.duplicate()
 	return {"kind": &"farm", "area": state.area_id, "rollback": state.copy(),
 		"character": _runtime.selected_id(), "attempt": _runtime.selected_attempt_counter()}
 
@@ -227,7 +232,7 @@ func observe(type: StringName, wave: int, farm: bool) -> void:
 
 
 ## LOOP_SYSTEMS 1.6 on_step_events: called once per resolved step, before the checkpoint.
-func on_step(failed: bool, run: ConquestRun) -> void:
+func on_step(failed: bool, run: ConquestRun, generation: int) -> void:
 	var observed := _observed.duplicate()
 	_observed.clear()
 	# Most steps carry nothing for the Director; leave before touching the profile.
@@ -270,7 +275,7 @@ func on_step(failed: bool, run: ConquestRun) -> void:
 	var result: State.Result = _director().transition_events(state, inputs) if inputs.size() > 1 \
 		else _director().transition(state, inputs[0])
 	# The hint has done its job once a wave or farm cycle completes in the area that raised it.
-	if _accept(result) and not failed and fought == _hint_area:
+	if _accept(result, generation) and not failed and fought == _hint_area:
 		state.hint_id = &""
 		_hint_area = &""
 
@@ -288,12 +293,18 @@ func tick_frame(delta: float, _time_scale: int) -> void:
 		_apply(State.Event.ticks(State.EventType.RETRY_TICK, whole))
 
 
-## The pending command, or empty. A command made for another character or attempt is dropped.
+## The pending command, or empty until its retry delay expires.
 func pending_command() -> Dictionary:
+	var queued := _scoped_pending_command()
+	return {} if _hold_seconds > 0.0 else queued
+
+
+## A command made for another character or attempt is dropped even while held.
+func _scoped_pending_command() -> Dictionary:
 	if not _command.is_empty() and (_command["character"] != _runtime.selected_id()
 			or _command["attempt"] != _runtime.selected_attempt_counter()):
 		_command.clear()
-	return {} if _hold_seconds > 0.0 else _command
+	return _command
 
 
 ## A command that could not save yet is kept and offered again shortly.
@@ -419,22 +430,23 @@ func _apply(input: State.Event) -> bool:
 	return _accept(_director().transition(state, input))
 
 
-func _accept(result: State.Result) -> bool:
+func _accept(result: State.Result, generation: int = -1) -> bool:
 	if not result.accepted:
 		return false
 	var before := state
 	state = result.state
 	for effect: State.Effect in result.effects:
-		_deliver(effect, before)
+		_deliver(effect, before, generation)
 	if state.mode != before.mode or state.area_id != before.area_id:
 		announced.emit({"type": "loop_transition", "from": String(before.mode_name()),
 			"to": String(state.mode_name()), "reason": "" if result.effects.is_empty() else String(result.effects[0].kind)})
 	if state.mode != before.mode or state.area_id != before.area_id or state.death_streak != before.death_streak:
-		_persist()
+		# A cross-area death still belongs to its source until the replacement is reserved.
+		_persist(before if _command.has("fallback_generation") else state)
 	return true
 
 
-func _deliver(effect: State.Effect, before: State) -> void:
+func _deliver(effect: State.Effect, before: State, generation: int) -> void:
 	if effect.kind in [&"fallback", &"farm_demote", &"defeat_screen"]:
 		_hint_area = effect.area_id
 	match effect.kind:
@@ -451,6 +463,9 @@ func _deliver(effect: State.Effect, before: State) -> void:
 			if effect.hint_id != &"":
 				state.hint_id = effect.hint_id
 			_queue(&"farm", effect.target_area_id, before)
+			if effect.target_area_id != effect.area_id:
+				_command["fallback_generation"] = generation
+				_command["fallback_source_area"] = effect.area_id
 			announced.emit({"type": "loop_fallback", "from_area": String(effect.area_id),
 				"to_area": String(effect.target_area_id), "hint_id": String(effect.hint_id)})
 		&"rematch_failed":
@@ -469,18 +484,19 @@ func _queue(kind: StringName, area: StringName, rollback: State) -> void:
 		"character": _runtime.selected_id(), "attempt": _runtime.selected_attempt_counter()}
 
 
-func _persist() -> void:
-	if not active() or state.area_id == &"":
+func _persist(source: State = null) -> void:
+	var record_state := state if source == null else source
+	if not active() or record_state.area_id == &"":
 		return
 	var last := "IDLE_MENU"
-	match state.mode:
+	match record_state.mode:
 		State.Mode.CONQUEST, State.Mode.BOSS:
 			last = "CONQUEST"
 		State.Mode.RETRY_COUNTDOWN:
-			last = "FARM" if state.retry_farm else "CONQUEST"
+			last = "FARM" if record_state.retry_farm else "CONQUEST"
 		State.Mode.FARM, State.Mode.ADVANCE_BANNER:
 			last = "FARM"
 		State.Mode.BOSS_REMATCH:
 			last = "BOSS_REMATCH"
-	_runtime.note_loop_director({"last_state": last, "last_area": String(state.area_id),
+	_runtime.note_loop_director({"last_state": last, "last_area": String(record_state.area_id),
 		"death_streak": clampi(state.death_streak, 0, V101LoopSaveBlocks.MAX_DEATH_STREAK)})

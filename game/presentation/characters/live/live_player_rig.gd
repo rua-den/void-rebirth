@@ -78,6 +78,7 @@ var _typed_action: Dictionary = {}
 var _slingshot_facing_window: Dictionary = {}
 var _last_typed_action_id: int = 0
 var _resolved_tick: int = -1
+var _restored_pose_unknown := false
 
 func _ready() -> void:
     _apply_gear()
@@ -128,6 +129,7 @@ func set_typed_weapon_family(family: StringName) -> void:
     if next==_typed_family:
         return
     _typed_family = next
+    _restored_pose_unknown = false
     _typed_action = {}
     _slingshot_facing_window = {}
     _slingshot_recoil_face = 0.0
@@ -152,12 +154,123 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
                 _slingshot_recoil_face = 0.0
             _slingshot_facing_window = {}
         if not _typed_action.is_empty() and resolved_action_pose_time()<0.0:
-            _typed_action = {}
-            _clear_dagger_motion()
-            _clear_gloves_motion()
+            # Unknown decorative history may stay idle, but keep the actual
+            # current action fence armed until its end/future authoritative row.
+            if not (_restored_pose_unknown and _resolved_tick<int(_typed_action.end_tick)):
+                _typed_action = {}
+                _restored_pose_unknown = false
+                _clear_dagger_motion()
+                _clear_gloves_motion()
     super.observe_snapshot(actor,generation,tick)
     if was_active and not _dead:
         _apply_pose()
+
+
+## Snap orientation from the actual current actor pose, never a guessed
+## old target or synthetic movement.
+func restore_current_facing(heading: Vector2) -> void:
+    if heading.is_finite() and absf(heading.x)>0.01:
+        _facing = signf(heading.x)
+        _apply_facing()
+        _apply_pose()
+
+
+## Basic typed weapon pose may be sampled directly from known timing. The
+## history-dependent weapon adapters are separate and must not replay START.
+func restore_current_action(row: Dictionary, cues: Dictionary) -> bool:
+    if (not row.is_read_only() or not cues.is_read_only() or cues.get("status")!=&"ok"
+            or cues.get("generation")!=actor_ref.generation or cues.get("resolved_tick")!=_resolved_tick
+            or cues.get("next_tick")!=_resolved_tick+1 or not row in cues.get("actions", [])
+            or row.has("event_id") or row.has("type")
+            or row.get("actor_id")!=actor_ref.actor_id or row.get("origin_family_id")!=_typed_family
+            or row.get("start_tick", -1)>_resolved_tick or row.get("end_tick", -1)<=_resolved_tick):
+        return false
+    var sequence := int(row.get("action_instance_id", 0))
+    if sequence<=_last_typed_action_id:
+        return false
+    if _typed_family in WeaponLooks.SHOOTER_FAMILIES:
+        return _restore_current_shooter(row,cues)
+    var owned := row.duplicate()
+    owned["generation"] = cues.generation
+    owned["attempt_id"] = cues.attempt_id
+    owned["character_id"] = cues.character_id
+    if _typed_family in V101W2WeaponVisuals.PAIRED_FAMILIES:
+        if not _gloves_equipped or not GlovesTrack.is_available() or int(row.get("target_id", -1))<=0:
+            return false
+        var id := StringName(row.get("action_def_id", ""))
+        var class_cast: bool = row.get("action_category")==ActionDef.CLASS_ACTIVE
+        var line := _typed_family==&"knuckle_dusters" and id==TrialActions.active_id(_typed_family)
+        if not class_cast and (row.get("delivery_kind")!=(ActionDef.INSTANT if line else ActionDef.MELEE)
+                or id not in [TrialActions.normal_id(_typed_family),TrialActions.active_id(_typed_family)]):
+            return false
+        # Only a known current area may establish follow-facing geometry;
+        # there is no reconstruction from the missing old START.
+        for area: Dictionary in cues.get("areas", []):
+            if area.actor_id==row.actor_id and area.sequence==row.sequence and area.source_team==Combatant.Team.PLAYER:
+                owned["area_follows_caster"] = area.get("area_follows_caster",false)
+                owned["area_shape"] = area.area_shape
+                break
+        _clear_gloves_motion()
+        _restored_pose_unknown = _resolved_tick>=int(row.release_tick)
+    if _typed_family==&"dagger":
+        if not _dagger_equipped:
+            return false
+        var weapon: GearDisplay.Entry = _gear.get(GearDisplay.SLOT_WEAPON)
+        _dagger_cue.bind(actor_ref,int(cues.attempt_id),StringName(cues.character_id),
+            WeaponLooks.find_trial_look(weapon.template_id,weapon.weapon_family,weapon.slot))
+        if not _dagger_cue.hydrate_current(row,cues,_resolved_tick):
+            return false
+        _dagger_attempt = int(cues.attempt_id)
+        _dagger_character = StringName(cues.character_id)
+        _dagger_plan = _dagger_cue.current_plan()
+        _dagger_active = _dagger_plan.size()>1
+        _dagger_confirmed = -1
+        _dagger_contact_tick = -1
+        _restored_pose_unknown = _resolved_tick>=int(row.release_tick)
+    _last_typed_action_id = sequence
+    owned.make_read_only()
+    _typed_action = owned
+    _apply_pose()
+    return not _restored_pose_unknown
+
+
+## Re-arm only the pending real release ordinal. If the first admitted shot
+## has already gone, its visual side is unknown until a future actual launch.
+func _restore_current_shooter(row: Dictionary,cues: Dictionary) -> bool:
+    if not _slingshot_equipped:
+        return false
+    var id := StringName(row.get("action_def_id", ""))
+    var class_cast: bool = row.get("action_category")==ActionDef.CLASS_ACTIVE
+    if not class_cast and (row.get("delivery_kind")!=ActionDef.PROJECTILE
+            or id not in [TrialActions.normal_id(_typed_family),TrialActions.active_id(_typed_family)]):
+        return false
+    var plan: Array = row.get("planned_impact_ticks", [])
+    var release := int(row.release_tick)
+    var shots := 1 if class_cast or id==TrialActions.normal_id(_typed_family) or _typed_family==&"bow" else 3
+    var completed := int(row.get("next_impact_index", 0))
+    if shots==1:
+        completed = 1 if int(row.get("next_release_tick", -1))<0 else 0
+        plan = [release]
+    if plan.size()!=shots or completed<0 or completed>shots:
+        return false
+    for index: int in plan.size():
+        if (index<completed)!=(int(plan[index])<=_resolved_tick):
+            return false
+    if completed<shots and int(row.get("next_release_tick", -1))!=int(plan[completed]):
+        return false
+    _last_typed_action_id = int(row.action_instance_id)
+    _slingshot_recoil_face = 0.0
+    var face := 0.0
+    for flight: Dictionary in cues.get("flights", []):
+        if flight.source_team==Combatant.Team.PLAYER and flight.sequence==row.sequence and maxi(0,int(flight.impact_index))==0:
+            face = _slingshot_launch_face(flight)
+            break
+    _slingshot_facing_window = {"action_instance_id": _last_typed_action_id, "action_def_id": id,
+        "start_tick": int(row.start_tick), "first_release": release, "end_tick": int(row.end_tick),
+        "last_release": int(plan[completed-1]) if completed>0 else -1,
+        "shots": shots, "released": completed, "shot_face": face, "class_cast": class_cast}
+    _apply_pose()
+    return completed==0 or face!=0.0
 
 
 ## Keep at most one detached action cue for this rig; no timer, hit feedback or
@@ -190,6 +303,7 @@ func apply_typed_action_event(row: Dictionary) -> bool:
     if start!=_resolved_tick or release<start or end<release:
         return false
     _last_typed_action_id = sequence
+    _restored_pose_unknown = false
     _typed_action = row.duplicate()
     var aim: Variant = row.get("target_position",Vector2.INF)
     # A self-cast aims at its own caster: there is no side to turn to.
@@ -226,7 +340,7 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
                     or _resolved_tick>_slingshot_facing_window.end_tick
                     or _resolved_tick<=_slingshot_facing_window.last_release):
                 return false
-            if ordinal==0:
+            if ordinal==0 or float(_slingshot_facing_window.shot_face)==0.0:
                 var shot_face := _slingshot_launch_face(row)
                 if shot_face==0.0:
                     return false
@@ -328,6 +442,7 @@ func _apply_gloves_event(row: Dictionary) -> bool:
                 or int(row.get("end_tick",-1))<=release):
             return false
         _last_typed_action_id = sequence
+        _restored_pose_unknown = false
         _typed_action = row
         _clear_gloves_motion()
         var aim: Variant = row.get("target_position",Vector2.INF)
@@ -344,13 +459,19 @@ func _apply_gloves_event(row: Dictionary) -> bool:
     elif kind==SimEvent.ACTION_CANCELLED:
         if not _gloves_recover_from.is_empty():
             return false
-        _begin_gloves_recovery()
+        if _restored_pose_unknown:
+            _typed_action = {}
+            _restored_pose_unknown = false
+            _clear_gloves_motion()
+        else:
+            _begin_gloves_recovery()
     elif class_cast or line_active or _typed_family==&"dual_blades" or (_typed_family in [&"claws", &"knuckle_dusters"] and id==TrialActions.normal_id(_typed_family)):
         # A whiff needs no row: the pose recovers by ticks alone.
         if (kind!=SimEvent.ATTACK_HIT or not _gloves_recover_from.is_empty()
                 or row.get("mastery_secondary",false) or int(row.get("applied_damage",0))<=0
                 or row.get("release_tick")!=_resolved_tick):
             return false
+        _restored_pose_unknown = false
         _gloves_hit_tick = _resolved_tick
         _off_hand_strike = _typed_family==&"dual_blades" and not class_cast and int(row.get("impact_index",0))%2==1
         if _aim_follows():
@@ -361,7 +482,12 @@ func _apply_gloves_event(row: Dictionary) -> bool:
                 or row.get("release_tick")!=_resolved_tick or _typed_action.release_tick!=_resolved_tick):
             return false
         if kind==SimEvent.ATTACK_HIT and int(row.get("applied_damage",0))>0:
+            _restored_pose_unknown = false
             _gloves_hit_tick = _resolved_tick
+        elif _restored_pose_unknown:
+            _typed_action = {}
+            _restored_pose_unknown = false
+            _clear_gloves_motion()
         else:
             _begin_gloves_recovery()
     else:
@@ -486,6 +612,7 @@ func _apply_dagger_event(row: Dictionary) -> bool:
         return false
     match cue.phase:
         &"start":
+            _restored_pose_unknown = false
             _dagger_attempt = cue.attempt_id
             _dagger_character = cue.character_id
             _typed_action = row
@@ -501,13 +628,20 @@ func _apply_dagger_event(row: Dictionary) -> bool:
         &"contact":
             if not _dagger_recover_from.is_empty():
                 return false
+            _restored_pose_unknown = false
             _dagger_confirmed = cue.impact_index
             _dagger_contact_tick = cue.tick
             if bool(row.get("killed",false)) and _dagger_confirmed+1<_dagger_plan.size():
                 _begin_dagger_recovery()
         &"miss", &"spent":
-            _begin_dagger_recovery()
+            if _restored_pose_unknown:
+                _typed_action = {}
+                _restored_pose_unknown = false
+                _clear_dagger_motion()
+            else:
+                _begin_dagger_recovery()
         &"cancel":
+            _restored_pose_unknown = false
             _typed_action = {}
             _clear_dagger_motion()
     _apply_pose()
@@ -543,7 +677,7 @@ func _sample_dagger_controls(time: float) -> Dictionary:
 
 
 func resolved_action_pose_time() -> float:
-    if _typed_action.is_empty() or _dead:
+    if _typed_action.is_empty() or _dead or _restored_pose_unknown:
         return -1.0
     if _typed_family in V101W2WeaponVisuals.PAIRED_FAMILIES:
         return GlovesTrack.phase_at(_resolved_tick,int(_typed_action.start_tick),int(_typed_action.release_tick),
@@ -654,6 +788,7 @@ func play_hurt(p_actor_ref: ActorRef) -> bool:
 func play_death(p_actor_ref: ActorRef) -> bool:
     var accepted := super.play_death(p_actor_ref)
     if accepted:
+        _restored_pose_unknown = false
         _typed_action = {}
         _slingshot_facing_window = {}
         _slingshot_recoil_face = 0.0
@@ -711,9 +846,11 @@ func _apply_gear() -> void:
     if is_instance_valid(_body) and _body.is_node_ready() and weapon != null:
         _body.apply_looks(_gear)
     if was_dagger and not _dagger_equipped:
+        _restored_pose_unknown = false
         _typed_action = {}
         _clear_dagger_motion()
     if had_gloves and not _gloves_equipped:
+        _restored_pose_unknown = false
         _typed_action = {}
         _clear_gloves_motion()
     if was_dagger!=_dagger_equipped or had_gloves!=_gloves_equipped or had_slingshot!=_slingshot_equipped:

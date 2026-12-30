@@ -48,6 +48,9 @@ class Slot extends Node2D:
 	var detached: bool = false
 	var progress: float = 0.0
 	var shelter_tip: bool = false
+	var restored_zone: bool = false
+	var restored_dash: bool = false
+	var end_tick: int = -1
 	var base: Node2D
 	var grow: Node2D
 	## Outline repeated above the bodies, shown only for a detached warning: a small circle
@@ -290,6 +293,12 @@ func apply_action_row(row: Dictionary) -> void:
 		SimEvent.ACTION_STARTED:
 			if row.has("area_shape"):
 				_add(row)
+		SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED:
+			# A restored first-contact dash remains live until the real
+			# contact/whiff row retires its current path, not an old flash.
+			for slot: Slot in _slots:
+				if slot.active and slot.restored_dash and slot.actor_id == int(row.get("actor_id", -1)) and slot.sequence == int(row.get("action_instance_id", 0)):
+					_release(slot)
 		SimEvent.ACTION_CANCELLED:
 			for slot: Slot in _slots:
 				if (slot.active and not slot.zone_live and slot.actor_id == int(row.get("actor_id", -1))
@@ -313,7 +322,37 @@ func clear() -> void:
 			_release(slot)
 
 
-func _add(row: Dictionary) -> void:
+## On-demand current-area restore uses only the B1 admitted state, not
+## synthesized ACTION_STARTED rows. Collapse is already projected by render().
+func current_ground_slots(cues: Dictionary) -> int:
+	var count := 0
+	for row: Dictionary in cues.get("areas", []):
+		if row.source_team != Combatant.Team.ENEMY:
+			continue
+		var shape: Dictionary = row.area_shape
+		if int(shape.kind) == ImpactShape.Kind.OUTSIDE_RECT and not cues.get("collapse_shape", {}).is_empty():
+			continue
+		count += maxi(1, shape.offsets.size())
+	return count
+
+
+func can_restore_current(cues: Dictionary) -> bool:
+	return current_ground_slots(cues) <= POOL_SIZE
+
+
+func restore_current(cues: Dictionary) -> bool:
+	if cues.get("status") != &"ok" or cues.get("generation") != _generation or cues.get("next_tick") != _tick or not can_restore_current(cues):
+		return false
+	for row: Dictionary in cues.get("areas", []):
+		if row.source_team != Combatant.Team.ENEMY:
+			continue
+		if int(row.area_shape.kind) == ImpactShape.Kind.OUTSIDE_RECT and not cues.get("collapse_shape", {}).is_empty():
+			continue
+		_add(row, true)
+	return true
+
+
+func _add(row: Dictionary, silent: bool = false) -> void:
 	var actor_id: int = int(row.get("actor_id", -1))
 	if actor_id == _player_id:
 		return
@@ -333,8 +372,8 @@ func _add(row: Dictionary) -> void:
 		_serial += 1
 		slot.serial = _serial
 		slot.kind = int(shape["kind"])
-		slot.shelter_tip = slot.kind == ImpactShape.Kind.OUTSIDE_CIRCLE and not _seen_shelter_tip
-		_seen_shelter_tip = _seen_shelter_tip or slot.shelter_tip
+		slot.shelter_tip = not silent and slot.kind == ImpactShape.Kind.OUTSIDE_CIRCLE and not _seen_shelter_tip
+		_seen_shelter_tip = _seen_shelter_tip or slot.kind == ImpactShape.Kind.OUTSIDE_CIRCLE
 		slot.radius = shape["radius"]
 		slot.inner_radius = shape["inner_radius"]
 		slot.range_units = shape["range_units"]
@@ -345,6 +384,13 @@ func _add(row: Dictionary) -> void:
 		slot.zone_ticks = int(zone.get("duration_ticks", 0))
 		slot.pulse_ticks = int(zone.get("pulse_ticks", 0))
 		slot.zone_live = false
+		slot.restored_zone = silent and row.get("kind") == &"zone"
+		slot.restored_dash = silent and row.get("kind") == &"dash_travel"
+		slot.end_tick = int(row.get("end_tick", -1))
+		if slot.restored_zone:
+			slot.impact_tick = int(row["zone_start_tick"])
+			slot.zone_ticks = int(row["zone_duration_ticks"])
+			slot.pulse_ticks = int(row["zone_pulse_interval_ticks"])
 		slot.detached = row.get("area_detached", false)
 		# Repeats sit in the facing frame, exactly as ImpactShape.contains() reads them.
 		slot.position = center if offsets.is_empty() else center + offsets[i].rotated(facing.angle())
@@ -356,7 +402,7 @@ func _add(row: Dictionary) -> void:
 		if slot.action_id == SIGIL:
 			slot.rim.visible = true
 		slot.rim.queue_redraw()
-		_sample_slot(slot, float(slot.warning_tick))
+		_sample_slot(slot, float(_tick - 1) if silent else float(slot.warning_tick))
 
 
 ## A free slot, else the oldest one (zones first): warnings are never dropped for a zone.
@@ -374,6 +420,8 @@ func _claim() -> Slot:
 func _release(slot: Slot) -> void:
 	slot.active = false
 	slot.zone_live = false
+	slot.restored_zone = false
+	slot.restored_dash = false
 	slot.visible = false
 	slot.actor_id = -1
 
@@ -408,6 +456,17 @@ func _sample_slot(slot: Slot, now: float) -> void:
 		slot.grow.visible = not slot.action_id in BLINK_IDS or now >= impact - 30.0
 		return
 	slot.progress = 1.0
+	if slot.restored_dash:
+		if now >= slot.end_tick:
+			_release(slot)
+			return
+		# Actual area geometry still active; no old impact flash.
+		slot.grow.scale = Vector2.ONE
+		slot.grow.visible = true
+		slot.base.modulate = Color.WHITE
+		slot.grow.modulate = Color.WHITE
+		slot.rim.modulate = Color.WHITE
+		return
 	if slot.zone_ticks > 0:
 		if now >= impact + slot.zone_ticks:
 			_release(slot)
@@ -420,7 +479,7 @@ func _sample_slot(slot: Slot, now: float) -> void:
 		var pulse: float = 0.0
 		if slot.pulse_ticks > 0:
 			pulse = pow(fposmod(since, slot.pulse_ticks) / slot.pulse_ticks, 3.0)
-		var glow: float = 1.0 + 0.5 * pulse + maxf(0.0, 1.0 - since / FLASH_TICKS)
+		var glow: float = 1.0 + 0.5 * pulse + (0.0 if slot.restored_zone else maxf(0.0, 1.0 - since / FLASH_TICKS))
 		var fade: float = clampf((slot.zone_ticks - since) / 30.0, 0.35, 1.0)
 		slot.base.modulate = Color(glow, glow, glow, fade)
 		return

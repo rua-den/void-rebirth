@@ -352,12 +352,24 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		pause_button.pressed.connect(func(): pause.call(not bool(pause_button.get_meta("paused"))))
 		row.add_child(pause_button)
 		controls["pause_button"] = pause_button
+	elif model.get("farm_pack_hold", false):
+		var resume := widgets.hud_button("Resume", "play", commands["pause"].bind(false))
+		resume.name = "FarmPackResume"
+		resume.add_theme_constant_override("icon_max_width", 24)
+		row.add_child(resume)
 	var cycle := widgets.hud_button("", "speed", func(): pass)
 	cycle.name = "CycleSpeed"
 	cycle.custom_minimum_size = Vector2(112, 52)
 	cycle.add_theme_constant_override("icon_max_width", 24)
 	cycle.pressed.connect(func(): speed.call(int(cycle.get_meta("next_scale"))))
 	row.add_child(cycle)
+	var simulate: Callable = commands.get("simulate", Callable())
+	if typed and simulate.is_valid() and model.get("w2_reward_mode") == "approved_trial":
+		var entry := widgets.hud_button("Simulation", "speed", simulate)
+		entry.name = "EnterSimulation"
+		entry.custom_minimum_size = Vector2(160, 52)
+		entry.add_theme_constant_override("icon_max_width", 24)
+		row.add_child(entry)
 	var back := _exit_button(widgets, commands, typed, false)
 	if typed:
 		# Keep the save-and-return action away from repeated speed taps. The run
@@ -540,7 +552,7 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 			Widgets.set_bar_fill(boss_hp_bar, Color("83d5ce") if exposed else (VoidTokens.ENEMY_ENRAGED if enraged else VoidTokens.DANGER))
 	var app_state := String(model.get("app_state", ""))
 	var phase := String(model.get("run_phase", ""))
-	if state_chip != null and _changed(seen, "chip", [app_state, phase, bool(model.get("presentation_paused", false)), area_cleared(model)]):
+	if state_chip != null and _changed(seen, "chip", [app_state, phase, bool(model.get("presentation_paused", false)), area_cleared(model), bool(model.get("farm_pack_hold", false))]):
 		_update_state_chip(state_chip, model)
 	var pack_key := [model.get("inventory", []).size(), Widgets.pack_capacity(model), inventory_open, menu_inventory_open,
 		menu_inventory_button.get_instance_id() if menu_inventory_button != null else 0]
@@ -638,7 +650,7 @@ static func _update_state_chip(chip: PanelContainer, model: Dictionary) -> void:
 		caption = "DEFEATED"
 		kind = &"ChipDanger"
 	elif state == "PAUSED":
-		caption = "PAUSED"
+		caption = "Farm paused after a full Pack" if model.get("farm_pack_hold", false) else "PAUSED"
 		kind = &"ChipGold"
 	elif bool(model.get("presentation_paused", false)):
 		caption = "AUTO-PAUSED"

@@ -20,6 +20,7 @@ const DISPLAY_ROWS := [
 	["floor_items", "Show floor items", "Hide individual drops and keep Pick Up All."],
 	["show_fps", "Show FPS", "Show frames per second above the Pack in combat."],
 	["kill_streak", "Show kill streak", "Show the consecutive kill counter during combat."],
+	["stop_on_full_pack", "Pause Farm when Pack fills", "Finish the current Farm wave before pausing. Make room in the Pack, then resume."],
 ]
 var _choices := {}
 var _pickup: Button

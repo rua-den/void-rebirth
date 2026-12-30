@@ -335,10 +335,13 @@ func _prune_dying() -> void:
 func clear() -> void:
 	_summon_due.clear()
 	for view: EnemyView in _views.values():
+		view.hide()
 		view.queue_free()
 	for view: EnemyView in _limbo.values():
+		view.hide()
 		view.queue_free()
 	for view: EnemyView in _dying:
+		view.hide()
 		view.queue_free()
 	_views.clear()
 	_limbo.clear()
@@ -349,12 +352,12 @@ func clear() -> void:
 
 # --- Boss mood and clock ----------------------------------------------------------------------
 ## Driven by the accepted boss_enraged event. The transformation plays once per false->true change.
-func set_boss_enraged(enraged: bool) -> void:
+func set_boss_enraged(enraged: bool, animate: bool = true) -> void:
 	if enraged == _enraged:
 		return
 	_enraged = enraged
 	for view: EnemyView in _views.values():
-		view.set_enraged(enraged)
+		view.set_enraged(enraged, animate)
 
 
 func set_presentation_clock(paused: bool, speed: int) -> void:

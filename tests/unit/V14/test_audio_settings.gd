@@ -119,6 +119,31 @@ func test_reduced_effects_saves_signals_and_obeys_the_launch_option() -> void:
 	assert_true(locked.button_pressed and locked.disabled)
 
 
+func test_stop_on_full_pack_default_off_and_retains_other_display_preferences() -> void:
+	_write("[display]\nreduced_effects=true\nfloor_items=false\nauto_pickup=false\nloot_tier=2\n")
+	var prefs := AudioPrefs.load_from(PATH)
+	assert_ne(prefs.get("stop_on_full_pack"), true, "Old settings default to continuing.")
+	var panel := AudioPanel.new(_a, prefs)
+	add_child_autofree(panel)
+	panel.open()
+	var toggle := panel.find_child("stop_on_full_pack", true, false) as Button
+	assert_not_null(toggle, "Settings exposes the Farm stop option.")
+	if toggle == null:
+		return
+	assert_false(toggle.button_pressed)
+	watch_signals(panel)
+	toggle.button_pressed = true
+	assert_signal_emitted(panel, "display_changed")
+	var reopened := AudioPrefs.load_from(PATH)
+	assert_true(bool(reopened.get("stop_on_full_pack")))
+	assert_true(reopened.reduced_effects)
+	assert_false(reopened.floor_items)
+	assert_false(reopened.auto_pickup)
+	assert_eq(reopened.loot_tier, 2)
+	toggle.button_pressed = false
+	assert_false(bool(AudioPrefs.load_from(PATH).get("stop_on_full_pack")))
+
+
 func test_the_shell_applies_the_saved_choice_at_launch_and_on_toggle() -> void:
 	var prefs := AudioPrefs.load_from(PATH)
 	prefs.reduced_effects = true
@@ -149,12 +174,12 @@ func test_keyboard_focus_moves_within_the_card_and_arrows_change_the_slider() ->
 	_panel.open()
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"))
 	var seen: Array[String] = []
-	for step: int in 17:
+	for step: int in 18:
 		var owner := get_viewport().gui_get_focus_owner()
 		seen.append(String(owner.name))
 		owner.find_valid_focus_neighbor(SIDE_BOTTOM).grab_focus()
 	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "enemy_motion", "enemy_clarity", "floor_items", "show_fps", "kill_streak",
-		"AutoPickup", "loot_grade", "loot_tier", "loot_slot", "ResetLoot", "AudioClose", "language"] as Array[String])
+		"stop_on_full_pack", "AutoPickup", "loot_grade", "loot_tier", "loot_slot", "ResetLoot", "AudioClose", "language"] as Array[String])
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"), "wraps")
 	var press := InputEventKey.new()
 	press.keycode = KEY_LEFT
@@ -376,3 +401,32 @@ func test_enemy_clarity_copy_translates_without_stale_roster_list() -> void:
 	language.apply(0)
 	assert_eq(tr(row[2]), "Use sharper artwork for supported enemies, even with new animations on.")
 	TranslationServer.set_locale(prior)
+
+
+func test_away_summary_shows_four_hour_cap_in_live_both_languages() -> void:
+	var language := preload("res://game/presentation/ui/shared/vietnamese.gd")
+	var previous := TranslationServer.get_locale()
+	language.apply(0)
+	var summary := preload("res://game/presentation/screens/menu/away_summary.gd").new()
+	add_child_autofree(summary)
+	# Detached display fixture only; reward/cap arithmetic is covered by the real offline owner.
+	summary.setup({"area": "area_01", "seconds": 14400, "xp": 2694384,
+		"gold": 15120, "cogs": 3456, "overflow": {"xp": 0, "gold": 0, "cogs": 0},
+		"levels": 0, "milestones": []}, preload("res://game/presentation/ui/shared/ui_widgets.gd").new(), func(): pass)
+	await wait_frames(2)
+	var cap: Label
+	for node: Node in summary.find_children("*", "Label", true, false):
+		var label := node as Label
+		if "min credited" in label.text:
+			cap = label
+			break
+	assert_not_null(cap, "actual summary cap label")
+	if cap != null:
+		assert_eq(cap.atr(cap.text), "240 min credited · 50% of best Farm rate · 4 h cap")
+		language.apply(1)
+		await wait_frames(2)
+		assert_eq(cap.atr(cap.text), "Tính 240 phút · 50% tốc độ cày tốt nhất · Tối đa 4 giờ")
+		language.apply(0)
+		await wait_frames(2)
+		assert_eq(cap.atr(cap.text), "240 min credited · 50% of best Farm rate · 4 h cap")
+	TranslationServer.set_locale(previous)

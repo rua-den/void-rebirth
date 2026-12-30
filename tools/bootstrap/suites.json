@@ -298,7 +298,12 @@
         "tests/unit/V14/test_audio_director.gd",
         "tests/unit/V14/test_audio_synth.gd",
         "tests/scenarios/V14/test_audio_scenarios.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/unit/V14/test_audio_settings.gd": [
+          "test_stop_on_full_pack_default_off_and_retains_other_display_preferences"
+        ]
+      }
     },
     {
       "id": "V101_W1_ACTIONS",
@@ -689,7 +694,15 @@
         "tests/integration/V101_LOOP_DIRECTOR/test_loop_lifecycle.gd",
         "tests/integration/V101_LOOP_DIRECTOR/test_loop_transitions.gd",
         "tests/scenarios/V101_LOOP_DIRECTOR/test_loop_scene.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_LOOP_DIRECTOR/test_loop_transitions.gd": [
+          "test_full_pack_farm_pause_waits_for_wave_commit_and_resumes_once",
+          "test_full_pack_farm_defaults_to_continuing",
+          "test_full_pack_farm_disabling_the_preference_still_requires_durable_resume",
+          "test_full_pack_farm_hold_yields_to_death_and_boss_rematch"
+        ]
+      }
     },
     {
       "id": "V101_LOOP_DIRECTOR_SOAK",
@@ -802,7 +815,17 @@
         "tests/unit/V101_LOOP_FLOOR_LOOT/test_floor_loot.gd",
         "tests/integration/V101_LOOP_FLOOR_LOOT/test_floor_loot_runtime.gd",
         "tests/scenarios/V101_LOOP_FLOOR_LOOT/test_floor_loot_ui.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_LOOP_FLOOR_LOOT/test_floor_loot_runtime.gd": [
+          "test_death_fallback_admits_only_eligible_floor_roll_once",
+          "test_death_fallback_retry_after_checkpoint_and_reservation_failure",
+          "test_death_fallback_leaves_floor_unadmitted_when_auto_pickup_is_disabled",
+          "test_death_fallback_refuses_a_stale_generation_and_departure_is_cold_safe",
+          "test_death_fallback_keeps_the_committed_item_on_cold_reopen_after_a_refused_reservation",
+          "test_manual_retry_preserves_death_fallback_pickup_during_the_hold"
+        ]
+      }
     },
     {
       "id": "V101_LOOP_CLASSES",
@@ -1058,6 +1081,95 @@
         "tests/integration/V101_W10_RUST/test_rust_elites.gd",
         "tests/integration/V101_W10_RUST/test_turret_opening.gd"
       ]
+    },
+    {
+      "id": "V101_SIMULATION_DASHBOARD_UNIT",
+      "scripts": [
+        "tests/unit/V101_SIMULATION_DASHBOARD/test_farm_session_metrics.gd"
+      ],
+      "required_cases": {
+        "tests/unit/V101_SIMULATION_DASHBOARD/test_farm_session_metrics.gd": [
+          "test_scope_accepts_each_step_once_and_rejects_stale_attempts",
+          "test_continuation_freeze_and_new_session_preserve_or_reset_facts",
+          "test_reward_breakdown_and_floor_facts_are_bounded_and_detached",
+          "test_malformed_and_oversized_private_facts_fail_closed_without_wrapping",
+          "test_missing_currency_witness_is_not_the_same_as_verified_zero"
+        ]
+      }
+    },
+    {
+      "id": "V101_SIMULATION_DASHBOARD_INTEGRATION",
+      "scripts": [
+        "tests/integration/V101_SIMULATION_DASHBOARD/test_farm_session_runtime.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_SIMULATION_DASHBOARD/test_farm_session_runtime.gd": [
+          "test_rewarded_farm_dashboard_is_detached_and_matches_live_authorities",
+          "test_floor_admission_eviction_and_replay_count_actual_items_once",
+          "test_retry_and_explicit_end_checkpoint_scope",
+          "test_rift_floor_silver_claim_and_terminal_death_are_scoped",
+          "test_dashboard_only_and_normal_subscribers_keep_state_notifications",
+          "test_legacy_capture_absent_reports_unknown_breakdown_not_zero_entitlement",
+          "test_actual_auto_fallback_continues_and_reserved_launch_failure_freezes",
+          "test_rift_simultaneous_terminal_death_does_not_pay_uncleared_floor",
+          "test_failed_startup_does_not_expose_loaded_owner_as_playable",
+          "test_simulation_ticks_follow_live_clock_not_paused_wall_or_away_rewards",
+          "test_failed_reward_publication_counts_death_but_not_unaccepted_payment",
+          "test_first_clear_bonus_remains_separate_from_ordinary_currency",
+          "test_actual_filtered_roll_and_direct_currency_are_separate_at_wallet_cap",
+          "test_malformed_staged_currency_keeps_authority_but_marks_subtotal_incomplete"
+        ]
+      }
+    },
+    {
+      "id": "V101_SIMULATION_CURRENT_VISUAL",
+      "scripts": [
+        "tests/integration/V101_W1_ACTIONS/test_current_visual_state.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_W1_ACTIONS/test_current_visual_state.gd": [
+          "test_current_wand_and_retired_caster",
+          "test_busy_scope_cancel_and_retry",
+          "test_current_read_vs_no_read_ordered_events_hp",
+          "test_warning_zone_final_pulse_and_detached_shape",
+          "test_detached_warning_survives_real_death_and_lands_once",
+          "test_guided_current_segment_matches_actual_snapshot",
+          "test_fan_uses_actual_admitted_ordinals_and_trajectory",
+          "test_overflow_is_atomic_and_never_a_fake_empty_ok",
+          "test_authored_charger_travel_keeps_line_until_actual_contact",
+          "test_piercing_remains_current_across_a_real_first_contact",
+          "test_multihit_reads_remaining_ordinal_without_fabricating_area",
+          "test_authored_collapse_current_and_future_use_same_boundary_as_ordinary_snapshot",
+          "test_facade_scope_paused_and_stale_prime",
+          "test_ember_charge_retains_actual_post_release_travel_and_live_zone",
+          "test_assassin_adaptive_leg_does_not_invent_a_committed_endpoint"
+        ]
+      }
+    },
+    {
+      "id": "V101_SIMULATION_DASHBOARD_SCENE",
+      "scripts": [
+        "tests/scenarios/V101_SIMULATION_DASHBOARD/test_dashboard_scene.gd"
+      ],
+      "required_cases": {
+        "tests/scenarios/V101_SIMULATION_DASHBOARD/test_dashboard_scene.gd": [
+          "test_simulation_dashboard_preserves_run_and_quiets_arena",
+          "test_simulation_suspend_resume_settles_once",
+          "test_simulation_restores_current_matron_warning_and_zone_without_replay",
+          "test_simulation_restores_current_hostile_projectile_with_same_visible_identity",
+          "test_simulation_restores_dagger_future_contact_without_old_hit",
+          "test_simulation_restores_paired_future_contact_after_hidden_windup",
+          "test_simulation_restores_shooter_future_release_without_recoil_replay",
+          "test_simulation_respects_modal_refusal_and_terminal_retry",
+          "test_simulation_dashboard_distinguishes_incomplete_breakdowns_from_current_wallet",
+          "test_simulation_perf_window_closes_before_restore_layout",
+          "test_simulation_authored_stag_fan_preserves_visible_tuples_and_holds_over_capacity",
+          "test_simulation_save_refusal_preserves_live_run_and_durable_retry",
+          "test_simulation_intermission_and_auto_retry_preserve_current_attempt_scope",
+          "test_simulation_rift_terminal_returns_to_actual_menu_without_extra_action",
+          "test_simulation_dashboard_cards_and_controls_fit_en_vi_720_and_1080"
+        ]
+      }
     }
   ]
 }

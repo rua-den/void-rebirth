@@ -4,6 +4,7 @@ extends RefCounted
 ## it never mutates a domain object directly.
 
 signal state_changed(read_model: Dictionary)
+signal simulation_dashboard_changed(read_model: Dictionary)
 signal event_published(event: Dictionary)
 signal action_rejected(action_id: int, command: StringName, reason: StringName)
 signal action_completed(action_id: int, command: StringName, accepted: bool, reason: StringName)
@@ -79,6 +80,9 @@ var _v101_autosave_observed_revision: int = -1
 var _v101_autosave_time_source: Callable = Callable(Time, &"get_ticks_msec")
 var _pending_checkpoint: bool = false
 var _paused: bool = false
+var _stop_on_full_pack: bool = false
+## The paid wave's revision must be durable before releasing this in-memory hold.
+var _farm_pack_hold_revision: int = -1
 var _skip_retry_sample := false
 var _quit_checkpoint_frame: int = -1
 var _quit_checkpoint_result: SaveResult
@@ -102,6 +106,8 @@ var _rift: RiftContent
 var _previous_elites := true
 ## Area of the drops on the floor; an attempt elsewhere starts with an empty floor.
 var _floor_area_id: StringName = &""
+const FarmMetrics = preload("res://game/application/projection/farm_session_metrics.gd")
+var _farm_metrics := FarmMetrics.new()
 
 
 func _init(
@@ -114,6 +120,7 @@ func _init(
 	_player_source_factory = p_player_source_factory if p_player_source_factory.is_valid() else IdlePlayerSourceFactory.create
 	_v101 = p_v101
 	if _v101 != null:
+		_v101._farm_metrics = _farm_metrics
 		profile_store = _v101.bound_store()
 		_v101_store_conflict = p_profile_store != null and p_profile_store != profile_store
 	else:
@@ -189,6 +196,12 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 			_publish_state()
 		return retried
 	var from_death := app_state == AppState.FAILED
+	if command.has("fallback_generation"):
+		if not _death_fallback_scope_matches(command):
+			return _reject(&"loop_advance", &"stale_scope")
+		if not _v101.pick_up_fallback_floor_loot(_run_character_id, _v101.revision()):
+			loop.hold(command)
+			return _reject(&"loop_advance", &"floor_pickup_failed")
 	if not _checkpoint("loop_advance").succeeded():
 		# An advance stays on the running farm (T4/T5). A death has nothing to stay on:
 		# keep the command and try again, so the player is not left on the death screen.
@@ -232,6 +245,7 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 		result = _start_run(_v101.revision(), command["kind"], reserved, plan)
 	if not result.accepted:
 		_v101.clear_floor_loot()
+		_farm_metrics.freeze(Time.get_ticks_msec())
 		loop.menu()
 		_checkpoint("return_to_menu")
 		_publish_state()
@@ -244,6 +258,21 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 		_publish_state()
 	_announce_live_weapon_swap(ended_swap)
 	return result
+
+
+## A failed run keeps its identity after the host stops. Only this Director-issued
+## cross-area death command can collect its floor outside the manual pickup scope.
+func _death_fallback_scope_matches(command: Dictionary) -> bool:
+	var run := director.run
+	var area := _running_area_id()
+	return (_v101 != null and _rift == null and app_state == AppState.FAILED
+		and director.is_failed() and not session.is_running() and command.kind == &"farm"
+		and command.fallback_source_area == area and command.area != area
+		and session.attempt_id() > 0 and command.attempt == session.attempt_id()
+		and run.attempt_id == command.attempt and command.attempt == _v101.selected_attempt_counter()
+		and command.fallback_generation == session.generation()
+		and _run_character_id != &"" and command.character == _run_character_id
+		and _v101.selected_id() == _run_character_id)
 
 
 ## Banner and countdown commands carry the scope the player saw; a stale one is refused.
@@ -384,6 +413,52 @@ func _initialize_v101() -> SaveLoadResult:
 	return result
 
 
+## Dashboard reads only selected scalar owner facts and one detached actor.
+func get_simulation_dashboard_model() -> Dictionary:
+	if _v101 == null or not _initialized or not _v101.is_ready() or not _v101.uses_w2_reward_playtest():
+		return {"available": false}
+	var facts := _v101.dashboard_owner_facts()
+	if not facts.get("available", false):
+		return facts
+	var selected := _v101.selected_id()
+	var matching_attempt := _run_character_id == selected and session.attempt_id() > 0
+	var live := matching_attempt and app_state in [AppState.RUNNING, AppState.PAUSED] and session.is_running()
+	var terminal := matching_attempt and app_state == AppState.FAILED
+	var scoped := live or terminal
+	var run := director.run
+	var player := session.host().actor_snapshot(_player) if live else null
+	var resource := {}
+	var amount := session.host().class_resource_amount(_player) if live else -1
+	if amount >= 0:
+		var rule := V101ClassCatalog.resource_row(_v101.selected_class())
+		resource = {"id": String(rule[&"resource_id"]), "amount_x100": amount,
+			"capacity_x100": int(rule[&"capacity_x100"])}
+	var selected_area := world_catalog.find(selected_area_id)
+	var elapsed_facts := _farm_metrics.snapshot(Time.get_ticks_msec())
+	if elapsed_facts.get("character_id", "") != String(selected):
+		elapsed_facts = {"available": false}
+	# A stopped director may still retain its former run. Never present it as
+	# the current attempt in a menu or a different character's profile. Frozen
+	# former-session counters remain separately scoped to their original IDs.
+	facts.merge({"app_state": _state_name(), "selected_character_id": String(selected),
+		"class_id": String(selected_class_id), "live_attempt_available": live,
+		"terminal_attempt_available": terminal,
+		"generation": session.generation() if scoped else -1,
+		"attempt_id": session.attempt_id() if scoped else -1, "tick": session.host().tick() if scoped else -1,
+		"area_id": String(selected_area_id),
+		"area_name": "Void Rift" if scoped and _rift != null else ("" if selected_area == null else selected_area.display_name),
+		"wave": run.wave if scoped else 0, "wave_total": run.final_wave if scoped else 0,
+		"farm_cycle": run.cycle if scoped else 0,
+		"run_mode": ("RIFT" if _rift != null else ("FARM" if run.farm else "CONQUEST")) if scoped else "NONE",
+		"run_phase": _run_phase_name() if scoped else "NONE", "time_scale": time_scale,
+		"paused": _paused if scoped else false, "presentation_paused": presentation_paused(),
+		"farm_pack_hold": live and _farm_pack_hold_revision >= 0,
+		"save_notice": save_notice, "class_resource": resource,
+		"player": {} if player == null else {"hp": player.actor.hp, "max_hp": player.actor.max_hp},
+		"session": elapsed_facts})
+	return facts
+
+
 func get_read_model() -> Dictionary:
 	var typed: bool = _v101 != null
 	var row: Dictionary = _character_record(selected_class_id)
@@ -427,6 +502,8 @@ func get_read_model() -> Dictionary:
 		"equipment": {} if typed else _equipment.snapshot().get("equipment", {}),
 		"stats": _stats_read_model(player_view), "save_notice": save_notice,
 		"last_message": last_message, "time_scale": time_scale, "paused": _paused,
+		"farm_pack_hold": _farm_pack_hold_revision >= 0,
+		"checkpoint_pending": typed and _v101.bound_store() != null and _v101.bound_store().has_pending_async(),
 		"presentation_paused": presentation_paused(),
 		"generation": session.generation(), "attempt_id": session.attempt_id(),
 		"floor_loot": _v101.floor_loot_rows() if typed and _rift == null and app_state != AppState.MENU else ([] as Array[Dictionary]),
@@ -552,8 +629,36 @@ func arena() -> ArenaDefinition:
 	return arena_definition.duplicate_definition()
 
 
-func snapshot() -> SimulationSnapshot:
-	return session.snapshot()
+func snapshot(include_projectile_visuals: bool = false) -> SimulationSnapshot:
+	return session.snapshot(include_projectile_visuals)
+
+
+func snapshot_visual_state() -> Dictionary:
+	if not _initialized or _v101 == null or app_state not in [AppState.RUNNING, AppState.PAUSED] \
+			or _run_character_id == &"" or _run_character_id != _v101.selected_id() \
+			or _v101_run_command_in_progress or _v101_checkpoint_in_progress:
+		return CombatVisualProjection.current_scope(&"unavailable")
+	var state := session.snapshot_visual_state()
+	if state.status in [&"ok", &"overflow"] and state.character_id != _run_character_id:
+		return CombatVisualProjection.current_scope(&"unavailable")
+	return state
+
+
+## Restore position history silently from the same scoped ordinary snapshot. No
+## re-emission or mutation of event/attempt identity.
+func prime_current_visual_projection(current: SimulationSnapshot, cues: Dictionary) -> bool:
+	if current == null or not _initialized or _v101 == null or app_state not in [AppState.RUNNING, AppState.PAUSED] \
+			or _run_character_id == &"" or _run_character_id != _v101.selected_id() \
+			or cues.get("status") != &"ok" or cues.get("character_id") != _run_character_id \
+			or cues.get("attempt_id") != session.attempt_id() or cues.get("generation") != session.generation() \
+			or cues.get("next_tick") != current.tick or cues.get("resolved_tick") != current.tick - 1 \
+			or _v101_run_command_in_progress or _v101_checkpoint_in_progress \
+			or not session.is_running() or not session.host().is_quiescent() \
+			or session.host().weapon_rebind_in_progress() or current.generation != session.generation() \
+			or current.tick != session.host().tick():
+		return false
+	_visual_projection.prime(current)
+	return true
 
 
 func clock() -> SimulationClockAdapter:
@@ -577,9 +682,12 @@ func select_character_id(character_id: StringName, expected_revision: int = -1) 
 		return select_character(V1Roster.class_for_character(character_id))
 	if not _require_initialized(&"select_character"):
 		return _last_rejection()
+	var old_character := _v101.selected_id()
 	var diag := ValidationResult.new()
 	if not _v101.select_character(character_id, expected_revision, app_state == AppState.MENU, diag):
 		return _v101_rejection(&"select_character", diag)
+	if _v101.selected_id() != old_character:
+		_farm_metrics.reset()
 	_select_v101_area()
 	save_notice = ""
 	last_message = _v101_menu_notice()
@@ -702,6 +810,7 @@ func _start_run(expected_revision: int, kind: StringName = &"", reserved: int = 
 		_publish_state()
 		return _reject(&"start_run", &"simulation_start_failed")
 	app_state = AppState.RUNNING
+	_begin_metrics(reserved > 0)
 	_drop_stale_failure_line()
 	_publish_state()
 	return _accept()
@@ -716,7 +825,10 @@ func retry() -> Dictionary:
 func _retry_chosen() -> Dictionary:
 	if loop != null and loop.active() and app_state == AppState.FAILED and director.is_failed() \
 			and not director.run.farm and loop.farms_next():
-		return _run_loop_command(loop.farm_command())
+		var command := loop.farm_command()
+		if command.area != _running_area_id() and not command.has("fallback_generation"):
+			return _reject(&"retry", &"stale_scope")
+		return _run_loop_command(command)
 	return _retry()
 
 
@@ -738,6 +850,7 @@ func _retry() -> Dictionary:
 	if loop != null and loop.active():
 		loop.note_retry(selected_area_id, director.run.farm, director.run.wave)
 	app_state = AppState.RUNNING
+	_begin_metrics(true)
 	_drop_stale_failure_line()
 	_publish_state()
 	return _accept()
@@ -766,6 +879,7 @@ func _return_to_menu() -> Dictionary:
 	if app_state == AppState.MENU:
 		return _reject(&"return_to_menu", &"not_running")
 	if _rift != null:
+		_farm_metrics.reset()
 		_end_rift("Void Rift closed. Completed floors saved.")
 		return _accept()
 	var captured: Dictionary = {} if loop == null else loop.capture()
@@ -781,6 +895,7 @@ func _return_to_menu() -> Dictionary:
 		return _reject(&"return_to_menu", &"save_failed")
 	var ended_swap := _leave_to_menu()
 	_v101.clear_floor_loot()
+	_farm_metrics.reset()
 	last_message = "Returned to menu. Progress saved automatically."
 	_publish_state()
 	_announce_live_weapon_swap(ended_swap)
@@ -821,14 +936,45 @@ func _leave_to_menu() -> Dictionary:
 	return ended_swap
 
 
+## Device settings apply to future completed waves. A current hold requires explicit Resume.
+func configure_stop_on_full_pack(enabled: bool) -> void:
+	_stop_on_full_pack = enabled
+
+
 func set_paused(paused: bool) -> Dictionary:
 	if session.host().weapon_rebind_in_progress():
 		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
 	if app_state not in [AppState.RUNNING, AppState.PAUSED]:
 		return _reject(&"set_paused", &"not_running")
+	if not paused and _farm_pack_hold_revision >= 0:
+		return _run_lifecycle_command(_resume_farm_pack_hold)
+	_set_manual_pause(paused)
+	_publish_state()
+	return _accept()
+
+
+func _set_manual_pause(paused: bool) -> void:
 	_paused = paused
 	app_state = AppState.PAUSED if paused else AppState.RUNNING
 	session.clock().set_manual_pause(paused)
+
+
+func _resume_farm_pack_hold() -> Dictionary:
+	poll_async_checkpoint()
+	if _v101.bound_store().has_pending_async():
+		return _reject(&"set_paused", &"checkpoint_pending")
+	if _v101.durable_revision() < _farm_pack_hold_revision or _v101.has_checkpoint_changes():
+		# Retry the very same paid wave, including any manual Pack edits, before advancing.
+		var saved := _checkpoint("farm_pack_resume")
+		if not saved.succeeded():
+			last_message = save_notice
+			_publish_state()
+			return _reject(&"set_paused", &"save_failed")
+	if _stop_on_full_pack and _v101.inventory_ids().size() >= V101ProfileItems.PACK_CAPACITY:
+		_publish_state()
+		return _reject(&"set_paused", &"pack_full")
+	_farm_pack_hold_revision = -1
+	_set_manual_pause(false)
 	_publish_state()
 	return _accept()
 
@@ -1714,9 +1860,37 @@ func _abort_attempt_start() -> bool:
 	_pending_checkpoint = false
 	return false
 
+func _begin_metrics(continuation: bool) -> void:
+	if _v101 != null and _v101.uses_w2_reward_playtest():
+		_farm_metrics.begin(_run_character_id, session.generation(), session.attempt_id(),
+			continuation, Time.get_ticks_msec(), 0 if _rift == null else _rift.serial)
+
+
+func _observe_metrics_step(result: StepResult) -> void:
+	if _v101 == null or not _v101.uses_w2_reward_playtest() or not result.ran \
+			or session.host().is_quiescent() or result.tick + 1 != session.host().tick():
+		return
+	var dead := {}
+	var kills := 0
+	var deaths := 0
+	for event: SimEvent in result.events:
+		if event == null or event.actor == null or event.actor.is_none() or event.type != SimEvent.ACTOR_DIED \
+				or event.character_id != result.character_id or event.tick != result.tick \
+				or event.attempt_id != result.attempt_id or event.actor.generation != result.generation \
+				or dead.has(event.actor.actor_id):
+			continue
+		dead[event.actor.actor_id] = true
+		if event.actor.equals(_player):
+			deaths += 1
+		elif not session.spawner().spawn_id_of(event.actor).is_empty():
+			kills += 1
+	_farm_metrics.observe_step(result, kills, deaths)
+
+
 func _on_phase5_pre_spawn(result: StepResult) -> void:
 	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or result.character_id != _run_character_id or _run_character_id != _character_id(selected_class_id):
 		return
+	_observe_metrics_step(result)
 	if director.run.phase != ConquestRun.Phase.WAVE:
 		return
 	if _v101 != null:
@@ -1787,12 +1961,15 @@ func _on_stepped(result: StepResult) -> void:
 		elif director.run.wave_tick == 0:
 			checkpoint_processed = true
 	elif loop != null:
-		loop.on_step(newly_failed, director.run)
+		loop.on_step(newly_failed, director.run, result.generation)
 	if newly_failed:
+		_farm_pack_hold_revision = -1
 		app_state = AppState.FAILED
 		_discard_confirmation.clear()
 		last_message = RUN_FAILED_LINE if _v101 != null else "Run failed. Retry or Leave."
 		_pending_checkpoint = true
+	elif _farm_pack_hold_revision >= 0:
+		_set_manual_pause(true)
 	if _pending_checkpoint:
 		_pending_checkpoint = false
 		var saved := _checkpoint("step_boundary")
@@ -1899,11 +2076,15 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 				_v101.note_conquest_completion(event.attempt_id, event.wave, [], _running_area_id())
 			_v101.note_retired_reward_scope(event, director)
 			_pending_checkpoint = true
+			if (_stop_on_full_pack and director.run.farm
+					and _v101.inventory_ids().size() >= V101ProfileItems.PACK_CAPACITY):
+				_farm_pack_hold_revision = _v101.revision()
 		elif (_v101.has_reward_pilot() and event.type == ConquestEvent.CONQUEST_COMPLETED
 				and director.run.conquered() and director.run.is_boss_wave()
 				and _record_run_event(event) == WorldSelectionService.Result.OK):
 			var bonus := _v101.note_conquest_completion(event.attempt_id, event.wave,
 				_world_state.snapshot(), _running_area_id())
+			_farm_metrics.first_clear(bonus)
 			if bonus != Vector2i.ZERO:
 				last_message = "First clear: +%d gold, +%d cogs." % [bonus.x, bonus.y]
 			_v101.note_retired_reward_scope(event, director)
@@ -2138,7 +2319,10 @@ func _publish_state() -> void:
 		_clear_first_advancement()
 	if not _salvage_confirmation.is_empty() and not _salvage_confirmation_matches(_salvage_confirmation):
 		_salvage_confirmation.clear()
-	state_changed.emit(get_read_model())
+	if state_changed.has_connections():
+		state_changed.emit(get_read_model())
+	if simulation_dashboard_changed.has_connections():
+		simulation_dashboard_changed.emit(get_simulation_dashboard_model())
 
 
 func _publish_event(event: Dictionary) -> void:
@@ -2174,6 +2358,7 @@ func _next_action() -> int:
 
 
 func _stop_session() -> Dictionary:
+	_farm_pack_hold_revision = -1
 	_v101_autosave_observed_ms = -1
 	_v101_death_checkpoint_failed = false
 	_visual_projection.clear()
@@ -2389,6 +2574,7 @@ func start_rift(floor_id: int, expected_revision: int) -> Dictionary:
 			_end_rift(_START_FAILED_LINE)
 			return _reject(&"start_rift", &"simulation_start_failed")
 		app_state = AppState.RUNNING
+		_begin_metrics(false)
 		last_message = "Void Rift  ·  Floor %d" % floor_id
 		_publish_state()
 		return _accept())
@@ -2422,6 +2608,7 @@ func _settle_rift_floor() -> bool:
 
 
 func _end_rift(message: String) -> void:
+	_farm_metrics.freeze(Time.get_ticks_msec())
 	session.spawner().elites.enabled = _previous_elites
 	_rift = null
 	_run_area = null

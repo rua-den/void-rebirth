@@ -339,6 +339,36 @@ func observe_facing(heading: Vector2, tick: int) -> void:
 		facing = -1.0 if side < 0.0 else 1.0
 
 
+## Silent restore at the current resolved tick. The actor's own heading is
+## authoritative even for non-guarded bodies; no motion or hit is synthesized.
+func restore_current_facing(heading: Vector2, tick: int) -> void:
+	observe_facing(heading, tick)
+	if heading.is_finite() and absf(heading.x) > _MIRROR_DEADZONE:
+		facing = signf(heading.x)
+	_apply_pose()
+
+
+func restore_current_phase(row: Dictionary, now: int) -> bool:
+	if row.get("actor_id") != actor_ref.actor_id or row.get("phase") != &"windup" or is_dying():
+		return false
+	var start := int(row.get("start_tick", -1))
+	var release := int(row.get("next_release_tick", -1))
+	if start > now or release <= now or release <= start or release != int(row.get("release_tick", -1)):
+		return false
+	# An authored first windup clip can be sampled at its exact elapsed fraction;
+	# if no clip exists, the existing R01 preparation is a bounded cue.
+	if has_windup():
+		_windup_seconds = float(release - start) / CombatConstants.TICK_RATE
+		_windup_t = clampf(float(now - start) / float(release - start), 0.0, 1.0)
+		_attack_t = -1.0
+	elif _r01_motion != null:
+		_r01_prepare_remaining = float(release - now) / CombatConstants.TICK_RATE
+	else:
+		return false
+	_apply_pose()
+	return true
+
+
 ## A published boss ability that authors an Exposed window hides the arc for its duration.
 func set_guard_down(from_tick: int, ticks: int) -> void:
 	_guard_down_from = from_tick
