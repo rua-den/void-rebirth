@@ -402,6 +402,18 @@ func menu_allocate_attribute(attribute: StringName, expected_character: StringNa
 ## character, revision, then the transaction's reasons.
 func menu_skill(operation: StringName, skill_id: StringName, slot: int, expected_character: StringName,
 		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	return _menu_skill_update(SkillLoadoutTransaction.stage.bind(operation, skill_id, slot),
+		expected_character, expected_revision, safe_boundary, diag)
+
+
+func menu_skill_loadout(ordered_slots: Array, expected_character: StringName,
+		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	return _menu_skill_update(SkillLoadoutTransaction.stage_loadout.bind(ordered_slots),
+		expected_character, expected_revision, safe_boundary, diag)
+
+
+func _menu_skill_update(stage: Callable, expected_character: StringName, expected_revision: int,
+		safe_boundary: bool, diag: ValidationResult) -> bool:
 	_settle()
 	if safe_boundary and (not uses_w2_reward_playtest() or expected_character != selected_id()
 			or not has_selected_playable()):
@@ -410,7 +422,7 @@ func menu_skill(operation: StringName, skill_id: StringName, slot: int, expected
 		return false
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
-	var staged := SkillLoadoutTransaction.stage(_stored_row(), operation, skill_id, slot)
+	var staged: SkillLoadoutTransaction.Staged = stage.call(_stored_row())
 	if not staged.accepted:
 		diag.add(staged.reason, "v101_profile_runtime", "skills", "Skill command refused.")
 		return false
@@ -431,6 +443,7 @@ func skill_build() -> Dictionary:
 		"loadout": row["skill_loadout"],
 		"known_capstones": row["known_capstones"], "skill_books": SkillLoadoutTransaction.skill_books(row),
 		"available": SkillLoadoutTransaction.available(_skill_tree(StringName(row["class_id"]))),
+		"character_id": String(selected_id()), "weapon_family": String(weapon_family()),
 		"revision": _revision,
 		"respec_cost": SkillLoadoutTransaction.respec_cost(int(row["level"])),
 		"gold": int(row["wallet"]["gold"])}

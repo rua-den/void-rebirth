@@ -563,11 +563,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_loop_panel.close_settings()
 		get_viewport().set_input_as_handled()
 		return
-	if PackPopup.cancel_arrangement(_pack_popup) or PackPopup.cancel_preview(_pack_popup):
-		get_viewport().set_input_as_handled()
-		return
 	if not _salvage_prompt.is_empty():
 		_cancel_pack_salvage(int(_salvage_prompt["action_id"]))
+		get_viewport().set_input_as_handled()
+		return
+	if (PackPopup.cancel_preview(_pack_popup) or PackPopup.cancel_arrangement(_pack_popup)
+			or PackPopup.cancel_item_card(_pack_popup)):
 		get_viewport().set_input_as_handled()
 		return
 	if not _rank_picker_scope.is_empty():
@@ -1811,8 +1812,27 @@ func _open_skill_build(opener: Control) -> void:
 	_skill_layer = SkillBuildScreen.open(opener, build, _widgets)
 	var screen := SkillBuildScreen.screen_of(_skill_layer)
 	screen.skill_command.connect(_on_skill_command.bind(screen))
+	screen.loadout_apply.connect(_on_skill_loadout_apply.bind(StringName(_skill_scope["character_id"]), screen))
+	screen.navigation_requested.connect(_navigate_from_skills.bind(screen))
 	# By name: a command rebuilds the menu, so the opener is usually gone by now.
 	screen.closed.connect(func() -> void: call_deferred("_restore_focus", "OpenSkillTree"))
+
+
+func _open_pack_skills() -> void:
+	if not _menu_inventory_open or _last_model.get("app_state") != "MENU":
+		return
+	_toggle_menu_inventory()
+	var opener := _content.find_child("OpenSkillTree", true, false) as Button
+	if opener != null and not opener.disabled:
+		opener.pressed.emit() # Same Base preview or Rank I build as the menu button.
+
+
+func _navigate_from_skills(target: StringName, screen: Control) -> void:
+	if _skill_screen() != screen or target not in [&"pack", &"stash"]:
+		return
+	screen.call("close")
+	_toggle_menu_inventory()
+	PackPopup.select_tab.call_deferred(_pack_popup, target)
 
 
 ## Every new model reaches the overlay; it closes when the menu, the character or the build is gone.
@@ -1830,7 +1850,21 @@ func _sync_skill_screen(model: Dictionary) -> void:
 
 
 func _on_skill_command(operation: StringName, skill_id: StringName, slot: int, screen: Control) -> void:
-	var result := _game.skill_command(operation, skill_id, slot, _skill_scope)
+	_show_skill_result(_game.skill_command(operation, skill_id, slot, _skill_scope), screen)
+
+
+func _on_skill_loadout_apply(ordered_slots: Array, expected_revision: int, character: StringName,
+		screen: Control) -> void:
+	if _skill_screen() != screen:
+		return
+	var result := _game.apply_skill_loadout(ordered_slots,
+		{"character_id": character, "profile_revision": expected_revision})
+	if _skill_screen() == screen:
+		screen.call("finish_loadout_apply", bool(result.get("accepted", false)))
+	_show_skill_result(result, screen)
+
+
+func _show_skill_result(result: Dictionary, screen: Control) -> void:
 	var accepted := bool(result.get("accepted", false))
 	if accepted:
 		if _audio != null: _audio.play_ui(&"confirm")
@@ -2237,6 +2271,7 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 	if can_salvage:
 		if state == "MENU":
 			actions["commit_gear"] = _commit_gear
+			actions["open_pack_skills"] = _open_pack_skills
 			if model.has("codex"):
 				actions["open_codex"] = _open_codex
 		if state != "MENU" and v101_profile_runtime.filter_enabled():

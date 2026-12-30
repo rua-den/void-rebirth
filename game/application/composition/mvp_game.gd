@@ -1155,10 +1155,19 @@ func _allocate_base_attribute(attribute: StringName, character: StringName, revi
 ## &"clear_slot" (slot 0 or 1; empty skill id to clear). `scope` is {character_id,
 ## profile_revision} of the read model the player acted on.
 func skill_command(operation: StringName, skill_id: StringName, slot: int, scope: Dictionary) -> Dictionary:
-	return _run_lifecycle_command(func() -> Dictionary: return _skill_command(operation, skill_id, slot, scope))
+	return _run_lifecycle_command(_skill_command.bind(scope,
+		func(character: StringName, revision: int, diag: ValidationResult) -> bool:
+			return _v101.menu_skill(operation, skill_id, slot, character, revision, app_state == AppState.MENU, diag)))
 
 
-func _skill_command(operation: StringName, skill_id: StringName, slot: int, scope: Dictionary) -> Dictionary:
+## Replaces both class slots in one menu checkpoint, using the scope captured when editing began.
+func apply_skill_loadout(ordered_slots: Array, scope: Dictionary) -> Dictionary:
+	return _run_lifecycle_command(_skill_command.bind(scope,
+		func(character: StringName, revision: int, diag: ValidationResult) -> bool:
+			return _v101.menu_skill_loadout(ordered_slots, character, revision, app_state == AppState.MENU, diag)))
+
+
+func _skill_command(scope: Dictionary, command: Callable) -> Dictionary:
 	const COMMAND := &"skill"
 	var character: Variant = scope.get("character_id")
 	var revision: Variant = scope.get("profile_revision")
@@ -1168,8 +1177,7 @@ func _skill_command(operation: StringName, skill_id: StringName, slot: int, scop
 	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
 		return _reject(COMMAND, &"confirmation_pending")
 	var diag := ValidationResult.new()
-	if not _v101.menu_skill(operation, skill_id, slot, StringName(character), revision,
-			app_state == AppState.MENU, diag):
+	if not command.call(StringName(character), revision, diag):
 		return _v101_rejection(COMMAND, diag)
 	save_notice = ""
 	last_message = "Skills updated"

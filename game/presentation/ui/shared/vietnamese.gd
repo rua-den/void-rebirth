@@ -360,6 +360,33 @@ Curved Sword|Kiếm cong
 Skill Tree|Cây kỹ năng
 Skill Tree Preview|Xem cây kỹ năng
 Skill Build|Bộ kỹ năng
+Bag|Túi đồ
+Stash|Kho chung
+Skills|Kỹ năng
+Skill Loadout|Bộ kỹ năng
+Apply|Áp dụng
+Edit|Chỉnh sửa
+Editing|Đang chỉnh sửa
+Learned passives apply automatically.|Kỹ năng bị động đã học tự áp dụng.
+Drag or select a learned active, then choose a slot.|Kéo hoặc chọn kỹ năng chủ động đã học, rồi chọn ô.
+Lv.30 → 31 · Learn your first active at Lv.31 for 1 SP.|Cấp 30 → 31 · Học kỹ năng chủ động đầu tiên ở cấp 31 với 1 điểm kỹ năng.
+Auto-cast order: slot 1, slot 2, weapon skill.|Thứ tự tự thi triển: ô 1, ô 2, kỹ năng vũ khí.
+Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1.|Gỡ kỹ năng ở ô 1. Kỹ năng ở ô 2 sẽ chuyển lên ô 1.
+Clear Slot 2.|Gỡ kỹ năng ở ô 2.
+Slot 3 · Rank II|Ô 3 · Bậc II
+Slot 4 · Rank III|Ô 4 · Bậc III
+Weapon skill · %s|Kỹ năng vũ khí · %s
+The saved build changed. Edit again to update the loadout.|Bộ kỹ năng đã lưu vừa thay đổi. Hãy chỉnh sửa lại để cập nhật.
+Open the skill loadout.|Mở bộ kỹ năng.
+Close item card.|Đóng thẻ vật phẩm.
+More item actions.|Thêm thao tác với vật phẩm.
+Item Details|Chi tiết vật phẩm
+More|Thêm
+Less|Thu gọn
+All|Tất cả
+Weapons|Vũ khí
+Wearables|Trang bị
+Sort|Sắp xếp
 Rank I Preview|Xem trước bậc I
 Rank I locked|Bậc I chưa mở
 Rank I arsenal|Kho vũ khí bậc I
