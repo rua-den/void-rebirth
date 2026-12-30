@@ -3,6 +3,7 @@ extends GutTest
 const V2Shape = preload("res://tests/integration/V101_LOOP_SAVE/v2_shape.gd")
 
 const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
+const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const W1SceneFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const PICKER := preload("res://game/presentation/screens/classes/class_picker.gd")
@@ -390,6 +391,24 @@ func _mouse_click_step(main: Control, name: String) -> void:
 		main.get_viewport().push_input(mouse, true)
 		await get_tree().process_frame
 	await get_tree().process_frame
+
+
+func _pin_pack_cell(main: Control, cell_name: String) -> void:
+	var cell := _button(main, cell_name)
+	if cell == null:
+		return
+	var item_id := String(cell.get_meta("item_id", ""))
+	assert_false(item_id.is_empty(), cell_name)
+	var popup := main.get("_pack_popup") as Control
+	var pinned := String(PackPopup.focus_anchor(popup).get("pinned_id", ""))
+	if pinned == item_id:
+		return
+	if not pinned.is_empty():
+		await _push_escape(main) # A pinned card can overlap the intended cell.
+		assert_eq(main.get("_pack_popup"), popup)
+		assert_eq(PackPopup.focus_anchor(popup).get("pinned_id"), "")
+	await _mouse_click_step(main, cell_name)
+	assert_eq(PackPopup.focus_anchor(popup).get("pinned_id"), item_id)
 
 
 func _push_escape(main: Control) -> void:

@@ -2,27 +2,6 @@ extends "res://tests/integration/V101_W1_ACTIONS/v101_entry_case.gd"
 ## Live weapon swaps, Pack pointer swaps, previews and the projectile log of the real scene.
 
 
-const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
-
-
-func _pin_pack_cell(main: Control, cell_name: String) -> void:
-	var cell := _button(main, cell_name)
-	if cell == null:
-		return
-	var item_id := String(cell.get_meta("item_id", ""))
-	assert_false(item_id.is_empty(), cell_name)
-	var popup := main.get("_pack_popup") as Control
-	var pinned := String(PackPopup.focus_anchor(popup).get("pinned_id", ""))
-	if pinned == item_id:
-		return
-	if not pinned.is_empty():
-		await _push_escape(main) # A pinned card can overlap the intended cell.
-		assert_eq(main.get("_pack_popup"), popup)
-		assert_eq(PackPopup.focus_anchor(popup).get("pinned_id"), "")
-	await _mouse_click_step(main, cell_name)
-	assert_eq(PackPopup.focus_anchor(popup).get("pinned_id"), item_id)
-
-
 func test_live_weapon_true_sword_recovery_keeps_reward_earned_after_request_then_cold_reopens() -> void:
 	if not _prepare_default_test():
 		return
