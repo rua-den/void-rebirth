@@ -438,3 +438,66 @@ func test_every_merged_milestone_is_shown_by_name_with_its_sp_and_title() -> voi
 			seen.append([shown["title"], shown["gold"], shown["wide"]])
 	assert_eq(seen, [["First kill: Grunt", 20, false], ["First clear: Ashen Outskirts", 150, false],
 		["+1 SP  ·  New title: Cleared: Ashen Outskirts", 0, true]])
+
+
+# --- Rank II and III (V101-D91/D92) -----------------------------------------------------------
+
+
+## A saved ranked character: `herald` is the Area 08 boss clears, `floor` the Rift best.
+func _ranked_facts(rank: String, level: int, herald: int, floor_reached: int, gear: int) -> Dictionary:
+	var row := _row(level, {"rank_id": rank, "world_progress": {"areas": {"area_08":
+		{"cleared": herald > 0, "boss_clears": herald}}}, "rift": {"best_floor": floor_reached}})
+	return Facts.build(row, AreaCatalog.live(), func(_id: StringName) -> bool: return true,
+		ExpFixtureData.for_rank(ExpFixtureData.w1_table(), StringName(rank)), &"sword", gear)
+
+
+func _rank_goal(facts: Dictionary, over: Dictionary = {}) -> Dictionary:
+	for goal: Dictionary in Model.new().goals(_model(facts, {}, over)):
+		if goal["kind"] in ["promotion", "rank"]:
+			return goal
+	return {}
+
+
+func test_a_rank_one_character_is_told_what_rank_two_still_needs() -> void:
+	var facts := _ranked_facts("rank_1", 75, 0, 0, GearScore.G2 - 1)
+	assert_eq(facts["rank_up"]["missing"].map(func(entry: Dictionary) -> String: return entry["id"]),
+		["level", "area_clear", "class_fragments", "gear_score"])
+	var goal := _rank_goal(facts)
+	assert_eq([goal["kind"], goal["title"], goal["detail"]],
+		["rank", "RANK II", "Reach Lv.80  (5 levels)  ·  Defeat Herald of the Void"])
+	assert_eq(_rank_goal(_ranked_facts("rank_1", 80, 1, 0, GearScore.G2))["detail"],
+		"Class Fragments 1 / 3")
+
+
+func test_a_ready_character_is_offered_the_next_rank() -> void:
+	for row: Array in [["rank_1", 80, 3, 0, GearScore.G2, "rank_2", "Promote to Rank II"],
+			["rank_2", 150, 10, 20, GearScore.G3, "rank_3", "Promote to Rank III"]]:
+		var facts := _ranked_facts(row[0], row[1], row[2], row[3], row[4])
+		var goal := _rank_goal(facts)
+		assert_eq([goal["id"], goal["title"], goal["detail"]],
+			["promotion." + row[5], "RANK UP READY", row[6]])
+	assert_eq(_rank_goal(_ranked_facts("rank_2", 150, 10, 19, GearScore.G3))["detail"],
+		"Void Rift floor 19 / 20")
+
+
+func test_the_top_rank_and_the_menu_status_have_the_last_word() -> void:
+	assert_eq(_rank_goal(_ranked_facts("rank_3", 151, 10, 20, GearScore.G3)), {})
+	# The Rank I credit of the menu never offers a ranked character its class again.
+	var menu := {"app_state": "MENU", "level": 80, "rank1_gate_met": true}
+	assert_eq(_rank_goal(_ranked_facts("rank_3", 151, 10, 20, GearScore.G3), menu), {})
+	var unsaved := menu.merged({"rank_up": {"ready": false}})
+	assert_eq(_rank_goal(_ranked_facts("rank_1", 80, 3, 0, GearScore.G2), unsaved), {})
+
+
+func test_the_rank_goal_reads_in_vietnamese() -> void:
+	var translation: Translation = load("res://game/presentation/ui/shared/vietnamese.gd").new()
+	for text: String in ["RANK II", "Reach Lv.80  (5 levels)  ·  Defeat Herald of the Void",
+			"Class Fragments 1 / 3", "Gear Score 100 / 200", "Void Rift floor 19 / 20",
+			"Promote to Rank III", "Auto-cast order: slot 1, slot 2, slot 3, slot 4, weapon skill.",
+			"Clear Slot 3. Later skills move up one slot.", "Clear Slot 4.",
+			"Promotion not applied: this request is out of date. Nothing changed.",
+			"Refund 2 learned skills (3 SP) and empty all 4 slots? Costs 1750 of your 5000 gold."]:
+		var shown := String(translation.get_message(text))
+		assert_ne(shown, text)
+		for word: String in ["slot", "Slot", "Reach", "Defeat", "Fragments", "Score", "floor", "Promot", "Nothing"]:
+			assert_false(shown.contains(word), "%s -> %s" % [text, shown])
