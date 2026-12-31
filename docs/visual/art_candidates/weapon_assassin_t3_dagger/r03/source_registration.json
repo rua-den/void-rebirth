@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_assassin_t3_dagger",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY review candidate based on docs/visual/art_candidates/weapon_assassin_t3_dagger/r02. Opaque main-hand contact at [47.51, 148.41], alpha bounds (14, 8, 81, 184), projected pre-rotation footprint (12.4, 32.7) px at authoring scale 0.32.",
+  "provenance": "Original OpenAI ImageGen cutout; alpha crop, uniform normalization, and derived inventory portrait.",
+  "parts": [
+    {
+      "part_id": "dagger",
+      "role": "gear",
+      "file": "dagger.png",
+      "size": [
+        96,
+        192
+      ],
+      "pivot_px": [
+        47.51,
+        148.41
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.58,
+        0.58
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

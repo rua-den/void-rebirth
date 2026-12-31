@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_assassin_t3_dagger",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY review candidate based on docs/visual/art_candidates/weapon_assassin_t3_dagger/r02. Opaque main-hand contact at [47.51, 148.41], alpha bounds (14, 8, 81, 184), projected pre-rotation footprint (12.4, 32.7) px at authoring scale 0.32.",
+  "provenance": "Original OpenAI ImageGen cutout; alpha crop, uniform normalization, and derived inventory portrait.",
+  "visual_key": "weapon_assassin_t3_dagger",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    96,
+    192
+  ],
+  "atlas_sha256": "0e51fc36885b48029c9e5e732e5232d3e37b6ad7fc0e09752da3f3c2e86cd449",
+  "parts": [
+    {
+      "part_id": "dagger",
+      "role": "gear",
+      "file": "sprites/dagger.png",
+      "size": [
+        96,
+        192
+      ],
+      "pivot_px": [
+        47.51,
+        148.41
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.58,
+        0.58
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "38dcb4862a517d59d30fdf41c5d8bb22c440246028ecb6e4ad24d4e88391bb13",
+      "rect": [
+        0,
+        0,
+        96,
+        192
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "38dcb4862a517d59d30fdf41c5d8bb22c440246028ecb6e4ad24d4e88391bb13"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "dd2389f08649c7b502be272b88f7de1c7ff3805ec7633c5f9a5f8878a6b2c178",
+      "sha256": "dd2389f08649c7b502be272b88f7de1c7ff3805ec7633c5f9a5f8878a6b2c178"
+    }
+  ]
+}
