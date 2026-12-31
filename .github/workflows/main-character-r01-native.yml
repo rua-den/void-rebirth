@@ -1,0 +1,205 @@
+name: Main Character R01 native review
+# Append this workflow only when the exact harness has passed independent review.
+# The one-time workflow-file push schedules one campaign; ordinary art/harness
+# edits, PRs, and main pushes do not automatically repeat it.
+on:
+  push:
+    branches: ['work/main-character-r01']
+    paths:
+      - '.github/workflows/main-character-r01-native.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-character-r01-native-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  native-kit:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/work/main-character-r01'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [trial, tier2, tier3]
+    env:
+      SOURCE_SHA: ${{ github.sha }}
+      SHARD: ${{ matrix.shard }}
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      NAMESPACE: void-rebirth-test-cf2ea489480a
+      MANIFEST_PATH: docs/visual/reviews/main-character-r01/fit_r02/fit_manifest.json
+      ATLAS_PATH: docs/visual/reviews/main-character-r01/fit_r02/armor_r02_proposed_atlas.png
+      MANIFEST_SHA: cf5a608584fd0c828c96f1d6af6cad97732e5feb4d25f9dca7f39efea234e891
+      ATLAS_SHA: 2337bf3cc7b828f3c90f20c09b53c2f0e86cc2a8b8f23d26d406d1db61baffd4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Pin source, install locked engine and import
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/main-character-native"
+          mkdir -p "$out"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          printf '%s\n%s\n' "$SOURCE_SHA" "$tree" > "$out/source.txt"
+          printf 'SOURCE_TREE=%s\n' "$tree" >> "$GITHUB_ENV"
+          printf 'ENGINE=%s\n' "$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+          python tools/bootstrap/setup.py --engine 2>&1 | tee "$out/setup.log"
+          python -m pip install --disable-pip-version-check 'Pillow==13.0.0' 2>&1 | tee "$out/pillow-install.log"
+          engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          "$engine" --version | tee "$out/engine.txt"
+          test "$(cat "$out/engine.txt")" = 4.8.stable.official.6b1d9928d
+          printf '[application]\nconfig/custom_user_dir_name="%s"\n' "$NAMESPACE" > override.cfg
+          XDG_DATA_HOME="$RUNNER_TEMP/import-home" "$engine" --headless --editor --path . --import 2>&1 | tee "$out/import.log"
+          if grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/import.log"; then exit 1; fi
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - name: Verify catalog and existing focused contracts once
+        if: matrix.shard == 'trial'
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/main-character-native"
+          python tests/scenarios/V101_MAIN_CHARACTER_R01/test_review_contract.py 2>&1 | tee "$out/python-tests.log"
+          export XDG_DATA_HOME="$RUNNER_TEMP/gut-home"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/gut-config"
+          export XDG_CACHE_HOME="$RUNNER_TEMP/gut-cache"
+          export VOID_BOOTSTRAP_ISOLATED_USER="$XDG_DATA_HOME/$NAMESPACE"
+          timeout 300 "$ENGINE" --headless --path . -s addons/gut/gut_cmdln.gd -gconfig= \
+            -gdir=res://tests/integration/V101_W2_WEARABLES,res://tests/scenarios/V101_W2_WEARABLE_VIEW,res://tests/unit/V101_W2_TIER_ART,res://tests/integration/V101_W9_ITEMS,res://tests/integration/V101_W9_COMBAT,res://tests/scenarios/V101_MAIN_CHARACTER_R01 \
+            -gdisable_colors -gexit "-gjunit_xml_file=$out/gut.xml" 2>&1 | tee "$out/gut.log"
+          grep -q 'All tests passed' "$out/gut.log"
+          if grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/gut.log"; then exit 1; fi
+      - name: Actual 1920x1080 stock shard and one separately mounted R02 pilot
+        shell: bash
+        id: capture
+        run: |
+          set -uo pipefail
+          raw="$RUNNER_TEMP/main-character-raw"
+          out="$RUNNER_TEMP/main-character-native"
+          mkdir -p "$raw"
+          # The harness itself sets a bounded 150s per case. No timed benchmark,
+          # no fixed-FPS throughput claims, no W24 benchmark environment.
+          xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' \
+            timeout 2450 python tools/visual/main_character_r01/run_matrix.py \
+              --engine "$ENGINE" --commit "$SOURCE_SHA" --tree "$SOURCE_TREE" \
+              --namespace "$NAMESPACE" --mode NATIVE --out "$raw/stock" --shard "$SHARD" \
+              2>&1 | tee "$out/stock-runner.log"
+          stock_status=$?
+          echo "$stock_status" > "$out/stock-exit.txt"
+          candidate_status=0
+          if [ "$SHARD" = trial ]; then
+            xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' \
+              timeout 240 python tools/visual/main_character_r01/run_matrix.py \
+                --engine "$ENGINE" --commit "$SOURCE_SHA" --tree "$SOURCE_TREE" \
+                --namespace "$NAMESPACE" --mode NATIVE --out "$raw/r02" --shard tier2 --family sword \
+                --candidate-manifest "$MANIFEST_PATH" --candidate-atlas "$ATLAS_PATH" \
+                --manifest-sha256 "$MANIFEST_SHA" --atlas-sha256 "$ATLAS_SHA" \
+                2>&1 | tee "$out/r02-runner.log"
+            candidate_status=$?
+            echo "$candidate_status" > "$out/r02-exit.txt"
+          fi
+          test "$stock_status" = 0 && test "$candidate_status" = 0
+      - name: Close evidence inventory, failures and exact digests
+        if: always()
+        shell: bash
+        env:
+          CAPTURE_STEP: ${{ steps.capture.outcome }}
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/tools/visual/main_character_r01"
+          python - <<'PY'
+          import hashlib, json, os, pathlib, shutil
+          from review_contract import matrix, validate_receipt
+          temp=pathlib.Path(os.environ["RUNNER_TEMP"])
+          out=temp/"main-character-native"
+          raw=temp/"main-character-raw"
+          out.mkdir(exist_ok=True)
+          source=os.environ["SOURCE_SHA"]
+          tree=os.environ.get("SOURCE_TREE","")
+          shard=os.environ["SHARD"]
+          report={"source_commit":source,"source_tree":tree,"shard":shard,"mode":"NATIVE_FRAMEBUFFER_1920x1080",
+                  "capture_step":os.environ.get("CAPTURE_STEP",""),"cases":[],
+                  "performance":"NOT_RUN","physical_windows_gpu":"NOT_RUN","r03":"NOT_RUN_REVIEW_ONLY",
+                  "visual_approval":"PENDING_OWNER_AND_INDEPENDENT_REVIEW"}
+          def copy(src,dst):
+              if src.is_file():
+                  dst.parent.mkdir(parents=True,exist_ok=True)
+                  shutil.copyfile(src,dst)
+          def archive(group,families):
+              origin=raw/group
+              dest=out/group
+              dest.mkdir(exist_ok=True)
+              for name in ("source.txt","registry.json"):
+                  copy(origin/name,dest/name)
+              candidate=None
+              candidate_sha=None
+              setup_error=""
+              try:
+                  registry=json.loads((dest/"registry.json").read_text())
+                  lines=(dest/"source.txt").read_text().splitlines()
+                  assert lines==[source,tree,"4.8.stable.official.6b1d9928d"],lines
+                  if group=="r02":
+                      manifest=pathlib.Path(os.environ["MANIFEST_PATH"])
+                      atlas=pathlib.Path(os.environ["ATLAS_PATH"])
+                      candidate_sha=os.environ["MANIFEST_SHA"]
+                      assert hashlib.sha256(manifest.read_bytes()).hexdigest()==candidate_sha
+                      assert hashlib.sha256(atlas.read_bytes()).hexdigest()==os.environ["ATLAS_SHA"]
+                      candidate=json.loads(manifest.read_text())
+                      copy(manifest,dest/"candidate-manifest.json")
+              except Exception as exc:
+                  setup_error=repr(exc)
+              for family,tier in families:
+                  key=f"{family}-t{tier}"
+                  case=origin/key
+                  d=dest/key
+                  copy(case/"run.log",d/"run.log")
+                  copy(case/"proof/evidence.json",d/"proof/evidence.json")
+                  for path in sorted((case/"proof").glob("*.png")):
+                      copy(path,d/"proof"/path.name)
+                  item={"group":group,"family":family,"tier":tier,"status":"NOT_RUN","png_count":len(list((d/"proof").glob("*.png"))),"not_observed":[]}
+                  if case.exists():
+                      item["status"]="FAIL"
+                      try:
+                          assert not setup_error,setup_error
+                          log=(d/"run.log").read_text()
+                          assert "MAIN_CHARACTER_REVIEW_OK" in log
+                          assert not any(tag in log for tag in ("SCRIPT ERROR","SHADER ERROR","\nERROR:"))
+                          rows=validate_receipt(d/"proof",family,tier,"NATIVE",expected_commit=source,expected_tree=tree,
+                                  registry=registry,candidate_manifest=candidate,candidate_manifest_sha=candidate_sha)
+                          item["status"]="PASS"
+                          item["not_observed"]=[{"stage":r["stage"],"reason":r["reason"]} for r in rows.values() if r["kind"]=="NOT_OBSERVED"]
+                      except Exception as exc:
+                          item["reason"]=repr(exc)
+                  else:
+                      item["reason"]="No isolated case output; capture not started or interrupted."
+                  report["cases"].append(item)
+          tiers={"trial":1,"tier2":2,"tier3":3}
+          archive("stock",[(f,t) for f,t in matrix() if t==tiers[shard]])
+          if shard=="trial":
+              archive("r02",[("sword",2)])
+          report["pass"]=sum(c["status"]=="PASS" for c in report["cases"])
+          report["complete"]=report["pass"]==len(report["cases"]) and report["capture_step"]=="success"
+          (out/"review-summary.json").write_text(json.dumps(report,indent=2)+"\n")
+          paths=sorted(p for p in out.rglob("*") if p.is_file() and p.name!="SHA256SUMS")
+          (out/"SHA256SUMS").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(out)}\n" for p in paths))
+          print(json.dumps(report,indent=2))
+          if not report["complete"]:
+              raise SystemExit("Native shard incomplete; preserve the partial raw framebuffer and log artifact.")
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: main-character-native-${{ matrix.shard }}-${{ github.sha }}
+          path: ${{ runner.temp }}/main-character-native
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
