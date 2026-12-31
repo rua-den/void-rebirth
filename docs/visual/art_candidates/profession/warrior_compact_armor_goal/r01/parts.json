@@ -1,0 +1,180 @@
+{
+  "schema": "review-only source bounds",
+  "source": "source.png",
+  "sha256": "b32a0a001f955af99255da9d4ffcefd4fba65bf985695e4f5644cb7ab881b326",
+  "size": [
+    1448,
+    1086
+  ],
+  "notes": "Major alpha>=32 bounding boxes, x2/y2 exclusive. Preserve fringe when extracting. Side labels proposed from paired source columns, visual fit/mirroring pending. No pivots, runtime binding or new socket admitted. Boot should articulate cuff/heel and toe as separate visual pieces using actual foot/toe trajectory; greave separate on shin, full ground/foot coverage when equipped; remove all slot-bound overlays/masks when unequipped.",
+  "parts": [
+    {
+      "id": "assembled_guide",
+      "slot_candidate": null,
+      "parent_candidate": null,
+      "bounds_xyxy": [
+        66,
+        54,
+        452,
+        1054
+      ],
+      "role": "guide_only"
+    },
+    {
+      "id": "helmet_shell",
+      "slot_candidate": "helmet",
+      "parent_candidate": "helmet_center",
+      "bounds_xyxy": [
+        539,
+        37,
+        788,
+        311
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "chest_shell",
+      "slot_candidate": "chest",
+      "parent_candidate": "chest",
+      "bounds_xyxy": [
+        868,
+        46,
+        1092,
+        333
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "fauld",
+      "slot_candidate": "pants",
+      "parent_candidate": "waist",
+      "bounds_xyxy": [
+        1145,
+        130,
+        1414,
+        329
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "shoulder_l",
+      "slot_candidate": "chest",
+      "parent_candidate": "shoulder_l",
+      "bounds_xyxy": [
+        512,
+        364,
+        671,
+        539
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "shoulder_r",
+      "slot_candidate": "chest",
+      "parent_candidate": "shoulder_r",
+      "bounds_xyxy": [
+        739,
+        347,
+        935,
+        568
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "bracer_l",
+      "slot_candidate": "gloves",
+      "parent_candidate": "forearm_l",
+      "bounds_xyxy": [
+        1011,
+        378,
+        1144,
+        556
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "bracer_r",
+      "slot_candidate": "gloves",
+      "parent_candidate": "forearm_r",
+      "bounds_xyxy": [
+        1215,
+        358,
+        1390,
+        569
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "cuisse_l",
+      "slot_candidate": "pants",
+      "parent_candidate": "leg_l",
+      "bounds_xyxy": [
+        514,
+        592,
+        655,
+        818
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "cuisse_r",
+      "slot_candidate": "pants",
+      "parent_candidate": "leg_r",
+      "bounds_xyxy": [
+        740,
+        589,
+        925,
+        849
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "greave_l",
+      "slot_candidate": "boots",
+      "parent_candidate": "shin_l (existing bone; proposed presentation-only binding)",
+      "bounds_xyxy": [
+        1002,
+        624,
+        1112,
+        828
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "greave_r",
+      "slot_candidate": "boots",
+      "parent_candidate": "shin_r (existing bone; proposed presentation-only binding)",
+      "bounds_xyxy": [
+        1227,
+        604,
+        1356,
+        845
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "boot_l",
+      "slot_candidate": "boots",
+      "parent_candidate": "boot_l",
+      "bounds_xyxy": [
+        618,
+        889,
+        811,
+        1045
+      ],
+      "role": "unfitted_source_candidate"
+    },
+    {
+      "id": "boot_r",
+      "slot_candidate": "boots",
+      "parent_candidate": "boot_r",
+      "bounds_xyxy": [
+        989,
+        866,
+        1226,
+        1047
+      ],
+      "role": "unfitted_source_candidate"
+    }
+  ]
+}
