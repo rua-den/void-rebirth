@@ -1,0 +1,115 @@
+{
+  "run_id": 52941038679,
+  "attempt": 1,
+  "launch_commit": "a804ca60a180edbee85d66f8fb7bc71e34227e3c",
+  "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+  "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+  "job_id": 163907038746,
+  "job_status": "completed",
+  "job_conclusion": "failure",
+  "steps": [
+    {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check this push adds only the explicit launch file (never replace or replay)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Bootstrap pinned engine, one private X11 display",
+      "status": "completed",
+      "conclusion": "failure"
+    },
+    {
+      "name": "Download genuine exact stage witnesses and scout, NOT timings",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Run actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Wait for exact same-host reviewed preparation gate and freeze plan",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Run actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Wait for exact frozen plan approval and execute only once on same host",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Always retain execution status, including partial or NOT_RUN",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "raw_verified_archives": [
+    {
+      "id": 18320265612,
+      "sha256": "2ace3a3df869118a274b66bcbbed35617a3c07e3c98338f441a2de63a676f59c",
+      "size": 399,
+      "files": {
+        "w24-xvfb.log": "The XKEYBOARD keymap compiler (xkbcomp) reports:\n> Warning:          Could not resolve keysym XF86CameraAccessEnable\n> Warning:          Could not resolve keysym XF86CameraAccessDisable\n> Warning:          Could not resolve keysym XF86CameraAccessToggle\n> Warning:          Could not resolve keysym XF86NextElement\n> Warning:          Could not resolve keysym XF86PreviousElement\n> Warning:          Could not resolve keysym XF86AutopilotEngageToggle\n> Warning:          Could not resolve keysym XF86MarkWaypoint\n> Warning:          Could not resolve keysym XF86Sos\n> Warning:          Could not resolve keysym XF86NavChart\n> Warning:          Could not resolve keysym XF86FishingChart\n> Warning:          Could not resolve keysym XF86SingleRangeRadar\n> Warning:          Could not resolve keysym XF86DualRangeRadar\n> Warning:          Could not resolve keysym XF86RadarOverlay\n> Warning:          Could not resolve keysym XF86TraditionalSonar\n> Warning:          Could not resolve keysym XF86ClearvuSonar\n> Warning:          Could not resolve keysym XF86SidevuSonar\n> Warning:          Could not resolve keysym XF86NavInfo\nErrors from xkbcomp are not fatal to the X server\n"
+      }
+    },
+    {
+      "id": 18318149987,
+      "sha256": "468661f58ca0d283f5f839573ec5b2355f2c5023a28e5627180b3e75a61f85e2",
+      "size": 223,
+      "files": {
+        "hosted-final-status.json": "{\"status\": \"NOT_RUN\", \"run_id\": 52941038679, \"attempt\": 1}\n"
+      }
+    }
+  ]
+}

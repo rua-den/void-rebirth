@@ -1,0 +1,8 @@
+2026-12-31T09:38:25.2625246Z [36;1mpython -m pip install Pillow==11.3.0[0m
+2026-12-31T09:38:25.2625615Z [36;1mcommand -v Xvfb[0m
+2026-12-31T09:38:25.2626220Z [36;1mXvfb "$DISPLAY" -screen 0 2048x1200x24 +extension GLX -nolisten tcp > "$RUNNER_TEMP/w24-xvfb.log" 2>&1 &[0m
+2026-12-31T09:38:25.2627356Z [36;1mfor n in {1..20}; do xdpyinfo -display "$DISPLAY" >/dev/null 2>&1 && exit 0; sleep 1; done[0m
+2026-12-31T09:38:31.3379512Z Successfully installed Pillow-11.3.0
+2026-12-31T09:38:31.3847935Z /usr/bin/Xvfb
+2026-12-31T09:38:51.4221695Z ##[error]Process completed with exit code 2.
+2026-12-31T09:38:55.0427327Z Terminate orphan process: pid (2441) (Xvfb)
