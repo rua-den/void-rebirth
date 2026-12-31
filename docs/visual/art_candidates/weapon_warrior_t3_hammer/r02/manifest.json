@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_warrior_t3_hammer",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY review candidate based on docs/visual/art_candidates/weapon_warrior_t3_hammer/r01. Opaque main-hand contact at [80, 200], alpha bounds (11, 10, 149, 246), projected pre-rotation footprint (21.0, 35.8) px at authoring scale 0.32. The secondary marker at [80, 145] is guide-only.",
+  "provenance": "Original OpenAI ImageGen cutout; alpha crop, uniform normalization, and derived inventory portrait.",
+  "visual_key": "weapon_warrior_t3_hammer",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    160,
+    256
+  ],
+  "atlas_sha256": "8117614918b63488fd33107e4115cd7daf05d4c7657697b6b88290386e6e6872",
+  "parts": [
+    {
+      "part_id": "hammer",
+      "role": "gear",
+      "file": "sprites/hammer.png",
+      "size": [
+        160,
+        256
+      ],
+      "pivot_px": [
+        80,
+        200
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.4745762711864407,
+        0.4745762711864407
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "secondary_support_px": [
+        80,
+        145
+      ],
+      "secondary_mount_hint": "off_hand",
+      "secondary_policy": "guide-only candidate; no live IK/action binding",
+      "source_sha256": "462b0c5692bfe60bb7bbb3a185d47ed8129a8f94ceb130354103c4c12e40f6fc",
+      "rect": [
+        0,
+        0,
+        160,
+        256
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "462b0c5692bfe60bb7bbb3a185d47ed8129a8f94ceb130354103c4c12e40f6fc"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "b96e6a65bded035c25845493168a27d46439706ac7eb8897c67267dc1433f3ba",
+      "sha256": "b96e6a65bded035c25845493168a27d46439706ac7eb8897c67267dc1433f3ba"
+    }
+  ]
+}
