@@ -1,0 +1,19 @@
+VOID REBIRTH — W24 R01 art baseline (31 December 2026, ICT)
+Status: ART BASELINE / PERFORMANCE QUALIFICATION PENDING
+Runtime ref: 5e67177c1b58232b9446be2e445285ce2522a6de
+Runtime tree: e4a748d28aa8697b2d2bdc64665028cc769278ff
+Reviewed PR: #79; candidate 1ded231c557f29c734d1acc71da629c0f237457f
+Runtime R01 Part Atlas profiles: 33/33, full roster.
+Previous baseline (24/33): d4b328ef5d81edf220af76dea078012cc58d310b; root baseline.txt retained.
+Canonical PR CI: 52936424522 4/4 PASS; 2966 tests, 210565 assertions, 28 negative controls.
+Native PR CI: 52936424498 33/33 PASS; Quarry 52936424515 PASS.
+Independent QA report: https://github.com/rua-den/void-rebirth/tree/e54db6c414acbef646430958137fc3a60f1a82be/docs/visual/reviews/w24-frontier-qa
+Exact main native run 52938329209: official workflow SUCCESS (independent final receipt pending at record time).
+Exact main canonical run 52938329168: in progress at record time.
+Consolidated performance measurement: NOT_RUN at record time.
+Physical Windows / iGPU / controller / power qualification: NOT_RUN.
+No claim of final performance qualification or full Idle roadmap completion.
+This marker lives on a separate baseline branch so the exact main remains unchanged for final witness and benchmark.
+To restore the runtime itself: git fetch origin; git switch -c local-w24-r01-33of33 5e67177c1b58232b9446be2e445285ce2522a6de
+Pinned tools: use tools/bootstrap/toolchain.json and python tools/bootstrap/setup.py --engine for the initial toolchain setup.
+After verified final qualification, publish a separately dated result; do not overwrite the previous baseline.

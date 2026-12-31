@@ -1,29 +1,27 @@
-VOID REBIRTH — VERIFIED TECHNICAL BASELINE
-Baseline ID: w24-r01-24of33-2026-12-31
+VOID REBIRTH — VERIFIED W24 R01 ART BASELINE
+Baseline ID: w24-r01-33of33-2026-12-31
 Recorded: 2026-12-31 (ICT)
-Baseline commit: d4b328ef5d81edf220af76dea078012cc58d310b
-Baseline tree: 3c690b83782941b4366fa97533ad0b5198bacd3c
-Engine: Godot 4.8 (repository-pinned)
-Scope: W24 partial R01 Part Atlas, 24 of 33 exact runtime enemy profiles.
-Status: TECHNICAL BASELINE / NOT A RELEASE / NOT FINAL W24.
+Pinned runtime commit: 5e67177c1b58232b9446be2e445285ce2522a6de
+Pinned runtime tree: e4a748d28aa8697b2d2bdc64665028cc769278ff
+Engine: Godot 4.8 stable (repository-pinned)
+Scope: full W24 runtime enemy R01 Part Atlas roster, 33 of 33; not a public release.
+Status: ART BASELINE VERIFIED / PERFORMANCE QUALIFICATION PENDING.
 
-Exact verification:
-- PR #74: 417fe80c19912349ffbccbbfc492f311678138f4, independent QA and Advisor GO.
-- Exact post-merge bootstrap: https://github.com/rua-den/void-rebirth/actions/runs/52899638519 (4/4 PASS).
-- Candidate canonical: https://github.com/rua-den/void-rebirth/actions/runs/52898556902 (2,963/2,963 tests, 206,778 assertions).
-- Native: https://github.com/rua-den/void-rebirth/actions/runs/52898556953 (24/24 jobs PASS; 96/96 new frame digests, 1,980 matched stock/R01 motion records).
-- Quarry: https://github.com/rua-den/void-rebirth/actions/runs/52898557046 (4/4 PASS).
-- Area 06 W10/W14/W21 paired gameplay evidence: 6,593 ticks, matching starts, final saves, and boss state.
-- Prior 33/33 high-detail procedural coverage is NOT equivalent to full R01 coverage.
+Verification of exact pinned runtime:
+- PR #79: 1ded231c557f29c734d1acc71da629c0f237457f, independent QA and Advisor GO.
+- Canonical main CI: https://github.com/rua-den/void-rebirth/actions/runs/52938329168 (4/4 PASS; 2,966 tests, 210,520 assertions, 28 negative controls).
+- Native main CI: https://github.com/rua-den/void-rebirth/actions/runs/52938329209 (33/33 PASS).
+- Independent exact-main native review: https://github.com/rua-den/void-rebirth/tree/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage (1,056 actual framebuffer PNGs, 4,224 crop checks, 21,780 paired motion rows; no new P0–P2).
+- Consolidated performance, physical Windows/iGPU/controller/power qualification: NOT_RUN. Hosted prep failed before measurement, not a benchmark failure.
 
-Remaining nine R01 profiles: charger, caster, phaser, briar_hart, weeping_stag, rift_keeper, lesson_rift, herald_of_the_void, encounter_rift.
-Full-roster consolidated performance, physical Windows/iGPU/controller, device/power qualification: NOT_RUN.
-No public release or art lock is implied by this marker.
+Source archive included on main after runtime baseline:
+- PR #80 archive-only merge 4dfed668b0990e39f13833cc1dcf3136f9353927, head fc37725ee0453814fff0e98cae156f94ee0a7b90; candidate CI https://github.com/rua-den/void-rebirth/actions/runs/52960503921 (4/4 PASS).
+- 14 original PNGs under docs/visual/art_candidates (8 grounds, 3 rank concept sheets, capstone accents, body template, Warrior Tier II wearable pilot), not runtime assets. docs/.gdignore excludes documents from Godot. Main Character R01 fitting continues separately on work/main-character-r01; no runtime admission or benchmark claim.
 
-Recovery:
-- Original source recovery: f6332f2a6d00d9adf63dcd542a36ca85b5d55227
-- Design briefs: 9cadd9d32421f6a5276cd4c2d40af87707261962
-- Continuation handoff: https://github.com/rua-den/void-rebirth/blob/687d4ec0d386a473dfafc473c3d04df934b7eda5/docs/maintenance/W24_R01_RESUME_2026-12-31.md
+Historical receipts retained verbatim:
+- baseline-w24-33of33.txt (recorded prior to final exact-main CI completion)
+- baseline-w24-33of33-native-verification.txt (final verification)
+- docs/maintenance/baselines/w24-r01-24of33-2026-12-31.txt (previous 24/33 baseline)
 
-Use the full baseline commit above to reproduce and compare, not the variable main ref.
-This file is documentation-only; it does not change the verified gameplay or asset tree. Keep this checkpoint until a later baseline is explicitly verified and recorded.
+Local recovery: git fetch origin; git switch -c local-w24-r01-33of33 5e67177c1b58232b9446be2e445285ce2522a6de
+For newest source archive and marker simply pull main. Use tools/bootstrap/toolchain.json; python tools/bootstrap/setup.py --engine for initial setup. Exact baseline is the immutable runtime SHA, not the moving main ref. This marker is documentation-only; it does not modify gameplay or art runtime.
