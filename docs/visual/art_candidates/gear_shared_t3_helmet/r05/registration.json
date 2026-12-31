@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_helmet",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Provisional fit on r04 upper crown footprint with the same helmet_center pivot, rotation and scale. Lower painted envelope aligned to r04's y=90 edge.",
+  "provenance": "Separate original ImageGen cutouts for side-view cap and inventory portrait.",
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    },
+    {
+      "part_id": "helmet_cap",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/helmet_cap.png",
+      "pivot_px": [
+        64,
+        94
+      ],
+      "mount_id": "helmet_center",
+      "rotation_deg": 90,
+      "scale": [
+        0.7115384615384616,
+        0.7115384615384616
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    }
+  ]
+}
