@@ -1,0 +1,1202 @@
+{
+  "candidate": "ff61a162736518ca8d5cfaeeafb5981298f012b1",
+  "candidate_tree": "3d663cec6b87ae77f9890a8392ce90edab269ae1",
+  "base": "901c74587b7199bb5fb0c2e2ef30b4424a27b8f3",
+  "ci_merge": "f591579e01f132406c8459f71b2678e77444f5ec",
+  "ci_merge_compare_files": [],
+  "workflow": 52922834340,
+  "status": "completed",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "id": 163846953237,
+      "name": "headless (0)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 163846953671,
+      "name": "headless (2)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 163846953679,
+      "name": "headless (3)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 163846953680,
+      "name": "headless (1)",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "aggregate": {
+    "tests": 2966,
+    "assertions": 209547,
+    "controls": 28,
+    "suites": 131
+  },
+  "artifacts": [
+    {
+      "artifact_id": 18312204940,
+      "artifact_name": "bootstrap-f591579e01f132406c8459f71b2678e77444f5ec-0",
+      "archive_sha256": "5b04f23f996f7296ddab3fc8232589eb16dab31439ff0d6d70e66196f26734f7",
+      "tested_merge_sha": "f591579e01f132406c8459f71b2678e77444f5ec",
+      "dirty": false,
+      "automation_verdict": "PASS",
+      "feature_verdict": "BLOCKED",
+      "suites": [
+        {
+          "id": "V101_LOOP_PRIMITIVES",
+          "tests": 102,
+          "assertions": 2954,
+          "junit_sha256": "ee4dea659b9a6ca524269909e4e5218b64765fc7d2713c57464313cbeb69e171"
+        },
+        {
+          "id": "V101_LOOP_BOUNTY",
+          "tests": 64,
+          "assertions": 5522,
+          "junit_sha256": "4ca3bda8ffb1b840f2d6176504a821a5ef022ed6bf21c3824b4856d40b678c71"
+        },
+        {
+          "id": "V101_LOOP_PERF",
+          "tests": 23,
+          "assertions": 997,
+          "junit_sha256": "0d21f60b4ceceb00fb79e7f08178bf4f8abb1d1b59f34b2202e9313a5988318b"
+        },
+        {
+          "id": "F10",
+          "tests": 48,
+          "assertions": 482,
+          "junit_sha256": "fa35fab4d478208ed34f4e2aa499bb83850b80f9c041b7b2e1402b0f1132fb01"
+        },
+        {
+          "id": "V101_LOOP_RESOURCE",
+          "tests": 47,
+          "assertions": 1151,
+          "junit_sha256": "798d3eecd111eedaf910bb50cf8c4b92806ca559134effbf30a8b03769ec6754"
+        },
+        {
+          "id": "V14",
+          "tests": 57,
+          "assertions": 737,
+          "junit_sha256": "1a02e27c58a07f74e092648f2ba34490b3130fa15ce57880da6060d9133bf8b7"
+        },
+        {
+          "id": "V101_LOOP_AREA_RUNTIME",
+          "tests": 17,
+          "assertions": 3963,
+          "junit_sha256": "b37f4961d6f5e1432507ca44e36057a992235669f704adca85ae8fdc89363439"
+        },
+        {
+          "id": "F05",
+          "tests": 22,
+          "assertions": 84,
+          "junit_sha256": "fd15d03fdb593e25b63ee031751092fd4d7fed2a5e38794bc12059af094c8f4e"
+        },
+        {
+          "id": "F14",
+          "tests": 20,
+          "assertions": 130,
+          "junit_sha256": "aff379016d229e76fd25290b4d817fcc2df3c77906474f964436aec44d6f7961"
+        },
+        {
+          "id": "V09",
+          "tests": 63,
+          "assertions": 16602,
+          "junit_sha256": "70c8321072303742d4dacec4b06130bb6c52e2423a597461a25242c2f4aa16c6"
+        },
+        {
+          "id": "V101_LOOP_CLASSES",
+          "tests": 21,
+          "assertions": 873,
+          "junit_sha256": "d483f9be4e165e713e86f318830cce59449f9b880519615ef2591c54a1df1fe2"
+        },
+        {
+          "id": "V101_W1_ITEMS",
+          "tests": 23,
+          "assertions": 616,
+          "junit_sha256": "5131c6a84d2b2970810611a94d6eb46c70b175d8c857b0c990a5769d11b16d2c"
+        },
+        {
+          "id": "V101_W2_REWARD_PILOT",
+          "tests": 13,
+          "assertions": 4840,
+          "junit_sha256": "841419db9a0d07567c77f9ac40fa80fcab4002fdb6e36f931d3ab329d2909140"
+        },
+        {
+          "id": "F13",
+          "tests": 25,
+          "assertions": 136,
+          "junit_sha256": "5cf098a15b6b20ce8dca0377ad338a3fa987cd64cbfea7b6f4ca334225a45158"
+        },
+        {
+          "id": "V101_LOOP_MILESTONES",
+          "tests": 17,
+          "assertions": 317,
+          "junit_sha256": "bc9a53fdb189ccf53baa82916854ca737c419f298cd36e3cb6ae7eb364cd2d39"
+        },
+        {
+          "id": "V101_LOOP_SKILLS_TX",
+          "tests": 25,
+          "assertions": 1393,
+          "junit_sha256": "86cbf0192a9b4c806a26a06730a6fcf99ed27562f66438834d99609605f5c0c7"
+        },
+        {
+          "id": "V101_W1_PERSISTENCE",
+          "tests": 32,
+          "assertions": 658,
+          "junit_sha256": "ef65cc29194029de022efd96ef726f71f978c675f8575a277621c6541c56f00e"
+        },
+        {
+          "id": "V101_W2_ORDINARY_REWARD_PIPELINE",
+          "tests": 11,
+          "assertions": 736,
+          "junit_sha256": "3449e288bc96e08aff99191821eeb56347231700468a2b3fd9d2547f50018c65"
+        },
+        {
+          "id": "V101_W2_WALLET",
+          "tests": 10,
+          "assertions": 413,
+          "junit_sha256": "f2465fb869ddafd32426d54575fe0bab62c5b185fcebaeb88589a960e17efe58"
+        },
+        {
+          "id": "V101_W7_WORLD",
+          "tests": 5,
+          "assertions": 126,
+          "junit_sha256": "d68d8f9c6cbd091ad81d7db5d8db32ba7c363d4bb5d7989bb1ff74b96e8103f7"
+        },
+        {
+          "id": "F07_CANONICAL",
+          "tests": 2,
+          "assertions": 16,
+          "junit_sha256": "6cf143b1b288aa5320015d21576bc2a46c5c668a1d1802fbeb3592d69397c357"
+        },
+        {
+          "id": "V10",
+          "tests": 51,
+          "assertions": 1017,
+          "junit_sha256": "cedba2475af1746468871248001ca2818b99e9f240ea7374ac7e23c46feee8fc"
+        },
+        {
+          "id": "V101_LOOP_AREA_02_OPENING",
+          "tests": 1,
+          "assertions": 21,
+          "junit_sha256": "bc3ef3cb95a85a18cd49c81103c471c9e6088ed7b1f60e61151761122e6c71f5"
+        },
+        {
+          "id": "V101_LOOP_CRIT",
+          "tests": 5,
+          "assertions": 143,
+          "junit_sha256": "a692f601dad04a93b3a8ca7a3b4b847aaeefb474194d49842db8308b045dbf9c"
+        },
+        {
+          "id": "V101_LOOP_RIFT",
+          "tests": 6,
+          "assertions": 371,
+          "junit_sha256": "a74b4fbfd137f917eced04630850b39fecc3c3d6a4019c769425b949884f5669"
+        },
+        {
+          "id": "V101_SIMULATION_DASHBOARD_INTEGRATION",
+          "tests": 14,
+          "assertions": 498,
+          "junit_sha256": "e1ca9fff4c42de4ad95e3062b4a37f4bd9777be166bfdd25a63ccd8ea36c7af4"
+        },
+        {
+          "id": "V101_W13_W14_COMBAT",
+          "tests": 7,
+          "assertions": 3163,
+          "junit_sha256": "5c0b6de96c1ff58f8788bee4f1e4adab55c18a5a93b1542adcb26f8f403d7722"
+        },
+        {
+          "id": "V101_W2_CADENCE_MATRIX",
+          "tests": 1,
+          "assertions": 2044,
+          "junit_sha256": "6e946b53f86ce1780da3aa6dff971da66a485baaa11eea96a3a93dfd935e2348"
+        },
+        {
+          "id": "V101_W2_LOOT_QUALITY",
+          "tests": 6,
+          "assertions": 530,
+          "junit_sha256": "92ed78ddecc83b694b9811f22b7ebd02d6b91f7f78b3506044033d3b52d92eb3"
+        },
+        {
+          "id": "V101_W2_PROJECTILE_TRACE",
+          "tests": 5,
+          "assertions": 57,
+          "junit_sha256": "a92f4a1fd68f82722f1364ad4296187ed72e9be899e95f4060a6393f749e2058"
+        },
+        {
+          "id": "V101_W7_COMBAT",
+          "tests": 15,
+          "assertions": 5137,
+          "junit_sha256": "c51f093bf29796d2d44f5a8f1d0f5c7afa23587157aae4e7c90ab73bd6666537"
+        },
+        {
+          "id": "V101_W9_COMBAT",
+          "tests": 39,
+          "assertions": 8431,
+          "junit_sha256": "35bdf169348a4f786b442963925929d176785b57e7ee8bb84f7fb65b604eb9f7"
+        }
+      ],
+      "negative_controls": [
+        {
+          "name": "intentional-failure",
+          "expected_failure": "test_failure",
+          "probe_exit": 1
+        },
+        {
+          "name": "zero-tests",
+          "expected_failure": "zero_tests",
+          "probe_exit": 1
+        },
+        {
+          "name": "timeout",
+          "expected_failure": "timeout",
+          "probe_exit": 1
+        },
+        {
+          "name": "missing-engine",
+          "expected_failure": "missing_engine",
+          "probe_exit": 1
+        },
+        {
+          "name": "wrong-engine",
+          "expected_failure": "wrong_version",
+          "probe_exit": 1
+        },
+        {
+          "name": "suite-mismatch",
+          "expected_failure": "suite_missing_script",
+          "probe_exit": 1
+        },
+        {
+          "name": "suite-missing-case",
+          "expected_failure": "suite_missing_case",
+          "probe_exit": 1
+        }
+      ],
+      "total_tests": 797,
+      "total_assertions": 64158,
+      "acceptance": {
+        "FOUNDATION-STATIC": "PASS",
+        "F00-AC01": "PASS",
+        "SUITE-V101_LOOP_PRIMITIVES": "PASS",
+        "SUITE-V101_LOOP_BOUNTY": "PASS",
+        "SUITE-V101_LOOP_PERF": "PASS",
+        "SUITE-F10": "PASS",
+        "SUITE-V101_LOOP_RESOURCE": "PASS",
+        "SUITE-V14": "PASS",
+        "SUITE-V101_LOOP_AREA_RUNTIME": "PASS",
+        "SUITE-F05": "PASS",
+        "SUITE-F14": "PASS",
+        "SUITE-V09": "PASS",
+        "SUITE-V101_LOOP_CLASSES": "PASS",
+        "SUITE-V101_W1_ITEMS": "PASS",
+        "SUITE-V101_W2_REWARD_PILOT": "PASS",
+        "SUITE-F13": "PASS",
+        "SUITE-V101_LOOP_MILESTONES": "PASS",
+        "SUITE-V101_LOOP_SKILLS_TX": "PASS",
+        "SUITE-V101_W1_PERSISTENCE": "PASS",
+        "SUITE-V101_W2_ORDINARY_REWARD_PIPELINE": "PASS",
+        "SUITE-V101_W2_WALLET": "PASS",
+        "SUITE-V101_W7_WORLD": "PASS",
+        "SUITE-F07_CANONICAL": "PASS",
+        "SUITE-V10": "PASS",
+        "SUITE-V101_LOOP_AREA_02_OPENING": "PASS",
+        "SUITE-V101_LOOP_CRIT": "PASS",
+        "SUITE-V101_LOOP_RIFT": "PASS",
+        "SUITE-V101_SIMULATION_DASHBOARD_INTEGRATION": "PASS",
+        "SUITE-V101_W13_W14_COMBAT": "PASS",
+        "SUITE-V101_W2_CADENCE_MATRIX": "PASS",
+        "SUITE-V101_W2_LOOT_QUALITY": "PASS",
+        "SUITE-V101_W2_PROJECTILE_TRACE": "PASS",
+        "SUITE-V101_W7_COMBAT": "PASS",
+        "SUITE-V101_W9_COMBAT": "PASS",
+        "F00-AC03": "PASS",
+        "F14-AC01": "PASS",
+        "W2-PRODUCT-ENTRY": "NOT_RUN",
+        "W1-ENTRY-REGISTRATION": "PASS",
+        "F00-AC02": "PASS",
+        "F00-AC04": "NOT_RUN"
+      }
+    },
+    {
+      "artifact_id": 18312124386,
+      "artifact_name": "bootstrap-f591579e01f132406c8459f71b2678e77444f5ec-1",
+      "archive_sha256": "d1a88985683b549a34e1c091c20076a748050926cb926dd1ccfd1174e043a123",
+      "tested_merge_sha": "f591579e01f132406c8459f71b2678e77444f5ec",
+      "dirty": false,
+      "automation_verdict": "PASS",
+      "feature_verdict": "BLOCKED",
+      "suites": [
+        {
+          "id": "V101_LOOP_ELITES",
+          "tests": 36,
+          "assertions": 3854,
+          "junit_sha256": "8db9a8c8b3b8df01e4826730baceacc93880e3bbda1f9646abde36c726f1f6ff"
+        },
+        {
+          "id": "V04",
+          "tests": 75,
+          "assertions": 7760,
+          "junit_sha256": "4695b5d3858be712340a1e65929ce558669a88e89641000c7a13b3b31e340425"
+        },
+        {
+          "id": "F03",
+          "tests": 69,
+          "assertions": 4773,
+          "junit_sha256": "f39a6778113788b4c15c51d7fa5ed44a3091948692bfae551e0c93c8d6b8189a"
+        },
+        {
+          "id": "V101_LOOP_SKILLS",
+          "tests": 35,
+          "assertions": 1490,
+          "junit_sha256": "1b08953cc222933231fc99e69967bc1979207b8de2c047a3dcc6080231b7f080"
+        },
+        {
+          "id": "V101_LOOP_DIRECTOR_LIVE",
+          "tests": 54,
+          "assertions": 1573,
+          "junit_sha256": "423e27cc2d1c4e1ea1f26cb9d6300b797ee104feeafe299dd463cd6ff54c7391"
+        },
+        {
+          "id": "V101_LOOP_STATUS",
+          "tests": 41,
+          "assertions": 2790,
+          "junit_sha256": "a103e4579d9eef92cd626577ed06a0d73b266f2eb90ebda894085965e3caa2ee"
+        },
+        {
+          "id": "V01",
+          "tests": 25,
+          "assertions": 1213,
+          "junit_sha256": "694d7d1843a5e03753da16c401e1d950c28472bc75c3d8b4e8bddef87c10a05c"
+        },
+        {
+          "id": "V101_W2_OWNER_PLAYTEST",
+          "tests": 14,
+          "assertions": 690,
+          "junit_sha256": "aa12aa92b0de110cdd51051a6724a44e34421a24debac76f246cbad56d2c0d47"
+        },
+        {
+          "id": "F06",
+          "tests": 21,
+          "assertions": 678,
+          "junit_sha256": "4b32918965e1ea746b3fa98da1581b06a9f5f74c0c4875b680fd855a07183467"
+        },
+        {
+          "id": "F15",
+          "tests": 21,
+          "assertions": 564,
+          "junit_sha256": "aa3199ce1964ba01300178ca040e9d56c77f11be2fea293910fcd5f56885a8b7"
+        },
+        {
+          "id": "V101_LOOP_AREA_LIVE",
+          "tests": 11,
+          "assertions": 251,
+          "junit_sha256": "475815e44a4247ef398369ba178ce753f65ea7d51ed5c55938f34a536cd13cd6"
+        },
+        {
+          "id": "V101_LOOP_FLOOR_LOOT",
+          "tests": 38,
+          "assertions": 1759,
+          "junit_sha256": "d49e8b4bdcd4e9192b396cf2afa62f18bae5587580194a9354f9d28e83181cf0"
+        },
+        {
+          "id": "V101_W1_STATS",
+          "tests": 22,
+          "assertions": 206,
+          "junit_sha256": "8b1e135ed556ee74e778c99a1604cd6912a3d187cb6a11d922703907f5f09b18"
+        },
+        {
+          "id": "V101_W2_SKILLTREE",
+          "tests": 19,
+          "assertions": 393,
+          "junit_sha256": "511da28240ac5f98f07d46f0503c21a4d4d9abae5ffcce0afb746ccf29b2373e"
+        },
+        {
+          "id": "PERF1",
+          "tests": 29,
+          "assertions": 400,
+          "junit_sha256": "4afb9aa918b76b35a96a92dae1b2371700c12a3e26f5adedde3290c3bd5acdc9"
+        },
+        {
+          "id": "V101_LOOP_OFFLINE",
+          "tests": 8,
+          "assertions": 197,
+          "junit_sha256": "97cfae813950fbd14c40718f31f00572cae5aa3abb980a5e738f173469dfafb7"
+        },
+        {
+          "id": "V101_LOOP_WARRIOR_PLAY",
+          "tests": 25,
+          "assertions": 888,
+          "junit_sha256": "09e222865ba1a5eae63731898836892fbaac1b5e32176952d56e5ae8a3af4a7f"
+        },
+        {
+          "id": "V101_W2_BASE_WEAPON_CONTENT",
+          "tests": 11,
+          "assertions": 327,
+          "junit_sha256": "b61b98d62cafbf7e4946d4fa9712f1351047b5442e7afce64dbd8d872c5f1bed"
+        },
+        {
+          "id": "V101_W2_PACK_STASH",
+          "tests": 14,
+          "assertions": 741,
+          "junit_sha256": "1434add0375b93517cf991b5f3a34bae337c57b4df6b270d87c01c94ffed738f"
+        },
+        {
+          "id": "V101_W2_WEAPON_DEFS",
+          "tests": 17,
+          "assertions": 838,
+          "junit_sha256": "1e86f64d255c0d9ea25d6f0c5e74070d78e19ceb1f6d7ddfe01e5d11cdca8816"
+        },
+        {
+          "id": "V101_W8_WORLD",
+          "tests": 5,
+          "assertions": 209,
+          "junit_sha256": "900a53fa91e8659d87aca11a07e6a159181e7ab879ee38479706034d05bc99c4"
+        },
+        {
+          "id": "F08",
+          "tests": 5,
+          "assertions": 29,
+          "junit_sha256": "9e68a3ae6967e3e9f4a4e89bf47b64b38f24e82610d68d922f2755c32da63496"
+        },
+        {
+          "id": "V101_FARM_RATES",
+          "tests": 3,
+          "assertions": 27,
+          "junit_sha256": "7fbe4f35ba0aac5a0a13a63cc15de9b1610aa1f1e3f5ce0cd8d539ab266e8b3b"
+        },
+        {
+          "id": "V101_LOOP_AREA_03_FINALE",
+          "tests": 1,
+          "assertions": 27,
+          "junit_sha256": "279b34835c08c6e84645cb71d9fb0b5544be53e5549319e5995e1a4b8a75b21a"
+        },
+        {
+          "id": "V101_LOOP_DIRECTOR_PERSISTENCE",
+          "tests": 8,
+          "assertions": 145,
+          "junit_sha256": "c1182b51cfec6b0ead3d8bff8f808006aa6d4c9b78ca35462e000d3d298edd29"
+        },
+        {
+          "id": "V101_LOOP_WARRIOR_VIEW",
+          "tests": 11,
+          "assertions": 538,
+          "junit_sha256": "4b219b817b7a0ce62886c85e382285dbbdb5acdf0ded4e6aae11d04975094ce8"
+        },
+        {
+          "id": "V101_SIMULATION_DASHBOARD_SCENE",
+          "tests": 15,
+          "assertions": 1616,
+          "junit_sha256": "62afeaa3121db3a75f7f23338a3421bed2a42e076a09c251d6307d94e7674d34"
+        },
+        {
+          "id": "V101_W1_ACTION_MATRIX",
+          "tests": 1,
+          "assertions": 492,
+          "junit_sha256": "052e37773a3a9cccd5bcbe3596ace3ec18fa787e7061bb39a37d655a5f82b74d"
+        },
+        {
+          "id": "V101_W2_INVENTORY_ACCEPTANCE",
+          "tests": 5,
+          "assertions": 900,
+          "junit_sha256": "4e94d8e4a285dd5d754d7ff38bc37ce2db5233665b24fa43ebf443472972d6b7"
+        },
+        {
+          "id": "V101_W2_MEMORY_REWARDS",
+          "tests": 8,
+          "assertions": 591,
+          "junit_sha256": "c319c4ca5bb0b513611858b99575c6870b500e08931e1d546fae6e75256587fe"
+        },
+        {
+          "id": "V101_W2_UI_ROUND3",
+          "tests": 27,
+          "assertions": 641,
+          "junit_sha256": "f7a799fc7b85b107eb398f2d79921484baa60872b2bc2ffa1ea91c97be099b7d"
+        },
+        {
+          "id": "V101_W7_LOOT",
+          "tests": 7,
+          "assertions": 243,
+          "junit_sha256": "19f7d8a2b95364c8a6539901e038ff84670d7ce20ef8c5456de4ff5e07ab6726"
+        },
+        {
+          "id": "V101_W9_ITEMS",
+          "tests": 3,
+          "assertions": 2081,
+          "junit_sha256": "282807e627571d9c1523f992c2eff3f2c75c76495648bc763d65e940d3241d0f"
+        }
+      ],
+      "negative_controls": [
+        {
+          "name": "intentional-failure",
+          "expected_failure": "test_failure",
+          "probe_exit": 1
+        },
+        {
+          "name": "zero-tests",
+          "expected_failure": "zero_tests",
+          "probe_exit": 1
+        },
+        {
+          "name": "timeout",
+          "expected_failure": "timeout",
+          "probe_exit": 1
+        },
+        {
+          "name": "missing-engine",
+          "expected_failure": "missing_engine",
+          "probe_exit": 1
+        },
+        {
+          "name": "wrong-engine",
+          "expected_failure": "wrong_version",
+          "probe_exit": 1
+        },
+        {
+          "name": "suite-mismatch",
+          "expected_failure": "suite_missing_script",
+          "probe_exit": 1
+        },
+        {
+          "name": "suite-missing-case",
+          "expected_failure": "suite_missing_case",
+          "probe_exit": 1
+        }
+      ],
+      "total_tests": 684,
+      "total_assertions": 38924,
+      "acceptance": {
+        "FOUNDATION-STATIC": "PASS",
+        "F00-AC01": "PASS",
+        "SUITE-V101_LOOP_ELITES": "PASS",
+        "SUITE-V04": "PASS",
+        "SUITE-F03": "PASS",
+        "SUITE-V101_LOOP_SKILLS": "PASS",
+        "SUITE-V101_LOOP_DIRECTOR_LIVE": "PASS",
+        "SUITE-V101_LOOP_STATUS": "PASS",
+        "SUITE-V01": "PASS",
+        "SUITE-V101_W2_OWNER_PLAYTEST": "PASS",
+        "SUITE-F06": "PASS",
+        "SUITE-F15": "PASS",
+        "SUITE-V101_LOOP_AREA_LIVE": "PASS",
+        "SUITE-V101_LOOP_FLOOR_LOOT": "PASS",
+        "SUITE-V101_W1_STATS": "PASS",
+        "SUITE-V101_W2_SKILLTREE": "PASS",
+        "SUITE-PERF1": "PASS",
+        "SUITE-V101_LOOP_OFFLINE": "PASS",
+        "SUITE-V101_LOOP_WARRIOR_PLAY": "PASS",
+        "SUITE-V101_W2_BASE_WEAPON_CONTENT": "PASS",
+        "SUITE-V101_W2_PACK_STASH": "PASS",
+        "SUITE-V101_W2_WEAPON_DEFS": "PASS",
+        "SUITE-V101_W8_WORLD": "PASS",
+        "SUITE-F08": "PASS",
+        "SUITE-V101_FARM_RATES": "PASS",
+        "SUITE-V101_LOOP_AREA_03_FINALE": "PASS",
+        "SUITE-V101_LOOP_DIRECTOR_PERSISTENCE": "PASS",
+        "SUITE-V101_LOOP_WARRIOR_VIEW": "PASS",
+        "SUITE-V101_SIMULATION_DASHBOARD_SCENE": "PASS",
+        "SUITE-V101_W1_ACTION_MATRIX": "PASS",
+        "SUITE-V101_W2_INVENTORY_ACCEPTANCE": "PASS",
+        "SUITE-V101_W2_MEMORY_REWARDS": "PASS",
+        "SUITE-V101_W2_UI_ROUND3": "PASS",
+        "SUITE-V101_W7_LOOT": "PASS",
+        "SUITE-V101_W9_ITEMS": "PASS",
+        "F00-AC03": "PASS",
+        "F14-AC01": "PASS",
+        "W2-PRODUCT-ENTRY": "NOT_RUN",
+        "W1-ENTRY-REGISTRATION": "PASS",
+        "F00-AC02": "PASS",
+        "F00-AC04": "NOT_RUN"
+      }
+    },
+    {
+      "artifact_id": 18312402855,
+      "artifact_name": "bootstrap-f591579e01f132406c8459f71b2678e77444f5ec-2",
+      "archive_sha256": "2a7477be15d23428bb2e65a7115e447441fcc83f0b7fd604aef89171cfc0e238",
+      "tested_merge_sha": "f591579e01f132406c8459f71b2678e77444f5ec",
+      "dirty": false,
+      "automation_verdict": "PASS",
+      "feature_verdict": "BLOCKED",
+      "suites": [
+        {
+          "id": "V101_LOOP_WARRIOR",
+          "tests": 46,
+          "assertions": 2372,
+          "junit_sha256": "3726bf07f97e2e155c04ca88675102142d504c017a7262c1f6ef43c0a41b53d6"
+        },
+        {
+          "id": "V101_LOOP_AREAS",
+          "tests": 51,
+          "assertions": 1597,
+          "junit_sha256": "a94e2d4521d50b527f23d1586ae1addc2ad5fdce41d74779a3658a647739e9d8"
+        },
+        {
+          "id": "V08",
+          "tests": 67,
+          "assertions": 1373,
+          "junit_sha256": "4f7cab2bf5af9600331e62ba24b14dbf085ea7bd8ff3781256813ac060b27e51"
+        },
+        {
+          "id": "V101_LOOP_STATS",
+          "tests": 21,
+          "assertions": 274,
+          "junit_sha256": "d61b3cb0fba5d3de4f27b106b80dcb68287cf51d1251c7d13a761686401ca3fa"
+        },
+        {
+          "id": "V101_LOOP_HUD",
+          "tests": 42,
+          "assertions": 1705,
+          "junit_sha256": "4cd20a396c9e8b16e8e2d8518fb18deef1b23f0e41f58695defc575d8198594f"
+        },
+        {
+          "id": "V101_W2_RANK1_ACCEPTANCE",
+          "tests": 29,
+          "assertions": 2490,
+          "junit_sha256": "0ec12283a0f6a8307d04696eecaba4d694cfc6bdd70a3306ffccf0989d6680f5"
+        },
+        {
+          "id": "V06",
+          "tests": 32,
+          "assertions": 1143,
+          "junit_sha256": "29b9f106b8694b212280a4af322904b4027309af91ab9f2b471175d6961ca0a7"
+        },
+        {
+          "id": "V101_W2_PACK_SALVAGE",
+          "tests": 30,
+          "assertions": 994,
+          "junit_sha256": "547dade568903db31f155c30f200ea075ceedfd8496ad3d4d50d33cd3a6f5895"
+        },
+        {
+          "id": "F07",
+          "tests": 37,
+          "assertions": 550,
+          "junit_sha256": "2529b6c712f9ce52ed64bedb5aed5a5c4625b22bc595683067702677adc0f754"
+        },
+        {
+          "id": "V03",
+          "tests": 43,
+          "assertions": 5396,
+          "junit_sha256": "1b03da25259ec8b725d3297ab2fa8780c91dd328fef8d0e773a6792bfc173b78"
+        },
+        {
+          "id": "V101_LOOP_BOSSES",
+          "tests": 15,
+          "assertions": 121,
+          "junit_sha256": "1119a39e81c3adb8529a1143687648fe9cd3e96a8ebccc7f315440ea9e4a37b0"
+        },
+        {
+          "id": "V101_LOOP_SKILL_UI",
+          "tests": 66,
+          "assertions": 915,
+          "junit_sha256": "ae11cdb6d3de58352779ac966b5236832d3907dfc1d5c24e633f1bdf9569eb34"
+        },
+        {
+          "id": "V101_W2_MASTERY",
+          "tests": 27,
+          "assertions": 2088,
+          "junit_sha256": "e8e042d7f5ef3c431841e809a05cc4c4f029040c1eeb2a6c16fbf8d564f1a16a"
+        },
+        {
+          "id": "V101_W2_WEARABLE_VIEW",
+          "tests": 29,
+          "assertions": 607,
+          "junit_sha256": "19e26c4f9110e5e5f2773f7eac1ab649139e46956439c4ddd8050528cd99e3ca"
+        },
+        {
+          "id": "V02",
+          "tests": 16,
+          "assertions": 482,
+          "junit_sha256": "b0ee84cdcb7d52e6ee7f3bcda163f2a19b7d0b297d26a42165022e22bcb182e2"
+        },
+        {
+          "id": "V101_LOOP_PRESENT_PERF",
+          "tests": 6,
+          "assertions": 62,
+          "junit_sha256": "cae852c9438ea86a677b28d35f43da65ff5884a9e9b5aa202ffed7ad4737e916"
+        },
+        {
+          "id": "V101_VFX",
+          "tests": 34,
+          "assertions": 2149,
+          "junit_sha256": "a6901ce89e67e35bb9ef708b6c61896b4cbe04a37280bac356f92e675b3d7ad3"
+        },
+        {
+          "id": "V101_W2_EFFECTIVE_PRIMARY",
+          "tests": 12,
+          "assertions": 413,
+          "junit_sha256": "7d089c8df7029586032cb908cb682f5b694d11b7a9e86d9172633785835a14e3"
+        },
+        {
+          "id": "V101_W2_SKILL_PANEL",
+          "tests": 20,
+          "assertions": 4129,
+          "junit_sha256": "11449a5174c66792e8f615bad903b64b4f899f639764eda95f578135b21dfc7c"
+        },
+        {
+          "id": "V101_W2_WEARABLES",
+          "tests": 13,
+          "assertions": 25347,
+          "junit_sha256": "88a1d0c812e4eab3a65e240468fe9990677a5349f6542b60bafb75adbd38538a"
+        },
+        {
+          "id": "V101_W9_SKILLS",
+          "tests": 9,
+          "assertions": 694,
+          "junit_sha256": "de1aa4683041d13ba2864f0ba30d33907583343b911179eb8bb7a909d0ae64d0"
+        },
+        {
+          "id": "F09",
+          "tests": 4,
+          "assertions": 64,
+          "junit_sha256": "d927b902399936336778b03101a359375d7a68efbb98849c981e4e9bc199eda0"
+        },
+        {
+          "id": "V101_LOOP_ARCHER",
+          "tests": 3,
+          "assertions": 58,
+          "junit_sha256": "aaa32d6de5b8d030a2e4afac689885e2140cb26b1124c5c66daaaacd760915bd"
+        },
+        {
+          "id": "V101_LOOP_AREA_03_OPENING",
+          "tests": 1,
+          "assertions": 23,
+          "junit_sha256": "8bed6496dca57fca289cb81b15dbec296bd9660b4c5d630dd92ca3e8bce9dab5"
+        },
+        {
+          "id": "V101_LOOP_DIRECTOR_SOAK",
+          "tests": 1,
+          "assertions": 127,
+          "junit_sha256": "388cf703ef7c567e44ee9367cef31962f962e23c347ca1f5d99fad0f4ebc930c"
+        },
+        {
+          "id": "V101_LOOP_WIZARD",
+          "tests": 2,
+          "assertions": 40,
+          "junit_sha256": "f9dcfa5ec984a352575525e9f5532dff0991ab576dc609d7ee3e485bef0d0f92"
+        },
+        {
+          "id": "V101_SIMULATION_DASHBOARD_UNIT",
+          "tests": 5,
+          "assertions": 47,
+          "junit_sha256": "756e6cfa022d3d3bab23235695e2c88ff72c883fade74bbe8fa7b49e01a8e238"
+        },
+        {
+          "id": "V101_W1_LIVE_WEAPON",
+          "tests": 19,
+          "assertions": 1030,
+          "junit_sha256": "7bedc614eb95f5da3a1f00a2d793f171c5378be7e3c74a88e0b854ebea0eae54"
+        },
+        {
+          "id": "V101_W2_ITEM_QUALITY_CONTRACT",
+          "tests": 4,
+          "assertions": 79,
+          "junit_sha256": "d50b6ba34004b5fbabdc77cb4ae6407f3f736333eebf64287e9961f70ac4801b"
+        },
+        {
+          "id": "V101_W2_MENU_POLISH",
+          "tests": 14,
+          "assertions": 74,
+          "junit_sha256": "2e671999d9e19df9e8527d39b3ad12556a79584245269d122a8d21353b03653b"
+        },
+        {
+          "id": "V101_W6_COMBAT",
+          "tests": 11,
+          "assertions": 1204,
+          "junit_sha256": "99611b782b2baa7746a2d60b78440eff545ec3b22fd9426e9eb7a928ea0edb5a"
+        },
+        {
+          "id": "V101_W8_COMBAT",
+          "tests": 17,
+          "assertions": 2047,
+          "junit_sha256": "1ba2e7dba7e04590dc1926f4fa72a9c90a3420b9f3933e39adae3c4aa81f4aa7"
+        },
+        {
+          "id": "V11",
+          "tests": 12,
+          "assertions": 88,
+          "junit_sha256": "30c5a89e1a7664563fd9bb9f55cc6a340357c1dc63ea71c4630d991b9a9434cb"
+        }
+      ],
+      "negative_controls": [
+        {
+          "name": "intentional-failure",
+          "expected_failure": "test_failure",
+          "probe_exit": 1
+        },
+        {
+          "name": "zero-tests",
+          "expected_failure": "zero_tests",
+          "probe_exit": 1
+        },
+        {
+          "name": "timeout",
+          "expected_failure": "timeout",
+          "probe_exit": 1
+        },
+        {
+          "name": "missing-engine",
+          "expected_failure": "missing_engine",
+          "probe_exit": 1
+        },
+        {
+          "name": "wrong-engine",
+          "expected_failure": "wrong_version",
+          "probe_exit": 1
+        },
+        {
+          "name": "suite-mismatch",
+          "expected_failure": "suite_missing_script",
+          "probe_exit": 1
+        },
+        {
+          "name": "suite-missing-case",
+          "expected_failure": "suite_missing_case",
+          "probe_exit": 1
+        }
+      ],
+      "total_tests": 738,
+      "total_assertions": 59782,
+      "acceptance": {
+        "FOUNDATION-STATIC": "PASS",
+        "F00-AC01": "PASS",
+        "SUITE-V101_LOOP_WARRIOR": "PASS",
+        "SUITE-V101_LOOP_AREAS": "PASS",
+        "SUITE-V08": "PASS",
+        "SUITE-V101_LOOP_STATS": "PASS",
+        "SUITE-V101_LOOP_HUD": "PASS",
+        "SUITE-V101_W2_RANK1_ACCEPTANCE": "PASS",
+        "SUITE-V06": "PASS",
+        "SUITE-V101_W2_PACK_SALVAGE": "PASS",
+        "SUITE-F07": "PASS",
+        "SUITE-V03": "PASS",
+        "SUITE-V101_LOOP_BOSSES": "PASS",
+        "SUITE-V101_LOOP_SKILL_UI": "PASS",
+        "SUITE-V101_W2_MASTERY": "PASS",
+        "SUITE-V101_W2_WEARABLE_VIEW": "PASS",
+        "SUITE-V02": "PASS",
+        "SUITE-V101_LOOP_PRESENT_PERF": "PASS",
+        "SUITE-V101_VFX": "PASS",
+        "SUITE-V101_W2_EFFECTIVE_PRIMARY": "PASS",
+        "SUITE-V101_W2_SKILL_PANEL": "PASS",
+        "SUITE-V101_W2_WEARABLES": "PASS",
+        "SUITE-V101_W9_SKILLS": "PASS",
+        "SUITE-F09": "PASS",
+        "SUITE-V101_LOOP_ARCHER": "PASS",
+        "SUITE-V101_LOOP_AREA_03_OPENING": "PASS",
+        "SUITE-V101_LOOP_DIRECTOR_SOAK": "PASS",
+        "SUITE-V101_LOOP_WIZARD": "PASS",
+        "SUITE-V101_SIMULATION_DASHBOARD_UNIT": "PASS",
+        "SUITE-V101_W1_LIVE_WEAPON": "PASS",
+        "SUITE-V101_W2_ITEM_QUALITY_CONTRACT": "PASS",
+        "SUITE-V101_W2_MENU_POLISH": "PASS",
+        "SUITE-V101_W6_COMBAT": "PASS",
+        "SUITE-V101_W8_COMBAT": "PASS",
+        "SUITE-V11": "PASS",
+        "F00-AC03": "PASS",
+        "F14-AC01": "PASS",
+        "W2-PRODUCT-ENTRY": "NOT_RUN",
+        "W1-ENTRY-REGISTRATION": "PASS",
+        "F00-AC02": "PASS",
+        "F00-AC04": "NOT_RUN"
+      }
+    },
+    {
+      "artifact_id": 18311813094,
+      "artifact_name": "bootstrap-f591579e01f132406c8459f71b2678e77444f5ec-3",
+      "archive_sha256": "28783b8c33021da71222dc59ff10d0e2fe4fa0b1d6ce71164d47c7aed1a4fcbe",
+      "tested_merge_sha": "f591579e01f132406c8459f71b2678e77444f5ec",
+      "dirty": false,
+      "automation_verdict": "PASS",
+      "feature_verdict": "BLOCKED",
+      "suites": [
+        {
+          "id": "V101_W1_ACTIONS",
+          "tests": 136,
+          "assertions": 9636,
+          "junit_sha256": "877e6fed7917a8c6c5040447b57c9833141edf6252c3258cbc2712ff13094a99"
+        },
+        {
+          "id": "V101_LOOP_AREA_VIEW",
+          "tests": 36,
+          "assertions": 730,
+          "junit_sha256": "19e7e3f158a16b585cc06c70e7a6f7fd1721a65673a1c24b00d8954fad89d991"
+        },
+        {
+          "id": "V101_LOOP_DIRECTOR",
+          "tests": 48,
+          "assertions": 902,
+          "junit_sha256": "688e44cc572a009e1422412ae921964ec24a629a12b940c5d025c51ab044f6ab"
+        },
+        {
+          "id": "F04",
+          "tests": 29,
+          "assertions": 258,
+          "junit_sha256": "340f6f9998bd4c711a047e15756969597b608c7c0bb554e62ee61f102405bbdd"
+        },
+        {
+          "id": "V101_LOOP_AUTOSKILL",
+          "tests": 46,
+          "assertions": 1175,
+          "junit_sha256": "eef87382bb55dd64800db6bdb93a50bb580e10927d807c646e0589740125f01e"
+        },
+        {
+          "id": "V101_LOOP_SAVE",
+          "tests": 30,
+          "assertions": 1360,
+          "junit_sha256": "6ac33c77f0f5ab8f156f7e6765d944b4bc607e5e861b54d9acdfd939b619802b"
+        },
+        {
+          "id": "F01",
+          "tests": 45,
+          "assertions": 213,
+          "junit_sha256": "fad9dc4c3f3fd2fbf8ea63453b841ad545f374c3f7424310d05ecc82beaaeee3"
+        },
+        {
+          "id": "V101_LOOP_ARCHETYPES",
+          "tests": 28,
+          "assertions": 1461,
+          "junit_sha256": "b3bb6d90d31257cfaf0720446fafd05077cfb88a9339b60f2ee9fb32a8af5461"
+        },
+        {
+          "id": "F02",
+          "tests": 32,
+          "assertions": 449,
+          "junit_sha256": "3d8ad135e1fb37304c27f3aa9879092a0186d70712399f1d4dee886292d0aadd"
+        },
+        {
+          "id": "F11",
+          "tests": 36,
+          "assertions": 191,
+          "junit_sha256": "837a2eb7232a748869236e68a546e01f4be54e13ae6ea0ef8e31e3a031aa3c70"
+        },
+        {
+          "id": "V05",
+          "tests": 29,
+          "assertions": 2191,
+          "junit_sha256": "bb16e9503c82e7b3145c77f198b9a1e97e98bfd27747e7456e3f76ba71abd991"
+        },
+        {
+          "id": "V101_LOOP_BRAWLER",
+          "tests": 21,
+          "assertions": 1350,
+          "junit_sha256": "2a99170b0edf03eca69b6dffa377b80cef8c93d44b04e9fa2e9b6e444034f4ba"
+        },
+        {
+          "id": "V101_W10_SKILLS",
+          "tests": 9,
+          "assertions": 516,
+          "junit_sha256": "fc1b92e2c9106313cafe12b48e137501b7abf15bc4b308a327b295ba8f01b0fb"
+        },
+        {
+          "id": "V101_W2_MASTERY_EARNED_RUNTIME",
+          "tests": 15,
+          "assertions": 592,
+          "junit_sha256": "8233b7e035df62f9c7e1781fc54ee6eee1eeef00c7180946aeb9a00307bfd43b"
+        },
+        {
+          "id": "F12",
+          "tests": 22,
+          "assertions": 104,
+          "junit_sha256": "41feefd7c62216b4ba8ca389d624f6c8681dd708e62f1923926b139f4151106d"
+        },
+        {
+          "id": "V101_LOOP_BRAWLER_VIEW",
+          "tests": 29,
+          "assertions": 1646,
+          "junit_sha256": "a19d6490d6812727405e825c1f3854252aa197bb60be2669d142bf6d413b9a62"
+        },
+        {
+          "id": "V101_LOOP_RANK1",
+          "tests": 14,
+          "assertions": 496,
+          "junit_sha256": "a945c53f490a8b78860724b180697ee73aec1b285cfe610ff386ba48f636817c"
+        },
+        {
+          "id": "V101_W10_RUST",
+          "tests": 7,
+          "assertions": 78,
+          "junit_sha256": "ee98cf5e88798f87109342cf3814edcc662c50d994320f76d5d72f36675ad8cf"
+        },
+        {
+          "id": "V101_W2_EQUIPMENT_REWARDS",
+          "tests": 17,
+          "assertions": 15842,
+          "junit_sha256": "02e4e20aff9e4a0c17947cecb42a6e37a973dfc052698106278b0b88458fb755"
+        },
+        {
+          "id": "V101_W2_TIER_ART",
+          "tests": 22,
+          "assertions": 2644,
+          "junit_sha256": "0b3be2ee417bc276190901c40f0144fd42b2620688816ac6274249f130ca40d1"
+        },
+        {
+          "id": "V101_W6_WORLD",
+          "tests": 7,
+          "assertions": 150,
+          "junit_sha256": "4c08ea2e232ec3c8710d3fe432302e376105dcdb4b0a71929560050537ead677"
+        },
+        {
+          "id": "DEMO1",
+          "tests": 11,
+          "assertions": 43,
+          "junit_sha256": "afd9de754e87d1959414db2513c02af5ac23e5fb3ae2928ab045f3437f22eb20"
+        },
+        {
+          "id": "V07",
+          "tests": 10,
+          "assertions": 74,
+          "junit_sha256": "e449205be26dd330163763b8f3573e2ef0adc030c80dbb4b31a166f673c2bcae"
+        },
+        {
+          "id": "V101_LOOP_AREA_02_FINALE",
+          "tests": 1,
+          "assertions": 25,
+          "junit_sha256": "b98e03862fe2b8b8796d81107a8479be075ec4a4dd4b43d363fa7e315e5e0ddc"
+        },
+        {
+          "id": "V101_LOOP_ASSASSIN",
+          "tests": 2,
+          "assertions": 40,
+          "junit_sha256": "1a222a3176c89bb6ba94e7113c94adb848f7ba716baaa917a38240661924040b"
+        },
+        {
+          "id": "V101_LOOP_RANGED_VIEW",
+          "tests": 2,
+          "assertions": 14,
+          "junit_sha256": "6ea2cfc8057f67eda5240ecf5d52af84039ad090b8d95724ad808ae09cc78a68"
+        },
+        {
+          "id": "V101_SIMULATION_CURRENT_VISUAL",
+          "tests": 15,
+          "assertions": 519,
+          "junit_sha256": "97b7ba5f0f7e5e8589ac1137875a2005f8cf7ceaf907f72c751b1c0e40e98180"
+        },
+        {
+          "id": "V101_W10_COMBAT",
+          "tests": 9,
+          "assertions": 527,
+          "junit_sha256": "10b7d4f922abdcad767b5aa19a7c2622bf916658e60fea4f0400888670c1fa7b"
+        },
+        {
+          "id": "V101_W2_ACTIVE_AUTOCAST",
+          "tests": 9,
+          "assertions": 1185,
+          "junit_sha256": "6f88e3a30a84633437bebfa5856823b8ce63bf652beacea7f27fc1e0d85c9ba9"
+        },
+        {
+          "id": "V101_W2_LOCKED_MELEE",
+          "tests": 6,
+          "assertions": 999,
+          "junit_sha256": "ff83cd1c81dd87a3381bcd9f6ee8378a869c1dbf3b89a2d0b61f3da4188319fb"
+        },
+        {
+          "id": "V101_W2_PRE_DEFENSE_MATH",
+          "tests": 7,
+          "assertions": 356,
+          "junit_sha256": "0c9ade80b07b03c0b9662564245306f05c3ab7b4a3c5e8b8b2c6cd8eed576e53"
+        },
+        {
+          "id": "V101_W6_LOOT",
+          "tests": 6,
+          "assertions": 273,
+          "junit_sha256": "b265750437290f4a9fdeaebb55f3d2e92dc70a6e4aa090cd058f1ba063651a80"
+        },
+        {
+          "id": "V101_W8_LOOT",
+          "tests": 11,
+          "assertions": 644,
+          "junit_sha256": "d25a65f7d410d499879ec0c4f8db8e66df124329d307d258b20fb81809ca0d83"
+        }
+      ],
+      "negative_controls": [
+        {
+          "name": "intentional-failure",
+          "expected_failure": "test_failure",
+          "probe_exit": 1
+        },
+        {
+          "name": "zero-tests",
+          "expected_failure": "zero_tests",
+          "probe_exit": 1
+        },
+        {
+          "name": "timeout",
+          "expected_failure": "timeout",
+          "probe_exit": 1
+        },
+        {
+          "name": "missing-engine",
+          "expected_failure": "missing_engine",
+          "probe_exit": 1
+        },
+        {
+          "name": "wrong-engine",
+          "expected_failure": "wrong_version",
+          "probe_exit": 1
+        },
+        {
+          "name": "suite-mismatch",
+          "expected_failure": "suite_missing_script",
+          "probe_exit": 1
+        },
+        {
+          "name": "suite-missing-case",
+          "expected_failure": "suite_missing_case",
+          "probe_exit": 1
+        }
+      ],
+      "total_tests": 747,
+      "total_assertions": 46683,
+      "acceptance": {
+        "FOUNDATION-STATIC": "PASS",
+        "F00-AC01": "PASS",
+        "SUITE-V101_W1_ACTIONS": "PASS",
+        "SUITE-V101_LOOP_AREA_VIEW": "PASS",
+        "SUITE-V101_LOOP_DIRECTOR": "PASS",
+        "SUITE-F04": "PASS",
+        "SUITE-V101_LOOP_AUTOSKILL": "PASS",
+        "SUITE-V101_LOOP_SAVE": "PASS",
+        "SUITE-F01": "PASS",
+        "SUITE-V101_LOOP_ARCHETYPES": "PASS",
+        "SUITE-F02": "PASS",
+        "SUITE-F11": "PASS",
+        "SUITE-V05": "PASS",
+        "SUITE-V101_LOOP_BRAWLER": "PASS",
+        "SUITE-V101_W10_SKILLS": "PASS",
+        "SUITE-V101_W2_MASTERY_EARNED_RUNTIME": "PASS",
+        "SUITE-F12": "PASS",
+        "SUITE-V101_LOOP_BRAWLER_VIEW": "PASS",
+        "SUITE-V101_LOOP_RANK1": "PASS",
+        "SUITE-V101_W10_RUST": "PASS",
+        "SUITE-V101_W2_EQUIPMENT_REWARDS": "PASS",
+        "SUITE-V101_W2_TIER_ART": "PASS",
+        "SUITE-V101_W6_WORLD": "PASS",
+        "SUITE-DEMO1": "PASS",
+        "SUITE-V07": "PASS",
+        "SUITE-V101_LOOP_AREA_02_FINALE": "PASS",
+        "SUITE-V101_LOOP_ASSASSIN": "PASS",
+        "SUITE-V101_LOOP_RANGED_VIEW": "PASS",
+        "SUITE-V101_SIMULATION_CURRENT_VISUAL": "PASS",
+        "SUITE-V101_W10_COMBAT": "PASS",
+        "SUITE-V101_W2_ACTIVE_AUTOCAST": "PASS",
+        "SUITE-V101_W2_LOCKED_MELEE": "PASS",
+        "SUITE-V101_W2_PRE_DEFENSE_MATH": "PASS",
+        "SUITE-V101_W6_LOOT": "PASS",
+        "SUITE-V101_W8_LOOT": "PASS",
+        "F00-AC03": "PASS",
+        "F14-AC01": "PASS",
+        "W2-PRODUCT-ENTRY": "PASS",
+        "W1-ENTRY-REGISTRATION": "PASS",
+        "F00-AC02": "PASS",
+        "F00-AC04": "NOT_RUN"
+      }
+    }
+  ],
+  "scope": "readiness-only; no measured performance dispatch; target physical qualification BLOCKED"
+}
