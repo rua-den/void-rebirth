@@ -1,0 +1,9 @@
+{
+  "structure": "PASS",
+  "godot_import": "NOT_RUN",
+  "rig_fit": "NOT_RUN",
+  "visual_approval": "NOT_RUN",
+  "runtime_integration": "NOT_RUN",
+  "rights_verified": false,
+  "notes": "Geometry only; original registration and semantic grip require review. No extrusion applied; color space and alpha convention need visual/source review."
+}

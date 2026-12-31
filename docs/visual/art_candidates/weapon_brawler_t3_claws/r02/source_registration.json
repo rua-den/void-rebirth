@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t3_claws",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY review candidate based on docs/visual/art_candidates/weapon_brawler_t3_claws/r01. Opaque main-hand contact at [71, 70], alpha bounds (10, 13, 133, 246), projected pre-rotation footprint (8.0, 15.2) px at authoring scale 0.32. The off-hand sprite is the anatomical mirror, with distinct stored mounts and layers.",
+  "provenance": "Original OpenAI ImageGen cutout; alpha crop, uniform normalization, and derived inventory portrait.",
+  "parts": [
+    {
+      "part_id": "claws_r",
+      "role": "gear",
+      "file": "claws_r.png",
+      "size": [
+        143,
+        256
+      ],
+      "pivot_px": [
+        71,
+        70
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.2033898305084746,
+        0.2033898305084746
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "claws_l",
+      "role": "gear",
+      "file": "claws_l.png",
+      "size": [
+        143,
+        256
+      ],
+      "pivot_px": [
+        71,
+        70
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.2033898305084746,
+        0.2033898305084746
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "paired_source": "Explicit anatomical off-hand mirror of single near-side original; not an independently drawn item."
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "inventory.png"
+    }
+  ]
+}
