@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_pants",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Provisional revision based on docs/visual/art_candidates/gear_shared_t3_pants/r04. The waist band is independent from the two thigh mounts. The paired thigh parts share the same reversible design and retain their respective layers.",
+  "provenance": "Original OpenAI ImageGen artwork for VOID REBIRTH, alpha-trimmed and uniformly resized.",
+  "visual_key": "gear_shared_t3_pants",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "1038fc6cdfee814454149692e25cde0f173080a04dba684f86abf01a51bfbb13",
+  "parts": [
+    {
+      "part_id": "waist_band",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/waist_band.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "waist",
+      "rotation_deg": 0,
+      "scale": [
+        0.28846153846153844,
+        0.28846153846153844
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "384def493dbe261e9fbc0890881d9964051a4904d713d0493b3b1667867229d8",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "384def493dbe261e9fbc0890881d9964051a4904d713d0493b3b1667867229d8"
+    },
+    {
+      "part_id": "cuisse_l",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/cuisse_l.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "leg_l",
+      "rotation_deg": -90,
+      "scale": [
+        0.3333333333333333,
+        0.3333333333333333
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "906a909ce6bc36f8ad9f7ecf7a8704c71cabc38b45a25d323f8d4427e080873d",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "906a909ce6bc36f8ad9f7ecf7a8704c71cabc38b45a25d323f8d4427e080873d"
+    },
+    {
+      "part_id": "cuisse_r",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/cuisse_r.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "leg_r",
+      "rotation_deg": -90,
+      "scale": [
+        0.3333333333333333,
+        0.3333333333333333
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "906a909ce6bc36f8ad9f7ecf7a8704c71cabc38b45a25d323f8d4427e080873d",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "906a909ce6bc36f8ad9f7ecf7a8704c71cabc38b45a25d323f8d4427e080873d"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "0fc195facea936f9f0db1cdb94660cc7b0d09f185ce28d29a7167f5d021d5b64",
+      "sha256": "0fc195facea936f9f0db1cdb94660cc7b0d09f185ce28d29a7167f5d021d5b64"
+    }
+  ]
+}
