@@ -214,8 +214,8 @@ static func stage_rank_up(current: CharacterInput, facts: AdvancementGate.Facts,
 	var target := RankRules.next(current._rank_id)
 	if (facts == null or facts.character_id != current._id or facts.rank_id != current._rank_id
 			or facts.level != current._record.level or facts.durable_revision <= 0
-			or facts.durable_revision > current._revision):
-		_issue(diag, CODE_SCOPE, "facts", "Gate facts must be durable for the selected character.")
+			or facts.durable_revision != current._revision):
+		_issue(diag, CODE_SCOPE, "facts", "Gate facts must be durable and current for the selected character.")
 		return null
 	var unmet := AdvancementGate.missing(target, facts)
 	if not unmet.is_empty():

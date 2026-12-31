@@ -477,14 +477,14 @@ func _menu_skill_update(stage: Callable, expected_character: StringName, expecte
 	return _commit_menu_update(candidate, _items, expected_revision, diag)
 
 
-## W3-11 read model of the selected Rank I character's build; empty for any other.
+## W3-11 read model of the selected ranked character's build; empty for any other.
 func skill_build() -> Dictionary:
 	if not has_selected_playable():
 		return {}
 	var row := _stored_row()
-	if not _is_rank1(row):
+	if not _is_ranked(row):
 		return {}
-	return {"profession": String(row["class_id"]), "level": int(row["level"]),
+	return {"profession": String(row["class_id"]), "rank_id": String(row["rank_id"]), "level": int(row["level"]),
 		"points": int(row["skill_points"]), "learned": row["learned_skills"],
 		"loadout": row["skill_loadout"],
 		"known_capstones": row["known_capstones"], "skill_books": SkillLoadoutTransaction.skill_books(row),
@@ -1048,7 +1048,7 @@ func first_advancement_status() -> Dictionary:
 	elif V101FirstAdvancement.from_durable_world(selected_id(), _durable_revision, world, diag) != null:
 		out.foundation = &"durable_clear"
 		out.durable_revision = _durable_revision
-	if _is_rank1(row):
+	if _is_ranked(row):
 		out.reason = &"already_specialized"
 	elif _is_base(row):
 		if int(row["level"]) < AttributeAllocation.BASE_CAP:
@@ -1182,21 +1182,157 @@ static func _rank1_issue(diag: ValidationResult, kind: StringName, field: String
 	return false
 
 
+## Display facts of the selected character's next promotion (V101-D91/D92); empty for Base, the
+## top rank and an unbound route. It authorizes nothing: `prepare_rank_up` checks again.
+func rank_up_status() -> Dictionary:
+	if not uses_reward_playtest_rank1() or not is_ready():
+		return {}
+	var row := _stored_row()
+	if not _is_ranked(row):
+		return {}
+	var target := RankRules.next(StringName(row["rank_id"]))
+	var need := AdvancementGate.requirements(target)
+	if need.is_empty():
+		return {}
+	var saved := not has_checkpoint_changes()
+	var facts := AdvancementGate.capture(selected_id(), _durable_revision, row,
+		GearScore.of_character(_items, selected_id()))
+	var missing := AdvancementGate.missing(target, facts)
+	var requirements: Array[Dictionary] = []
+	var values := {AdvancementGate.MISSING_LEVEL: [facts.level, need.level],
+		AdvancementGate.MISSING_AREA_CLEAR: [int(facts.cleared_area_ids.has(need.area_clear)),
+			int(need.area_clear != &"")],
+		AdvancementGate.MISSING_RIFT_FLOOR: [facts.rift_best_floor, need.rift_floor],
+		AdvancementGate.MISSING_FRAGMENTS: [facts.class_fragments, need.class_fragments],
+		AdvancementGate.MISSING_GEAR_SCORE: [facts.gear_score, need.gear_score]}
+	for id: StringName in values:
+		if int(values[id][1]) > 0:
+			requirements.append({"id": id, "have": values[id][0], "need": values[id][1],
+				"met": not missing.has(id)})
+	return {"character_id": String(selected_id()), "profile_revision": _revision,
+		"profession": String(row["class_id"]), "target_rank": String(target),
+		"requirements": requirements, "saved": saved, "ready": saved and missing.is_empty(),
+		"refunded_points": int(row["earned_attribute_points"]) - int(row["unspent_attribute_points"])}
+
+
+## One quote for Rank II or III; `confirm_rank_up` stages it again from the same verified save.
+func prepare_rank_up(character: StringName, expected_revision: int, safe_boundary: bool,
+		diag: ValidationResult) -> FirstAdvancementOffer:
+	_settle()
+	if not _rank_up_scope(character, expected_revision, safe_boundary, diag):
+		return null
+	_rank1_transaction_active = true
+	var staged := _stage_rank_up(character, expected_revision, null, diag)
+	_rank1_transaction_active = false
+	return staged.get("offer")
+
+
+## V101-D95: one save holds the whole promotion; a refused or failed write changes nothing.
+func confirm_rank_up(offer: FirstAdvancementOffer, safe_boundary: bool, diag: ValidationResult) -> bool:
+	_settle()
+	if diag == null or not diag.is_valid():
+		return false
+	if offer == null or offer._plan == null or offer._primary == null:
+		return _rank1_issue(diag, &"rank_up_stale", "confirmation", "A current exact quote is required.")
+	if not _rank_up_scope(offer.character_id(), offer.revision(), safe_boundary, diag):
+		return false
+	_rank1_transaction_active = true
+	var staged := _stage_rank_up(offer.character_id(), offer.revision(), offer._primary, diag)
+	var accepted := false
+	if not staged.is_empty() and staged.offer.values() == offer.values():
+		var saved := _store.save_snapshot(SaveSnapshot.create(_stamp(staged.profile)), offer._primary)
+		diag.merge(saved.diagnostics)
+		if saved.succeeded():
+			_publish(staged.profile, staged.owner, _revision + 1, true)
+			accepted = true
+	elif diag.is_valid():
+		_rank1_issue(diag, &"rank_up_stale", "confirmation", "The original quote changed.")
+	_rank1_transaction_active = false
+	return accepted
+
+
+func _rank_up_scope(character: StringName, revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	if diag == null or not diag.is_valid():
+		return false
+	if not uses_reward_playtest_rank1():
+		return _rank1_issue(diag, &"rank1_unavailable", "binding", "The earned trial rank capability is not bound.")
+	if not _check_menu(revision, safe_boundary, diag):
+		return false
+	if character != selected_id() or not _is_ranked(_stored_row()) or has_checkpoint_changes() \
+			or _durable_revision <= 0:
+		return _rank1_issue(diag, &"rank_up_stale", "scope",
+			"Select the same clean, durably committed ranked character.")
+	return true
+
+
+## Gate facts are captured and staged in one step, so a Gear Score that has since dropped or
+## any other stale fact cannot promote. Grants levels, attribute and skill points only (D95).
+func _stage_rank_up(character: StringName, revision: int,
+		expected_primary: ProfileSaveStore.VerifiedV101Primary, diag: ValidationResult) -> Dictionary:
+	var primary := _store.capture_verified_v101_primary(diag)
+	if primary == null:
+		return {}
+	var candidate := primary.data()
+	if candidate != _profile or (expected_primary != null and not expected_primary.matches(primary)):
+		_rank1_issue(diag, ProfileSaveStore.CODE_V101_PRIOR_PRIMARY, "primary",
+			"The exact verified primary must still match the current profile and quote.")
+		return {}
+	var row: Dictionary = candidate["characters"][String(character)]
+	var rank := StringName(row["rank_id"])
+	var target := RankRules.next(rank)
+	var record := ProgressionRecord.from_dict(row, ExpFixtureData.for_rank(ExpFixtureData.w1_table(), rank), diag)
+	var allocation := AttributeAllocation.restore(int(row["level"]), rank, int(row["earned_attribute_points"]),
+		row["attribute_allocations"], int(row["unspent_attribute_points"]), diag)
+	if record == null or allocation == null or not diag.is_valid():
+		return {}
+	var input := V101FirstAdvancement.capture_character(character, revision, StringName(row["class_id"]), rank,
+		record, allocation, int(row["exp_reserve"]), diag)
+	var facts := AdvancementGate.capture(character, revision, row, GearScore.of_character(_items, character))
+	var plan := V101FirstAdvancement.stage_rank_up(input, facts,
+		ExpFixtureData.for_rank(ExpFixtureData.w1_table(), target), diag)
+	if plan == null:
+		return {}
+	var progress := plan.progression()
+	var refunded := plan.allocation()
+	row["rank_id"] = String(plan.rank_id)
+	row["level"] = progress.level
+	row["exp"] = progress.exp_points
+	row["exp_reserve"] = plan.reserve_remaining_x100
+	row["earned_attribute_points"] = refunded.earned()
+	row["unspent_attribute_points"] = refunded.unspent()
+	row["attribute_allocations"] = refunded.allocations()
+	_sync_skill_points(row)
+	var catalog := WorldProgressionState.durable_catalog()
+	var world := WorldProgressionState.from_wire_snapshot(row["world_progress"], catalog)
+	if world.unlock_eligible(catalog, progress.level, plan.rank_id):
+		row["world_progress"] = world.wire_snapshot(catalog)
+	diag.merge(_store.validate_v101_candidate(candidate))
+	if not diag.is_valid():
+		return {}
+	var owner := V101ItemWireCodec.decode(candidate, _catalog, diag)
+	if owner == null or not diag.is_valid():
+		return {}
+	var offer := FirstAdvancementOffer.new()
+	offer._plan = plan
+	offer._primary = primary
+	return {"offer": offer, "profile": candidate, "owner": owner}
+
+
 func has_selected_base() -> bool:
 	return is_ready() and _is_base(selected_row())
 
 
-## Base, or Rank I on the route that binds it (V101-D54). Promotion stays on has_selected_base().
+## Base, or ranked on the route that binds it (V101-D54). Promotion stays on has_selected_base().
 func has_selected_playable() -> bool:
 	return is_ready() and _is_playable(selected_row())
 
 
 func _is_playable(row: Dictionary) -> bool:
-	return _is_base(row) or (uses_reward_playtest_rank1() and _is_rank1(row))
+	return _is_base(row) or (uses_reward_playtest_rank1() and _is_ranked(row))
 
 
 func _stat_profile(row: Dictionary) -> ClassStatProfile:
-	return V101ClassCatalog.profile(StringName(row["class_id"])) if _is_rank1(row) else _base_profile()
+	return V101ClassCatalog.profile(StringName(row["class_id"])) if _is_ranked(row) else _base_profile()
 
 
 func can_start_conquest() -> bool:
@@ -1291,7 +1427,7 @@ func menu_projection() -> Dictionary:
 		# class_id stays "base": the body and motion are locked; Rank I names its profession apart.
 		var entry := {"character_id": id, "class_id": "base", "ready": true,
 			"level": int(row["level"]), "selected": String(selected_id()) == id}
-		if _is_rank1(row):
+		if _is_ranked(row):
 			entry["rank_id"] = row["rank_id"]
 			entry["profession"] = row["class_id"]
 		roster.append(entry)
@@ -1420,9 +1556,10 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 			or step.attempt_id != int(selected_row()["attempt_counter"])):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "reward_attempt", "Stale reward scope.")
 		return none
-	# V101-D49: Rank I earns on the same curve with its own cap.
-	if _is_rank1(selected_row()):
-		table = ExpFixtureData.for_rank(table, AttributeAllocation.RANK_1)
+	# V101-D49/D89: every rank earns on the same curve with its own cap.
+	var earner := selected_row()
+	if _is_ranked(earner):
+		table = ExpFixtureData.for_rank(table, StringName(earner["rank_id"]))
 	# Collection requires live scope metadata: retired spawn→actor mappings
 	# are gone, including prior waves/cycles of this same generation/attempt.
 	var claims := V101ConquestRewards.collect(step, director, player)
@@ -1550,7 +1687,7 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 	# Points follow the level just earned, before the codec checks them (V101-D50).
 	var staged_rows: Variant = candidate.get("characters")
 	var staged_row: Variant = staged_rows.get(selected) if staged_rows is Dictionary else null
-	if _is_rank1(current_row) and staged_row is Dictionary and typeof(staged_row.get("level")) == TYPE_INT:
+	if _is_ranked(current_row) and staged_row is Dictionary and typeof(staged_row.get("level")) == TYPE_INT:
 		var earned_row := current_row.duplicate()
 		earned_row["level"] = staged_row["level"]
 		_sync_skill_points(earned_row)
@@ -1804,7 +1941,7 @@ func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previou
 			return _w2_reward_problem(diag, "characters", "Awards cannot change another character.")
 	var row: Dictionary = after_characters[selected]
 	for k: String in previous:
-		if k == "skill_points" and _is_rank1(previous):
+		if k == "skill_points" and _is_ranked(previous):
 			continue # Derived from the new level; the codec has checked it.
 		if k not in _W2_REWARD_ROW_WRITES and previous[k] != row[k]:
 			return _w2_reward_problem(diag, k, "Awards cannot rewrite unrelated selected-character fields.")
@@ -2018,14 +2155,14 @@ static func _credit_wallet(row: Dictionary, amount: Vector2i) -> Vector2i:
 	return paid
 
 
-## V101-D50: skill points are derived, so a Rank I row always holds earned minus spent.
+## V101-D50/D96: skill points are derived, so a ranked row always holds earned minus spent.
 func _sync_skill_points(row: Dictionary) -> void:
-	if not _is_rank1(row):
+	if not _is_ranked(row):
 		return
 	var spent := SkillPointLedger.spent_for(
 		_skill_tree(StringName(row["class_id"])), row["learned_skills"])
 	row["skill_points"] = maxi(0, SkillPointLedger.earned_for(int(row["level"]),
-		AttributeAllocation.RANK_1, V101ProfileSaveCodec.cleared_area_ids(row["world_progress"])) - spent)
+		StringName(row["rank_id"]), V101ProfileSaveCodec.cleared_area_ids(row["world_progress"])) - spent)
 
 
 ## Detached copy of the row fields that loop rewards may write.
@@ -2069,7 +2206,7 @@ func _note_board(row: Dictionary, event: Dictionary) -> void:
 
 ## The selected character has loop records to show and claim: Base, or Rank I with its leftovers.
 func _loop_owner() -> bool:
-	return uses_w2_reward_playtest() and is_ready() and (has_selected_playable() or _is_rank1(_stored_row()))
+	return uses_w2_reward_playtest() and is_ready() and (has_selected_playable() or _is_ranked(_stored_row()))
 
 
 func _loop_writable() -> bool:
@@ -2441,8 +2578,10 @@ static func _is_base(row: Dictionary) -> bool:
 	return row.get("class_id") == "base" and row.get("rank_id") == "base"
 
 
-static func _is_rank1(row: Dictionary) -> bool:
-	return row.get("rank_id") == String(AttributeAllocation.RANK_1) 		and row.get("class_id") != "base" and V101ItemTemplate.CLASSES.has(StringName(row.get("class_id", "")))
+## Rank I or higher (V101-D89), with a profession.
+static func _is_ranked(row: Dictionary) -> bool:
+	return RankRules.order(StringName(row.get("rank_id", ""))) >= 1 \
+		and row.get("class_id") != "base" and V101ItemTemplate.CLASSES.has(StringName(row.get("class_id", "")))
 
 
 func _check_menu(expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
@@ -2476,7 +2615,7 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}, expected_a
 		int(row["unspent_attribute_points"]), diag)
 	if context.allocation == null:
 		return null
-	if _is_rank1(row):
+	if _is_ranked(row):
 		context.skill_tree = _skill_tree(context.class_id)
 		context.learned_skills = row["learned_skills"].duplicate()
 		context.skill_loadout = row["skill_loadout"].duplicate()
