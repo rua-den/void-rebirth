@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t3_slingshot",
+  "revision": "r02",
+  "kind": "equipment",
+  "class_id": "archer",
+  "tier": 3,
+  "family_id": "slingshot",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Graphite, bronze bevels and restrained honey-amber inset.",
+  "base_sha": "ad9e185555c181cd59145499b0e4cc5db09c71a0",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Art inspected offline. Both-facing native fit, secondary contact and approval pending."
+  },
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "Original nonlegacy weapon silhouette prepared against the previous Tier 3 policy and provisional main-hand registration; its contour changes."
+  }
+}
