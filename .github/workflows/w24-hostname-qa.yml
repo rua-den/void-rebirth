@@ -1,0 +1,85 @@
+name: W24 hostname-only independent proof (no performance)
+on:
+  push:
+    branches: ['qa/w24-hostname-proof']
+permissions:
+  contents: read
+concurrency:
+  group: w24-hostname-qa
+  cancel-in-progress: true
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [charger, caster, briar_hart, weeping_stag, phaser, rift_keeper, lesson_rift, herald_of_the_void, encounter_rift]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BASE_SHA: e0368f3aee934efcdffacf80011b4897797efd73
+      CANDIDATE_SHA: 3f71bff5170becda4aa8397bee9c9f016bd8e0f1
+      PROFILE: ${{ matrix.profile }}
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Verify exact trees, pin engine, import, capture native framebuffers
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/proof"
+          mkdir -p "$out"
+          python -B -m unittest discover -s harness/tools/visual/w24_hostname_qa -v 2>&1 | tee "$out/oracle-tests.log"
+          test "$(git -C baseline rev-parse HEAD)" = "$BASE_SHA"
+          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+          for side in baseline candidate; do
+            test -z "$(git -C "$side" status --porcelain)"
+            mkdir -p "$out/$side"
+            git -C "$side" rev-parse HEAD 'HEAD^{tree}' > "$out/$side/source.txt"
+          done
+          (cd baseline && python tools/bootstrap/setup.py --engine)
+          if [ -d baseline/addons ]; then cp -a baseline/addons candidate/; fi
+          engine="$PWD/baseline/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          "$engine" --version | tee "$out/godot-version.txt"
+          test "$(cat "$out/godot-version.txt")" = "4.8.stable.official.6b1d9928d"
+          for side in baseline candidate; do
+            XDG_DATA_HOME="$RUNNER_TEMP/$side-import" "$engine" --headless --editor --path "$side" --import > "$out/$side/import.log" 2>&1
+            ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/$side/import.log"
+            for mode in stock clarity; do
+              dest="$out/$side/$mode"
+              mkdir -p "$dest"
+              art=--stock-actor-art
+              if [ "$mode" = clarity ]; then art=--enemy-clarity; fi
+              XDG_DATA_HOME="$RUNNER_TEMP/$side-$mode-home" xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' timeout 600 "$engine" \
+                --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1920x1080 \
+                --fixed-fps 30 --path "$side" --script tools/visual/enemy_clarity_probe.gd \
+                -- "$dest" "$art" "--profiles=$PROFILE" > "$out/$side/$mode.log" 2>&1
+              grep -q 'ENEMY_CLARITY_NATIVE PASS' "$out/$side/$mode.log"
+              ! grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/$side/$mode.log"
+              (cd "$dest"; sha256sum *.png > SHA256SUMS)
+            done
+            python "$side/tools/visual/compare_enemy_clarity.py" "$out/$side/stock" "$out/$side/clarity" "--profiles=$PROFILE" "--targets=$PROFILE" > "$out/$side/mode-proof.json"
+          done
+          python harness/tools/visual/w24_hostname_qa/compare_native.py "$out" "$PROFILE" | tee "$out/naming-proof.json"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: w24-hostname-native-${{ matrix.profile }}
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: error
+          retention-days: 14
