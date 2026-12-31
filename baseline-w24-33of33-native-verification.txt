@@ -1,0 +1,11 @@
+W24 33/33 art baseline — final-main native and canonical verification (2026-12-31 ICT)
+Exact runtime: 5e67177c1b58232b9446be2e445285ce2522a6de
+Exact tree: e4a748d28aa8697b2d2bdc64665028cc769278ff
+This addendum preserves baseline-w24-33of33.txt (recorded before completion of main CI).
+Final main canonical: https://github.com/rua-den/void-rebirth/actions/runs/52938329168 — 4/4 SUCCESS, 2,966 tests, 210,520 assertions, 28 negative controls.
+Final main native: https://github.com/rua-den/void-rebirth/actions/runs/52938329209 — 33/33 SUCCESS.
+Independent QA examined fresh exact-main evidence for all 33 profile ZIPs: 1,056 actual framebuffer PNGs, 4,224 crop checks, 21,780 paired motion rows. Advisor visual/technical GO all33, no new P0–P2; existing P3 polish remains.
+Combined evidence: https://github.com/rua-den/void-rebirth/tree/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage
+ART BASELINE VERIFIED. Consolidated performance benchmark: NOT_RUN.
+Physical Windows/iGPU/controller/power: NOT_RUN.
+No change to main or old baseline. Final benchmark qualification to be recorded separately.

@@ -1,0 +1,29 @@
+VOID REBIRTH — VERIFIED TECHNICAL BASELINE
+Baseline ID: w24-r01-24of33-2026-12-31
+Recorded: 2026-12-31 (ICT)
+Baseline commit: d4b328ef5d81edf220af76dea078012cc58d310b
+Baseline tree: 3c690b83782941b4366fa97533ad0b5198bacd3c
+Engine: Godot 4.8 (repository-pinned)
+Scope: W24 partial R01 Part Atlas, 24 of 33 exact runtime enemy profiles.
+Status: TECHNICAL BASELINE / NOT A RELEASE / NOT FINAL W24.
+
+Exact verification:
+- PR #74: 417fe80c19912349ffbccbbfc492f311678138f4, independent QA and Advisor GO.
+- Exact post-merge bootstrap: https://github.com/rua-den/void-rebirth/actions/runs/52899638519 (4/4 PASS).
+- Candidate canonical: https://github.com/rua-den/void-rebirth/actions/runs/52898556902 (2,963/2,963 tests, 206,778 assertions).
+- Native: https://github.com/rua-den/void-rebirth/actions/runs/52898556953 (24/24 jobs PASS; 96/96 new frame digests, 1,980 matched stock/R01 motion records).
+- Quarry: https://github.com/rua-den/void-rebirth/actions/runs/52898557046 (4/4 PASS).
+- Area 06 W10/W14/W21 paired gameplay evidence: 6,593 ticks, matching starts, final saves, and boss state.
+- Prior 33/33 high-detail procedural coverage is NOT equivalent to full R01 coverage.
+
+Remaining nine R01 profiles: charger, caster, phaser, briar_hart, weeping_stag, rift_keeper, lesson_rift, herald_of_the_void, encounter_rift.
+Full-roster consolidated performance, physical Windows/iGPU/controller, device/power qualification: NOT_RUN.
+No public release or art lock is implied by this marker.
+
+Recovery:
+- Original source recovery: f6332f2a6d00d9adf63dcd542a36ca85b5d55227
+- Design briefs: 9cadd9d32421f6a5276cd4c2d40af87707261962
+- Continuation handoff: https://github.com/rua-den/void-rebirth/blob/687d4ec0d386a473dfafc473c3d04df934b7eda5/docs/maintenance/W24_R01_RESUME_2026-12-31.md
+
+Use the full baseline commit above to reproduce and compare, not the variable main ref.
+This file is documentation-only; it does not change the verified gameplay or asset tree. Keep this checkpoint until a later baseline is explicitly verified and recorded.
