@@ -1,0 +1,18 @@
+proximal_shin_target_alpha32_pixels 68196 min 871 max 1402
+R05_full_masked_shin_outside_wearable_alpha32 7514 min 52 max 239
+R06_full_masked_shin_outside_wearable_alpha32 0 min 0 max 0
+R05_proximal_shin_outside_wearable_alpha32 3802 min 19 max 118
+R06_proximal_shin_outside_wearable_alpha32 0 min 0 max 0
+R05_proximal_shin_outside_opaque_wearable_alpha180 4350 min 22 max 129
+R06_proximal_shin_outside_opaque_wearable_alpha180 0 min 0 max 0
+R05_upper_arm_outside_wearable_alpha32 83100 min 1318 max 1462
+R06_upper_arm_outside_wearable_alpha32 0 min 0 max 0
+R05_upper_arm_outside_opaque_wearable_alpha180 83814 min 1334 max 1470
+R06_upper_arm_outside_opaque_wearable_alpha180 0 min 0 max 0
+new_knee_cuisse_overlap_alpha32 7314 min 12 max 257
+new_knee_greave_overlap_alpha32 23522 min 358 max 429
+new_upper_guard_shoulder_overlap_alpha32 6316 min 43 max 169
+new_upper_guard_bracer_overlap_alpha32 604 min 0 max 28
+idle [(False, {'A': 83, 'B': 83}), (True, {'A': 83, 'B': 83})]
+guard-floor 0
+PASS slot-off A/B entire raster exact 30/30 with both boots/chest unequipped; other gear/source unchanged.

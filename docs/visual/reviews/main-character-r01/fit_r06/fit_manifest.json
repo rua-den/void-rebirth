@@ -1,0 +1,2433 @@
+{
+  "schema": "main-character-r06-review-only-closed-guard-polish-v1",
+  "R05_commit": "fcb4ac1062162c4932fba46292b8949f0c76a0f7",
+  "R05_source_atlas_sha256": "23f3e412e5a45ff2d3992dd3c9093c7474f7d44c5e2d185bd41eb5adf92e473a",
+  "R05_projection_sha256": "7bdf7e95afed66d8fefbfcb2d240d5d3103476480b59ccf4331c8836debee557",
+  "R06_guard_atlas_sha256": "5f8e4829aabda89f6ea329296263fe545cdced221ad51a350ab0d5e3593112f3",
+  "source_generation": "none; exact R05 source plane derivatives and dark lining texture, existing stock rim alpha for padded actual overlay",
+  "guard_slot_rules": "chest owns both upper guards and arm linings and one armhole closure; boots own shin linings/knee guards, greave and unchanged R05 boot heel/toe; no new runtime slots, no body erase or new bones/sockets. Chest/boots off disables their separate layers only.",
+  "fit": "A exact R05; B identical projected body, same source R05 armor and boot transforms, nine new separate closed guard/lining overlays",
+  "guard_parts": [
+    {
+      "id": "shin_lining_l",
+      "slot": "boots",
+      "source_part": "cuisse_l",
+      "source_texture_box": [
+        39,
+        196,
+        76,
+        214
+      ],
+      "stock_alpha_part": "shin_l",
+      "stock_rim_max_filter": 5,
+      "texture_rgb_lift": 8,
+      "conditional": "overlay only if corresponding slot equipped; source body unchanged",
+      "pivot": [
+        64.0,
+        26.0
+      ],
+      "transform": "same existing projected limb draw transform; source fitted lining, no new bones",
+      "region": [
+        4,
+        4,
+        128,
+        128
+      ]
+    },
+    {
+      "id": "arm_lining_l",
+      "slot": "chest",
+      "source_part": "cuisse_l",
+      "source_texture_box": [
+        39,
+        196,
+        76,
+        214
+      ],
+      "stock_alpha_part": "upper_arm_l",
+      "stock_rim_max_filter": 5,
+      "texture_rgb_lift": 8,
+      "conditional": "overlay only if corresponding slot equipped; source body unchanged",
+      "pivot": [
+        64.0,
+        36.0
+      ],
+      "transform": "same existing projected limb draw transform; source fitted lining, no new bones",
+      "region": [
+        196,
+        4,
+        128,
+        128
+      ]
+    },
+    {
+      "id": "knee_guard_l",
+      "slot": "boots",
+      "source_part": "greave_l",
+      "source_plane_polygon_normalized": [
+        [
+          0.18,
+          0.17
+        ],
+        [
+          0.36,
+          0.135
+        ],
+        [
+          0.68,
+          0.12
+        ],
+        [
+          0.87,
+          0.14
+        ],
+        [
+          0.95,
+          0.29
+        ],
+        [
+          0.88,
+          0.43
+        ],
+        [
+          0.76,
+          0.55
+        ],
+        [
+          0.66,
+          0.63
+        ],
+        [
+          0.44,
+          0.56
+        ],
+        [
+          0.22,
+          0.46
+        ],
+        [
+          0.08,
+          0.35
+        ]
+      ],
+      "source_plane_trim": [
+        8,
+        24,
+        109,
+        131
+      ],
+      "pivot": [
+        50.5,
+        53.5
+      ],
+      "logical_size": [
+        26,
+        24
+      ],
+      "conditional": "review-only separate source-derived closed plane and padded lining; no new runtime slot/socket",
+      "transform": "projected knee/shin bisector",
+      "region": [
+        388,
+        4,
+        101,
+        107
+      ]
+    },
+    {
+      "id": "upper_guard_l",
+      "slot": "chest",
+      "source_part": "bracer_l",
+      "source_plane_polygon_normalized": [
+        [
+          0.22,
+          0.18
+        ],
+        [
+          0.4,
+          0.1
+        ],
+        [
+          0.61,
+          0.11
+        ],
+        [
+          0.83,
+          0.19
+        ],
+        [
+          0.86,
+          0.32
+        ],
+        [
+          0.75,
+          0.43
+        ],
+        [
+          0.65,
+          0.51
+        ],
+        [
+          0.42,
+          0.49
+        ],
+        [
+          0.27,
+          0.42
+        ],
+        [
+          0.15,
+          0.31
+        ]
+      ],
+      "source_plane_trim": [
+        13,
+        19,
+        83,
+        97
+      ],
+      "pivot": [
+        35.0,
+        39.0
+      ],
+      "logical_size": [
+        23,
+        35
+      ],
+      "conditional": "review-only separate source-derived closed plane and padded lining; no new runtime slot/socket",
+      "transform": "projected shoulder\u2192elbow segment",
+      "region": [
+        580,
+        4,
+        70,
+        78
+      ]
+    },
+    {
+      "id": "shin_lining_r",
+      "slot": "boots",
+      "source_part": "cuisse_r",
+      "source_texture_box": [
+        51,
+        222,
+        99,
+        243
+      ],
+      "stock_alpha_part": "shin_r",
+      "stock_rim_max_filter": 5,
+      "texture_rgb_lift": 8,
+      "conditional": "overlay only if corresponding slot equipped; source body unchanged",
+      "pivot": [
+        64.0,
+        26.0
+      ],
+      "transform": "same existing projected limb draw transform; source fitted lining, no new bones",
+      "region": [
+        4,
+        260,
+        128,
+        128
+      ]
+    },
+    {
+      "id": "arm_lining_r",
+      "slot": "chest",
+      "source_part": "cuisse_r",
+      "source_texture_box": [
+        51,
+        222,
+        99,
+        243
+      ],
+      "stock_alpha_part": "upper_arm_r",
+      "stock_rim_max_filter": 5,
+      "texture_rgb_lift": 8,
+      "conditional": "overlay only if corresponding slot equipped; source body unchanged",
+      "pivot": [
+        64.0,
+        36.0
+      ],
+      "transform": "same existing projected limb draw transform; source fitted lining, no new bones",
+      "region": [
+        196,
+        260,
+        128,
+        128
+      ]
+    },
+    {
+      "id": "knee_guard_r",
+      "slot": "boots",
+      "source_part": "greave_r",
+      "source_plane_polygon_normalized": [
+        [
+          0.18,
+          0.17
+        ],
+        [
+          0.36,
+          0.135
+        ],
+        [
+          0.68,
+          0.12
+        ],
+        [
+          0.87,
+          0.14
+        ],
+        [
+          0.95,
+          0.29
+        ],
+        [
+          0.88,
+          0.43
+        ],
+        [
+          0.76,
+          0.55
+        ],
+        [
+          0.66,
+          0.63
+        ],
+        [
+          0.44,
+          0.56
+        ],
+        [
+          0.22,
+          0.46
+        ],
+        [
+          0.08,
+          0.35
+        ]
+      ],
+      "source_plane_trim": [
+        10,
+        29,
+        127,
+        154
+      ],
+      "pivot": [
+        58.5,
+        62.5
+      ],
+      "logical_size": [
+        29,
+        27
+      ],
+      "conditional": "review-only separate source-derived closed plane and padded lining; no new runtime slot/socket",
+      "transform": "projected knee/shin bisector",
+      "region": [
+        388,
+        260,
+        117,
+        125
+      ]
+    },
+    {
+      "id": "upper_guard_r",
+      "slot": "chest",
+      "source_part": "bracer_r",
+      "source_plane_polygon_normalized": [
+        [
+          0.22,
+          0.18
+        ],
+        [
+          0.4,
+          0.1
+        ],
+        [
+          0.61,
+          0.11
+        ],
+        [
+          0.83,
+          0.19
+        ],
+        [
+          0.86,
+          0.32
+        ],
+        [
+          0.75,
+          0.43
+        ],
+        [
+          0.65,
+          0.51
+        ],
+        [
+          0.42,
+          0.49
+        ],
+        [
+          0.27,
+          0.42
+        ],
+        [
+          0.15,
+          0.31
+        ]
+      ],
+      "source_plane_trim": [
+        19,
+        24,
+        114,
+        122
+      ],
+      "pivot": [
+        47.5,
+        49.0
+      ],
+      "logical_size": [
+        26,
+        37
+      ],
+      "conditional": "review-only separate source-derived closed plane and padded lining; no new runtime slot/socket",
+      "transform": "projected shoulder\u2192elbow segment",
+      "region": [
+        580,
+        260,
+        95,
+        98
+      ]
+    },
+    {
+      "id": "armhole_closure",
+      "slot": "chest",
+      "source_part": "shoulder_r",
+      "source_plane_polygon_normalized": [
+        [
+          0.23,
+          0.18
+        ],
+        [
+          0.4,
+          0.09
+        ],
+        [
+          0.62,
+          0.09
+        ],
+        [
+          0.82,
+          0.16
+        ],
+        [
+          0.9,
+          0.29
+        ],
+        [
+          0.84,
+          0.4
+        ],
+        [
+          0.67,
+          0.46
+        ],
+        [
+          0.45,
+          0.45
+        ],
+        [
+          0.26,
+          0.43
+        ],
+        [
+          0.16,
+          0.33
+        ]
+      ],
+      "source_plane_trim": [
+        31,
+        19,
+        181,
+        104
+      ],
+      "pivot": [
+        75.0,
+        42.5
+      ],
+      "logical_size": [
+        19,
+        23
+      ],
+      "anchor_chest_source_normalized": [
+        0.18,
+        0.32
+      ],
+      "transform": "existing chest source aperture point through exact chest mount + existing R05 local transform; chest plane basis normalized; no new mount",
+      "conditional": "small shoulder backing inside existing chest armhole; chest off removes",
+      "region": [
+        4,
+        516,
+        150,
+        85
+      ]
+    }
+  ],
+  "guard_transform_formula": {
+    "linings": "exact R05 body_trans(id) using same canonical source pivot; shin padded garment extends above boot overlap, rounded taper Y86\u201393 and zero Y>=94; original body cap mask remains Y>=86 unchanged, expanded stock rim MaxFilter5, no separate geometry; source darkness from actual previous cuisse leather texture patch",
+    "knee": "mid=projected knee + unit(knee\u2192ankle)*2; axis normalized unit(hip\u2192knee)+unit(knee\u2192ankle) or shin when cancel; basis X=(axis.y,-axis.x), Y=axis mirrored by facing, fixed logical_size from guard row",
+    "upper_guard": "mid=shoulder+.54*(elbow\u2212shoulder); axis unit(shoulder\u2192elbow); width from guard row, height=.73*segment_length+3, mirrored with same facing",
+    "armhole_closure": "center from chest source normalized .18,.32 via exact R05 chest sprite basis/offset/origin; use normalized source-to-world basis columns, fixed19x23 logical size; existing chest only",
+    "draw_order": "linings immediately after corresponding limb fill; chest armhole closure directly after chest shell; each knee after cuisse/greave before shoes; upper guard before bracer and shoulder; opaque head and helmet last. No admitted product mounts."
+  },
+  "measurements": [
+    {
+      "clip": "idle",
+      "left": false,
+      "sample_s": 0.0,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1128,
+          "R05_full_masked_shin_outside_wearable_alpha32": 114,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 42,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 51,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1330,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1343,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 163,
+          "new_knee_greave_overlap_alpha32": 367,
+          "new_upper_guard_shoulder_overlap_alpha32": 163,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1002,
+          "R05_full_masked_shin_outside_wearable_alpha32": 52,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 19,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 22,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1462,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1470,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 147,
+          "new_knee_greave_overlap_alpha32": 411,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 83,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 90,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 83,
+        "B": 83
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.2,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 871,
+          "R05_full_masked_shin_outside_wearable_alpha32": 80,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 49,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 61,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1325,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1336,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 12,
+          "new_knee_greave_overlap_alpha32": 358,
+          "new_upper_guard_shoulder_overlap_alpha32": 164,
+          "new_upper_guard_bracer_overlap_alpha32": 1
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1319,
+          "R05_full_masked_shin_outside_wearable_alpha32": 209,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 87,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 93,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1445,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1454,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 254,
+          "new_knee_greave_overlap_alpha32": 414,
+          "new_upper_guard_shoulder_overlap_alpha32": 43,
+          "new_upper_guard_bracer_overlap_alpha32": 19
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -41,
+          "heel_toe_overlap_alpha32": 81,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 53,
+          "stock_supported": true,
+          "toe_flex_deg": 27.840002467543627,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 80,
+        "B": 80
+      }
+    },
+    {
+      "clip": "slash_1",
+      "left": false,
+      "sample_s": 0.225,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1213,
+          "R05_full_masked_shin_outside_wearable_alpha32": 115,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 42,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 50,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1340,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1348,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 160,
+          "new_knee_greave_overlap_alpha32": 374,
+          "new_upper_guard_shoulder_overlap_alpha32": 165,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1052,
+          "R05_full_masked_shin_outside_wearable_alpha32": 67,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 32,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 42,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1460,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1467,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 135,
+          "new_knee_greave_overlap_alpha32": 413,
+          "new_upper_guard_shoulder_overlap_alpha32": 46,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 83,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 90,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 78,
+        "B": 78
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.0,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1359,
+          "R05_full_masked_shin_outside_wearable_alpha32": 203,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 112,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 126,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1326,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1341,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 178,
+          "new_knee_greave_overlap_alpha32": 376,
+          "new_upper_guard_shoulder_overlap_alpha32": 165,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1009,
+          "R05_full_masked_shin_outside_wearable_alpha32": 74,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 31,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 36,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1444,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1453,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 95,
+          "new_knee_greave_overlap_alpha32": 412,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 28
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -41,
+          "heel_toe_overlap_alpha32": 82,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 85,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.0533333333333333,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1402,
+          "R05_full_masked_shin_outside_wearable_alpha32": 178,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 111,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 124,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1329,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1342,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 85,
+          "new_knee_greave_overlap_alpha32": 377,
+          "new_upper_guard_shoulder_overlap_alpha32": 163,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1027,
+          "R05_full_masked_shin_outside_wearable_alpha32": 74,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 36,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 41,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1437,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1451,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 111,
+          "new_knee_greave_overlap_alpha32": 409,
+          "new_upper_guard_shoulder_overlap_alpha32": 46,
+          "new_upper_guard_bracer_overlap_alpha32": 26
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -63,
+          "heel_toe_overlap_alpha32": 82,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 90,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.106666666666667,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1191,
+          "R05_full_masked_shin_outside_wearable_alpha32": 160,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 91,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 104,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1320,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1337,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 15,
+          "new_knee_greave_overlap_alpha32": 374,
+          "new_upper_guard_shoulder_overlap_alpha32": 167,
+          "new_upper_guard_bracer_overlap_alpha32": 1
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1132,
+          "R05_full_masked_shin_outside_wearable_alpha32": 76,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 40,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 46,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1434,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1449,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 154,
+          "new_knee_greave_overlap_alpha32": 410,
+          "new_upper_guard_shoulder_overlap_alpha32": 48,
+          "new_upper_guard_bracer_overlap_alpha32": 25
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -70,
+          "heel_toe_overlap_alpha32": 81,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 86,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.16,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 917,
+          "R05_full_masked_shin_outside_wearable_alpha32": 92,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 48,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 55,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1327,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1348,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 18,
+          "new_knee_greave_overlap_alpha32": 364,
+          "new_upper_guard_shoulder_overlap_alpha32": 163,
+          "new_upper_guard_bracer_overlap_alpha32": 2
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1249,
+          "R05_full_masked_shin_outside_wearable_alpha32": 127,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 52,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 62,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1438,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1448,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 225,
+          "new_knee_greave_overlap_alpha32": 416,
+          "new_upper_guard_shoulder_overlap_alpha32": 47,
+          "new_upper_guard_bracer_overlap_alpha32": 23
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -58,
+          "heel_toe_overlap_alpha32": 81,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 72,
+          "stock_supported": true,
+          "toe_flex_deg": 10.95743543169236,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.213333333333333,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 875,
+          "R05_full_masked_shin_outside_wearable_alpha32": 81,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 47,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 59,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1325,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1341,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 16,
+          "new_knee_greave_overlap_alpha32": 361,
+          "new_upper_guard_shoulder_overlap_alpha32": 165,
+          "new_upper_guard_bracer_overlap_alpha32": 4
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1315,
+          "R05_full_masked_shin_outside_wearable_alpha32": 200,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 81,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 86,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1441,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1451,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 249,
+          "new_knee_greave_overlap_alpha32": 411,
+          "new_upper_guard_shoulder_overlap_alpha32": 45,
+          "new_upper_guard_bracer_overlap_alpha32": 18
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -35,
+          "heel_toe_overlap_alpha32": 82,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -2,
+          "heel_toe_overlap_alpha32": 69,
+          "stock_supported": false,
+          "toe_flex_deg": 25.795519504284396,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 80,
+        "B": 80
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.266666666666667,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 960,
+          "R05_full_masked_shin_outside_wearable_alpha32": 78,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 38,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 50,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1322,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1336,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 29,
+          "new_knee_greave_overlap_alpha32": 365,
+          "new_upper_guard_shoulder_overlap_alpha32": 168,
+          "new_upper_guard_bracer_overlap_alpha32": 4
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1319,
+          "R05_full_masked_shin_outside_wearable_alpha32": 150,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 69,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 72,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1439,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1449,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 257,
+          "new_knee_greave_overlap_alpha32": 412,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 17
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -12,
+          "heel_toe_overlap_alpha32": 83,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -16,
+          "heel_toe_overlap_alpha32": 94,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 77,
+        "B": 77
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.32,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1009,
+          "R05_full_masked_shin_outside_wearable_alpha32": 91,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 47,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 61,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1323,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1336,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 46,
+          "new_knee_greave_overlap_alpha32": 370,
+          "new_upper_guard_shoulder_overlap_alpha32": 168,
+          "new_upper_guard_bracer_overlap_alpha32": 4
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1358,
+          "R05_full_masked_shin_outside_wearable_alpha32": 161,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 87,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 96,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1448,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1457,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 249,
+          "new_knee_greave_overlap_alpha32": 419,
+          "new_upper_guard_shoulder_overlap_alpha32": 45,
+          "new_upper_guard_bracer_overlap_alpha32": 14
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 75,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -41,
+          "heel_toe_overlap_alpha32": 86,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.373333333333333,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1027,
+          "R05_full_masked_shin_outside_wearable_alpha32": 95,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 50,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 62,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1318,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1334,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 59,
+          "new_knee_greave_overlap_alpha32": 363,
+          "new_upper_guard_shoulder_overlap_alpha32": 169,
+          "new_upper_guard_bracer_overlap_alpha32": 5
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1402,
+          "R05_full_masked_shin_outside_wearable_alpha32": 177,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 118,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 129,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1449,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1455,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 145,
+          "new_knee_greave_overlap_alpha32": 429,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 16
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 81,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -63,
+          "heel_toe_overlap_alpha32": 88,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.426666666666667,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1132,
+          "R05_full_masked_shin_outside_wearable_alpha32": 128,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 59,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 73,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1324,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1336,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 100,
+          "new_knee_greave_overlap_alpha32": 366,
+          "new_upper_guard_shoulder_overlap_alpha32": 163,
+          "new_upper_guard_bracer_overlap_alpha32": 5
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1192,
+          "R05_full_masked_shin_outside_wearable_alpha32": 161,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 94,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 104,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1451,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1461,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 53,
+          "new_knee_greave_overlap_alpha32": 429,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 17
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 83,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -70,
+          "heel_toe_overlap_alpha32": 90,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.48,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1250,
+          "R05_full_masked_shin_outside_wearable_alpha32": 162,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 82,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 93,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1326,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1343,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 154,
+          "new_knee_greave_overlap_alpha32": 368,
+          "new_upper_guard_shoulder_overlap_alpha32": 166,
+          "new_upper_guard_bracer_overlap_alpha32": 3
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 918,
+          "R05_full_masked_shin_outside_wearable_alpha32": 90,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 49,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 53,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1442,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1457,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 60,
+          "new_knee_greave_overlap_alpha32": 425,
+          "new_upper_guard_shoulder_overlap_alpha32": 46,
+          "new_upper_guard_bracer_overlap_alpha32": 20
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 65,
+          "stock_supported": true,
+          "toe_flex_deg": 10.95743543169236,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -59,
+          "heel_toe_overlap_alpha32": 85,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.533333333333333,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1315,
+          "R05_full_masked_shin_outside_wearable_alpha32": 239,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 116,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 129,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1321,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1334,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 178,
+          "new_knee_greave_overlap_alpha32": 373,
+          "new_upper_guard_shoulder_overlap_alpha32": 168,
+          "new_upper_guard_bracer_overlap_alpha32": 1
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 876,
+          "R05_full_masked_shin_outside_wearable_alpha32": 66,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 42,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 47,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1441,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1449,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 51,
+          "new_knee_greave_overlap_alpha32": 413,
+          "new_upper_guard_shoulder_overlap_alpha32": 47,
+          "new_upper_guard_bracer_overlap_alpha32": 22
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -2,
+          "heel_toe_overlap_alpha32": 59,
+          "stock_supported": false,
+          "toe_flex_deg": 25.795519504284396,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -35,
+          "heel_toe_overlap_alpha32": 89,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 80,
+        "B": 80
+      }
+    },
+    {
+      "clip": "run",
+      "left": false,
+      "sample_s": 0.586666666666667,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1319,
+          "R05_full_masked_shin_outside_wearable_alpha32": 190,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 101,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 114,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1324,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1338,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 183,
+          "new_knee_greave_overlap_alpha32": 373,
+          "new_upper_guard_shoulder_overlap_alpha32": 164,
+          "new_upper_guard_bracer_overlap_alpha32": 2
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 960,
+          "R05_full_masked_shin_outside_wearable_alpha32": 67,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 29,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 34,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1439,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1443,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 76,
+          "new_knee_greave_overlap_alpha32": 409,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 25
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -16,
+          "heel_toe_overlap_alpha32": 78,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -12,
+          "heel_toe_overlap_alpha32": 89,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 77,
+        "B": 77
+      }
+    },
+    {
+      "clip": "idle",
+      "left": true,
+      "sample_s": 0.0,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1128,
+          "R05_full_masked_shin_outside_wearable_alpha32": 114,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 42,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 51,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1330,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1343,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 163,
+          "new_knee_greave_overlap_alpha32": 367,
+          "new_upper_guard_shoulder_overlap_alpha32": 163,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1002,
+          "R05_full_masked_shin_outside_wearable_alpha32": 52,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 19,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 22,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1462,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1470,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 147,
+          "new_knee_greave_overlap_alpha32": 411,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 83,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 90,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 83,
+        "B": 83
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.2,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 871,
+          "R05_full_masked_shin_outside_wearable_alpha32": 80,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 49,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 61,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1325,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1336,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 12,
+          "new_knee_greave_overlap_alpha32": 358,
+          "new_upper_guard_shoulder_overlap_alpha32": 164,
+          "new_upper_guard_bracer_overlap_alpha32": 1
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1319,
+          "R05_full_masked_shin_outside_wearable_alpha32": 209,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 87,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 93,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1445,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1454,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 254,
+          "new_knee_greave_overlap_alpha32": 414,
+          "new_upper_guard_shoulder_overlap_alpha32": 43,
+          "new_upper_guard_bracer_overlap_alpha32": 19
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -41,
+          "heel_toe_overlap_alpha32": 81,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 53,
+          "stock_supported": true,
+          "toe_flex_deg": 27.840002467543627,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 80,
+        "B": 80
+      }
+    },
+    {
+      "clip": "slash_1",
+      "left": true,
+      "sample_s": 0.225,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1213,
+          "R05_full_masked_shin_outside_wearable_alpha32": 115,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 42,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 50,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1340,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1348,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 160,
+          "new_knee_greave_overlap_alpha32": 374,
+          "new_upper_guard_shoulder_overlap_alpha32": 165,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1052,
+          "R05_full_masked_shin_outside_wearable_alpha32": 67,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 32,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 42,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1460,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1467,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 135,
+          "new_knee_greave_overlap_alpha32": 413,
+          "new_upper_guard_shoulder_overlap_alpha32": 46,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 83,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 90,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 78,
+        "B": 78
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.0,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1359,
+          "R05_full_masked_shin_outside_wearable_alpha32": 203,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 112,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 126,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1326,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1341,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 178,
+          "new_knee_greave_overlap_alpha32": 376,
+          "new_upper_guard_shoulder_overlap_alpha32": 165,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1009,
+          "R05_full_masked_shin_outside_wearable_alpha32": 74,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 31,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 36,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1444,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1453,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 95,
+          "new_knee_greave_overlap_alpha32": 412,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 28
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -41,
+          "heel_toe_overlap_alpha32": 82,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 85,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.0533333333333333,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1402,
+          "R05_full_masked_shin_outside_wearable_alpha32": 178,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 111,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 124,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1329,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1342,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 85,
+          "new_knee_greave_overlap_alpha32": 377,
+          "new_upper_guard_shoulder_overlap_alpha32": 163,
+          "new_upper_guard_bracer_overlap_alpha32": 0
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1027,
+          "R05_full_masked_shin_outside_wearable_alpha32": 74,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 36,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 41,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1437,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1451,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 111,
+          "new_knee_greave_overlap_alpha32": 409,
+          "new_upper_guard_shoulder_overlap_alpha32": 46,
+          "new_upper_guard_bracer_overlap_alpha32": 26
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -63,
+          "heel_toe_overlap_alpha32": 82,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 90,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.106666666666667,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1191,
+          "R05_full_masked_shin_outside_wearable_alpha32": 160,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 91,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 104,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1320,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1337,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 15,
+          "new_knee_greave_overlap_alpha32": 374,
+          "new_upper_guard_shoulder_overlap_alpha32": 167,
+          "new_upper_guard_bracer_overlap_alpha32": 1
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1132,
+          "R05_full_masked_shin_outside_wearable_alpha32": 76,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 40,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 46,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1434,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1449,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 154,
+          "new_knee_greave_overlap_alpha32": 410,
+          "new_upper_guard_shoulder_overlap_alpha32": 48,
+          "new_upper_guard_bracer_overlap_alpha32": 25
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -70,
+          "heel_toe_overlap_alpha32": 81,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 86,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.16,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 917,
+          "R05_full_masked_shin_outside_wearable_alpha32": 92,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 48,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 55,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1327,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1348,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 18,
+          "new_knee_greave_overlap_alpha32": 364,
+          "new_upper_guard_shoulder_overlap_alpha32": 163,
+          "new_upper_guard_bracer_overlap_alpha32": 2
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1249,
+          "R05_full_masked_shin_outside_wearable_alpha32": 127,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 52,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 62,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1438,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1448,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 225,
+          "new_knee_greave_overlap_alpha32": 416,
+          "new_upper_guard_shoulder_overlap_alpha32": 47,
+          "new_upper_guard_bracer_overlap_alpha32": 23
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -58,
+          "heel_toe_overlap_alpha32": 81,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 72,
+          "stock_supported": true,
+          "toe_flex_deg": 10.95743543169236,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.213333333333333,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 875,
+          "R05_full_masked_shin_outside_wearable_alpha32": 81,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 47,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 59,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1325,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1341,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 16,
+          "new_knee_greave_overlap_alpha32": 361,
+          "new_upper_guard_shoulder_overlap_alpha32": 165,
+          "new_upper_guard_bracer_overlap_alpha32": 4
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1315,
+          "R05_full_masked_shin_outside_wearable_alpha32": 200,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 81,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 86,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1441,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1451,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 249,
+          "new_knee_greave_overlap_alpha32": 411,
+          "new_upper_guard_shoulder_overlap_alpha32": 45,
+          "new_upper_guard_bracer_overlap_alpha32": 18
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -35,
+          "heel_toe_overlap_alpha32": 82,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -2,
+          "heel_toe_overlap_alpha32": 69,
+          "stock_supported": false,
+          "toe_flex_deg": 25.795519504284396,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 80,
+        "B": 80
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.266666666666667,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 960,
+          "R05_full_masked_shin_outside_wearable_alpha32": 78,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 38,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 50,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1322,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1336,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 29,
+          "new_knee_greave_overlap_alpha32": 365,
+          "new_upper_guard_shoulder_overlap_alpha32": 168,
+          "new_upper_guard_bracer_overlap_alpha32": 4
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1319,
+          "R05_full_masked_shin_outside_wearable_alpha32": 150,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 69,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 72,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1439,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1449,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 257,
+          "new_knee_greave_overlap_alpha32": 412,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 17
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -12,
+          "heel_toe_overlap_alpha32": 83,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -16,
+          "heel_toe_overlap_alpha32": 94,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 77,
+        "B": 77
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.32,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1009,
+          "R05_full_masked_shin_outside_wearable_alpha32": 91,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 47,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 61,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1323,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1336,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 46,
+          "new_knee_greave_overlap_alpha32": 370,
+          "new_upper_guard_shoulder_overlap_alpha32": 168,
+          "new_upper_guard_bracer_overlap_alpha32": 4
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1358,
+          "R05_full_masked_shin_outside_wearable_alpha32": 161,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 87,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 96,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1448,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1457,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 249,
+          "new_knee_greave_overlap_alpha32": 419,
+          "new_upper_guard_shoulder_overlap_alpha32": 45,
+          "new_upper_guard_bracer_overlap_alpha32": 14
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 75,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -41,
+          "heel_toe_overlap_alpha32": 86,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.373333333333333,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1027,
+          "R05_full_masked_shin_outside_wearable_alpha32": 95,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 50,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 62,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1318,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1334,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 59,
+          "new_knee_greave_overlap_alpha32": 363,
+          "new_upper_guard_shoulder_overlap_alpha32": 169,
+          "new_upper_guard_bracer_overlap_alpha32": 5
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1402,
+          "R05_full_masked_shin_outside_wearable_alpha32": 177,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 118,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 129,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1449,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1455,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 145,
+          "new_knee_greave_overlap_alpha32": 429,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 16
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 81,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -63,
+          "heel_toe_overlap_alpha32": 88,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.426666666666667,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1132,
+          "R05_full_masked_shin_outside_wearable_alpha32": 128,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 59,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 73,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1324,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1336,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 100,
+          "new_knee_greave_overlap_alpha32": 366,
+          "new_upper_guard_shoulder_overlap_alpha32": 163,
+          "new_upper_guard_bracer_overlap_alpha32": 5
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 1192,
+          "R05_full_masked_shin_outside_wearable_alpha32": 161,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 94,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 104,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1451,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1461,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 53,
+          "new_knee_greave_overlap_alpha32": 429,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 17
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 83,
+          "stock_supported": true,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -70,
+          "heel_toe_overlap_alpha32": 90,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.48,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1250,
+          "R05_full_masked_shin_outside_wearable_alpha32": 162,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 82,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 93,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1326,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1343,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 154,
+          "new_knee_greave_overlap_alpha32": 368,
+          "new_upper_guard_shoulder_overlap_alpha32": 166,
+          "new_upper_guard_bracer_overlap_alpha32": 3
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 918,
+          "R05_full_masked_shin_outside_wearable_alpha32": 90,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 49,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 53,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1442,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1457,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 60,
+          "new_knee_greave_overlap_alpha32": 425,
+          "new_upper_guard_shoulder_overlap_alpha32": 46,
+          "new_upper_guard_bracer_overlap_alpha32": 20
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": 0,
+          "heel_toe_overlap_alpha32": 65,
+          "stock_supported": true,
+          "toe_flex_deg": 10.95743543169236,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -59,
+          "heel_toe_overlap_alpha32": 85,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 79,
+        "B": 79
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.533333333333333,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1315,
+          "R05_full_masked_shin_outside_wearable_alpha32": 239,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 116,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 129,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1321,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1334,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 178,
+          "new_knee_greave_overlap_alpha32": 373,
+          "new_upper_guard_shoulder_overlap_alpha32": 168,
+          "new_upper_guard_bracer_overlap_alpha32": 1
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 876,
+          "R05_full_masked_shin_outside_wearable_alpha32": 66,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 42,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 47,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1441,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1449,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 51,
+          "new_knee_greave_overlap_alpha32": 413,
+          "new_upper_guard_shoulder_overlap_alpha32": 47,
+          "new_upper_guard_bracer_overlap_alpha32": 22
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -2,
+          "heel_toe_overlap_alpha32": 59,
+          "stock_supported": false,
+          "toe_flex_deg": 25.795519504284396,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -35,
+          "heel_toe_overlap_alpha32": 89,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 80,
+        "B": 80
+      }
+    },
+    {
+      "clip": "run",
+      "left": true,
+      "sample_s": 0.586666666666667,
+      "regions": {
+        "l": {
+          "proximal_shin_target_alpha32_pixels": 1319,
+          "R05_full_masked_shin_outside_wearable_alpha32": 190,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 101,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 114,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1324,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1338,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 183,
+          "new_knee_greave_overlap_alpha32": 373,
+          "new_upper_guard_shoulder_overlap_alpha32": 164,
+          "new_upper_guard_bracer_overlap_alpha32": 2
+        },
+        "r": {
+          "proximal_shin_target_alpha32_pixels": 960,
+          "R05_full_masked_shin_outside_wearable_alpha32": 67,
+          "R06_full_masked_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_wearable_alpha32": 29,
+          "R06_proximal_shin_outside_wearable_alpha32": 0,
+          "R05_proximal_shin_outside_opaque_wearable_alpha180": 34,
+          "R06_proximal_shin_outside_opaque_wearable_alpha180": 0,
+          "R05_upper_arm_outside_wearable_alpha32": 1439,
+          "R06_upper_arm_outside_wearable_alpha32": 0,
+          "R05_upper_arm_outside_opaque_wearable_alpha180": 1443,
+          "R06_upper_arm_outside_opaque_wearable_alpha180": 0,
+          "new_knee_cuisse_overlap_alpha32": 76,
+          "new_knee_greave_overlap_alpha32": 409,
+          "new_upper_guard_shoulder_overlap_alpha32": 44,
+          "new_upper_guard_bracer_overlap_alpha32": 25
+        }
+      },
+      "foot_proof": {
+        "l": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -16,
+          "heel_toe_overlap_alpha32": 78,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        },
+        "r": {
+          "R05_exact_boot_art_transform": true,
+          "boot_max_y_logical_relative_floor": -12,
+          "heel_toe_overlap_alpha32": 89,
+          "stock_supported": false,
+          "toe_flex_deg": 0.0,
+          "new_equipped_old_cap_leak_alpha32": 0,
+          "new_lining_knee_below_floor_alpha32": 0
+        }
+      },
+      "drawable_height_032": {
+        "A": 77,
+        "B": 77
+      }
+    }
+  ],
+  "status": "offline art review, native NOT_RUN/HOLD"
+}
