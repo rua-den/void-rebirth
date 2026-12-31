@@ -1,0 +1,204 @@
+"""R03 artist-space compact visual audition, not gameplay or native frame.
+A = R02 (old stock body, existing real pose, larger proposed armor).
+B = compact projected mannequin on same ground with coherent joint+mount remap.
+No committed rig or gameplay changes, no new source images. Existing weapon image and orientation unchanged.
+"""
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageFont,ImageFilter
+from scipy.ndimage import distance_transform_edt
+import json,numpy as np,math,hashlib,sys,copy
+repo=Path(sys.argv[1]).resolve();r01=Path(sys.argv[2]).resolve();r02=Path(sys.argv[3]).resolve();out=Path(sys.argv[4]).resolve();out.mkdir(parents=True,exist_ok=True)
+body_meta=json.loads((repo/'assets/characters/warrior_body_atlas/manifest.json').read_text())
+body=Image.open(repo/'assets/characters/warrior_body_atlas/fill_and_rim.png').convert('RGBA')
+poses=json.loads((r01/'pose_probe.json').read_text())['rows']
+r02_meta=json.loads((r02/'fit_manifest.json').read_text()); old={p['id']:p for p in r02_meta['parts']}
+atlas_old=Image.open(r02/'armor_r02_proposed_atlas.png').convert('RGBA')
+def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+assert sha(r02/'armor_r02_proposed_atlas.png')==r02_meta['source_atlas_sha256']
+order=['helmet_cap','chest_shell','waist_band','shoulder_l','shoulder_r','bracer_l','bracer_r','cuisse_l','cuisse_r','boot_l','boot_r']
+new=copy.deepcopy(old)
+# Chibi-stout art projection proposal. All B values review-only; not actual rig geometry.
+LEG_FACTOR=.8; TORSO_FACTOR=.93; NECK_FACTOR=.84; ANKLE_GROUND_Y=-8.0
+sizes={'helmet_cap':(80,83),'chest_shell':(56,67),'waist_band':(39,33),'shoulder_l':(29,31),'shoulder_r':(35,34),
+ 'bracer_l':(22,39),'bracer_r':(25,41),'cuisse_l':(26,43),'cuisse_r':(28,46),'boot_l':(31,31),'boot_r':(34,34)}
+cut_old={};cut_new={};atlas_new=atlas_old.copy()
+for id in order:
+ p=new[id];x,y,w,h=p['region'];im=atlas_old.crop((x,y,x+w,y+h));cut_old[id]=im
+ tw,th=sizes[id];p['logical_size']=[tw,th];p['scale']=[tw/w,th/h];pv=list(p['pivot'])
+ # Helmet retains true source shell opening (no baked face); compact height only.
+ if id=='shoulder_l':pv=[w*.16,h*.04]
+ if id=='shoulder_r':pv=[w*.96,h*.04]
+ if id.startswith('boot'):pv=[w*.31,h-7/p['scale'][1]]
+ if id.startswith('cuisse'):pv=[w*.5,h*.53]
+ p['pivot']=pv;p['status']='R03 proposed artist-space compact registration, review only'
+ a=np.asarray(im).copy();valid=a[:,:,3]>=128
+ # Fill source colors outward only for blur sampling; preserve exact approved R02 alpha.
+ if valid.any():
+  iy,ix=distance_transform_edt(~valid,return_distances=False,return_indices=True)
+  rgb=a[iy,ix,:3];radius=max(w/tw,h/th)*1.15
+  smooth=np.asarray(Image.fromarray(rgb,'RGB').filter(ImageFilter.GaussianBlur(radius))).astype(float)
+  c=.48*a[:,:,:3].astype(float)+.52*smooth
+  lum=c@np.array([.2126,.7152,.0722])
+  # Slightly mute high-frequency metal and keep restrained underlying brown leather accents.
+  c=.86*c+.14*lum[:,:,None]
+  a[:,:,:3]=np.rint(np.clip(c,0,234)).astype(np.uint8);a[:,:,:3][a[:,:,3]==0]=0
+ assert np.array_equal(a[:,:,3],np.asarray(im)[:,:,3])
+ cut_new[id]=Image.fromarray(a,'RGBA');atlas_new.paste(cut_new[id],(x,y))
+assert np.array_equal(np.asarray(atlas_new)[:,:,3],np.asarray(atlas_old)[:,:,3])
+atlas_new.save(out/'armor_r03_compact_material.png')
+def arr(x):return np.asarray(x,dtype=float)
+def project(row):
+ p={k:arr(v) for k,v in row['pose'].items()};q={k:v.copy() for k,v in p.items()}
+ sign=-1 if row['left'] else 1; X=np.diag([sign,1])
+ def leg_y(y):return ANKLE_GROUND_Y+(y-ANKLE_GROUND_Y)*LEG_FACTOR
+ q['hip'][1]=leg_y(p['hip'][1]);q['neck']=q['hip']+(p['neck']-p['hip'])*TORSO_FACTOR
+ q['shoulder']=q['hip']+(p['shoulder']-p['hip'])*TORSO_FACTOR
+ q['head']=q['neck']+(p['head']-p['neck'])*NECK_FACTOR
+ for side in ('l','r'):
+  for name in ('knee','ankle'):
+   k=side+'_'+name;q[k][1]=leg_y(p[k][1])
+  for name in ('heel','toe','bare_tip'):
+   k=side+'_'+name;q[k]=q[side+'_ankle']+(p[k]-p[side+'_ankle'])
+  # Preserve original arm vectors and hand-grip pose; translate entire arm chain with its projected shoulder.
+  for name in ('elbow','wrist'):
+   k=side+'_'+name;q[k]=q['shoulder']+(p[k]-p['shoulder'])
+ mounts={}
+ for id,t in row['mounts'].items():
+  T=np.column_stack(t[:2]);actual_origin=arr(t[2]);u=X@actual_origin;v=u.copy();delta=0.0
+  if id=='vfx_feet':pass
+  elif id in ('waist',):v=q['hip']+(u-p['hip'])
+  elif id in ('chest','back_slot','vfx_body'):v=q['hip']+(u-p['hip'])*TORSO_FACTOR
+  elif id in ('helmet_center','head_slot'):v=q['head']+(u-p['head'])
+  elif id.startswith('shoulder_') or id.startswith('forearm_') or id in ('main_hand','off_hand'):
+   v=u+(q['shoulder']-p['shoulder'])
+  elif id.startswith('leg_'):
+   side=id[-1];d0=p[side+'_knee']-p['hip'];d1=q[side+'_knee']-q['hip'];ratio=float(np.dot(u-p['hip'],d0)/np.dot(d0,d0))
+   v=q['hip']+ratio*d1
+   delta=math.atan2(d1[1],d1[0])-math.atan2(d0[1],d0[0])
+   R=np.array([[math.cos(delta),-math.sin(delta)],[math.sin(delta),math.cos(delta)]])
+   T=X@R@X@T
+  elif id.startswith('boot_'):
+   side=id[-1];v=u+(q[side+'_ankle']-p[side+'_ankle'])
+  else:raise ValueError(id)
+  mounts[id]=[T[:,0].tolist(),T[:,1].tolist(),(X@v).tolist()]
+ result=copy.deepcopy(row);result['pose']={k:v.tolist() for k,v in q.items()};result['mounts']=mounts
+ # Rigid prop transform with the same basis/region/offset and same projected wrist socket.
+ # No independent fake adjustment: only the arm-chain translation.
+ delta=arr(mounts['main_hand'][2])-arr(row['mounts']['main_hand'][2])
+ result['weapon']['transform'][2]=(arr(row['weapon']['transform'][2])+delta).tolist()
+ result['weapon_tip']=(arr(row['weapon_tip'])+delta).tolist()
+ result['projected_artist_space']=True
+ result['baseline_bones_count']=result.pop('bones_count')
+ result.pop('wearables',None)
+ result['projection_note']='artist-space joints/mounts, not a new Godot Skeleton2D or actual equipped slot state'
+ assert result['weapon']['transform'][:2]==row['weapon']['transform'][:2]
+ assert result['weapon']['offset']==row['weapon']['offset'] and result['weapon']['region']==row['weapon']['region']
+ assert np.max(np.abs(arr(result['weapon']['transform'][2])-arr(mounts['main_hand'][2])))<.001
+ for side in ('l','r'):
+  assert np.max(np.abs((q[side+'_wrist']-q['shoulder'])-(p[side+'_wrist']-p['shoulder'])))<1e-8
+ return result
+full=[p for p in poses if p['full']]
+compact=[project(p) for p in full]
+(out/'artist_space_projection.json').write_text(json.dumps({'scope':'review-only artist-space remap B; actual baseline headless rows unchanged','parameters':{'leg_factor':LEG_FACTOR,'torso_factor':TORSO_FACTOR,'neck_factor':NECK_FACTOR,'foot_anchor_y':ANKLE_GROUND_Y},'rows':compact},indent=2)+'\n')
+def solid(im,col):
+ a=np.asarray(im);r=np.empty_like(a);r[:,:,:3]=col;r[:,:,3]=a[:,:,3];return Image.fromarray(r)
+def place(canvas,im,transform,offset,origin,scale):
+ M=np.column_stack(transform[:2]);t=arr(transform[2]);T=scale*M;shift=scale*(M@arr(offset)+t)+arr(origin)
+ corners=np.array([[0,0],[im.width,0],[0,im.height],[im.width,im.height]]);c=(T@corners.T).T+shift
+ x0,y0=np.maximum(np.floor(c.min(axis=0)-2).astype(int),0);x1,y1=np.minimum(np.ceil(c.max(axis=0)+2).astype(int),canvas.size)
+ if x1<=x0 or y1<=y0:return
+ inv=np.linalg.inv(T);delta=inv@([x0,y0]-shift)
+ data=(inv[0,0],inv[0,1],delta[0],inv[1,0],inv[1,1],delta[1])
+ layer=im.transform((int(x1-x0),int(y1-y0)),Image.Transform.AFFINE,data,resample=Image.Resampling.BICUBIC)
+ canvas.alpha_composite(layer,(int(x0),int(y0)))
+def body_trans(row,id):
+ p=row['pose'];nominal=next(t['length'] for t in body_meta['parts'] if t['id']==id)
+ if id=='head':s=e=p['head']
+ elif id=='torso':s,e=p['hip'],p['neck']
+ elif id=='neck':s,e=p['neck'],p['head']
+ else:
+  kind,side=id.rsplit('_',1)
+  if kind=='thigh':s,e=p['hip'],p[side+'_knee']
+  elif kind=='shin':s,e=p[side+'_knee'],p[side+'_bare_tip']
+  elif kind=='upper_arm':s,e=p['shoulder'],p[side+'_elbow']
+  elif kind=='forearm':s,e=p[side+'_elbow'],p[side+'_wrist']
+  else:s=e=p[side+'_wrist']
+ d=arr(e)-arr(s);theta=math.atan2(d[1],d[0])-math.pi/2 if nominal else 0
+ R=np.array([[math.cos(theta),-math.sin(theta)],[math.sin(theta),math.cos(theta)]])
+ X=np.diag([-1 if row['left'] else 1,1]);M=X@R@np.diag([1,np.linalg.norm(d)/nominal if nominal else 1])
+ return [M[:,0].tolist(),M[:,1].tolist(),(X@arr(s)).tolist()]
+def part_def(row,id,lane):
+ m=(old if lane=='A' else new)[id];t=row['mounts'][m['mount']]
+ theta=math.radians(m['rotation_degrees']);R=np.array([[math.cos(theta),-math.sin(theta)],[math.sin(theta),math.cos(theta)]])
+ M=np.column_stack(t[:2])@R@np.diag(m['scale'])
+ return (cut_old if lane=='A' else cut_new)[id],[M[:,0].tolist(),M[:,1].tolist(),t[2]],[-v for v in m['pivot']]
+paint_order=['thigh_l','shin_l','upper_arm_l','forearm_l','hand_l','torso','neck','thigh_r','shin_r','upper_arm_r','forearm_r','hand_r','head']
+def char(canvas,row,lane,origin,scale,weapon=True):
+ def part(id):place(canvas,*part_def(row,id,lane),origin,scale)
+ for rim in (True,False):
+  for id in paint_order:
+   p=next(p for p in body_meta['parts'] if p['id']==id);x,y,w,h=p['rect'];yy=y+512 if rim else y
+   im=body.crop((x,yy,x+w,yy+h));im=solid(im,[107,96,120] if rim else [41,41,47] if id.endswith('_l') else [23,23,28])
+   place(canvas,im,body_trans(row,id),[-v for v in p['pivot']],origin,scale)
+   if not rim and id=='hand_l':
+    part('bracer_l');part('shoulder_l')
+ for id in ('cuisse_l','boot_l','chest_shell','waist_band','helmet_cap','cuisse_r','boot_r','bracer_r','shoulder_r'):part(id)
+ if weapon:
+  w=row['weapon'];x,y,ww,h=map(int,w['region']);tex=Image.open(repo/w['atlas'].removeprefix('res://')).convert('RGBA').crop((x,y,x+ww,y+h))
+  place(canvas,tex,w['transform'],w['offset'],origin,scale)
+def bounds_alpha(a):
+ ys,xs=np.nonzero(a>=32)
+ return [int(xs.min()),int(ys.min()),int(xs.max()+1),int(ys.max()+1)] if len(xs) else None
+def part_layer(row,id,lane,scale=1.0):
+ c=Image.new('RGBA',(800,700));place(c,*part_def(row,id,lane),(400,550),scale);return np.asarray(c)[:,:,3]
+def head_layer(row,scale=1.0,rim=False):
+ p=next(p for p in body_meta['parts'] if p['id']=='head');x,y,w,h=p['rect'];c=Image.new('RGBA',(800,700))
+ yy=y+512 if rim else y;place(c,body.crop((x,yy,x+w,yy+h)),body_trans(row,'head'),[-v for v in p['pivot']],(400,550),scale)
+ return np.asarray(c)[:,:,3]
+measure=[]
+for a,b in zip(full,compact):
+ record={'clip':a['clip'],'facing':'left' if a['left'] else 'right'}
+ for lane,row in [('A',a),('B',b)]:
+  canvas=Image.new('RGBA',(800,700));char(canvas,row,lane,(400,550),.32,False)
+  bound=bounds_alpha(np.asarray(canvas)[:,:,3]);head=bounds_alpha(head_layer(row,.32))
+  sh=np.maximum.reduce([part_layer(row,id,lane,.32) for id in ('chest_shell','shoulder_l','shoulder_r')]); sb=bounds_alpha(sh)
+  wb=bounds_alpha(part_layer(row,'waist_band',lane,.32))
+  h=head_layer(row);helmet=part_layer(row,'helmet_cap',lane)
+  overlap={id:{'head':int(np.count_nonzero((part_layer(row,id,lane)>=32)&(h>=32))), 'helmet':int(np.count_nonzero((part_layer(row,id,lane)>=32)&(helmet>=32)))} for id in ('shoulder_l','shoulder_r')}
+  boots={}
+  for id in ('boot_l','boot_r'):
+   al=part_layer(row,id,lane);ys=np.nonzero(al>=32)[0];boots[id]=int(ys.max()-550) if len(ys) else None
+  wrists={}
+  for side,hand in [('r','main_hand'),('l','off_hand')]:
+   al=part_layer(row,'bracer_'+side,lane);x,y=row['mounts'][hand][2];ix=int(round(x+400));iy=int(round(y+550));wrists[side]=int(al[iy,ix])
+  leg_h=abs(row['pose']['hip'][1])*.32
+  neck_gap=(row['pose']['shoulder'][1]-(row['pose']['head'][1]+40))*.32
+  record[lane]={'drawable_bbox_032':bound,'drawable_height_032':bound[3]-bound[1],'head_width_032':head[2]-head[0],'apparent_neck_gap_px_vertical_approx':round(neck_gap,2),'hip_to_ground_032':round(leg_h,2),'chest_shoulders_bbox_width_032':sb[2]-sb[0],'waist_bbox_width_032':wb[2]-wb[0],'shoulder_overlap':overlap,'boot_max_y_logical_relative_floor':boots,'bracer_alpha_at_wrist_center':wrists}
+ record['weapon_proof']={'identical_basis_and_offset':a['weapon']['transform'][:2]==b['weapon']['transform'][:2] and a['weapon']['offset']==b['weapon']['offset'],'actual_A_grip':a['mounts']['main_hand'][2],'projected_B_grip':b['mounts']['main_hand'][2],
+ 'B_sprite_origin_vs_projected_grip_delta':float(np.max(np.abs(arr(b['weapon']['transform'][2])-arr(b['mounts']['main_hand'][2])))),'weapon_tip_delta_equals_grip_delta':bool(np.allclose(arr(b['weapon_tip'])-arr(a['weapon_tip']),arr(b['mounts']['main_hand'][2])-arr(a['mounts']['main_hand'][2])))}
+ measure.append(record)
+def font(n,bold=False):return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans'+('-Bold' if bold else '')+'.ttf',n)
+def board(clip):
+ im=Image.new('RGBA',(1920,1080),(15,18,25,255));d=ImageDraw.Draw(im)
+ d.text((30,20),'MAIN CHARACTER R03 • COMPACT ART AUDITION',font=font(32,True),fill='#f1edf0')
+ d.text((32,63),f'{clip} | A real headless stock pose + R02 art; B artists\' compact projected pose. Not native framebuffer or changed gameplay.',font=font(20),fill='#aab7c7')
+ for ri,left in enumerate((False,True)):
+  top=110+ri*462;d.text((31,top),'LEFT' if left else 'RIGHT',font=font(19,True),fill='#d6b17c')
+  a=next(p for p in full if p['left']==left and p['clip']==clip);b=next(p for p in compact if p['left']==left and p['clip']==clip)
+  m=next(s for s in measure if s['clip']==clip and s['facing']==('left' if left else 'right'))
+  for i,(lane,row,title) in enumerate([('A',a,'A • current stock proportions + R02 armor'),('B',b,'B • compact proposal, smooth old body')]):
+   x=30+i*950;y=top+30;d.rounded_rectangle((x,y,x+920,y+415),radius=12,fill='#242832',outline='#4a5262',width=2)
+   d.text((x+16,y+10),title,font=font(23,True),fill='#e7e3dc')
+   d.line((x+24,y+346,x+898,y+346),fill='#566173')
+   char(im,row,lane,(x+(410 if left else 350),y+346),.9)
+   d.rounded_rectangle((x+714,y+179,x+900,y+398),radius=8,fill='#181d27',outline='#505a67')
+   d.text((x+725,y+189),'0.32× / same floor',font=font(16,True),fill='#c6d0db')
+   d.text((x+725,y+213),f"H {m[lane]['drawable_height_032']} px",font=font(15),fill='#aebac9')
+   d.line((x+726,y+374,x+888,y+374),fill='#46505a')
+   char(im,row,lane,(x+(826 if left else 785),y+374),.32)
+ d.text((32,1050),'B is an unintegrated artist-space proportion proposal. Sword source/basis/grip kept rigid relative to projected wrist; stock authority untouched.',font=font(17),fill='#afbac6')
+ im.convert('RGB').save(out/f'comparison-{clip}.png')
+for clip in ('idle','run','slash_1'):board(clip)
+m={'schema':'main-character-r03-review-only-compact-art-projection-v1','baseline_R02_source_commit':'a563657a41e69c35f1a17f982be5f7ada75e5f84','R02_source_atlas_sha256':sha(r02/'armor_r02_proposed_atlas.png'),'R03_material_atlas_sha256':sha(out/'armor_r03_compact_material.png'),'stock_body_atlas_sha256':sha(repo/'assets/characters/warrior_body_atlas/fill_and_rim.png'),'unchanged_R02_alpha_geometry':True,'stock_body_source_treatment':'old flat seamless, all original mask alpha/rim and near/far colors; B transforms artist-space joints only','projected_proportion_parameters':{'leg_factor':LEG_FACTOR,'torso_factor':TORSO_FACTOR,'neck_factor':NECK_FACTOR,'anchor_y':ANKLE_GROUND_Y,'arms':'preserved exact baseline shoulder-relative vectors; same rigid weapon basis and local pivot, translated by entire arm chain'},'target_neutral':{'drawable_height_032':[85,90],'head_width_032':[24,26],'approx_neck_gap_032':[1,2],'hip_to_ground_032':[35,39],'shoulder_chest_width_032':[17,22],'waist_width_032':[9,12]},'parts':[new[id] for id in order],'measurements_scope':'Python composited projected alpha32, approximate neck/hip measures; not native runtime or gameplay geometry','measurements':measure,'runtime':'NOT_RUN/HOLD; B deliberately differs from stock solved geometry and implies changed visual reach, needs owner decision/ADR and native legal equip verification; no gameplay authority changes'}
+(out/'fit_manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+print(json.dumps(measure[0],indent=2))
