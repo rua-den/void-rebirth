@@ -1,0 +1,194 @@
+"""Deterministic art-only R02 candidate. Uses the exact R01 source files, existing rig pose
+transforms, and explicitly proposed visual registrations; NOT an integrated replacement or framebuffer.
+"""
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageFont
+import numpy as np, json, hashlib,math,sys
+repo=Path(sys.argv[1]).resolve(); prev=Path(sys.argv[2]).resolve(); out=Path(sys.argv[3]).resolve()
+out.mkdir(exist_ok=True,parents=True)
+body_root=repo/'docs/visual/art_candidates/profession/stickman_shared_body_template/r01'
+gear_root=repo/'docs/visual/art_candidates/profession/warrior_tier_2_wearable_pilot/r01'
+body_meta=json.loads((repo/'assets/characters/warrior_body_atlas/manifest.json').read_text())
+stock_body=Image.open(repo/'assets/characters/warrior_body_atlas/fill_and_rim.png').convert('RGBA')
+fit_body=Image.open(prev/'body_fill_material_r01.png').convert('RGBA')
+assert np.array_equal(np.asarray(stock_body)[:,:,3],np.asarray(fit_body)[:,:,3]) and np.array_equal(np.asarray(stock_body)[512:],np.asarray(fit_body)[512:])
+source=Image.open(gear_root/'source.png').convert('RGBA')
+parts={p['id']:p for p in json.loads((gear_root/'parts.json').read_text())['parts'] if p['use']=='candidate_unfitted'}
+poses=json.loads((prev/'pose_probe.json').read_text())['rows']
+gear_dir=repo/'assets/characters/equipment/w2_tier'
+slot_stems={'helmet':'gear_shared_t2_helmet_r03','chest':'gear_shared_t2_chest_r05','pants':'gear_shared_t2_pants_r02','gloves':'gear_shared_t2_gloves_r04','boots':'gear_shared_t2_boots_r03'}
+stock={s:Image.open(gear_dir/(n+'_atlas.png')).convert('RGBA') for s,n in slot_stems.items()}
+r01={s:Image.open(prev/f'armor_{s}_material_r01.png').convert('RGBA') for s in slot_stems}
+old_shoulders=Image.open(prev/'armor_shoulders_proposed_r01.png').convert('RGBA')
+def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def bbox(a):
+ ys,xs=np.nonzero(a>0)
+ return (int(xs.min()),int(ys.min()),int(xs.max()+1),int(ys.max()+1))
+assert sha(gear_root/'source.png')=='c5fa03cf32261b241679496d1434ea5b78de021903c1ab26eb2e3b47cdf2a8d6'
+assert sha(body_root/'source.png')=='b66fed87d7484ae133f1e2f5770a547758f67e4918340cd101c4b5eba4e8832e'
+# Actual source crop, no redraw. New explicit visual shape registrations (not stock).
+fit_dims={'helmet_cap':(84,86),'chest_shell':(52,72),'waist_band':(52,39),'shoulder_l':(27,32),'shoulder_r':(34,37),
+ 'bracer_l':(21,37),'bracer_r':(23,39),'cuisse_l':(26,47),'cuisse_r':(28,50),'boot_l':(31,26),'boot_r':(34,29)}
+cutouts={}; meta={}; atlas=Image.new('RGBA',(1280,960))
+order=['helmet_cap','chest_shell','waist_band','shoulder_l','shoulder_r','bracer_l','bracer_r','cuisse_l','cuisse_r','boot_l','boot_r']
+for idx,id in enumerate(order):
+ p=parts[id]; bounds=p['alpha32_bounds_xyxy_exclusive']; crop=source.crop(bounds)
+ if id=='helmet_cap':
+  # This is the real generated source with a baked face. Remove its entire interior using
+  # a conservative hand-inspected mask tracing the metal inner edge. Keep shell only.
+  face_poly=[(107,153),(114,135),(130,119),(152,104),(175,97),(196,95),(213,98),(226,105),(247,117),(247,257),(144,257),(144,230),(130,220),(117,204),(109,185),(105,165)]
+  mask=Image.new('L',(crop.width*4,crop.height*4),255)
+  ImageDraw.Draw(mask).polygon([(x*4,y*4) for x,y in face_poly],fill=0)
+  mask=mask.resize(crop.size,Image.Resampling.LANCZOS)
+  a=np.asarray(crop).copy();a[:,:,3]=np.rint(a[:,:,3].astype(float)*np.asarray(mask)/255).astype(np.uint8);crop=Image.fromarray(a)
+ if id.startswith(('bracer','cuisse')):
+  # Align actual oblique source pieces to proximal->distal +Y before fitting to bones.
+  a=np.asarray(crop); y,x=np.nonzero(a[:,:,3]>=128); _,v=np.linalg.eigh(np.cov(x,y)); vec=v[:,-1]
+  if vec[1]<0:vec=-vec
+  deg=-math.degrees(math.atan2(vec[0],vec[1]));crop=crop.rotate(deg,Image.Resampling.BICUBIC,expand=True)
+  crop=crop.crop(bbox(np.asarray(crop)[:,:,3]))
+ else: deg=0.0
+ a=np.asarray(crop).copy();a[:,:,3][a[:,:,3]<8]=0
+ # Source-based restrained steel luminance lift. Far parts a fixed attenuation to avoid flattened depth.
+ far=id.endswith('_l'); gain=1.10 if not far else 1.03; lift=8 if not far else 5
+ a[:,:,:3]=np.rint(np.clip(a[:,:,:3].astype(float)*gain+lift,0,238)).astype(np.uint8)
+ a[:,:,:3][a[:,:,3]==0]=0
+ crop=Image.fromarray(a,'RGBA')
+ # Crop alpha<8 specks not contributing; exact source path/bounds retained in manifest, original bytes unchanged.
+ trim=bbox(np.asarray(crop)[:,:,3]);crop=crop.crop(trim)
+ w,h=crop.size;tw,th=fit_dims[id];scale=[tw/w,th/h]
+ pivot=[w*.5,h*.5]
+ if id=='helmet_cap':pivot=[155-trim[0],148-trim[1]]
+ elif id=='waist_band':pivot=[w*.5,h*.18]
+ elif id.startswith('shoulder'):pivot=[w*(.63 if id.endswith('_l') else .74),h*.16]
+ elif id.startswith('bracer'):pivot=[w*.5,h*.58]
+ elif id.startswith('cuisse'):pivot=[w*.5,h*.53]
+ elif id.startswith('boot'):pivot=[w*.31,h-8/scale[1]]
+ rot=90 if id in ('helmet_cap','chest_shell') else -90 if id.startswith(('shoulder','bracer','cuisse')) else 0
+ z=1 if far else 3 if id.startswith(('shoulder','bracer','cuisse','boot')) else 2
+ x=(idx%4)*320+(320-w)//2;y=(idx//4)*320+(320-h)//2
+ assert w<320 and h<320
+ atlas.paste(crop,(x,y));cutouts[id]=crop
+ meta[id]={'id':id,'slot':p['slot'],'mount':p['mount_candidate'],'source_bbox':bounds,'source_crop_trim_after_alignment':trim,
+  'prealign_rotation_degrees':deg,'region':[x,y,w,h],'pivot':pivot,'rotation_degrees':rot,'scale':scale,'logical_size':[tw,th],'z':z,
+  'vertex_shape_status':'PROPOSED new visual cutout, not stock wearable mask',
+  'treatment':{'rgb_gain':gain,'rgb_lift':lift,'alpha_below_8_cleared':True}}
+ if id=='helmet_cap':meta[id]['face_cut_polygon']=face_poly
+ if id=='shoulder_l':meta[id]['review_draw_order']='after far cuff / before torso body and chest, not admitted runtime'
+ if id=='shoulder_r':meta[id]['review_draw_order']='foreground near cap above chest; pivot deliberately at proximal top'
+atlas.save(out/'armor_r02_proposed_atlas.png')
+cutouts['helmet_cap'].save(out/'helmet-shell-cutout.png')
+# General deterministic affine compositor from actual Godot Transform2D columns/origin.
+def solid(im,col):
+ a=np.asarray(im);r=np.empty_like(a);r[:,:,:3]=col;r[:,:,3]=a[:,:,3];return Image.fromarray(r)
+def place(canvas,im,transform,offset,origin,scale):
+ M=np.column_stack(transform[:2]);t=np.asarray(transform[2]);T=scale*M;shift=scale*(M@np.asarray(offset)+t)+np.asarray(origin)
+ corners=np.array([[0,0],[im.width,0],[0,im.height],[im.width,im.height]]); c=(T@corners.T).T+shift
+ x0,y0=np.maximum(np.floor(c.min(axis=0)-2).astype(int),0); x1,y1=np.minimum(np.ceil(c.max(axis=0)+2).astype(int),canvas.size)
+ if x1<=x0 or y1<=y0:return
+ inv=np.linalg.inv(T);delta=inv@([x0,y0]-shift)
+ data=(inv[0,0],inv[0,1],delta[0],inv[1,0],inv[1,1],delta[1])
+ layer=im.transform((int(x1-x0),int(y1-y0)),Image.Transform.AFFINE,data,resample=Image.Resampling.BICUBIC)
+ canvas.alpha_composite(layer,(int(x0),int(y0)))
+def body_trans(row,id):
+ p=row['pose'];nominal=next(x['length'] for x in body_meta['parts'] if x['id']==id)
+ if id=='head':s=e=p['head']
+ elif id=='torso':s,e=p['hip'],p['neck']
+ elif id=='neck':s,e=p['neck'],p['head']
+ else:
+  kind,side=id.rsplit('_',1)
+  if kind=='thigh':s,e=p['hip'],p[side+'_knee']
+  elif kind=='shin':s,e=p[side+'_knee'],p[side+'_bare_tip']
+  elif kind=='upper_arm':s,e=p['shoulder'],p[side+'_elbow']
+  elif kind=='forearm':s,e=p[side+'_elbow'],p[side+'_wrist']
+  else:s=e=p[side+'_wrist']
+ d=np.asarray(e)-s;theta=math.atan2(d[1],d[0])-math.pi/2 if nominal else 0
+ R=np.array([[math.cos(theta),-math.sin(theta)],[math.sin(theta),math.cos(theta)]])
+ X=np.diag([-1 if row['left'] else 1,1]);M=X@R@np.diag([1,np.linalg.norm(d)/nominal if nominal else 1])
+ return [M[:,0].tolist(),M[:,1].tolist(),(X@np.asarray(s)).tolist()]
+def candidate_transform(row,id):
+ m=meta[id];t=row['mounts'][m['mount']];theta=math.radians(m['rotation_degrees'])
+ R=np.array([[math.cos(theta),-math.sin(theta)],[math.sin(theta),math.cos(theta)]])
+ M=np.column_stack(t[:2])@R@np.diag(m['scale']);return [M[:,0].tolist(),M[:,1].tolist(),t[2]]
+def r01_shoulder_transform(row,id):
+ t=row['mounts'][id];M=np.column_stack(t[:2])*0.2558139534883721
+ return [M[:,0].tolist(),M[:,1].tolist(),t[2]]
+def get_part(row,id,lane):
+ if lane=='R02':return cutouts[id],candidate_transform(row,id),[-v for v in meta[id]['pivot']]
+ if id.startswith('shoulder'):
+  if lane=='stock':return None
+  im=old_shoulders.crop((0,0,128,128) if id.endswith('_l') else (128,0,256,128))
+  return im,r01_shoulder_transform(row,id),[-49,-64]
+ s=next(t for t in row['wearables'] if t['name']=='Wearable_'+id)
+ x,y,w,h=map(int,s['region']); im=(stock if lane=='stock' else r01)[s['slot']].crop((x,y,x+w,y+h))
+ return im,s['transform'],s['offset']
+paint_order=['thigh_l','shin_l','upper_arm_l','forearm_l','hand_l','torso','neck','thigh_r','shin_r','upper_arm_r','forearm_r','hand_r','head']
+def draw_char(canvas,row,lane,origin,scale):
+ body=fit_body if lane=='R01' else stock_body
+ def part(id):
+  v=get_part(row,id,lane)
+  if v:place(canvas,*v,origin,scale)
+ for rim in (True,False):
+  for id in paint_order:
+   p=next(p for p in body_meta['parts'] if p['id']==id);x,y,w,h=p['rect'];yy=y+512 if rim else y
+   im=body.crop((x,yy,x+w,yy+h))
+   if rim:im=solid(im,[107,96,120])
+   elif lane!='R01':im=solid(im,[41,41,47] if id.endswith('_l') else [23,23,28])
+   place(canvas,im,body_trans(row,id),[-v for v in p['pivot']],origin,scale)
+   if not rim and id=='hand_l':
+    part('bracer_l')
+    if lane=='R02':part('shoulder_l')
+ if lane=='R01':part('shoulder_l')
+ for id in ('cuisse_l','boot_l','chest_shell','waist_band','helmet_cap','cuisse_r','boot_r','bracer_r','shoulder_r'):part(id)
+ w=row['weapon'];x,y,ww,h=map(int,w['region'])
+ tex=Image.open(repo/w['atlas'].removeprefix('res://')).convert('RGBA').crop((x,y,x+ww,y+h))
+ place(canvas,tex,w['transform'],w['offset'],origin,scale)
+def font(n,bold=False):return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans'+('-Bold' if bold else '')+'.ttf',n)
+def board(clip):
+ im=Image.new('RGBA',(1920,1080),(15,18,25,255));d=ImageDraw.Draw(im)
+ d.text((30,20),'MAIN CHARACTER • R02 VISUAL FORM FIT',font=font(31,True),fill='#eaf0f5')
+ d.text((32,60),f'{clip} / actual Godot 4.8 headless pose transforms / deterministic compositing, NOT framebuffer',font=font(19),fill='#a7b1c1')
+ for row_i,left in enumerate((False,True)):
+  top=100+470*row_i; d.text((30,top),'LEFT' if left else 'RIGHT',font=font(20,True),fill='#d6b17c')
+  row=next(p for p in poses if p['full'] and p['left']==left and p['clip']==clip)
+  for i,(lane,title) in enumerate([('stock','Stock T2 • 9'),('R01','R01 • same mask footprint + caps'),('R02','R02 • old smooth body + new armor')]):
+   x=30+i*630;y=top+35
+   d.rounded_rectangle((x,y,x+600,y+420),radius=12,fill='#242832',outline='#4a5262',width=2)
+   d.text((x+14,y+12),title,font=font(22,True),fill='#e9e5e0')
+   d.line((x+16,y+351,x+584,y+351),fill='#515a68',width=1)
+   draw_char(im,row,lane,(x+(310 if left else 190) if clip=='slash_1' else x+230,y+351),.88)
+   d.rounded_rectangle((x+420,y+208,x+588,y+400),radius=8,fill='#181d27',outline='#505a67')
+   d.text((x+430,y+219),'0.32×',font=font(17,True),fill='#d1d5df')
+   d.line((x+432,y+377,x+577,y+377),fill='#46505a')
+   draw_char(im,row,lane,(x+(540 if left else 475) if clip=='slash_1' else x+493,y+377),.32)
+ d.text((30,1050),'R02 retains the old stock body treatment (no capsule shading seams). New armor on unchanged mounts; no runtime binding.',font=font(16),fill='#aab3bf')
+ im.convert('RGB').save(out/f'comparison-{clip}.png')
+for clip in ('idle','run','slash_1'):board(clip)
+# Exact projected pixels from deterministic alpha placement at 0.32 and 1.0 logical to review shape.
+def part_layer(row,id,lane,scale=1):
+ c=Image.new('RGBA',(500,500));v=get_part(row,id,lane)
+ if v:place(c,*v,(250,400),scale)
+ return np.asarray(c)[:,:,3]
+def head_layer(row):
+ p=next(p for p in body_meta['parts'] if p['id']=='head');x,y,w,h=p['rect'];c=Image.new('RGBA',(500,500))
+ place(c,fit_body.crop((x,y,x+w,y+h)),body_trans(row,'head'),[-v for v in p['pivot']],(250,400),1)
+ return np.asarray(c)[:,:,3]
+measure=[]
+for row in poses:
+ if not row['full']:continue
+ areas={lane:{id:int(np.count_nonzero(part_layer(row,id,lane,.32)>=32)) for id in order} for lane in ('stock','R01','R02')}
+ shoulders={}
+ head=head_layer(row)
+ for lane in ('R01','R02'):
+  shoulders[lane]={id:int(np.count_nonzero((head>=32)&(part_layer(row,id,lane)>=32))) for id in ('shoulder_l','shoulder_r')}
+ boots={}
+ for id in ('boot_l','boot_r'):
+  a=part_layer(row,id,'R02');ys=np.nonzero(a>=32)[0];boots[id]=int(ys.max()-400) if len(ys) else None
+ wrists={}
+ for side,hand in [('r','main_hand'),('l','off_hand')]:
+  a=part_layer(row,'bracer_'+side,'R02');x,y=row['mounts'][hand][2];ix=int(round(x+250));iy=int(round(y+400))
+  wrists[side]=int(a[iy,ix]) if 0<=ix<500 and 0<=iy<500 else None
+ measure.append({'clip':row['clip'],'facing':'left' if row['left'] else 'right','projected_alpha32_area_at_032':areas,'shoulder_head_alpha32_overlap_logical_raster':shoulders,'r02_boot_max_y_logical_relative_floor':boots,'r02_bracer_alpha_at_wrist_center':wrists})
+summary={'schema':'main-character-r02-review-only-visual-form-v1','source_base':'f40699b10ff8026294005ba0b287cdbfd1692499','r01_commit':'5030f3325d9881e291a99d2ad20446ff9e3d3a3a','source_armor_sha256':sha(gear_root/'source.png'),'source_body_sha256':sha(body_root/'source.png'),'r01_body_fit_sha256':sha(prev/'body_fill_material_r01.png'),'unchanged_body_alpha_and_rim':True,'R02_body_preference':'old stock body atlas mask treatment; R01 volumetric graphite retained only as alternate evidence','bone_count':15,'mount_count':17,'proposed_part_count':11,'stock_registry_changed':False,'runtime_binding':'NONE','native_framebuffer':'NOT_RUN','existing_weapon_texture_and_mount':'unchanged actual pose-probe registration','source_atlas_sha256':sha(out/'armor_r02_proposed_atlas.png'),'source_atlas_size':[1280,960],'parts':[meta[id] for id in order],'measurements_scope':'deterministic Python affine alpha32 projected pixel counts, not Godot measured art or performance','measurements':measure}
+(out/'fit_manifest.json').write_text(json.dumps(summary,indent=2)+'\n')
+print(json.dumps(measure[0],indent=2))

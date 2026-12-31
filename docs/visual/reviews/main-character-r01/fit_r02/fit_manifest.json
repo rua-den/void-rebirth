@@ -1,0 +1,1072 @@
+{
+  "schema": "main-character-r02-review-only-visual-form-v1",
+  "source_base": "f40699b10ff8026294005ba0b287cdbfd1692499",
+  "r01_commit": "5030f3325d9881e291a99d2ad20446ff9e3d3a3a",
+  "source_armor_sha256": "c5fa03cf32261b241679496d1434ea5b78de021903c1ab26eb2e3b47cdf2a8d6",
+  "source_body_sha256": "b66fed87d7484ae133f1e2f5770a547758f67e4918340cd101c4b5eba4e8832e",
+  "r01_body_fit_sha256": "4fa7af222f2c1a28137775f6a7d71a8d0c477810d0af914a37ade7f1fb2947ae",
+  "unchanged_body_alpha_and_rim": true,
+  "R02_body_preference": "old stock body atlas mask treatment; R01 volumetric graphite retained only as alternate evidence",
+  "bone_count": 15,
+  "mount_count": 17,
+  "proposed_part_count": 11,
+  "stock_registry_changed": false,
+  "runtime_binding": "NONE",
+  "native_framebuffer": "NOT_RUN",
+  "existing_weapon_texture_and_mount": "unchanged actual pose-probe registration",
+  "source_atlas_sha256": "2337bf3cc7b828f3c90f20c09b53c2f0e86cc2a8b8f23d26d406d1db61baffd4",
+  "source_atlas_size": [
+    1280,
+    960
+  ],
+  "parts": [
+    {
+      "id": "helmet_cap",
+      "slot": "helmet",
+      "mount": "helmet_center",
+      "source_bbox": [
+        420,
+        70,
+        667,
+        327
+      ],
+      "source_crop_trim_after_alignment": [
+        0,
+        0,
+        247,
+        257
+      ],
+      "prealign_rotation_degrees": 0.0,
+      "region": [
+        36,
+        31,
+        247,
+        257
+      ],
+      "pivot": [
+        155,
+        148
+      ],
+      "rotation_degrees": 90,
+      "scale": [
+        0.340080971659919,
+        0.3346303501945525
+      ],
+      "logical_size": [
+        84,
+        86
+      ],
+      "z": 2,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.1,
+        "rgb_lift": 8,
+        "alpha_below_8_cleared": true
+      },
+      "face_cut_polygon": [
+        [
+          107,
+          153
+        ],
+        [
+          114,
+          135
+        ],
+        [
+          130,
+          119
+        ],
+        [
+          152,
+          104
+        ],
+        [
+          175,
+          97
+        ],
+        [
+          196,
+          95
+        ],
+        [
+          213,
+          98
+        ],
+        [
+          226,
+          105
+        ],
+        [
+          247,
+          117
+        ],
+        [
+          247,
+          257
+        ],
+        [
+          144,
+          257
+        ],
+        [
+          144,
+          230
+        ],
+        [
+          130,
+          220
+        ],
+        [
+          117,
+          204
+        ],
+        [
+          109,
+          185
+        ],
+        [
+          105,
+          165
+        ]
+      ]
+    },
+    {
+      "id": "chest_shell",
+      "slot": "chest",
+      "mount": "chest",
+      "source_bbox": [
+        792,
+        81,
+        1023,
+        371
+      ],
+      "source_crop_trim_after_alignment": [
+        0,
+        0,
+        231,
+        290
+      ],
+      "prealign_rotation_degrees": 0.0,
+      "region": [
+        364,
+        15,
+        231,
+        290
+      ],
+      "pivot": [
+        115.5,
+        145.0
+      ],
+      "rotation_degrees": 90,
+      "scale": [
+        0.22510822510822512,
+        0.2482758620689655
+      ],
+      "logical_size": [
+        52,
+        72
+      ],
+      "z": 2,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.1,
+        "rgb_lift": 8,
+        "alpha_below_8_cleared": true
+      }
+    },
+    {
+      "id": "waist_band",
+      "slot": "pants",
+      "mount": "waist",
+      "source_bbox": [
+        1143,
+        183,
+        1386,
+        370
+      ],
+      "source_crop_trim_after_alignment": [
+        0,
+        0,
+        243,
+        187
+      ],
+      "prealign_rotation_degrees": 0.0,
+      "region": [
+        678,
+        66,
+        243,
+        187
+      ],
+      "pivot": [
+        121.5,
+        33.66
+      ],
+      "rotation_degrees": 0,
+      "scale": [
+        0.2139917695473251,
+        0.20855614973262032
+      ],
+      "logical_size": [
+        52,
+        39
+      ],
+      "z": 2,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.1,
+        "rgb_lift": 8,
+        "alpha_below_8_cleared": true
+      }
+    },
+    {
+      "id": "shoulder_l",
+      "slot": "chest",
+      "mount": "shoulder_l",
+      "source_bbox": [
+        106,
+        486,
+        259,
+        656
+      ],
+      "source_crop_trim_after_alignment": [
+        0,
+        0,
+        153,
+        170
+      ],
+      "prealign_rotation_degrees": 0.0,
+      "region": [
+        1043,
+        75,
+        153,
+        170
+      ],
+      "pivot": [
+        96.39,
+        27.2
+      ],
+      "rotation_degrees": -90,
+      "scale": [
+        0.17647058823529413,
+        0.18823529411764706
+      ],
+      "logical_size": [
+        27,
+        32
+      ],
+      "z": 1,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.03,
+        "rgb_lift": 5,
+        "alpha_below_8_cleared": true
+      },
+      "review_draw_order": "after far cuff / before torso body and chest, not admitted runtime"
+    },
+    {
+      "id": "shoulder_r",
+      "slot": "chest",
+      "mount": "shoulder_r",
+      "source_bbox": [
+        448,
+        450,
+        649,
+        684
+      ],
+      "source_crop_trim_after_alignment": [
+        0,
+        0,
+        201,
+        234
+      ],
+      "prealign_rotation_degrees": 0.0,
+      "region": [
+        59,
+        363,
+        201,
+        234
+      ],
+      "pivot": [
+        148.74,
+        37.44
+      ],
+      "rotation_degrees": -90,
+      "scale": [
+        0.1691542288557214,
+        0.1581196581196581
+      ],
+      "logical_size": [
+        34,
+        37
+      ],
+      "z": 3,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.1,
+        "rgb_lift": 8,
+        "alpha_below_8_cleared": true
+      },
+      "review_draw_order": "foreground near cap above chest; pivot deliberately at proximal top"
+    },
+    {
+      "id": "bracer_l",
+      "slot": "gloves",
+      "mount": "forearm_l",
+      "source_bbox": [
+        856,
+        480,
+        975,
+        670
+      ],
+      "source_crop_trim_after_alignment": [
+        29,
+        2,
+        116,
+        198
+      ],
+      "prealign_rotation_degrees": 19.908413519120774,
+      "region": [
+        436,
+        382,
+        87,
+        196
+      ],
+      "pivot": [
+        43.5,
+        113.67999999999999
+      ],
+      "rotation_degrees": -90,
+      "scale": [
+        0.2413793103448276,
+        0.18877551020408162
+      ],
+      "logical_size": [
+        21,
+        37
+      ],
+      "z": 1,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.03,
+        "rgb_lift": 5,
+        "alpha_below_8_cleared": true
+      }
+    },
+    {
+      "id": "bracer_r",
+      "slot": "gloves",
+      "mount": "forearm_r",
+      "source_bbox": [
+        1182,
+        446,
+        1357,
+        680
+      ],
+      "source_crop_trim_after_alignment": [
+        23,
+        4,
+        149,
+        267
+      ],
+      "prealign_rotation_degrees": 27.479893229285224,
+      "region": [
+        737,
+        348,
+        126,
+        263
+      ],
+      "pivot": [
+        63.0,
+        152.54
+      ],
+      "rotation_degrees": -90,
+      "scale": [
+        0.18253968253968253,
+        0.1482889733840304
+      ],
+      "logical_size": [
+        23,
+        39
+      ],
+      "z": 3,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.1,
+        "rgb_lift": 8,
+        "alpha_below_8_cleared": true
+      }
+    },
+    {
+      "id": "cuisse_l",
+      "slot": "pants",
+      "mount": "leg_l",
+      "source_bbox": [
+        133,
+        793,
+        239,
+        972
+      ],
+      "source_crop_trim_after_alignment": [
+        0,
+        0,
+        106,
+        179
+      ],
+      "prealign_rotation_degrees": 0.4633162138772828,
+      "region": [
+        1067,
+        390,
+        106,
+        179
+      ],
+      "pivot": [
+        53.0,
+        94.87
+      ],
+      "rotation_degrees": -90,
+      "scale": [
+        0.24528301886792453,
+        0.26256983240223464
+      ],
+      "logical_size": [
+        26,
+        47
+      ],
+      "z": 1,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.03,
+        "rgb_lift": 5,
+        "alpha_below_8_cleared": true
+      }
+    },
+    {
+      "id": "cuisse_r",
+      "slot": "pants",
+      "mount": "leg_r",
+      "source_bbox": [
+        473,
+        769,
+        630,
+        1015
+      ],
+      "source_crop_trim_after_alignment": [
+        19,
+        6,
+        170,
+        249
+      ],
+      "prealign_rotation_degrees": -11.5740824343344,
+      "region": [
+        84,
+        678,
+        151,
+        243
+      ],
+      "pivot": [
+        75.5,
+        128.79000000000002
+      ],
+      "rotation_degrees": -90,
+      "scale": [
+        0.18543046357615894,
+        0.205761316872428
+      ],
+      "logical_size": [
+        28,
+        50
+      ],
+      "z": 3,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.1,
+        "rgb_lift": 8,
+        "alpha_below_8_cleared": true
+      }
+    },
+    {
+      "id": "boot_l",
+      "slot": "boots",
+      "mount": "boot_l",
+      "source_bbox": [
+        802,
+        857,
+        959,
+        993
+      ],
+      "source_crop_trim_after_alignment": [
+        0,
+        0,
+        157,
+        136
+      ],
+      "prealign_rotation_degrees": 0.0,
+      "region": [
+        401,
+        732,
+        157,
+        136
+      ],
+      "pivot": [
+        48.67,
+        94.15384615384616
+      ],
+      "rotation_degrees": 0,
+      "scale": [
+        0.19745222929936307,
+        0.19117647058823528
+      ],
+      "logical_size": [
+        31,
+        26
+      ],
+      "z": 1,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.03,
+        "rgb_lift": 5,
+        "alpha_below_8_cleared": true
+      }
+    },
+    {
+      "id": "boot_r",
+      "slot": "boots",
+      "mount": "boot_r",
+      "source_bbox": [
+        1168,
+        831,
+        1368,
+        1016
+      ],
+      "source_crop_trim_after_alignment": [
+        0,
+        0,
+        200,
+        185
+      ],
+      "prealign_rotation_degrees": 0.0,
+      "region": [
+        700,
+        707,
+        200,
+        185
+      ],
+      "pivot": [
+        62.0,
+        133.9655172413793
+      ],
+      "rotation_degrees": 0,
+      "scale": [
+        0.17,
+        0.15675675675675677
+      ],
+      "logical_size": [
+        34,
+        29
+      ],
+      "z": 3,
+      "vertex_shape_status": "PROPOSED new visual cutout, not stock wearable mask",
+      "treatment": {
+        "rgb_gain": 1.1,
+        "rgb_lift": 8,
+        "alpha_below_8_cleared": true
+      }
+    }
+  ],
+  "measurements_scope": "deterministic Python affine alpha32 projected pixel counts, not Godot measured art or performance",
+  "measurements": [
+    {
+      "clip": "idle",
+      "facing": "right",
+      "projected_alpha32_area_at_032": {
+        "stock": {
+          "helmet_cap": 156,
+          "chest_shell": 203,
+          "waist_band": 20,
+          "shoulder_l": 0,
+          "shoulder_r": 0,
+          "bracer_l": 21,
+          "bracer_r": 20,
+          "cuisse_l": 37,
+          "cuisse_r": 36,
+          "boot_l": 22,
+          "boot_r": 23
+        },
+        "R01": {
+          "helmet_cap": 156,
+          "chest_shell": 203,
+          "waist_band": 20,
+          "shoulder_l": 16,
+          "shoulder_r": 17,
+          "bracer_l": 21,
+          "bracer_r": 20,
+          "cuisse_l": 37,
+          "cuisse_r": 36,
+          "boot_l": 22,
+          "boot_r": 23
+        },
+        "R02": {
+          "helmet_cap": 370,
+          "chest_shell": 259,
+          "waist_band": 143,
+          "shoulder_l": 57,
+          "shoulder_r": 84,
+          "bracer_l": 57,
+          "bracer_r": 63,
+          "cuisse_l": 91,
+          "cuisse_r": 113,
+          "boot_l": 51,
+          "boot_r": 63
+        }
+      },
+      "shoulder_head_alpha32_overlap_logical_raster": {
+        "R01": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        },
+        "R02": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        }
+      },
+      "r02_boot_max_y_logical_relative_floor": {
+        "boot_l": -1,
+        "boot_r": -1
+      },
+      "r02_bracer_alpha_at_wrist_center": {
+        "r": 0,
+        "l": 0
+      }
+    },
+    {
+      "clip": "run",
+      "facing": "right",
+      "projected_alpha32_area_at_032": {
+        "stock": {
+          "helmet_cap": 156,
+          "chest_shell": 200,
+          "waist_band": 16,
+          "shoulder_l": 0,
+          "shoulder_r": 0,
+          "bracer_l": 22,
+          "bracer_r": 19,
+          "cuisse_l": 38,
+          "cuisse_r": 38,
+          "boot_l": 20,
+          "boot_r": 20
+        },
+        "R01": {
+          "helmet_cap": 156,
+          "chest_shell": 200,
+          "waist_band": 16,
+          "shoulder_l": 15,
+          "shoulder_r": 17,
+          "bracer_l": 22,
+          "bracer_r": 19,
+          "cuisse_l": 38,
+          "cuisse_r": 38,
+          "boot_l": 20,
+          "boot_r": 20
+        },
+        "R02": {
+          "helmet_cap": 373,
+          "chest_shell": 259,
+          "waist_band": 147,
+          "shoulder_l": 54,
+          "shoulder_r": 84,
+          "bracer_l": 58,
+          "bracer_r": 63,
+          "cuisse_l": 95,
+          "cuisse_r": 114,
+          "boot_l": 50,
+          "boot_r": 66
+        }
+      },
+      "shoulder_head_alpha32_overlap_logical_raster": {
+        "R01": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        },
+        "R02": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        }
+      },
+      "r02_boot_max_y_logical_relative_floor": {
+        "boot_l": -44,
+        "boot_r": -1
+      },
+      "r02_bracer_alpha_at_wrist_center": {
+        "r": 0,
+        "l": 0
+      }
+    },
+    {
+      "clip": "slash_1",
+      "facing": "right",
+      "projected_alpha32_area_at_032": {
+        "stock": {
+          "helmet_cap": 158,
+          "chest_shell": 200,
+          "waist_band": 18,
+          "shoulder_l": 0,
+          "shoulder_r": 0,
+          "bracer_l": 23,
+          "bracer_r": 21,
+          "cuisse_l": 37,
+          "cuisse_r": 38,
+          "boot_l": 22,
+          "boot_r": 23
+        },
+        "R01": {
+          "helmet_cap": 158,
+          "chest_shell": 200,
+          "waist_band": 18,
+          "shoulder_l": 18,
+          "shoulder_r": 16,
+          "bracer_l": 23,
+          "bracer_r": 21,
+          "cuisse_l": 37,
+          "cuisse_r": 38,
+          "boot_l": 22,
+          "boot_r": 23
+        },
+        "R02": {
+          "helmet_cap": 366,
+          "chest_shell": 261,
+          "waist_band": 140,
+          "shoulder_l": 55,
+          "shoulder_r": 84,
+          "bracer_l": 60,
+          "bracer_r": 62,
+          "cuisse_l": 95,
+          "cuisse_r": 112,
+          "boot_l": 48,
+          "boot_r": 66
+        }
+      },
+      "shoulder_head_alpha32_overlap_logical_raster": {
+        "R01": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        },
+        "R02": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        }
+      },
+      "r02_boot_max_y_logical_relative_floor": {
+        "boot_l": -1,
+        "boot_r": -1
+      },
+      "r02_bracer_alpha_at_wrist_center": {
+        "r": 0,
+        "l": 0
+      }
+    },
+    {
+      "clip": "idle",
+      "facing": "left",
+      "projected_alpha32_area_at_032": {
+        "stock": {
+          "helmet_cap": 156,
+          "chest_shell": 203,
+          "waist_band": 20,
+          "shoulder_l": 0,
+          "shoulder_r": 0,
+          "bracer_l": 21,
+          "bracer_r": 20,
+          "cuisse_l": 37,
+          "cuisse_r": 36,
+          "boot_l": 22,
+          "boot_r": 23
+        },
+        "R01": {
+          "helmet_cap": 156,
+          "chest_shell": 203,
+          "waist_band": 20,
+          "shoulder_l": 16,
+          "shoulder_r": 17,
+          "bracer_l": 21,
+          "bracer_r": 20,
+          "cuisse_l": 37,
+          "cuisse_r": 36,
+          "boot_l": 22,
+          "boot_r": 23
+        },
+        "R02": {
+          "helmet_cap": 370,
+          "chest_shell": 259,
+          "waist_band": 143,
+          "shoulder_l": 57,
+          "shoulder_r": 84,
+          "bracer_l": 57,
+          "bracer_r": 63,
+          "cuisse_l": 91,
+          "cuisse_r": 113,
+          "boot_l": 51,
+          "boot_r": 63
+        }
+      },
+      "shoulder_head_alpha32_overlap_logical_raster": {
+        "R01": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        },
+        "R02": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        }
+      },
+      "r02_boot_max_y_logical_relative_floor": {
+        "boot_l": -1,
+        "boot_r": -1
+      },
+      "r02_bracer_alpha_at_wrist_center": {
+        "r": 0,
+        "l": 0
+      }
+    },
+    {
+      "clip": "run",
+      "facing": "left",
+      "projected_alpha32_area_at_032": {
+        "stock": {
+          "helmet_cap": 156,
+          "chest_shell": 200,
+          "waist_band": 16,
+          "shoulder_l": 0,
+          "shoulder_r": 0,
+          "bracer_l": 22,
+          "bracer_r": 19,
+          "cuisse_l": 38,
+          "cuisse_r": 38,
+          "boot_l": 20,
+          "boot_r": 20
+        },
+        "R01": {
+          "helmet_cap": 156,
+          "chest_shell": 200,
+          "waist_band": 16,
+          "shoulder_l": 15,
+          "shoulder_r": 17,
+          "bracer_l": 22,
+          "bracer_r": 19,
+          "cuisse_l": 38,
+          "cuisse_r": 38,
+          "boot_l": 20,
+          "boot_r": 20
+        },
+        "R02": {
+          "helmet_cap": 373,
+          "chest_shell": 259,
+          "waist_band": 147,
+          "shoulder_l": 54,
+          "shoulder_r": 84,
+          "bracer_l": 58,
+          "bracer_r": 63,
+          "cuisse_l": 95,
+          "cuisse_r": 114,
+          "boot_l": 50,
+          "boot_r": 66
+        }
+      },
+      "shoulder_head_alpha32_overlap_logical_raster": {
+        "R01": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        },
+        "R02": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        }
+      },
+      "r02_boot_max_y_logical_relative_floor": {
+        "boot_l": -44,
+        "boot_r": -1
+      },
+      "r02_bracer_alpha_at_wrist_center": {
+        "r": 0,
+        "l": 0
+      }
+    },
+    {
+      "clip": "slash_1",
+      "facing": "left",
+      "projected_alpha32_area_at_032": {
+        "stock": {
+          "helmet_cap": 158,
+          "chest_shell": 200,
+          "waist_band": 18,
+          "shoulder_l": 0,
+          "shoulder_r": 0,
+          "bracer_l": 23,
+          "bracer_r": 21,
+          "cuisse_l": 37,
+          "cuisse_r": 38,
+          "boot_l": 22,
+          "boot_r": 23
+        },
+        "R01": {
+          "helmet_cap": 158,
+          "chest_shell": 200,
+          "waist_band": 18,
+          "shoulder_l": 18,
+          "shoulder_r": 16,
+          "bracer_l": 23,
+          "bracer_r": 21,
+          "cuisse_l": 37,
+          "cuisse_r": 38,
+          "boot_l": 22,
+          "boot_r": 23
+        },
+        "R02": {
+          "helmet_cap": 366,
+          "chest_shell": 261,
+          "waist_band": 140,
+          "shoulder_l": 55,
+          "shoulder_r": 84,
+          "bracer_l": 60,
+          "bracer_r": 62,
+          "cuisse_l": 95,
+          "cuisse_r": 112,
+          "boot_l": 48,
+          "boot_r": 66
+        }
+      },
+      "shoulder_head_alpha32_overlap_logical_raster": {
+        "R01": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        },
+        "R02": {
+          "shoulder_l": 0,
+          "shoulder_r": 0
+        }
+      },
+      "r02_boot_max_y_logical_relative_floor": {
+        "boot_l": -1,
+        "boot_r": -1
+      },
+      "r02_bracer_alpha_at_wrist_center": {
+        "r": 0,
+        "l": 0
+      }
+    }
+  ],
+  "review_parent": "a942398045ba55a058ec2d72ffaf539255c23b44",
+  "synced_main": "ad9e185555c181cd59145499b0e4cc5db09c71a0",
+  "product_runtime_paths_unchanged_since_probe": true,
+  "helmet_open_face_witness": {
+    "pixels_xy": [
+      [
+        150,
+        150
+      ],
+      [
+        160,
+        160
+      ],
+      [
+        180,
+        150
+      ],
+      [
+        140,
+        200
+      ],
+      [
+        200,
+        180
+      ],
+      [
+        160,
+        210
+      ]
+    ],
+    "alpha": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "scope_for_dev_qa": {
+    "existing_families": {
+      "warrior": [
+        "sword",
+        "saber",
+        "hammer"
+      ],
+      "archer": [
+        "slingshot",
+        "bow",
+        "crossbow"
+      ],
+      "wizard": [
+        "wand",
+        "rod",
+        "spellbook"
+      ],
+      "brawler": [
+        "gloves",
+        "knuckle_dusters",
+        "claws"
+      ],
+      "assassin": [
+        "dagger",
+        "curved_sword",
+        "dual_blades"
+      ]
+    },
+    "wearable_slots_visible": [
+      "helmet",
+      "chest",
+      "pants",
+      "gloves",
+      "boots"
+    ],
+    "jewelry_icon_only": [
+      "necklace",
+      "ring"
+    ],
+    "tier_ids": [
+      1,
+      2,
+      3
+    ],
+    "candidate_scope": "Warrior T2 five visible slots only; future isolated adapter must use the same 17 named mounts on all classes; all other art remains stock until reviewed",
+    "no_new_weapon_art": "existing registered weapon textures, grip, pivots and off-hand links remain unchanged; only legal existing item templates",
+    "validation_required": "actual Godot equip, both facings, all existing 15 families, T1\u2013T3 visible wearables, mixed/individual slots, unequip/reload, native idle/run/contact/recovery, stats/inventory/save/authority parity before admission"
+  },
+  "source_atlas_files": [
+    {
+      "file": "armor_r02_proposed_atlas.png",
+      "sha256": "2337bf3cc7b828f3c90f20c09b53c2f0e86cc2a8b8f23d26d406d1db61baffd4",
+      "bytes": 633699
+    },
+    {
+      "file": "helmet-shell-cutout.png",
+      "sha256": "7816ed60b8cec64e2f569c3f2062878f99d0fe8f1b22bfc5573a2e195c5c85b4",
+      "bytes": 74578
+    },
+    {
+      "file": "comparison-idle.png",
+      "sha256": "839094e5e9772cf93be72aa4badab1feb5a1308f1daf3d597f558fa440e4e6d5",
+      "bytes": 231783
+    },
+    {
+      "file": "comparison-run.png",
+      "sha256": "2bc89c51ceeb4051f73a28b7290204e941926a9a58686843553da4a90d6d5ba3",
+      "bytes": 248585
+    },
+    {
+      "file": "comparison-slash_1.png",
+      "sha256": "09f72ffad2a60ab52c6c59930459479e885138691d5ad3e312c69026ed6dcbfc",
+      "bytes": 263733
+    }
+  ],
+  "verdict": "GO to preserve R02 new wearable visual concept and submit for separate native lab; runtime/equipped/reload/actual scale quality HOLD"
+}
