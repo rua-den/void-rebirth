@@ -165,7 +165,7 @@ func _run() -> void:
 			return
 		row_floors = [440,950] if profiles.size()==2 else [780]
 		row_edges = [100,555,1080] if profiles.size()==2 else [100,1080]
-		large_scale = 1.2 if profiles.size()==1 and profiles[0]==&"quarry_colossus" else 1.4
+		large_scale = 1.2 if profiles.size()==1 and profiles[0] in [&"quarry_colossus", &"ember_khan"] else 1.4
 	stride = 4 if args.has("--quarter") else 1
 	_stage(args.has("--enemy-clarity"))
 	for frame in COUNT * stride:

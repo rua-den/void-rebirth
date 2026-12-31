@@ -1,0 +1,28 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/colossus.tscn"
+bake_scale = 1
+atlas_size = Vector2i(512, 659)
+parts = {
+"BackThigh": [4, 4, 108, 126, -18.62, -8.74, 41.04, 47.88],
+"BackCalf": [116, 4, 99, 130, -19.57, -8.93, 37.62, 49.4],
+"BackFoot": [219, 4, 166, 92, -21.85, -21.66, 63.08, 34.96],
+"FrontThigh": [389, 4, 105, 125, -19.76, -8.36, 39.9, 47.5],
+"FrontCalf": [4, 138, 95, 129, -18.24, -8.55, 36.1, 49.02],
+"FrontFoot": [103, 138, 165, 93, -22.42, -22.04, 62.7, 35.34],
+"Hips": [272, 138, 151, 65, -37.25, -16.5, 75.5, 32.5],
+"Torso": [4, 271, 199, 122, -65.8, -89.6, 139.3, 85.4],
+"ShoulderRock": [207, 271, 172, 122, -50.5, -28, 86, 61],
+"Head": [383, 271, 101, 120, -27.27, -54, 54.54, 64.8],
+"BackArm": [4, 397, 120, 121, -32.76, -8.32, 62.4, 62.92],
+"BackFore": [128, 397, 106, 123, -23, -6.9, 48.76, 56.58],
+"BackFist": [238, 397, 153, 127, -36.24, -27.6, 73.44, 60.96],
+"NearArm": [4, 528, 119, 121, -30.68, -8.32, 61.88, 62.92],
+"NearFore": [127, 528, 105, 123, -22.54, -7.59, 48.3, 56.58],
+"NearFist": [236, 528, 151, 127, -34.8, -27.6, 72.48, 60.96]
+}

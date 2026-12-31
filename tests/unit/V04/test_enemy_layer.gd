@@ -376,13 +376,13 @@ func test_new_base_clarity_never_overwrites_shared_rig_variants() -> void:
 			assert_eq(view.rig().enemy_id, profiles[index])
 			var has_atlas := view.rig().parts().any(func(part: EnemyPart) -> bool:
 				return part.has_part_atlas())
-			var ash_caller: bool = profiles[index] == &"ash_caller"
-			assert_eq(has_atlas, enabled and (index < 2 or ash_caller))
+			var rank_atlas: bool = profiles[index] in [&"ash_caller", &"coal_warden"]
+			assert_eq(has_atlas, enabled and (index < 2 or rank_atlas))
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
 				paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
-			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and index >= 2 and not ash_caller)
-			if not enabled or index < 2 or ash_caller:
+			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and index >= 2 and not rank_atlas)
+			if not enabled or index < 2 or rank_atlas:
 				assert_eq(paints, stock[index], "exact full-paint restoration: "+String(profiles[index]))
 			else:
 				assert_ne(paints, stock[index], "new target visible: "+String(profiles[index]))
@@ -424,15 +424,16 @@ func test_boss_clarity_preserves_phase_and_separates_shared_skeletons() -> void:
 			assert_eq(view.rig().enemy_id, profiles[i])
 			var has_atlas := view.rig().parts().any(func(part: EnemyPart) -> bool:
 				return part.has_part_atlas())
-			assert_eq(has_atlas, enabled and i < 3)
+			var ember_khan: bool = profiles[i] == &"ember_khan"
+			assert_eq(has_atlas, enabled and (i < 3 or ember_khan))
 			var head := view.rig().find_child("Head", true, false) as EnemyPart
 			if head != null:
-				assert_eq(head.has_part_atlas(), enabled and i == 2)
+				assert_eq(head.has_part_atlas(), enabled and (i == 2 or ember_khan))
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
 				paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
-			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and i >= 3)
-			if not enabled or i < 3:
+			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and i >= 3 and not ember_khan)
+			if not enabled or i < 3 or ember_khan:
 				assert_eq(paints,stock[i],"exact paint restoration: "+String(profiles[i]))
 			else:
 				assert_ne(paints,stock[i],"exact boss paint: "+String(profiles[i]))
@@ -457,6 +458,8 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 		&"cinder_bomber": ["Torso", "Head", "BackFore", "FrontFoot", "CinderVessel", "CinderFlue"],
 		&"splitter_child": ["Torso", "Head", "FrontClaw", "Stinger", "BackSplitterSpurCore", "FrontSplitterSpur"],
 		&"ash_caller": ["Head", "Gland", "NeckSeg", "AshCowl", "AshVent0", "AshVent1", "AshVent2"],
+		&"coal_warden": ["Slab", "Torso", "Head", "CoalCrownCore", "CoalNearFin"],
+		&"ember_khan": ["NearFist", "ShoulderRock", "Head", "KhanCrown", "KhanBackFinCore"],
 	}
 	for id: StringName in IDS + [&"splitter_unregistered", &"lesson_rift_extra", &"unknown"]:
 		var supported := id in IDS
@@ -490,6 +493,10 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 				for joint: String in ["Handle", "Blade", "Edge"]:
 					var cleaver_part := rig.find_child(joint, true, false) as EnemyPart
 					assert_false(cleaver_part.has_part_atlas(), joint)
+			if id == &"ember_khan":
+				var core_glow := rig.find_child("CoreGlow", true, false) as EnemyPart
+				assert_false(core_glow.has_part_atlas())
+				assert_false((rig.find_child("Scaffold", true, false) as CanvasItem).visible)
 			if id == &"ash_caller":
 				var glow := rig.find_child("MouthGlow", true, false) as EnemyPart
 				assert_eq(glow.shape, EnemyPart.Shape.GLOW)
