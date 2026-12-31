@@ -1,0 +1,118 @@
+name: Main Character stock-height Lab A native review
+# One-time, feature-branch-specific pilot. Adding this workflow after review
+# starts the single paired sword T2 campaign; the full35 workflow is separate.
+on:
+  push:
+    branches: ['work/main-character-r01']
+    paths:
+      - '.github/workflows/main-character-lab-a-native.yml'
+permissions:
+  contents: read
+concurrency:
+  group: main-character-lab-a-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  sword-t2-stock-and-r06:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/work/main-character-r01'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SOURCE_SHA: ${{ github.sha }}
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      NAMESPACE: void-rebirth-test-cf2ea489480a
+      R05_MANIFEST_SHA: 8a1f140952b936759885f6aeea50c15abf709e67c70a70d9e0459e21fb1add11
+      R05_ATLAS_SHA: 23f3e412e5a45ff2d3992dd3c9093c7474f7d44c5e2d185bd41eb5adf92e473a
+      R06_MANIFEST_SHA: f670faa50ae2523d671c4ce254d5cd27267dd1c457eca1047eb9cc156dd74a4a
+      R06_ATLAS_SHA: 5f8e4829aabda89f6ea329296263fe545cdced221ad51a350ab0d5e3593112f3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Install pinned Godot and import source exact SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/lab-a-native"; mkdir -p "$out"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          printf '%s\n%s\n' "$SOURCE_SHA" "$tree" > "$out/source.txt"
+          printf 'SOURCE_TREE=%s\n' "$tree" >> "$GITHUB_ENV"
+          printf 'ENGINE=%s\n' "$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+          python tools/bootstrap/setup.py --engine 2>&1 | tee "$out/setup.log"
+          python -m pip install --disable-pip-version-check 'Pillow==13.0.0' 2>&1 | tee "$out/pillow-install.log"
+          engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          "$engine" --version | tee "$out/engine.txt"
+          test "$(cat "$out/engine.txt")" = 4.8.stable.official.6b1d9928d
+          printf '[application]\nconfig/custom_user_dir_name="%s"\n' "$NAMESPACE" > override.cfg
+          XDG_DATA_HOME="$RUNNER_TEMP/import-home" "$engine" --headless --editor --path . --import 2>&1 | tee "$out/import.log"
+          if grep -E '^(SCRIPT ERROR|SHADER ERROR|ERROR):' "$out/import.log"; then exit 1; fi
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - name: Real stock control and R06 Lab A framebuffer pair
+        id: capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a -s '-screen 0 2048x1200x24 +extension GLX' \
+            timeout 700 python tools/visual/main_character_r01/lab_a/run_lab_a.py \
+              --engine "$ENGINE" --commit "$SOURCE_SHA" --tree "$SOURCE_TREE" \
+              --namespace "$NAMESPACE" --mode NATIVE --out "$RUNNER_TEMP/lab-a-raw" \
+              --manifest-sha "$R05_MANIFEST_SHA" --atlas-sha "$R05_ATLAS_SHA" \
+              --guard-manifest-sha "$R06_MANIFEST_SHA" --guard-atlas-sha "$R06_ATLAS_SHA" \
+              2>&1 | tee "$RUNNER_TEMP/lab-a-native/runner.log"
+      - name: Preserve raw evidence and complete inventory; never certify art
+        if: always()
+        shell: bash
+        env:
+          CAPTURE_STEP: ${{ steps.capture.outcome }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,os,pathlib,shutil
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          raw=root/"lab-a-raw"
+          out=root/"lab-a-native"
+          out.mkdir(exist_ok=True)
+          def copy(a,b):
+              if a.is_file():
+                  b.parent.mkdir(parents=True,exist_ok=True)
+                  shutil.copyfile(a,b)
+          for name in ("source.txt","source-pins.json","lab-a-summary.json"):
+              copy(raw/name,out/"pair"/name)
+          results={}
+          for arm in ("control","candidate"):
+              source=raw/arm; dest=out/"pair"/arm
+              copy(source/"run.log",dest/"run.log")
+              for name in ("evidence.json","authority.json"):
+                  copy(source/"proof"/name,dest/"proof"/name)
+              for png in sorted((source/"proof").glob("*.png")):
+                  copy(png,dest/"proof"/png.name)
+              results[arm]={"png_count":len(list((dest/"proof").glob("*.png"))),
+                            "receipt_present":(dest/"proof/evidence.json").is_file(),
+                            "authority_present":(dest/"proof/authority.json").is_file(),
+                            "started":source.exists()}
+          summary=out/"pair/lab-a-summary.json"
+          report=json.loads(summary.read_text()) if summary.is_file() else {"status":"NOT_RUN"}
+          complete=(os.environ["CAPTURE_STEP"]=="success" and report["status"]=="STRUCTURAL_REVIEW_PASS" and
+                    all(v["png_count"]==41 and v["receipt_present"] and v["authority_present"] for v in results.values()))
+          closure={"source_sha":os.environ["SOURCE_SHA"],"source_tree":os.environ.get("SOURCE_TREE",""),
+                   "complete":complete,"arms":results,"runner_status":report["status"],
+                   "art_verdict":"PENDING_INDEPENDENT_NATIVE_OWNER_REVIEW","runtime_admission":"NONE",
+                   "compact_B":"HOLD","performance":"NOT_RUN"}
+          (out/"closure.json").write_text(json.dumps(closure,indent=2)+"\n")
+          (out/"SHA256SUMS").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(out)}\n" for p in sorted(out.rglob("*")) if p.is_file() and p.name!="SHA256SUMS"))
+          print(json.dumps(closure,indent=2))
+          if not complete: raise SystemExit("Incomplete Lab A native pair; preserve all partial evidence.")
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: main-character-lab-a-native-${{ github.sha }}
+          path: ${{ runner.temp }}/lab-a-native
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
