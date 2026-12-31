@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_archer_t3_crossbow_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Contact role from r01. Center pivot at confirmed impact position. Timing for offline preview.",
+  "provenance": "Two isolated original transparent ImageGen drawings and one documented derived decay drawing.",
+  "parts": [
+    {
+      "role": "vfx",
+      "part_id": "amber_contact_0",
+      "file": "contact_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "cue_key": "concept_crossbow_contact",
+      "frame_index": 0,
+      "duration_ms": 40
+    },
+    {
+      "role": "vfx",
+      "part_id": "amber_contact_1",
+      "file": "contact_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "cue_key": "concept_crossbow_contact",
+      "frame_index": 1,
+      "duration_ms": 60
+    },
+    {
+      "role": "vfx",
+      "part_id": "amber_contact_2",
+      "file": "contact_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "cue_key": "concept_crossbow_contact",
+      "frame_index": 2,
+      "duration_ms": 65
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_archer_t3_crossbow_active",
+  "revision": "r02",
+  "kind": "vfx",
+  "class_id": "archer",
+  "tier": 3,
+  "family_id": "crossbow",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "base_sha": "ad9e185555c181cd59145499b0e4cc5db09c71a0",
+  "rights_status": "original_candidate",
+  "material_label": "Amber impact variant",
+  "delivery_status": "REVIEW_ONLY",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Source frames reviewed offline. Native scale and playback pending."
+  },
+  "cue_binding": {
+    "source_action_display_name_not_id": "Bolt Burst",
+    "source_action_id": null,
+    "source_event": null,
+    "role": "contact",
+    "anchor_policy": "Center on actual resolved bolt contact.",
+    "preview_clock_only": true,
+    "activation_phase": "impact"
+  },
+  "generated_original_frames": 2,
+  "derived_decay_frames": 1
+}
