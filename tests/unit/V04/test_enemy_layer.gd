@@ -376,7 +376,7 @@ func test_new_base_clarity_never_overwrites_shared_rig_variants() -> void:
 			assert_eq(view.rig().enemy_id, profiles[index])
 			var has_atlas := view.rig().parts().any(func(part: EnemyPart) -> bool:
 				return part.has_part_atlas())
-			var rank_atlas: bool = profiles[index] in [&"ash_caller", &"coal_warden", &"drowned_prior", &"undertow", &"vent_keeper", &"iron_bailiff"]
+			var rank_atlas: bool = profiles[index] in [&"ash_caller", &"coal_warden", &"drowned_prior", &"undertow", &"vent_keeper", &"iron_bailiff", &"caster"]
 			assert_eq(has_atlas, enabled and (index < 2 or rank_atlas))
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
@@ -427,7 +427,7 @@ func test_boss_clarity_preserves_phase_and_separates_shared_skeletons() -> void:
 			var ember_khan: bool = profiles[i] == &"ember_khan"
 			var abbess: bool = profiles[i] == &"abbess_of_tides"
 			var gearwright: bool = profiles[i] == &"gearwright"
-			var exact_atlas: bool = i < 3 or ember_khan or abbess or gearwright
+			var exact_atlas: bool = i < 3 or ember_khan or abbess or gearwright or profiles[i] in [&"briar_hart", &"weeping_stag"]
 			assert_eq(has_atlas, enabled and exact_atlas)
 			var head := view.rig().find_child("Head", true, false) as EnemyPart
 			if head != null:
@@ -465,6 +465,9 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 		&"turret", &"iron_bailiff", &"gearwright", &"briar_hart", &"weeping_stag",
 		&"rift_keeper", &"lesson_rift", &"herald_of_the_void", &"encounter_rift"]
 	const ATLAS_JOINTS := {
+		&"caster": ["Torso", "Head", "Gland", "FrontFoot", "CasterRuneLeft", "CasterRuneRight"],
+		&"briar_hart": ["Torso", "Skull", "JawBone", "Hump", "Sac0", "Sac1", "Sac2", "Sac3", "Sac4", "BriarHartHornLeft", "BriarHartHornRight"],
+		&"weeping_stag": ["Torso", "Helm", "Steel", "Cape", "FrontPauldron", "WeepingStagHornLeft", "WeepingStagHornRight", "CrownBand"],
 		&"charger": ["Head", "Torso", "NearFist", "FrontFoot", "ChargerLance", "ChargerCore", "ChargerPiston", "ChargerPistonCap", "ChargerPistonRim"],
 		&"splitter": ["ChestPlate", "ChestSeam", "BackSplitterSpur", "FrontSplitterSpurCore"],
 		&"cinder_bomber": ["Torso", "Head", "BackFore", "FrontFoot", "CinderVessel", "CinderFlue"],
@@ -519,6 +522,13 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 					for joint: String in ["Handle", "Blade", "Edge"]:
 						var cleaver_part := target.rig().find_child(joint, true, false) as EnemyPart
 						assert_false(cleaver_part.has_part_atlas(), joint)
+			if id in [&"briar_hart", &"weeping_stag"]:
+				var live_names := ["MawGlow", "Eye", "EyeB"] if id == &"briar_hart" else ["CoreGlow", "Core", "CoreSpark", "BladeFire", "Aura", "EyeBack", "EyeFront", "EnrageHornL", "EnrageHornR"]
+				for target: EnemyView in [view, spawned]:
+					for live_name: String in live_names:
+						var cue := target.rig().find_child(live_name, true, false) as EnemyPart
+						assert_not_null(cue, live_name)
+						assert_false(cue.has_part_atlas(), "live cue remains unbaked: " + live_name)
 			if id == &"charger":
 				for target: EnemyView in [view, spawned]:
 					var eye := target.rig().find_child("Eye", true, false) as EnemyPart
@@ -540,7 +550,7 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 					for joint: String in ["Steel", "BladeFire", "Aura", "CoreGlow"]:
 						var live_part := target.rig().find_child(joint, true, false) as EnemyPart
 						assert_false(live_part.has_part_atlas(), joint)
-			if id in [&"ash_caller", &"undertow", &"vent_keeper"]:
+			if id in [&"ash_caller", &"undertow", &"vent_keeper", &"caster"]:
 				for target: EnemyView in [view, spawned]:
 					var glow := target.rig().find_child("MouthGlow", true, false) as EnemyPart
 					assert_eq(glow.shape, EnemyPart.Shape.GLOW)

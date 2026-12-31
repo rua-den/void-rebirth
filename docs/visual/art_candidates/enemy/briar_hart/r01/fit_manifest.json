@@ -1,0 +1,460 @@
+{
+  "status": "REVIEW_ONLY",
+  "not_runtime": true,
+  "profile": "briar_hart",
+  "source_sha256": "9a1e6260bbb3b70b1d22bbf56de56b3f7e83127909a69713b0a9c327586ab841",
+  "source_component_count": 20,
+  "packed_count": 20,
+  "atlas_size": [
+    768,
+    629
+  ],
+  "bake_scale": 3,
+  "source_scene": "res://game/presentation/enemies/scenes/matron.tscn",
+  "parts": {
+    "Stub0": [
+      4,
+      4,
+      51,
+      120,
+      -8.5,
+      -8.5,
+      17.0,
+      40.0
+    ],
+    "Stub2": [
+      59,
+      4,
+      51,
+      120,
+      -8.5,
+      -8.5,
+      17.0,
+      40.0
+    ],
+    "BackThigh": [
+      114,
+      4,
+      66,
+      114,
+      -11.0,
+      -11.0,
+      22.0,
+      38.0
+    ],
+    "BackCalf": [
+      184,
+      4,
+      48,
+      96,
+      -8.0,
+      -8.0,
+      16.0,
+      32.0
+    ],
+    "BackFoot": [
+      236,
+      4,
+      105,
+      42,
+      -13.0,
+      -6.0,
+      35.0,
+      14.0
+    ],
+    "FrontThigh": [
+      345,
+      4,
+      66,
+      114,
+      -11.0,
+      -11.0,
+      22.0,
+      38.0
+    ],
+    "FrontCalf": [
+      415,
+      4,
+      48,
+      96,
+      -8.0,
+      -8.0,
+      16.0,
+      32.0
+    ],
+    "FrontFoot": [
+      467,
+      4,
+      105,
+      42,
+      -13.0,
+      -6.0,
+      35.0,
+      14.0
+    ],
+    "Torso": [
+      4,
+      128,
+      378,
+      222,
+      -72,
+      -54,
+      126,
+      74
+    ],
+    "Belly": [
+      386,
+      128,
+      264,
+      72,
+      -46,
+      -4,
+      88,
+      24
+    ],
+    "Hump": [
+      4,
+      354,
+      300,
+      126,
+      -66,
+      -50,
+      100,
+      42
+    ],
+    "Sac0": [
+      308,
+      354,
+      84,
+      84,
+      -14.0,
+      -14.0,
+      28.0,
+      28.0
+    ],
+    "Sac1": [
+      396,
+      354,
+      102,
+      102,
+      -17.0,
+      -17.0,
+      34.0,
+      34.0
+    ],
+    "Sac2": [
+      502,
+      354,
+      78,
+      78,
+      -13.0,
+      -13.0,
+      26.0,
+      26.0
+    ],
+    "Sac3": [
+      584,
+      354,
+      60,
+      60,
+      -10.0,
+      -10.0,
+      20.0,
+      20.0
+    ],
+    "Sac4": [
+      648,
+      354,
+      54,
+      54,
+      -9.0,
+      -9.0,
+      18.0,
+      18.0
+    ],
+    "Skull": [
+      4,
+      484,
+      171,
+      114,
+      -15,
+      -29,
+      57,
+      38
+    ],
+    "JawBone": [
+      179,
+      484,
+      132,
+      60,
+      -6,
+      -2,
+      44,
+      20
+    ],
+    "BriarHartHornLeft": [
+      315,
+      484,
+      129,
+      141,
+      2.0,
+      -47.0,
+      43.0,
+      47.0
+    ],
+    "BriarHartHornRight": [
+      448,
+      484,
+      129,
+      141,
+      2.0,
+      -47.0,
+      43.0,
+      47.0
+    ]
+  },
+  "alpha_threshold": 32,
+  "components": [
+    {
+      "mount": "Stub0",
+      "source_bounds": [
+        42,
+        76,
+        242,
+        242
+      ],
+      "foreground_pixels": 17577,
+      "isolated_rgba_sha256": "7e14e56af3d399fef7705744df480dcb681abea9c2230478de73ccf362540d92",
+      "review_only": false
+    },
+    {
+      "mount": "Stub2",
+      "source_bounds": [
+        325,
+        63,
+        533,
+        236
+      ],
+      "foreground_pixels": 21206,
+      "isolated_rgba_sha256": "d64ae26bfde0d09893a9982bcd9a812bc0d2669ea5261d1435cb118c11353672",
+      "review_only": false
+    },
+    {
+      "mount": "BackThigh",
+      "source_bounds": [
+        587,
+        43,
+        806,
+        235
+      ],
+      "foreground_pixels": 26281,
+      "isolated_rgba_sha256": "75ac305ef13008313c92b5c1ce4f210a01888e67a6d8a95ba4eb2d30114f2d8e",
+      "review_only": false
+    },
+    {
+      "mount": "BackCalf",
+      "source_bounds": [
+        842,
+        49,
+        1085,
+        244
+      ],
+      "foreground_pixels": 21049,
+      "isolated_rgba_sha256": "b9973c35c978dbffd7433c147e187a4774918526b0bdf1e7b7e2299f3c19b691",
+      "review_only": false
+    },
+    {
+      "mount": "BackFoot",
+      "source_bounds": [
+        1162,
+        123,
+        1369,
+        212
+      ],
+      "foreground_pixels": 13664,
+      "isolated_rgba_sha256": "c3da988c7c9e93ed702a0363821929a574fe6d27083801086177b792d64ae433",
+      "review_only": false
+    },
+    {
+      "mount": "FrontThigh",
+      "source_bounds": [
+        22,
+        331,
+        248,
+        535
+      ],
+      "foreground_pixels": 29408,
+      "isolated_rgba_sha256": "ac750b092fcfe30a1b229562122aef802b9b6f2edb5be6b7caf601f43120b311",
+      "review_only": false
+    },
+    {
+      "mount": "FrontCalf",
+      "source_bounds": [
+        288,
+        362,
+        493,
+        518
+      ],
+      "foreground_pixels": 16050,
+      "isolated_rgba_sha256": "6cf5fe2485c06c5466f1599eb682b371be2651d75873c49232a9f217127e7fc8",
+      "review_only": false
+    },
+    {
+      "mount": "FrontFoot",
+      "source_bounds": [
+        523,
+        424,
+        708,
+        502
+      ],
+      "foreground_pixels": 10815,
+      "isolated_rgba_sha256": "ac86ae2f1cefecf5b01f4fe922e97daca04c9cef6dc611fb0a29061190637347",
+      "review_only": false
+    },
+    {
+      "mount": "Torso",
+      "source_bounds": [
+        737,
+        322,
+        1083,
+        527
+      ],
+      "foreground_pixels": 54340,
+      "isolated_rgba_sha256": "08a8c4f0da45d4a79b84322c23a23a7762afd722e3819169afe7215fcf24bb4d",
+      "review_only": false
+    },
+    {
+      "mount": "Belly",
+      "source_bounds": [
+        1103,
+        397,
+        1393,
+        516
+      ],
+      "foreground_pixels": 24006,
+      "isolated_rgba_sha256": "dffe38c95d45cf1ab64a874edc61b9b6e2e7c951f7308bfc9c64fd29793712bc",
+      "review_only": false
+    },
+    {
+      "mount": "Hump",
+      "source_bounds": [
+        21,
+        608,
+        419,
+        800
+      ],
+      "foreground_pixels": 35491,
+      "isolated_rgba_sha256": "8c978d5bab243a5e7772f10dcc8371e25d80e4cad1c915cd317d434018e7b21c",
+      "review_only": false
+    },
+    {
+      "mount": "Sac0",
+      "source_bounds": [
+        482,
+        651,
+        585,
+        753
+      ],
+      "foreground_pixels": 7928,
+      "isolated_rgba_sha256": "8d51e757aa79e47c93156a52fbe143e34af94b609cbc0554844b502fbbc72df8",
+      "review_only": false
+    },
+    {
+      "mount": "Sac1",
+      "source_bounds": [
+        693,
+        638,
+        836,
+        766
+      ],
+      "foreground_pixels": 14467,
+      "isolated_rgba_sha256": "46c6175e42a58688612cfb0d9aa366ba2abfe004ce4c6865498f9b167f42be98",
+      "review_only": false
+    },
+    {
+      "mount": "Sac2",
+      "source_bounds": [
+        929,
+        623,
+        1099,
+        776
+      ],
+      "foreground_pixels": 20168,
+      "isolated_rgba_sha256": "10efeff627cf9be012e391759f28ffa2d4717639af7c816adfd22e3f4b1d0582",
+      "review_only": false
+    },
+    {
+      "mount": "Sac3",
+      "source_bounds": [
+        1173,
+        603,
+        1369,
+        775
+      ],
+      "foreground_pixels": 25818,
+      "isolated_rgba_sha256": "2dce1bc8ae6db722692a533e2f63541aeb6cb750f9d0b827f4e8b2247286a9e7",
+      "review_only": false
+    },
+    {
+      "mount": "Sac4",
+      "source_bounds": [
+        33,
+        849,
+        277,
+        1083
+      ],
+      "foreground_pixels": 43126,
+      "isolated_rgba_sha256": "14274c452e401c50580a01ca6f53eb55d1ab44f7580542179d36da8d19c6de10",
+      "review_only": false
+    },
+    {
+      "mount": "Skull",
+      "source_bounds": [
+        337,
+        856,
+        609,
+        1066
+      ],
+      "foreground_pixels": 32115,
+      "isolated_rgba_sha256": "e1bd14ae996c504dfecf4f6926603110503bc7f793d8c990a7340c749c0e1970",
+      "review_only": false
+    },
+    {
+      "mount": "JawBone",
+      "source_bounds": [
+        645,
+        959,
+        852,
+        1055
+      ],
+      "foreground_pixels": 12105,
+      "isolated_rgba_sha256": "c13a9d95930488823b4f797a5c2bd11b3a9ab519319766f6f3a604a6a01303fc",
+      "review_only": false
+    },
+    {
+      "mount": "BriarHartHornLeft",
+      "source_bounds": [
+        925,
+        873,
+        1097,
+        1051
+      ],
+      "foreground_pixels": 10807,
+      "isolated_rgba_sha256": "22535f2b5d90c4a51a0a136d23ab7a067ef6cc3fb20f3bec0ef6eff42b416721",
+      "review_only": false
+    },
+    {
+      "mount": "BriarHartHornRight",
+      "source_bounds": [
+        1157,
+        876,
+        1343,
+        1052
+      ],
+      "foreground_pixels": 10738,
+      "isolated_rgba_sha256": "1624167c864c6c283af1dcbd86eac06ce631e07008c5f3e26d1084c192ff09f4",
+      "review_only": false
+    }
+  ],
+  "preview_sha256": "75c11fd69eddf960b8fb9d4b30ca8d3e2fa466d8aa246605c12346856bd409cb"
+}

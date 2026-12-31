@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/spitter.tscn"
+bake_scale = 3
+atlas_size = Vector2i(768, 122)
+parts = {
+"BackThigh": [4, 4, 27, 68, -4.5, -4.5, 9.0, 22.5],
+"BackCalf": [35, 4, 18, 63, -3.0, -3.0, 6.0, 21.0],
+"BackFoot": [57, 4, 54, 24, -6.0, -4.0, 18.0, 8.0],
+"FrontThigh": [115, 4, 27, 68, -4.5, -4.5, 9.0, 22.5],
+"FrontCalf": [146, 4, 18, 63, -3.0, -3.0, 6.0, 21.0],
+"FrontFoot": [168, 4, 54, 24, -6.0, -4.0, 18.0, 8.0],
+"Torso": [226, 4, 111, 90, -16, -24, 37, 30],
+"Gland": [341, 4, 96, 114, -16, -22, 32, 38],
+"NeckSeg": [441, 4, 36, 78, -6, -5, 12, 26],
+"Head": [481, 4, 105, 84, -10, -14, 35, 28],
+"FrontArm": [590, 4, 18, 42, -3, -3, 6, 14],
+"FrontFore": [612, 4, 21, 39, -3, -3, 7, 13],
+"CasterRuneLeft": [637, 4, 36, 84, 3.0, -19.0, 12.0, 28.0],
+"CasterRuneRight": [677, 4, 36, 84, 3.0, -19.0, 12.0, 28.0]
+}
