@@ -1,0 +1,215 @@
+"""Review-only deterministic material remap of owner-approved source art into exact current mask envelopes.
+No scene rendering; preview composites actual headless Godot pose/mount transforms. Never edits repo runtime assets.
+"""
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageFont
+from scipy.ndimage import distance_transform_edt
+import numpy as np,json,hashlib,math,sys
+repo=Path(sys.argv[1]).resolve()
+out=Path(sys.argv[2]).resolve()
+body_root=repo/'docs/visual/art_candidates/profession/stickman_shared_body_template/r01'
+gear_root=repo/'docs/visual/art_candidates/profession/warrior_tier_2_wearable_pilot/r01'
+body_source=Image.open(body_root/'source.png').convert('RGBA')
+armor_source=Image.open(gear_root/'source.png').convert('RGBA')
+body_doc=json.loads((body_root/'template.json').read_text())
+armor_doc=json.loads((gear_root/'parts.json').read_text())
+body_meta=json.loads((repo/'assets/characters/warrior_body_atlas/manifest.json').read_text())
+stock_body=Image.open(repo/'assets/characters/warrior_body_atlas/fill_and_rim.png').convert('RGBA')
+body_array=np.array(stock_body)
+assert body_array.shape==(1024,512,4)
+def sha(path): return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+assert sha(body_root/'source.png')==body_doc['source']['sha256']
+assert sha(gear_root/'source.png')==armor_doc['sha256']
+def bbox(a):
+ ys,xs=np.nonzero(a>0)
+ return (int(xs.min()),int(ys.min()),int(xs.max()+1),int(ys.max()+1))
+def fill_color(img,keep=None):
+ a=np.array(img.convert('RGBA')); valid=a[:,:,3]>=128
+ if keep is not None: valid &= np.asarray(keep)>0
+ assert valid.any()
+ iy,ix=distance_transform_edt(~valid,return_distances=False,return_indices=True)
+ return Image.fromarray(a[iy,ix,:3],'RGB')
+def orient(img,axis):
+ if axis=='vertical':
+  a=np.asarray(img); y,x=np.nonzero(a[:,:,3]>=128)
+  _,v=np.linalg.eigh(np.cov(x,y)); vec=v[:,-1]
+  if vec[1]<0: vec=-vec
+  degrees=-math.degrees(math.atan2(vec[0],vec[1]))
+  img=img.rotate(degrees,resample=Image.Resampling.BICUBIC,expand=True)
+  img=img.crop(bbox(np.asarray(img)[:,:,3]))
+  return img,degrees
+ if axis=='horizontal':
+  return img.rotate(90,expand=True),90.0
+ return img,0.0
+def resize_material(img,w,h):
+ return np.asarray(fill_color(img).resize((w,h),Image.Resampling.LANCZOS),dtype=float)
+# Preserve all atlas geometry/masks/rim. Bounded tint follows original near/far separation.
+body_fit=body_array.copy(); manifest_body=[]
+for part,guide in zip(body_meta['parts'],body_doc['canonical_geometry']['parts']):
+ assert part['id']==guide['id'] and part['rect']==guide['rect'] and part['pivot']==guide['pivot']
+ x,y,w,h=part['rect']; mask=body_array[y:y+h,x:x+w,3]; bx,by,ex,ey=bbox(mask)
+ src=body_source.crop(tuple(guide['source_bounds_xyxy'])); material=resize_material(src,ex-bx,ey-by)
+ # Retain graphite hue from real source; bounds let highlights reveal volume without changing silhouette.
+ lum=material@np.array([0.2126,0.7152,0.0722]); mid=np.median(lum)
+ level=np.clip((lum-mid)*0.85+14,0,38)
+ base=np.array([41,41,47] if part['id'].endswith('_l') else [23,23,28])
+ col=np.clip(base[None,None,:]+level[:,:,None]+(material-lum[:,:,None])*0.32,0,255)
+ body_fit[y+by:y+ey,x+bx:x+ex,:3]=np.rint(col).astype(np.uint8)
+ manifest_body.append(dict(id=part['id'],rect=part['rect'],pivot=part['pivot'],distal=part['distal'],source_bounds=guide['source_bounds_xyxy'],target_alpha_bounds=bbox(mask),source_luma_median=float(mid),far=part['id'].endswith('_l')))
+assert np.array_equal(body_fit[:,:,3],body_array[:,:,3])
+assert np.array_equal(body_fit[512:,:,:],body_array[512:,:,:])
+Image.fromarray(body_fit,'RGBA').save(out/'body_fill_material_r01.png')
+# Exact nine current stock region masks; T2 has no registered shoulder sprites. Source shoulder caps are a separate proposal.
+gear_dir=repo/'assets/characters/equipment/w2_tier'
+slot_stems={'helmet':'gear_shared_t2_helmet_r03','chest':'gear_shared_t2_chest_r05','pants':'gear_shared_t2_pants_r02','gloves':'gear_shared_t2_gloves_r04','boots':'gear_shared_t2_boots_r03'}
+stock_gear={s:Image.open(gear_dir/(n+'_atlas.png')).convert('RGBA') for s,n in slot_stems.items()}
+fit_gear={s:np.array(im).copy() for s,im in stock_gear.items()}
+pose_doc=json.loads((out/'pose_probe.json').read_text())
+first=next(r for r in pose_doc['rows'] if r['full'] and not r['left'] and r['clip']=='idle')
+registration={r['name'].removeprefix('Wearable_'):r for r in first['wearables']}
+assert len(registration)==9
+source_parts={p['id']:p for p in armor_doc['parts'] if p['use']=='candidate_unfitted'}
+shoulder_stock=Image.open(gear_dir/'gear_shared_t3_chest_r05_atlas.png').convert('RGBA').crop((128,0,256,128))
+shoulder_fit={}; armor_manifest=[]
+def fit_armour(id,target,source_img):
+ a=np.array(target); mask=a[:,:,3]; x0,y0,x1,y1=bbox(mask)
+ orientation='vertical' if id.startswith(('bracer','cuisse')) else 'horizontal' if id.startswith('shoulder') else 'none'
+ source_img,deg=orient(source_img,orientation)
+ # Keep stock contour / outlines and preserve local shape via explicit alpha. Source paint carries material inside.
+ mat=resize_material(source_img,x1-x0,y1-y0)
+ stock=a[y0:y1,x0:x1,:3].astype(float); aa=mask[y0:y1,x0:x1]
+ inside=distance_transform_edt(aa>=128)
+ weight=np.clip(inside/4,0,1)*0.79
+ if id.startswith('shoulder'):
+  # Shoulder proposal only, T3 source is mask reference, not purple style transfer.
+  neutral=stock@np.array([.2126,.7152,.0722]); stock=np.repeat(neutral[:,:,None],3,axis=2)
+  weight=np.clip(inside/3,0,1)*0.93
+ val=stock*(1-weight[:,:,None])+mat*weight[:,:,None]
+ if id=='shoulder_l': val*=0.83
+ a[y0:y1,x0:x1,:3]=np.rint(np.clip(val,0,255)).astype(np.uint8)
+ assert np.array_equal(a[:,:,3],mask)
+ return a,deg,bbox(mask)
+for id,p in source_parts.items():
+ s=p['slot']; bounds=p['alpha32_bounds_xyxy_exclusive']; crop=armor_source.crop(tuple(bounds))
+ # Exclude generated face insert entirely: sample ONLY helmet shell above the interior and keep stock open cap alpha.
+ if id=='helmet_cap':
+  # Source bbox 420,70,667,327. Above y=173 all selected pixels are cap metal; restrict visible paint to that panel.
+  bounds=[420,70,667,173]; crop=armor_source.crop(tuple(bounds))
+ if id=='waist_band':
+  # Stock waist region is belt-only. The new lower lamellar apron must not be baked into it.
+  bounds=[1143,183,1386,245]; crop=armor_source.crop(tuple(bounds))
+ if id.startswith('shoulder'):
+  target=shoulder_stock
+  arr,deg,bb=fit_armour(id,target,crop)
+  shoulder_fit[id]=Image.fromarray(arr,'RGBA')
+  armor_manifest.append(dict(id=id,slot=s,mount=p['mount_candidate'],source_bounds= bounds,rotation_preprocess_deg=deg,target_alpha_bounds=bb,
+    reference='existing T3 near shoulder visual mask only, NOT T2 binding',region=[0,0,128,128],pivot=[49,64],rotation_degrees=0,scale=0.2558139534883721,z=1 if id.endswith('_l') else 3,status='PROPOSED ONLY/HOLD: no stock T2 shoulder row'))
+ else:
+  row=registration[id]; x,y,w,h=map(int,row['region']); target=stock_gear[s].crop((x,y,x+w,y+h))
+  arr,deg,bb=fit_armour(id,target,crop); fit_gear[s][y:y+h,x:x+w,:]=arr
+  armor_manifest.append(dict(id=id,slot=s,mount=p['mount_candidate'],source_bounds=bounds,rotation_preprocess_deg=deg,target_alpha_bounds=bb,
+    registered_atlas=row['atlas'],region=row['region'],pivot=[-v for v in row['offset']],z=row['z'],transform_basis_at_idle= row['transform'][:2],status='9 stock geometry retained; material candidate/HOLD'))
+for s,arr in fit_gear.items():
+ assert np.array_equal(arr[:,:,3],np.asarray(stock_gear[s])[:,:,3])
+ Image.fromarray(arr,'RGBA').save(out/f'armor_{s}_material_r01.png')
+shoulders=Image.new('RGBA',(256,128))
+for i,id in enumerate(['shoulder_l','shoulder_r']): shoulders.paste(shoulder_fit[id],(128*i,0))
+shoulders.save(out/'armor_shoulders_proposed_r01.png')
+# Pose and both facings are actual headless renderer state; no new mechanics or stock code changed.
+# This compositor is explicitly NOT Godot framebuffer, and omits legacy vector ink/hand cap details.
+def solid_tinted(im,color):
+ a=np.asarray(im); result=np.empty_like(a); result[:,:,:3]=color; result[:,:,3]=a[:,:,3]; return Image.fromarray(result,'RGBA')
+def place(canvas,im,transform,offset,origin,scale):
+ # Point world= (M * (local + offset) + t) * scale + origin; Pillow samples inverse.
+ M=np.column_stack(transform[:2]); t=np.array(transform[2],float)
+ T=scale*M; shift=scale*(M@np.asarray(offset)+t)+np.array(origin)
+ inv=np.linalg.inv(T); tr=-inv@shift
+ data=(inv[0,0],inv[0,1],tr[0],inv[1,0],inv[1,1],tr[1])
+ layer=im.transform(canvas.size,Image.Transform.AFFINE,data,resample=Image.Resampling.BICUBIC)
+ canvas.alpha_composite(layer)
+def body_trans(row,id):
+ pose=row['pose']; nominal=next(x['length'] for x in body_meta['parts'] if x['id']==id)
+ if id=='head': start=end=pose['head']
+ elif id=='torso': start,end=pose['hip'],pose['neck']
+ elif id=='neck': start,end=pose['neck'],pose['head']
+ else:
+  kind,side=id.rsplit('_',1)
+  if kind=='thigh': start,end=pose['hip'],pose[side+'_knee']
+  elif kind=='shin': start,end=pose[side+'_knee'],pose[side+'_bare_tip']
+  elif kind=='upper_arm': start,end=pose['shoulder'],pose[side+'_elbow']
+  elif kind=='forearm': start,end=pose[side+'_elbow'],pose[side+'_wrist']
+  else: start=end=pose[side+'_wrist']
+ d=np.asarray(end)-np.asarray(start); theta=math.atan2(d[1],d[0])-math.pi/2 if nominal else 0
+ M=np.array([[math.cos(theta),-math.sin(theta)],[math.sin(theta),math.cos(theta)]]) @ np.diag([1,np.linalg.norm(d)/nominal if nominal else 1])
+ X=np.diag([-1 if row['left'] else 1,1]); M=X@M; t=X@np.asarray(start)
+ return [M[:,0].tolist(),M[:,1].tolist(),t.tolist()]
+paint_order=['thigh_l','shin_l','upper_arm_l','forearm_l','hand_l','torso','neck','thigh_r','shin_r','upper_arm_r','forearm_r','hand_r','head']
+def draw_character(canvas,row,fit=False,proposed_shoulders=False,origin=(0,0),scale=1):
+ mat=Image.fromarray(body_fit) if fit else stock_body
+ worn=row['wearables']
+ def draw_wear(s):
+  slot=s['slot']; x,y,w,h=map(int,s['region'])
+  tex=Image.fromarray(fit_gear[slot]) if fit else stock_gear[slot]
+  place(canvas,tex.crop((x,y,x+w,y+h)),s['transform'],s['offset'],origin,scale)
+ for rim in [True,False]:
+  for id in paint_order:
+   p=next(p for p in body_meta['parts'] if p['id']==id); x,y,w,h=p['rect']; yy=y+512 if rim else y
+   im=mat.crop((x,yy,x+w,yy+h))
+   if rim: im=solid_tinted(im,[107,96,120])
+   elif not fit: im=solid_tinted(im,[41,41,47] if id.endswith('_l') else [23,23,28])
+   place(canvas,im,body_trans(row,id),[-v for v in p['pivot']],origin,scale)
+   # Native renderer paints far bracer after far limb pass, before torso.
+   if not rim and id=='hand_l':
+    for s in worn:
+     if s['name']=='Wearable_bracer_l': draw_wear(s)
+ # Far shoulder / other far gear / torso / near limb. Proposed caps mount same stock joint, not registered.
+ def shoulder(side):
+  id='shoulder_'+side; t=row['mounts'][id]; M=np.column_stack(t[:2])*0.2558139534883721
+  place(canvas,shoulder_fit[id],[M[:,0].tolist(),M[:,1].tolist(),t[2]],[-49,-64],origin,scale)
+ if row['full'] and proposed_shoulders: shoulder('l')
+ for s in sorted(worn,key=lambda s:s['z']):
+  if s['name']!='Wearable_bracer_l': draw_wear(s)
+ if row['full'] and proposed_shoulders: shoulder('r')
+ s=row['weapon']
+ if s and s['visible']:
+  tex=Image.open(repo/s['atlas'].removeprefix('res://')).convert('RGBA'); x,y,w,h=map(int,s['region'])
+  place(canvas,tex.crop((x,y,x+w,y+h)),s['transform'],s['offset'],origin,scale)
+def font(n,bold=False):
+ return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans'+('-Bold' if bold else '')+'.ttf',n)
+def make_board(clip,name):
+ im=Image.new('RGBA',(1920,1080),(15,18,25,255)); d=ImageDraw.Draw(im)
+ d.text((32,20),'MAIN CHARACTER R01 — DETERMINISTIC FIT PREVIEW',font=font(30,True),fill='#e6e8ef')
+ d.text((34,59),f'Actual Godot 4.8 locked {clip} pose and 17 mount transforms exported headlessly | NOT FRAMEBUFFER / not in-game integration',font=font(19),fill='#a6abb9')
+ cols=[('Stock atlas • bare',False,False,False),('Graphite material • bare',False,True,False),('Stock T2 • 9 pieces',True,False,False),('R01 • 9 + 2 proposed caps',True,True,True)]
+ for r,left in enumerate([False,True]):
+  top=100+470*r; d.text((28,top+2),'LEFT' if left else 'RIGHT',font=font(19,True),fill='#d2ab6d')
+  for i,(title,full,fit,sh) in enumerate(cols):
+   x=30+470*i; y=top+36
+   d.rounded_rectangle((x,y,x+452,y+420),radius=10,fill='#242832',outline='#404552',width=2)
+   d.text((x+14,y+12),title,font=font(21,True),fill='#f2ece6')
+   row=next(t for t in pose_doc['rows'] if t['clip']==clip and t['left']==left and t['full']==full)
+   # 0.90 display for anatomy review; inset exact 0.32 logical render scale.
+   d.line((x+14,y+350,x+438,y+350),fill='#596068',width=1)
+   draw_character(im,row,fit,sh,origin=(x+185,y+350),scale=0.90)
+   d.rounded_rectangle((x+286,y+226,x+439,y+393),radius=8,fill='#181d27',outline='#505a67')
+   d.text((x+297,y+237),'0.32×',font=font(15),fill='#aeb8c2')
+   d.line((x+295,y+371,x+430,y+371),fill='#46505a')
+   draw_character(im,row,fit,sh,origin=(x+350,y+371),scale=0.32)
+ d.text((32,1050),'Stock alpha/rim preserved; all source-only candidates. Helmet face insert excluded; shoulder caps are proposals, not T2 runtime bindings.',font=font(16),fill='#aab3bf')
+ im.convert('RGB').save(out/name)
+make_board('idle','fit-comparison-idle.png')
+make_board('run','fit-comparison-run.png')
+# Parts audit board, source-only images.
+board=Image.new('RGBA',(1520,760),(23,27,35,255)); d=ImageDraw.Draw(board)
+d.text((22,15),'R01 — texture material fit audit (not runtime)',font=font(26,True),fill='#e5d5bb')
+d.text((22,50),'Stock masks / new source-derived RGB / exact alpha invariance',font=font(18),fill='#aab3bf')
+for idx,(slot,im) in enumerate(stock_gear.items()):
+ y=90+idx*125; d.text((24,y+32),slot,font=font(20,True),fill='#dadeea')
+ board.alpha_composite(im,(180,y))
+ board.alpha_composite(Image.fromarray(fit_gear[slot]),(620,y))
+ if slot=='chest': board.alpha_composite(shoulders,(1050,y)); d.text((1080,y-12),'2 proposed shoulders',font=font(16),fill='#d3b680')
+board.convert('RGB').save(out/'wearable-fit-comparison.png')
+assets=[out/'body_fill_material_r01.png']+[out/f'armor_{s}_material_r01.png' for s in fit_gear]+[out/'armor_shoulders_proposed_r01.png']
+summary={'schema':'main-character-r01-review-only-fit-v1','source_base':'f40699b10ff8026294005ba0b287cdbfd1692499','body_source_sha256':sha(body_root/'source.png'),'armor_source_sha256':sha(gear_root/'source.png'),'stock_body_sha256':sha(repo/'assets/characters/warrior_body_atlas/fill_and_rim.png'),'body_alpha_equal_all_pixels':True,'rim_rgba_equal_all_pixels':True,'stock_wearable_alpha_equal_all_pixels':True,'stock_binding_count':9,'proposed_shoulder_count':2,'body_parts_count':len(manifest_body),'bones':15,'mounts':17,'source_only':True,'native_framebuffer':'NOT_RUN: no working X11 display; headless cannot capture framebuffer','pose_proof':'actual Godot 4.8.6b1d9928 headless, 12 states / 3 clips/2 facings/2 gear states','pose_probe_sha256':sha(out/'pose_probe.json'),'body_parts':manifest_body,'armor_parts':armor_manifest,'assets':[{'file':p.name,'sha256':sha(p),'bytes':p.stat().st_size,'size':list(Image.open(p).size)} for p in assets]}
+(out/'fit_manifest.json').write_text(json.dumps(summary,indent=2)+'\n')
+print(json.dumps({k:summary[k] for k in ['body_parts_count','stock_binding_count','proposed_shoulder_count','body_alpha_equal_all_pixels','rim_rgba_equal_all_pixels','stock_wearable_alpha_equal_all_pixels','pose_proof','native_framebuffer']},indent=2))

@@ -1,0 +1,961 @@
+{
+  "schema": "main-character-r01-review-only-fit-v1",
+  "source_base": "f40699b10ff8026294005ba0b287cdbfd1692499",
+  "body_source_sha256": "b66fed87d7484ae133f1e2f5770a547758f67e4918340cd101c4b5eba4e8832e",
+  "armor_source_sha256": "c5fa03cf32261b241679496d1434ea5b78de021903c1ab26eb2e3b47cdf2a8d6",
+  "stock_body_sha256": "308870b0e523efc448b7aca3d482b1e92744f623fe724dab421631ab1f6fc1a4",
+  "body_alpha_equal_all_pixels": true,
+  "rim_rgba_equal_all_pixels": true,
+  "stock_wearable_alpha_equal_all_pixels": true,
+  "stock_binding_count": 9,
+  "proposed_shoulder_count": 2,
+  "body_parts_count": 13,
+  "bones": 15,
+  "mounts": 17,
+  "source_only": true,
+  "native_framebuffer": "NOT_RUN: no working X11 display; headless cannot capture framebuffer",
+  "pose_proof": "actual Godot 4.8.6b1d9928 headless, 12 states / 3 clips/2 facings/2 gear states",
+  "pose_probe_sha256": "62873e5ebf3fe6f3a748bac5b9b6130a64d978ab489f52897994b0cff41feb77",
+  "body_parts": [
+    {
+      "id": "head",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "distal": [
+        64.0,
+        64.0
+      ],
+      "source_bounds": [
+        49,
+        49,
+        264,
+        267
+      ],
+      "target_alpha_bounds": [
+        23,
+        24,
+        105,
+        105
+      ],
+      "source_luma_median": 47.5684,
+      "far": false
+    },
+    {
+      "id": "torso",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        21.0
+      ],
+      "distal": [
+        64.0,
+        107.0
+      ],
+      "source_bounds": [
+        431,
+        11,
+        510,
+        302
+      ],
+      "target_alpha_bounds": [
+        52,
+        9,
+        76,
+        119
+      ],
+      "source_luma_median": 47.53229999999999,
+      "far": false
+    },
+    {
+      "id": "neck",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        43.5
+      ],
+      "distal": [
+        64.0,
+        84.5
+      ],
+      "source_bounds": [
+        753,
+        79,
+        814,
+        238
+      ],
+      "target_alpha_bounds": [
+        55,
+        35,
+        73,
+        93
+      ],
+      "source_luma_median": 47.5684,
+      "far": false
+    },
+    {
+      "id": "upper_arm_r",
+      "rect": [
+        384,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        36.0
+      ],
+      "distal": [
+        64.0,
+        92.0
+      ],
+      "source_bounds": [
+        1066,
+        57,
+        1129,
+        259
+      ],
+      "target_alpha_bounds": [
+        55,
+        27,
+        73,
+        101
+      ],
+      "source_luma_median": 46.3197,
+      "far": false
+    },
+    {
+      "id": "forearm_r",
+      "rect": [
+        0,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        39.0
+      ],
+      "distal": [
+        64.0,
+        89.0
+      ],
+      "source_bounds": [
+        128,
+        384,
+        186,
+        562
+      ],
+      "target_alpha_bounds": [
+        56,
+        31,
+        72,
+        97
+      ],
+      "source_luma_median": 47.53229999999999,
+      "far": false
+    },
+    {
+      "id": "hand_r",
+      "rect": [
+        128,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "distal": [
+        64.0,
+        64.0
+      ],
+      "source_bounds": [
+        439,
+        439,
+        501,
+        503
+      ],
+      "target_alpha_bounds": [
+        54,
+        55,
+        74,
+        74
+      ],
+      "source_luma_median": 44.7804,
+      "far": false
+    },
+    {
+      "id": "upper_arm_l",
+      "rect": [
+        256,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        36.0
+      ],
+      "distal": [
+        64.0,
+        92.0
+      ],
+      "source_bounds": [
+        752,
+        372,
+        816,
+        573
+      ],
+      "target_alpha_bounds": [
+        55,
+        27,
+        73,
+        101
+      ],
+      "source_luma_median": 46.9589,
+      "far": true
+    },
+    {
+      "id": "forearm_l",
+      "rect": [
+        384,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        39.0
+      ],
+      "distal": [
+        64.0,
+        89.0
+      ],
+      "source_bounds": [
+        1068,
+        384,
+        1126,
+        562
+      ],
+      "target_alpha_bounds": [
+        56,
+        31,
+        72,
+        97
+      ],
+      "source_luma_median": 45.7804,
+      "far": true
+    },
+    {
+      "id": "hand_l",
+      "rect": [
+        0,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "distal": [
+        64.0,
+        64.0
+      ],
+      "source_bounds": [
+        125,
+        753,
+        188,
+        816
+      ],
+      "target_alpha_bounds": [
+        54,
+        55,
+        74,
+        74
+      ],
+      "source_luma_median": 45.53229999999999,
+      "far": true
+    },
+    {
+      "id": "thigh_r",
+      "rect": [
+        128,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        26.0
+      ],
+      "distal": [
+        64.0,
+        102.0
+      ],
+      "source_bounds": [
+        431,
+        654,
+        509,
+        916
+      ],
+      "target_alpha_bounds": [
+        54,
+        16,
+        74,
+        112
+      ],
+      "source_luma_median": 45.9234,
+      "far": false
+    },
+    {
+      "id": "shin_r",
+      "rect": [
+        256,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        26.0
+      ],
+      "distal": [
+        64.0,
+        102.0
+      ],
+      "source_bounds": [
+        752,
+        662,
+        816,
+        908
+      ],
+      "target_alpha_bounds": [
+        55,
+        17,
+        73,
+        111
+      ],
+      "source_luma_median": 46.4962,
+      "far": false
+    },
+    {
+      "id": "thigh_l",
+      "rect": [
+        384,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        26.0
+      ],
+      "distal": [
+        64.0,
+        102.0
+      ],
+      "source_bounds": [
+        1058,
+        654,
+        1136,
+        916
+      ],
+      "target_alpha_bounds": [
+        54,
+        16,
+        74,
+        112
+      ],
+      "source_luma_median": 46.2836,
+      "far": true
+    },
+    {
+      "id": "shin_l",
+      "rect": [
+        0,
+        384,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        26.0
+      ],
+      "distal": [
+        64.0,
+        102.0
+      ],
+      "source_bounds": [
+        125,
+        974,
+        190,
+        1223
+      ],
+      "target_alpha_bounds": [
+        55,
+        17,
+        73,
+        111
+      ],
+      "source_luma_median": 46.992999999999995,
+      "far": true
+    }
+  ],
+  "armor_parts": [
+    {
+      "id": "helmet_cap",
+      "slot": "helmet",
+      "mount": "helmet_center",
+      "source_bounds": [
+        420,
+        70,
+        667,
+        173
+      ],
+      "rotation_preprocess_deg": 0.0,
+      "target_alpha_bounds": [
+        12,
+        37,
+        116,
+        90
+      ],
+      "registered_atlas": "res://assets/characters/equipment/w2_tier/gear_shared_t2_helmet_r03_atlas.png",
+      "region": [
+        0.0,
+        0.0,
+        128.0,
+        128.0
+      ],
+      "pivot": [
+        64.0,
+        94.0
+      ],
+      "z": 2,
+      "transform_basis_at_idle": [
+        [
+          0.711538434028625,
+          -7.05917102550302e-10
+        ],
+        [
+          7.05917102550302e-10,
+          0.711538434028625
+        ]
+      ],
+      "status": "9 stock geometry retained; material candidate/HOLD",
+      "rotation_degrees": 90,
+      "scale": 0.7115384615384616
+    },
+    {
+      "id": "chest_shell",
+      "slot": "chest",
+      "mount": "chest",
+      "source_bounds": [
+        792,
+        81,
+        1023,
+        371
+      ],
+      "rotation_preprocess_deg": 0.0,
+      "target_alpha_bounds": [
+        28,
+        13,
+        100,
+        115
+      ],
+      "registered_atlas": "res://assets/characters/equipment/w2_tier/gear_shared_t2_chest_r05_atlas.png",
+      "region": [
+        0.0,
+        0.0,
+        128.0,
+        128.0
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "z": 2,
+      "transform_basis_at_idle": [
+        [
+          0.624143421649933,
+          0.0327100083231926
+        ],
+        [
+          -0.0327100083231926,
+          0.624143421649933
+        ]
+      ],
+      "status": "9 stock geometry retained; material candidate/HOLD",
+      "rotation_degrees": 90,
+      "scale": 0.625
+    },
+    {
+      "id": "waist_band",
+      "slot": "pants",
+      "mount": "waist",
+      "source_bounds": [
+        1143,
+        183,
+        1386,
+        245
+      ],
+      "rotation_preprocess_deg": 0.0,
+      "target_alpha_bounds": [
+        12,
+        52,
+        116,
+        75
+      ],
+      "registered_atlas": "res://assets/characters/equipment/w2_tier/gear_shared_t2_pants_r02_atlas.png",
+      "region": [
+        0.0,
+        0.0,
+        128.0,
+        128.0
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "z": 2,
+      "transform_basis_at_idle": [
+        [
+          0.288461536169052,
+          0.0
+        ],
+        [
+          0.0,
+          0.288461536169052
+        ]
+      ],
+      "status": "9 stock geometry retained; material candidate/HOLD",
+      "rotation_degrees": 0,
+      "scale": 0.28846153846153844
+    },
+    {
+      "id": "shoulder_l",
+      "slot": "chest",
+      "mount": "shoulder_l",
+      "source_bounds": [
+        106,
+        486,
+        259,
+        656
+      ],
+      "rotation_preprocess_deg": 90.0,
+      "target_alpha_bounds": [
+        21,
+        33,
+        107,
+        95
+      ],
+      "reference": "existing T3 near shoulder visual mask only, NOT T2 binding",
+      "region": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        49,
+        64
+      ],
+      "rotation_degrees": 0,
+      "scale": 0.2558139534883721,
+      "z": 1,
+      "status": "PROPOSED ONLY/HOLD: no stock T2 shoulder row"
+    },
+    {
+      "id": "shoulder_r",
+      "slot": "chest",
+      "mount": "shoulder_r",
+      "source_bounds": [
+        448,
+        450,
+        649,
+        684
+      ],
+      "rotation_preprocess_deg": 90.0,
+      "target_alpha_bounds": [
+        21,
+        33,
+        107,
+        95
+      ],
+      "reference": "existing T3 near shoulder visual mask only, NOT T2 binding",
+      "region": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        49,
+        64
+      ],
+      "rotation_degrees": 0,
+      "scale": 0.2558139534883721,
+      "z": 3,
+      "status": "PROPOSED ONLY/HOLD: no stock T2 shoulder row"
+    },
+    {
+      "id": "bracer_l",
+      "slot": "gloves",
+      "mount": "forearm_l",
+      "source_bounds": [
+        856,
+        480,
+        975,
+        670
+      ],
+      "rotation_preprocess_deg": 19.908413519120774,
+      "target_alpha_bounds": [
+        35,
+        12,
+        93,
+        116
+      ],
+      "registered_atlas": "res://assets/characters/equipment/w2_tier/gear_shared_t2_gloves_r04_atlas.png",
+      "region": [
+        0.0,
+        0.0,
+        128.0,
+        128.0
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "z": 1,
+      "transform_basis_at_idle": [
+        [
+          0.188558578491211,
+          -0.040079340338707
+        ],
+        [
+          0.040079340338707,
+          0.188558578491211
+        ]
+      ],
+      "status": "9 stock geometry retained; material candidate/HOLD",
+      "rotation_degrees": -90,
+      "scale": 0.1927710843373494
+    },
+    {
+      "id": "bracer_r",
+      "slot": "gloves",
+      "mount": "forearm_r",
+      "source_bounds": [
+        1182,
+        446,
+        1357,
+        680
+      ],
+      "rotation_preprocess_deg": 27.479893229285224,
+      "target_alpha_bounds": [
+        35,
+        12,
+        93,
+        116
+      ],
+      "registered_atlas": "res://assets/characters/equipment/w2_tier/gear_shared_t2_gloves_r04_atlas.png",
+      "region": [
+        128.0,
+        0.0,
+        128.0,
+        128.0
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "z": 3,
+      "transform_basis_at_idle": [
+        [
+          0.170206755399704,
+          -0.0905005410313606
+        ],
+        [
+          0.0905005410313606,
+          0.170206755399704
+        ]
+      ],
+      "status": "9 stock geometry retained; material candidate/HOLD",
+      "rotation_degrees": -90,
+      "scale": 0.1927710843373494
+    },
+    {
+      "id": "cuisse_l",
+      "slot": "pants",
+      "mount": "leg_l",
+      "source_bounds": [
+        133,
+        793,
+        239,
+        972
+      ],
+      "rotation_preprocess_deg": 0.4633162138772828,
+      "target_alpha_bounds": [
+        39,
+        12,
+        88,
+        116
+      ],
+      "registered_atlas": "res://assets/characters/equipment/w2_tier/gear_shared_t2_pants_r02_atlas.png",
+      "region": [
+        128.0,
+        0.0,
+        128.0,
+        128.0
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "z": 1,
+      "transform_basis_at_idle": [
+        [
+          0.290926933288574,
+          -0.0806049630045891
+        ],
+        [
+          0.0806049630045891,
+          0.290926933288574
+        ]
+      ],
+      "status": "9 stock geometry retained; material candidate/HOLD",
+      "rotation_degrees": -90,
+      "scale": 0.3018867924528302
+    },
+    {
+      "id": "cuisse_r",
+      "slot": "pants",
+      "mount": "leg_r",
+      "source_bounds": [
+        473,
+        769,
+        630,
+        1015
+      ],
+      "rotation_preprocess_deg": -11.5740824343344,
+      "target_alpha_bounds": [
+        39,
+        12,
+        88,
+        116
+      ],
+      "registered_atlas": "res://assets/characters/equipment/w2_tier/gear_shared_t2_pants_r02_atlas.png",
+      "region": [
+        256.0,
+        0.0,
+        128.0,
+        128.0
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "z": 3,
+      "transform_basis_at_idle": [
+        [
+          0.245319351553917,
+          -0.175937637686729
+        ],
+        [
+          0.175937637686729,
+          0.245319351553917
+        ]
+      ],
+      "status": "9 stock geometry retained; material candidate/HOLD",
+      "rotation_degrees": -90,
+      "scale": 0.3018867924528302
+    },
+    {
+      "id": "boot_l",
+      "slot": "boots",
+      "mount": "boot_l",
+      "source_bounds": [
+        802,
+        857,
+        959,
+        993
+      ],
+      "rotation_preprocess_deg": 0.0,
+      "target_alpha_bounds": [
+        12,
+        39,
+        116,
+        89
+      ],
+      "registered_atlas": "res://assets/characters/equipment/w2_tier/gear_shared_t2_boots_r03_atlas.png",
+      "region": [
+        0.0,
+        0.0,
+        128.0,
+        128.0
+      ],
+      "pivot": [
+        52.0,
+        55.0
+      ],
+      "z": 1,
+      "transform_basis_at_idle": [
+        [
+          0.219999998807907,
+          3.27825553370076e-08
+        ],
+        [
+          -3.27825553370076e-08,
+          0.219999998807907
+        ]
+      ],
+      "status": "9 stock geometry retained; material candidate/HOLD",
+      "rotation_degrees": 0,
+      "scale": 0.22
+    },
+    {
+      "id": "boot_r",
+      "slot": "boots",
+      "mount": "boot_r",
+      "source_bounds": [
+        1168,
+        831,
+        1368,
+        1016
+      ],
+      "rotation_preprocess_deg": 0.0,
+      "target_alpha_bounds": [
+        12,
+        39,
+        116,
+        89
+      ],
+      "registered_atlas": "res://assets/characters/equipment/w2_tier/gear_shared_t2_boots_r03_atlas.png",
+      "region": [
+        128.0,
+        0.0,
+        128.0,
+        128.0
+      ],
+      "pivot": [
+        52.0,
+        55.0
+      ],
+      "z": 3,
+      "transform_basis_at_idle": [
+        [
+          0.219999983906746,
+          3.93390635622382e-08
+        ],
+        [
+          -3.93390635622382e-08,
+          0.219999983906746
+        ]
+      ],
+      "status": "9 stock geometry retained; material candidate/HOLD",
+      "rotation_degrees": 0,
+      "scale": 0.22
+    }
+  ],
+  "assets": [
+    {
+      "file": "body_fill_material_r01.png",
+      "sha256": "4fa7af222f2c1a28137775f6a7d71a8d0c477810d0af914a37ade7f1fb2947ae",
+      "bytes": 39929,
+      "size": [
+        512,
+        1024
+      ]
+    },
+    {
+      "file": "armor_helmet_material_r01.png",
+      "sha256": "52577448d9d1a8e745e919bcb5a5d5f1fbd4832d1f2443d560544b4a3952cd11",
+      "bytes": 9197,
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "file": "armor_chest_material_r01.png",
+      "sha256": "60e1daf4c95a1f015078502955f59b2808615a3888decd9b2b4f2b8a7bc68d10",
+      "bytes": 15057,
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "file": "armor_pants_material_r01.png",
+      "sha256": "c8bbde5004f8d960e452d05099bc5c76571f9eb817ab5af9ef9eddc75e286651",
+      "bytes": 26283,
+      "size": [
+        384,
+        128
+      ]
+    },
+    {
+      "file": "armor_gloves_material_r01.png",
+      "sha256": "22b1e7ba1a9823b1d7bd674e129040eb28bdb5b81529d31a6040c070e504d71a",
+      "bytes": 24241,
+      "size": [
+        256,
+        128
+      ]
+    },
+    {
+      "file": "armor_boots_material_r01.png",
+      "sha256": "e7873f78b6be84504d88762374326a825404e8361dee17e2b02ca88ae7de0ad5",
+      "bytes": 18827,
+      "size": [
+        256,
+        128
+      ]
+    },
+    {
+      "file": "armor_shoulders_proposed_r01.png",
+      "sha256": "8d85a3aae3402265afd47741c5fb00c77260695e6cb9766665d51c5d5465aa40",
+      "bytes": 15228,
+      "size": [
+        256,
+        128
+      ]
+    }
+  ],
+  "stock_registry_path": "game/presentation/characters/gear/v101_tier_art.gd",
+  "stock_registry_sha256": "58fb639565109bbb8a5f3569b3e91897d8c88c283640202b1b8851f080cab9ea",
+  "body_manifest_sha256": "0ff797e4645b273dc6c95cac6e4ce8b9c54389e51118063f42502c47d5a5cb7d",
+  "headless_pose_parity": {
+    "paired_bare_full": 6,
+    "max_pose_delta": 0.0,
+    "max_mount_delta": 0.0,
+    "max_weapon_tip_delta": 0.0,
+    "registered_sword_transform_exact": true,
+    "facing_pairs": 6,
+    "max_reflected_mount_transform_delta_excluding_vfx_feet": 0.0,
+    "vfx_feet_global_axis_unchanged": true,
+    "max_reflected_weapon_tip_delta": 0.0,
+    "scope": "unchanged stock rig/gear display data; no candidate native render or gameplay regression"
+  },
+  "visual_admission": "HOLD: 0.32x steel/bracer/boot readability and proposed shoulder overlaps; exact alpha fit alone does not qualify visual/runtime.",
+  "source_render_path": "Opt-in live_atlas_body currently multiplies texture RGB by body colors. Fitted filled RGB already graphite tinted: do not use as drop-in while double-tinting. Review-only color override required in isolated future native pilot."
+}
