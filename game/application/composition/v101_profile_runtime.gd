@@ -1215,6 +1215,11 @@ func rank_up_status() -> Dictionary:
 		"refunded_points": int(row["earned_attribute_points"]) - int(row["unspent_attribute_points"])}
 
 
+## Equipped Gear Score of the selected character (V101-D94), for display.
+func gear_score() -> int:
+	return GearScore.of_character(_items, selected_id())
+
+
 ## One quote for Rank II or III; `confirm_rank_up` stages it again from the same verified save.
 func prepare_rank_up(character: StringName, expected_revision: int, safe_boundary: bool,
 		diag: ValidationResult) -> FirstAdvancementOffer:

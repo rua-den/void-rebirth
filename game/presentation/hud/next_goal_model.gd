@@ -7,6 +7,7 @@ const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const ProfileItems = preload("res://game/domain/inventory/storage/v101_profile_items.gd")
+const RankMenu = preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_menu.gd")
 
 ## A: waits on the player in the menu. B: within IMMINENT_SECONDS. C: this session. D: long.
 enum Class { ACTIONABLE, IMMINENT, SESSION, LONG }
@@ -18,7 +19,7 @@ const MIN_SPAN_TICKS: int = 300
 const RECOMPUTE_MSEC: int = 1000
 const TICKS_PER_SECOND: float = 60.0
 const _FIXED_ORDER: Array[String] = ["promotion", "claim", "chest", "area", "points",
-	"pin", "bounty", "mastery", "level", "gate"]
+	"pin", "bounty", "mastery", "level", "rank", "gate"]
 
 var _samples: Dictionary = {} # metric -> Array of Vector2i-like [tick, value]
 var _scope: Array = []
@@ -82,7 +83,11 @@ func goals(model: Dictionary) -> Array[Dictionary]:
 		return out
 	var board: Dictionary = model.get("loop_goals", {})
 	var speed := int(model.get("time_scale", 1))
-	if _promotion_ready(model, facts):
+	if String(facts.get("rank_id", AttributeAllocation.BASE)) != String(AttributeAllocation.BASE):
+		var next_rank := _rank_goal(model, facts, speed)
+		if not next_rank.is_empty():
+			out.append(next_rank)
+	elif _promotion_ready(model, facts):
 		out.append(_goal("promotion", "promotion.rank1", Class.ACTIONABLE, 0.0,
 			"RANK UP READY", "Choose your Rank I class", "skill_tree"))
 	var claim: Dictionary = board.get("claimable_bounty", {})
@@ -169,6 +174,7 @@ func _view_key(model: Dictionary) -> Array:
 		model.get("goal_facts", {}).get("attribute_points"), model.get("goal_facts", {}).get("new_area"),
 		model.get("area_id"),
 		model.get("goal_facts", {}).get("pin"), model.get("goal_facts", {}).get("promotion_ready"), model.get("rank1_gate_met"),
+		model.get("goal_facts", {}).get("rank_up"), model.get("rank_up", {}).get("ready"),
 		model.get("profile_revision") if menu else null]
 
 
@@ -190,6 +196,49 @@ static func _promotion_ready(model: Dictionary, facts: Dictionary) -> bool:
 	if String(model.get("app_state", "MENU")) == "MENU" and model.has("rank1_gate_met"):
 		return bool(model["rank1_gate_met"]) and int(model.get("level", 1)) >= AttributeAllocation.BASE_CAP
 	return bool(facts.get("promotion_ready", false))
+
+
+## Rank II or III (V101-D91/D92): ready to promote, or the first two things still missing. As
+## for Rank I, the menu's status of the verified save has the last word on "ready".
+func _rank_goal(model: Dictionary, facts: Dictionary, speed: int) -> Dictionary:
+	var rank: Dictionary = facts.get("rank_up", {})
+	if rank.is_empty():
+		return {}
+	var target := String(rank["target_rank"])
+	var label: String = RankMenu.rank_label(StringName(target))
+	var ready := bool(rank["ready"])
+	if String(model.get("app_state", "MENU")) == "MENU" and model.has("rank_up"):
+		ready = bool(model["rank_up"]["ready"])
+	if ready:
+		return _goal("promotion", "promotion." + target, Class.ACTIONABLE, 0.0,
+			"RANK UP READY", "Promote to " + label, "skill_tree")
+	var missing: Array = rank["missing"]
+	if missing.is_empty():
+		return {}
+	var parts := PackedStringArray()
+	for entry: Dictionary in missing.slice(0, 2):
+		parts.append(_requirement_text(entry))
+	# Only the level can be estimated from the XP rate.
+	var level_only: bool = missing.size() == 1 and String(missing[0]["id"]) == String(AdvancementGate.MISSING_LEVEL)
+	return _goal("rank", "rank." + target, Class.LONG,
+		eta("xp", int(rank["xp_left_x100"]), speed) if level_only else INF,
+		label.to_upper(), "  ·  ".join(parts), "lock")
+
+
+static func _requirement_text(entry: Dictionary) -> String:
+	var have := int(entry["have"])
+	var need := int(entry["need"])
+	match StringName(String(entry["id"])):
+		AdvancementGate.MISSING_LEVEL:
+			return "Reach Lv.%d  (%d level%s)" % [need, need - have, "" if need - have == 1 else "s"]
+		AdvancementGate.MISSING_AREA_CLEAR:
+			return "Defeat " + String(entry["boss_name"])
+		AdvancementGate.MISSING_RIFT_FLOOR:
+			return "Void Rift floor %d / %d" % [have, need]
+		AdvancementGate.MISSING_FRAGMENTS:
+			return "Class Fragments %d / %d" % [have, need]
+		_:
+			return "Gear Score %d / %d" % [have, need]
 
 
 static func _chest_goal(model: Dictionary, chests: int) -> Dictionary:

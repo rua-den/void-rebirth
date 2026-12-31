@@ -2,6 +2,7 @@ extends GutTest
 ## W3-13: the resource bar and the two class-skill tiles.
 
 const Strip = preload("res://game/presentation/hud/class_skill_strip.gd")
+const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
 
 
@@ -168,3 +169,26 @@ func test_empty_prompt_replaces_both_empty_tiles_without_moving_neighbors() -> v
 	strip.show_state(_rage(0), [])
 	assert_true(hint.visible)
 	assert_null(strip.tiles[0].icon)
+
+
+## V101-D97: the combat strip shows as many tiles as the rank has slots, in slot order.
+func test_rank_two_and_three_show_every_class_slot() -> void:
+	for count: int in [2, 3, 4]:
+		var strip: CombatHud.RankSkillStrip = autofree(CombatHud.RankSkillStrip.new())
+		add_child(strip)
+		var slots := [_slot("warrior_war_cry", 3000), _slot("warrior_whirl", 4000),
+			_slot("warrior_rending_slash", 2500, 240, false)].slice(0, mini(count, 3))
+		strip.show_ranked(_rage(3500), slots, count)
+		assert_eq(strip.tiles.size(), count)
+		assert_lt(strip.get_combined_minimum_size().x, 450.0, "the footer keeps its width at %d slots" % count)
+		if count > 2:
+			assert_eq(strip.tiles[2].view["name"], "Rending Slash")
+			assert_eq(strip.tiles[2].view["state"], Strip.COOLDOWN)
+		if count > 3:
+			assert_eq([strip.tiles[3].view["name"], strip.tiles[3].view["state"]], ["Slot 4", Strip.EMPTY])
+		strip.show_ranked(_rage(3500), [], count)
+		assert_eq(strip.tiles.filter(func(tile: Control) -> bool: return tile.visible), [])
+		strip.show_ranked({}, [], count)
+		assert_false(strip.visible)
+		strip.show_ranked(_rage(3500), slots, count)
+		assert_true(strip.tiles[count - 1].visible)

@@ -210,3 +210,24 @@ func test_the_dashboard_names_the_menu_button_and_the_character() -> void:
 	var dashboard := load("res://game/presentation/hud/simulation_dashboard.gd")
 	assert_eq([dashboard._character_name("char_1"), dashboard._character_name("char_3")],
 		["Kane", "Character 3"])
+
+
+## A refused promotion is named as such; only a failed write says the save failed.
+func test_a_stale_quote_is_not_reported_as_a_failed_save() -> void:
+	if not _guard():
+		return
+	_write(&"lv80_ready")
+	await _mount()
+	if not await _press("OpenRankUp"):
+		return
+	var game: MvpGame = _main.get("_game")
+	game._clear_first_advancement() # The quote behind the open question is gone.
+	if not await _press("ConfirmRankUp"):
+		return
+	assert_eq(String(_main.get("_feedback")),
+		"Promotion not applied: this request is out of date. Nothing changed.")
+	assert_eq(game.get_read_model()["rank_id"], "rank_1")
+	var shown := load("res://game/presentation/mvp/mvp_main.gd")
+	assert_eq(shown._rank_up_refusal(&"advancement_requirement_missing"),
+		"Cannot promote yet. Check the requirements.")
+	assert_eq(shown._rank_up_refusal(&"profile_command_failed"), "Could not save. Nothing changed.")
