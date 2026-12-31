@@ -425,15 +425,23 @@ func test_boss_clarity_preserves_phase_and_separates_shared_skeletons() -> void:
 			var has_atlas := view.rig().parts().any(func(part: EnemyPart) -> bool:
 				return part.has_part_atlas())
 			var ember_khan: bool = profiles[i] == &"ember_khan"
-			assert_eq(has_atlas, enabled and (i < 3 or ember_khan))
+			var abbess: bool = profiles[i] == &"abbess_of_tides"
+			var exact_atlas: bool = i < 3 or ember_khan or abbess
+			assert_eq(has_atlas, enabled and exact_atlas)
 			var head := view.rig().find_child("Head", true, false) as EnemyPart
 			if head != null:
 				assert_eq(head.has_part_atlas(), enabled and (i == 2 or ember_khan))
+			if abbess:
+				var helm := view.rig().find_child("Helm", true, false) as EnemyPart
+				assert_eq(helm.has_part_atlas(), enabled)
+				if enabled:
+					assert_eq(helm._part_atlas.resource_path,
+						"res://assets/characters/abbess_of_tides_part_atlas/abbess_of_tides_parts.png")
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
 				paints.append([part.color, part.rim, part.shape, part.points, part.radius, part.width])
-			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and i >= 3 and not ember_khan)
-			if not enabled or i < 3 or ember_khan:
+			assert_eq(view.rig().has_meta(&"_roster_original_paint"), enabled and not exact_atlas)
+			if not enabled or exact_atlas:
 				assert_eq(paints,stock[i],"exact paint restoration: "+String(profiles[i]))
 			else:
 				assert_ne(paints,stock[i],"exact boss paint: "+String(profiles[i]))
@@ -463,6 +471,9 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 		&"totem": ["TotemPlinth", "TotemMonolith", "TotemProngLeft", "TotemProngRight", "TotemWard", "TotemInlay"],
 		&"bell_ringer": ["Torso", "Head", "BellRingerHood", "BellRingerBell", "BellRingerClapper"],
 		&"drowned_prior": ["Slab", "Head", "Torso", "DrownedPriorBell", "DrownedPriorMitreInset"],
+		&"abbess_of_tides": ["Helm", "Cape", "AbbessBackVeil", "AbbessFrontVeil", "AbbessBell",
+			"AbbessBackBranch", "AbbessFrontBranch", "AbbessCrown", "AbbessCrownStone",
+			"AbbessMantle", "AbbessClapper"],
 	}
 	for id: StringName in IDS + [&"splitter_unregistered", &"lesson_rift_extra", &"unknown"]:
 		var supported := id in IDS
@@ -506,6 +517,11 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 				for joint: String in ["Haft", "MaulHead"]:
 					var maul_part := rig.find_child(joint, true, false) as EnemyPart
 					assert_false(maul_part.has_part_atlas(), joint)
+			if id == &"abbess_of_tides":
+				for target: EnemyView in [view, spawned]:
+					for joint: String in ["Steel", "BladeFire", "Aura", "CoreGlow"]:
+						var live_part := target.rig().find_child(joint, true, false) as EnemyPart
+						assert_false(live_part.has_part_atlas(), joint)
 			if id == &"ash_caller":
 				var glow := rig.find_child("MouthGlow", true, false) as EnemyPart
 				assert_eq(glow.shape, EnemyPart.Shape.GLOW)
