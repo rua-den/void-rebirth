@@ -2,7 +2,35 @@
 
 Resume at the first section. Older sections are history.
 
-## W3 wave 3 integrated (2026-12-24). Start here
+## Idle M2.1 session paused on a usage limit (2027-01-01 01:10). Start here
+
+Run `git ls-remote` first: a later commit on a branch wins over this table. These branches were **not pushed** by this session (the owner's latest written instruction is commit only). A cloud session can continue only after the owner pushes them.
+
+| Branch | Head | State |
+|---|---|---|
+| `task/idle-m21-roster` | `bddd31330cfb8d80ce353d8c2a072f2ed9071916` | WIP commit of M2.1. Not reviewed, no Tester, no full gate on this tree |
+| `task/r01-compact-preflight` | `b1db1cf4` | Owner decision open (compact armor) |
+| `task/vfx-t3-crossbow-review` | `ab3c1513` | Owner decision open (Bolt Burst r01 vs r02). Sits on `art/tier3-skill-reserve-2026-12-31` (`99b3e16b`) |
+| `handoff/session-2027-01-01` | this commit | Handoff docs only. Details: `docs/maintenance/ORCHESTRATION_HANDOFF_2027-01-01.md` |
+| `origin/main` | `ad9e1855` | Equals local `main`. Nothing from this session is integrated |
+
+**Done since the dated handoff:** only the WIP commit above. No tests ran.
+
+**Open findings**
+
+- M2.1: `V101_IDLE_M21` passed 15/15. `V101_W2_ORDINARY_REWARD_PIPELINE` failed twice (Tab focus did not reach `StartRun` with the new slot buttons), then passed 11/11 on a later run. `V101_LOOP_DIRECTOR_LIVE` exceeds the 120 s suite timeout on the base too; split into five parts its 54 tests passed. About 40 of 132 suites never ran. M2.1 checkbox coverage is not confirmed against `docs/superpowers/plans/2026-12-30-idle-production-plan.md`. No native UI check.
+- M1 playtest (scripted, injected input) on `ad9e1855`: VI dashboard button caption key mismatch (`simulation_dashboard.gd:127`, `vietnamese.gd:185`), dashboard "Character" shows `char_1` (`simulation_dashboard.gd:249`), kill streak label hidden behind the Auto farm panel.
+
+**Next step**
+
+1. Update `docs/REVIEW_HANDOFF.md` and `.claude/skills/{develop,verify}/SKILL.md` to the test tiers in section 2 of the dated handoff (owner direction: no full gate for small changes).
+2. Finish M2.1 at those tiers: check plan coverage, run affected suites, Reviewer, one full `check.py` before integration.
+3. Fix the three M1 defects, then M2.2, M3, M4.
+
+**Cloud pickup:** start from `task/idle-m21-roster`, and read the handoff files from `handoff/session-2027-01-01`. Narrow runs use `addons/gut/gut_cmdln.gd` with the arguments in `tools/bootstrap/check.py` on an imported project. Full gate: `python3 tools/bootstrap/check.py --output <new-dir>`. Evidence from 2026-12-31 stayed on the owner's machine; the summary above is all a cloud session has.
+
+
+## W3 wave 3 integrated (2026-12-24)
 
 Run `git ls-remote` first: a later commit on a branch wins over this table.
 
