@@ -56,7 +56,7 @@ Use the smallest reviewable work package, with one deliverable and a bounded pat
 
 Independent worktrees protect working files, not semantics. Never share a mutable checkout, process save location or running editor cache between concurrent tasks. Record engine-generated metadata policy under the pinned F00 setup; coordinate scene/resource identity changes. Use fixture contracts when a runtime dependency is unavailable and explicitly wait for verification-only prerequisites such as F06's F05 comparison.
 
-Before integration, inspect changed paths against the assignment, update to the approved target base, and rerun relevant boundary tests. A rebase, conflict resolution or change to a dependency/contract invalidates earlier evidence for the changed result: record the new SHA and obtain verification of the actual candidate. Integrate in dependency order, rerun affected cross-system regressions on the integrated tree, and record its SHA. Do not carry a feature-branch PASS onto untested integration changes. Preserve unrelated commits; no force push or automatic main merge is implied.
+Before integration, inspect changed paths against the assignment, update to the approved target base, and rerun relevant boundary tests at the tier defined under Test tiers. A rebase, conflict resolution or change to a dependency/contract invalidates earlier evidence for the changed result: record the new SHA and obtain verification of the actual candidate. Integrate in dependency order, rerun affected cross-system regressions on the integrated tree, and record its SHA. Do not carry a feature-branch PASS onto untested integration changes. Preserve unrelated commits; no force push or automatic main merge is implied.
 
 ## Codex and Claude Code compatibility
 
@@ -72,12 +72,27 @@ A task is **done (VERIFIED)** only after the full loop: **develop → test → r
 
 1. Developer implements the assignment in its own worktree and reports a clean head SHA.
 2. Tester and Reviewer run independently, with fresh context, against that **same head SHA**. Tester executes the acceptance checks; Reviewer reads the diff against the assignment, specifications and these rules and classifies each finding as `must-fix` or `nit`.
-3. Any Tester FAIL or Reviewer `must-fix` returns the task to the Developer. Any fix produces a new SHA and **invalidates both earlier reports**; test and review run again on the new SHA.
-4. The task is VERIFIED only when the Tester reports PASS for every applicable criterion and the Reviewer reports no open `must-fix`, both at the identical SHA. Either report missing means not done.
+3. Any Tester FAIL or Reviewer `must-fix` returns the task to the Developer. Any fix produces a new SHA. After a small fix the Tester or Developer reruns the failed checks and their affected suites, and the Reviewer reads only the fix diff. After a large fix both earlier reports are invalid and test and review run again (see Test tiers).
+4. The task is VERIFIED only when the Tester reports PASS for every applicable criterion and the Reviewer reports no open `must-fix`, both at the identical SHA, or, after a small fix, at the previous SHA plus the fix-diff review and reruns at the new SHA. Record both SHAs. Either report missing means not done.
 5. After three fix rounds without passing, the task becomes BLOCKED and the Orchestrator reports the cause to the owner instead of looping.
-6. The Orchestrator integrates VERIFIED tasks in dependency order into the phase branch, reruns the affected regression on the integrated tree and records that SHA (INTEGRATED). It commits and hands off by default; pushes and merges into `main` only with explicit owner authorization. The approved PR #1 integration is recorded in the current ledger.
+6. The Orchestrator integrates VERIFIED tasks in dependency order into the phase branch, reruns the affected regression on the integrated tree and records that SHA (INTEGRATED). Owner authorization (2027-01-01): the Orchestrator merges VERIFIED work into local `main` and commits it. Agents do not push; the owner pushes `main` only. The approved PR #1 integration is recorded in the current ledger.
 
 Concurrency: at most **five** role agents (Developer, Tester, Reviewer, Artist) run at the same time. A task blocked on an unapproved decision is skipped; the Orchestrator continues other authorized tasks and reports collected questions to the owner once. Rendered Windows checks may be executed by a Tester on the target laptop, but the visual observation still comes from the owner.
+
+### Test tiers (owner direction, 2027-01-01)
+
+A small change must not cost what a large feature costs. Every assignment names its tier.
+
+| Tier | When | Run |
+|---|---|---|
+| Edit | every edit | Only the affected GUT suite, through `addons/gut/gut_cmdln.gd` with the arguments `tools/bootstrap/check.py` uses, on an already imported project. No `check.py`, negative controls or smoke. |
+| Slice | before committing a slice | Affected suites and their neighbours, once. |
+| Full | once per large feature, at the final SHA, before integration into `main` | Full `check.py` including smoke. The Tester runs it; the Developer does not repeat it. |
+
+- A large feature is a milestone item, or any change to the save format or persistence, the composition root, combat or domain rules, or the runner, CI or engine. Anything else is small and stops at the Slice tier.
+- Negative controls are required only when the runner, CI or toolchain changes. `check.py` has no flag to skip them yet, so a Full run still includes them.
+- Do not run several heavy Godot jobs at once.
+- Report every suite that did not run as NOT_RUN.
 
 ## Shared role skills for Claude Code and Codex
 
