@@ -1177,6 +1177,19 @@
           "test_simulation_dashboard_cards_and_controls_fit_en_vi_720_and_1080"
         ]
       }
+    },
+    {
+      "id": "V101_IDLE_M21",
+      "scripts": [
+        "tests/unit/V101_IDLE_M21/test_roster_picker.gd",
+        "tests/integration/V101_IDLE_M21/test_roster_runtime.gd",
+        "tests/integration/V101_IDLE_M21/test_roster_f5.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_IDLE_M21/test_roster_runtime.gd": [
+          "test_five_base_slots_and_duplicate_professions_preserve_run_owner"
+        ]
+      }
     }
   ]
 }

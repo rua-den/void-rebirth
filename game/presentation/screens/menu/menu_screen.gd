@@ -123,7 +123,8 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	if show_picker:
 		char_body.add_child(rank_panel)
 	else:
-		Classes.add_choices(char_body, model, profile_ready, widgets, actions["select_character"])
+		Classes.add_choices(char_body, model, profile_ready, widgets, actions["select_character"],
+			actions.get("create_character", Callable()))
 		if bool(model.get("v101", false)):
 			_add_loadout(char_body, model, widgets)
 		else:

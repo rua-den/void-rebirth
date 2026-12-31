@@ -735,7 +735,8 @@ func test_keyboard_only_pack_equip_start_four_times_and_return() -> void:
 	assert_null(main.find_child("PackAndEquipment", true, false))
 	assert_eq(_view.gui_get_focus_owner(), main.find_child("MenuInventory", true, false),
 		"Escape returns focus to the control that opened the Pack.")
-	if not await _tab_to("StartRun"):
+	# M2.1: the four empty roster slots are four more stops between the Pack entry and Start.
+	if not await _tab_to("StartRun", 16):
 		return
 	await _send_keyboard_key(KEY_ENTER)
 	assert_eq(game.get_read_model().app_state, "RUNNING")
