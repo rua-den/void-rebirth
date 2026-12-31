@@ -229,6 +229,7 @@
       "id": "V04",
       "scripts": [
         "tests/unit/V04/test_enemy_layer.gd",
+        "tests/unit/V04/test_w24_remaining_mount_contract.gd",
         "tests/unit/V04/test_enemy_view.gd",
         "tests/scenarios/V04/test_preview_smoke.gd",
         "tests/unit/V04/test_enemy_scenes.gd",
