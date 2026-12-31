@@ -1,0 +1,36 @@
+{
+  "artifact_id": 18318351569,
+  "artifact_zip_sha256": "6af4ca2d7c0e5cd317c140704d34846d1684abac136e3449b766a43f1ffba52f",
+  "atlas_files": {
+    "assets/characters/phaser_part_atlas/manifest.tres": "f2c5eff6964d7ea5f7deb63eb5930fa9e656069fe94665bf04ca5813033fb8bd",
+    "assets/characters/phaser_part_atlas/phaser_parts.png": "2b90c5ec3a0c39d3fbaee64b6b4ac778c22d30a9f96907b512198c94732d63cc"
+  },
+  "metrics": {
+    "changed_frames_per_cell": [
+      128,
+      128,
+      128,
+      128
+    ],
+    "motion_sha256": "aa5fc02267a68a0c4ec43f94d2656e471054f18316e8c6e3afef38dc44cdc607",
+    "samples": 660
+  },
+  "native_pngs": 32,
+  "profile": "phaser",
+  "source_commit": "1ded231c557f29c734d1acc71da629c0f237457f",
+  "source_logs": {
+    "clarity": [
+      "OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)",
+      "",
+      "ENEMY_CLARITY_NATIVE PASS clarity=true"
+    ],
+    "stock": [
+      "OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)",
+      "",
+      "ENEMY_CLARITY_NATIVE PASS clarity=false"
+    ]
+  },
+  "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+  "status": "actual stage source/metrics/motion/PNG decode+crop digest PASS",
+  "workflow_run": 52936424498
+}

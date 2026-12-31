@@ -1,0 +1,344 @@
+{
+  "base": "f001cdea1475bcb74ca1d6dbea77044452a03dc0",
+  "candidate": "1ded231c557f29c734d1acc71da629c0f237457f",
+  "mode": "fixed logical route; no timed benchmark",
+  "routes": [
+    {
+      "actual_witnesses": {
+        "lesson_rift/15": {
+          "actor": [
+            1,
+            15
+          ],
+          "deaths": [],
+          "distinct_live_snapshots": 9,
+          "distinct_positions": 1,
+          "first_action": null,
+          "first_snapshot_tick": 338,
+          "last_snapshot_tick": 346,
+          "profile": "lesson_rift"
+        },
+        "phaser/3": {
+          "actor": [
+            1,
+            3
+          ],
+          "deaths": [
+            {
+              "ability": "",
+              "event_tick": 346,
+              "resulting_snapshot_tick": 347,
+              "type": "actor_died"
+            }
+          ],
+          "distinct_live_snapshots": 327,
+          "distinct_positions": 187,
+          "first_action": {
+            "ability": "v101_phaser_blink",
+            "event_tick": 200,
+            "resulting_snapshot_tick": 201,
+            "type": "action_started"
+          },
+          "first_snapshot_tick": 20,
+          "last_snapshot_tick": 346,
+          "profile": "phaser"
+        },
+        "phaser/8": {
+          "actor": [
+            1,
+            8
+          ],
+          "deaths": [
+            {
+              "ability": "",
+              "event_tick": 346,
+              "resulting_snapshot_tick": 347,
+              "type": "actor_died"
+            }
+          ],
+          "distinct_live_snapshots": 227,
+          "distinct_positions": 182,
+          "first_action": {
+            "ability": "v101_phaser_blink",
+            "event_tick": 300,
+            "resulting_snapshot_tick": 301,
+            "type": "action_started"
+          },
+          "first_snapshot_tick": 120,
+          "last_snapshot_tick": 346,
+          "profile": "phaser"
+        },
+        "rift_keeper/6": {
+          "actor": [
+            1,
+            6
+          ],
+          "deaths": [
+            {
+              "ability": "",
+              "event_tick": 346,
+              "resulting_snapshot_tick": 347,
+              "type": "actor_died"
+            }
+          ],
+          "distinct_live_snapshots": 267,
+          "distinct_positions": 126,
+          "first_action": {
+            "ability": "v101_rift_keeper_melee",
+            "event_tick": 205,
+            "resulting_snapshot_tick": 206,
+            "type": "action_started"
+          },
+          "first_snapshot_tick": 80,
+          "last_snapshot_tick": 346,
+          "profile": "rift_keeper"
+        }
+      },
+      "arms": [
+        {
+          "camera_scale": 0.569026529788971,
+          "clarity": false,
+          "completed": true,
+          "failure": false,
+          "integrated": false,
+          "max_anchor_error": 0.0,
+          "mounted_total": 0,
+          "peak_all_enemies": 13,
+          "peak_grunt_tick": 387,
+          "peak_grunts": 6,
+          "reward_count": 16,
+          "seen_grunt_views": 8,
+          "start_wave": 10,
+          "tick": 1038
+        },
+        {
+          "camera_scale": 0.569026529788971,
+          "clarity": false,
+          "completed": true,
+          "failure": false,
+          "integrated": true,
+          "max_anchor_error": null,
+          "mounted_total": 8,
+          "peak_all_enemies": 13,
+          "peak_grunt_tick": 387,
+          "peak_grunts": 6,
+          "reward_count": 16,
+          "seen_grunt_views": 8,
+          "start_wave": 10,
+          "tick": 1038
+        },
+        {
+          "camera_scale": 0.569026529788971,
+          "clarity": false,
+          "completed": true,
+          "failure": false,
+          "integrated": false,
+          "max_anchor_error": 0.0,
+          "mounted_total": 0,
+          "peak_all_enemies": 13,
+          "peak_grunt_tick": 387,
+          "peak_grunts": 6,
+          "reward_count": 16,
+          "seen_grunt_views": 8,
+          "start_wave": 10,
+          "tick": 1038
+        },
+        {
+          "camera_scale": 0.569026529788971,
+          "clarity": false,
+          "completed": true,
+          "failure": false,
+          "integrated": true,
+          "max_anchor_error": null,
+          "mounted_total": 8,
+          "peak_all_enemies": 13,
+          "peak_grunt_tick": 387,
+          "peak_grunts": 6,
+          "reward_count": 16,
+          "seen_grunt_views": 8,
+          "start_wave": 10,
+          "tick": 1038
+        }
+      ],
+      "byte_equal_files": {
+        "final.json": "4d8597f4c915b657ee03fe39b3f46a3a6376ae11e3579a6e91b350edf6515c9a",
+        "oracle.json": "eaa00baab278c8e8bd54dca6a476235f45ed78a9f8471244fc6d5bc82914acae",
+        "start.json": "374a480f4029ab60c222f81557d91682a16ac52b4714deeb21fbefabff62b926",
+        "ticks.jsonl": "3a8a37adc68f69944af59ab9733235c492d1f58b336e20e92fccb489bf768939"
+      },
+      "fixture": "8-10",
+      "rewards": 16,
+      "terminal_tick": 1038
+    },
+    {
+      "actual_witnesses": {
+        "encounter_rift/3": {
+          "actor": [
+            1,
+            3
+          ],
+          "deaths": [
+            {
+              "ability": "",
+              "event_tick": 934,
+              "resulting_snapshot_tick": 935,
+              "type": "actor_died"
+            }
+          ],
+          "distinct_live_snapshots": 141,
+          "distinct_positions": 1,
+          "first_action": null,
+          "first_snapshot_tick": 794,
+          "last_snapshot_tick": 934,
+          "profile": "encounter_rift"
+        },
+        "encounter_rift/4": {
+          "actor": [
+            1,
+            4
+          ],
+          "deaths": [
+            {
+              "ability": "",
+              "event_tick": 1249,
+              "resulting_snapshot_tick": 1250,
+              "type": "actor_died"
+            }
+          ],
+          "distinct_live_snapshots": 456,
+          "distinct_positions": 1,
+          "first_action": null,
+          "first_snapshot_tick": 794,
+          "last_snapshot_tick": 1249,
+          "profile": "encounter_rift"
+        },
+        "herald_of_the_void/2": {
+          "actor": [
+            1,
+            2
+          ],
+          "deaths": [
+            {
+              "ability": "",
+              "event_tick": 2738,
+              "resulting_snapshot_tick": 2739,
+              "type": "actor_died"
+            }
+          ],
+          "distinct_live_snapshots": 2738,
+          "distinct_positions": 464,
+          "first_action": {
+            "ability": "v101_herald_melee",
+            "event_tick": 127,
+            "resulting_snapshot_tick": 128,
+            "type": "action_started"
+          },
+          "first_snapshot_tick": 1,
+          "last_snapshot_tick": 2738,
+          "profile": "herald_of_the_void"
+        },
+        "phaser/5": {
+          "actor": [
+            1,
+            5
+          ],
+          "deaths": [
+            {
+              "ability": "",
+              "event_tick": 1210,
+              "resulting_snapshot_tick": 1211,
+              "type": "actor_died"
+            }
+          ],
+          "distinct_live_snapshots": 56,
+          "distinct_positions": 47,
+          "first_action": {
+            "ability": "v101_phaser_melee",
+            "event_tick": 1201,
+            "resulting_snapshot_tick": 1202,
+            "type": "action_started"
+          },
+          "first_snapshot_tick": 1155,
+          "last_snapshot_tick": 1210,
+          "profile": "phaser"
+        }
+      },
+      "arms": [
+        {
+          "camera_scale": 0.569026529788971,
+          "clarity": false,
+          "completed": true,
+          "failure": false,
+          "integrated": false,
+          "max_anchor_error": 0.0,
+          "mounted_total": 0,
+          "peak_all_enemies": 4,
+          "peak_grunt_tick": 0,
+          "peak_grunts": 0,
+          "reward_count": 1,
+          "seen_grunt_views": 0,
+          "start_wave": 21,
+          "tick": 2739
+        },
+        {
+          "camera_scale": 0.569026529788971,
+          "clarity": false,
+          "completed": true,
+          "failure": false,
+          "integrated": true,
+          "max_anchor_error": null,
+          "mounted_total": 0,
+          "peak_all_enemies": 4,
+          "peak_grunt_tick": 0,
+          "peak_grunts": 0,
+          "reward_count": 1,
+          "seen_grunt_views": 0,
+          "start_wave": 21,
+          "tick": 2739
+        },
+        {
+          "camera_scale": 0.569026529788971,
+          "clarity": false,
+          "completed": true,
+          "failure": false,
+          "integrated": false,
+          "max_anchor_error": 0.0,
+          "mounted_total": 0,
+          "peak_all_enemies": 4,
+          "peak_grunt_tick": 0,
+          "peak_grunts": 0,
+          "reward_count": 1,
+          "seen_grunt_views": 0,
+          "start_wave": 21,
+          "tick": 2739
+        },
+        {
+          "camera_scale": 0.569026529788971,
+          "clarity": false,
+          "completed": true,
+          "failure": false,
+          "integrated": true,
+          "max_anchor_error": null,
+          "mounted_total": 0,
+          "peak_all_enemies": 4,
+          "peak_grunt_tick": 0,
+          "peak_grunts": 0,
+          "reward_count": 1,
+          "seen_grunt_views": 0,
+          "start_wave": 21,
+          "tick": 2739
+        }
+      ],
+      "byte_equal_files": {
+        "boss-state.jsonl": "bc30e7245d179990bf29fd8be94f8a42d939b0b33bf8ac2c77a1bd61f5cf83da",
+        "final.json": "04ab62245767b09cce5e75bab0b73e7a0e1813a21fe3963c0c70bdf883de650f",
+        "oracle.json": "b4c9be8a9af1ae196750b49209437280544a233a8b6d224702afd7a0c590c0e1",
+        "start.json": "764c920d5760fcba59de82df256c8cdc9f03bc536d18b9a21178b14bd3db7c79",
+        "ticks.jsonl": "1637c7f9aba4396dff0611ee91c57f605eed182b3eaa7c9178381c8bb52c079f"
+      },
+      "fixture": "8-21",
+      "rewards": 1,
+      "terminal_tick": 2739
+    }
+  ]
+}

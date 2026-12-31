@@ -1,0 +1,53 @@
+[
+  {
+    "completed": true,
+    "exit_code": 0,
+    "failure": false,
+    "fixed_trace_sha256": "7b56be94328e7776003e33f31ceb6bd478d3dbc7a03d6ead2acca9ebe8a4f398",
+    "lesson_rift": [],
+    "profile_live_logical_ticks": {
+      "caster": 1535,
+      "grunt": 1040,
+      "phaser": 404,
+      "rift_keeper": 318,
+      "swarmer": 664
+    },
+    "rewards": 16,
+    "strength_percent": 15,
+    "terminal_tick": 1595
+  },
+  {
+    "completed": true,
+    "exit_code": 0,
+    "failure": false,
+    "fixed_trace_sha256": "f13cb3b391495650da07f927d01649b666f88c5eb4bfb529f22a69710adcc03d",
+    "lesson_rift": [],
+    "profile_live_logical_ticks": {
+      "caster": 606,
+      "grunt": 1011,
+      "phaser": 335,
+      "rift_keeper": 267,
+      "swarmer": 652
+    },
+    "rewards": 16,
+    "strength_percent": 25,
+    "terminal_tick": 1012
+  },
+  {
+    "completed": true,
+    "exit_code": 0,
+    "failure": false,
+    "fixed_trace_sha256": "ab7128ebae4773c113f285d9fd5b77cb8f58936cd7fab54e1daf4ce66fa55ad5",
+    "lesson_rift": [],
+    "profile_live_logical_ticks": {
+      "caster": 603,
+      "grunt": 981,
+      "phaser": 327,
+      "rift_keeper": 267,
+      "swarmer": 651
+    },
+    "rewards": 16,
+    "strength_percent": 35,
+    "terminal_tick": 982
+  }
+]

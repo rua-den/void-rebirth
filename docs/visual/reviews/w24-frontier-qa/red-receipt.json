@@ -1,0 +1,10 @@
+{
+  "base": "f001cdea1475bcb74ca1d6dbea77044452a03dc0",
+  "expected_missing_mount_failures": 356,
+  "categories": {
+    "exact_pixels": 332,
+    "complete_regions": 24
+  },
+  "raw_log_sha256": "abdc36a97b385f53b43b636de2b6827c80255dde1c3b77e8f31375be7d29a3ac",
+  "terminal": "INDEPENDENT_W24_FRONTIER_MOUNTS FAIL checks=2147"
+}
