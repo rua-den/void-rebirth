@@ -1,0 +1,27 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/grunt.tscn"
+bake_scale = 4
+atlas_size = Vector2i(512, 348)
+parts = {
+"Torso": [4, 4, 144, 144, -12, -33, 36, 36],
+"Head": [152, 4, 112, 104, -13, -15, 28, 26],
+"RiveterCylinder": [268, 4, 120, 60, -1, -3, 30, 15],
+"Pelvis": [392, 4, 96, 64, -11, -4, 24, 16],
+"FrontArm": [4, 152, 60, 96, -7, -4, 15, 24],
+"BackArm": [68, 152, 52, 92, -6, -4, 13, 23],
+"FrontFore": [124, 152, 52, 96, -6, -4, 13, 24],
+"BackFore": [180, 152, 48, 92, -5, -4, 12, 23],
+"BackFist": [232, 152, 52, 52, -6, -5, 13, 13],
+"FrontThigh": [288, 152, 60, 92, -7, -4, 15, 23],
+"BackThigh": [352, 152, 56, 88, -6, -4, 14, 22],
+"FrontCalf": [412, 152, 52, 96, -6, -4, 13, 24],
+"BackCalf": [4, 252, 48, 92, -6, -4, 12, 23],
+"FrontFoot": [56, 252, 72, 44, -6, -6, 18, 11],
+"BackFoot": [132, 252, 68, 44, -6, -6, 17, 11]
+}

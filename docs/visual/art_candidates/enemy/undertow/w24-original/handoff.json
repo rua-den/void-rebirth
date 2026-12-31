@@ -1,0 +1,52 @@
+{
+  "schema": "void.enemy-part-atlas.source.v1",
+  "profile": "undertow",
+  "revision": "w24-original",
+  "status": "REVIEW_ONLY",
+  "provenance": "New original generated from the authored Abbey Undertow art direction and stock Spitter proportions. No previously generated or stock texture supplied as a source.",
+  "base": "bb584da3dda306b6cc77c053d4d2dcf8e8a61c6e",
+  "host": "res://game/presentation/enemies/scenes/spitter.tscn",
+  "source": {
+    "file": "undertow_source.png",
+    "sha256": "02bbf92bc40bef05ce46b437680c473d2c66589c882cffb6c580f7bfd3abf867",
+    "generator": "ImageGen",
+    "prompt": "Create one original modular 2D game asset source sheet for exactly UNDERTOW, a low crouched Abbey creature of shell and worn sea-stone in the VOID action roguelite universe. Image wide landscape 1536x1024, perfectly transparent, EXACTLY SIX PHYSICALLY DISCONNECTED objects arranged in a 3 column by 2 row sheet in exact reading order, each wholly inside its own third-by-half cell with abundant transparent gutters, no labels or ancillary marks. Side view facing RIGHT. Match all parts to one cohesive stylized painterly 2D game enemy, chunky angular surfaces, readable broad planes for 70 pixel native render, substantial dark shadow masses, light muted green turquoise patina and limestone highlights. Sparse pale aquamarine accents. Top-left a crouched elongated little swimmer torso, broad back horizontal sea-stone with rear slightly pointed, clean jawless shoulder undercut and compact body, WITHOUT head, arms, legs or shell. Top-middle its detached high rounded turquoise single shell/carpace wedge, pale turbid verdigris, dark slate ribs, solid isolated turtle/crab armor without creatures. Top-right standalone low angular wide predatory amphibian head facing right, very broad dorsal brow, subdued submerged turquoise gill/throat light on lower cheek with small naturally dark horizontal mouth opening, low profile, no weapon, no neck or attachment. Bottom-left a detached compact tapered neck connector stump, dark sea-stone near collar and turquoise pale patches, single upside down taper. Bottom-middle a separate hanging arm assembly with compact rounded hand, clear upper forearm seam near midpoint and flexed wrist, slim slab silhouette, readable at 5 world pixels. Bottom-right a discrete standing leg assembly with independent upper thigh/calving ankle visual seams and toe-forward swimming boot, angle nearly vertical, toes to right, each visually easy to isolate by cuts, no tail. Source intended for realtime rigging. Do not make one connected character. Six pieces only, no extra gear, no reflections, no glow leaking out, no waves, no outlines outside the subject, no scenery, no text. Transparent alpha."
+  },
+  "pack": "node tools/visual/pack_undertow_r01_parts.mjs",
+  "suppression": [
+    "GlandSpotA",
+    "GlandSpotB",
+    "GlandSpotC",
+    "Quill0",
+    "Quill1",
+    "Quill2",
+    "Belly",
+    "Snout",
+    "Mouth",
+    "Frill",
+    "Eye",
+    "UndertowCrest",
+    "UndertowTail"
+  ],
+  "preserve": [
+    "MouthGlow",
+    "mechanical joints",
+    "authored motion",
+    "wave cue and gameplay timing"
+  ],
+  "review": {
+    "owner_appearance": "NOT_RUN",
+    "live_gameplay": "NOT_RUN",
+    "integration": "NOT_RUN",
+    "structural": "PASS: project layout validator and 12 RGBA regions with four-texel transparent guards",
+    "reproducibility": "PASS: source SHA validated and repeated pack verified byte-identical atlas and manifest",
+    "offline_native": "PASS: Godot 4.8 import, 660 mirrored 60 Hz samples and 19140 exact joint transforms across six stock clips, feet/silhouette/MouthGlow/stock restoration preserved",
+    "offline_appearance": "Six both-facing native captures inspected at close and gameplay scale. The slate detail compresses at gameplay distance; the arched shell and cyan gills remain visible. The wave cue is outside this isolated mount proof."
+  },
+  "outputs": {
+    "assets/characters/undertow_part_atlas/undertow_parts.png": "9cc0858f1916245aeb0cb18256fbae6fb7d9386460ffa0105327ec9a7e939b12",
+    "assets/characters/undertow_part_atlas/manifest.tres": "fac652369c65285a5a17674a7781fe63e8dd835bbe7653d1f647c64b2ed9a051",
+    "assets/characters/undertow_part_atlas/undertow_parts.png.import": "c7832f7252ce18e377cd39c811d4e69a42f3feadb6905864078497bf7eeaddf6",
+    "docs/visual/art_candidates/enemy/undertow/w24-original/layout.json": "514311fa87e1dd91941be22713a02440d1a15eb2eaf8a562648b6b34e89ecbf7"
+  }
+}

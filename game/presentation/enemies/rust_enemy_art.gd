@@ -17,13 +17,13 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 				(old as CanvasItem).hide()
 		for old: Node in rig.find_children("*","EnemyPart",true,false):
 			(old as EnemyPart).in_silhouette = false
-		_poly(rig,[Vector2(-25,1),Vector2(-14,-17),Vector2(13,-17),Vector2(25,1),Vector2(13,0),Vector2(6,-8),Vector2(-7,-8),Vector2(-14,1)],IRON)
-		_poly(rig,[Vector2(-6,-3),Vector2(-3,-22),Vector2(3,-22),Vector2(6,-3)],COPPER)
-		_bar(rig,Vector2(-14,-38),Vector2(29,17),IRON)
-		_bar(rig,Vector2(4,-36),Vector2(33,7),COPPER)
-		_bar(rig,Vector2(30,-38),Vector2(8,11),RIM)
-		_disc(rig,Vector2(-9,-31),7,COPPER)
-		_disc(rig,Vector2(-9,-31),2.6,SLOT)
+		_poly(rig,[Vector2(-25,1),Vector2(-14,-17),Vector2(13,-17),Vector2(25,1),Vector2(13,0),Vector2(6,-8),Vector2(-7,-8),Vector2(-14,1)],IRON).name = "TurretChassis"
+		_poly(rig,[Vector2(-6,-3),Vector2(-3,-22),Vector2(3,-22),Vector2(6,-3)],COPPER).name = "TurretStem"
+		_bar(rig,Vector2(-14,-38),Vector2(29,17),IRON).name = "TurretHousing"
+		_bar(rig,Vector2(4,-36),Vector2(33,7),COPPER).name = "TurretSleeve"
+		_bar(rig,Vector2(30,-38),Vector2(8,11),RIM).name = "TurretCollar"
+		_disc(rig,Vector2(-9,-31),7,COPPER).name = "TurretIndicatorRing"
+		_disc(rig,Vector2(-9,-31),2.6,SLOT).name = "TurretIndicatorGlass"
 		return
 	var head := rig.find_child("Head",true,false) as Node2D
 	var torso := rig.find_child("Torso",true,false) as Node2D
@@ -41,10 +41,10 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 		&"riveter":
 			var arm := rig.find_child("FrontHand",true,false) as Node2D
 			if arm == null: arm = torso
-			_bar(arm,Vector2(0,-4),Vector2(28,8),COPPER)
-			_disc(arm,Vector2(5,4),8,IRON)
-			_disc(arm,Vector2(5,4),3,RIM)
-			_bar(head,Vector2(-14,-13),Vector2(27,6),RIM)
+			_bar(arm,Vector2(0,-4),Vector2(28,8),COPPER).name = "RiveterCylinder"
+			_disc(arm,Vector2(5,4),8,IRON).name = "RiveterCylinderHousing"
+			_disc(arm,Vector2(5,4),3,RIM).name = "RiveterCylinderCore"
+			_bar(head,Vector2(-14,-13),Vector2(27,6),RIM).name = "RiveterVisor"
 		&"vent_keeper":
 			_piston(torso,Vector2(-16,2),1.0)
 			_piston(torso,Vector2(-30,5),0.8)

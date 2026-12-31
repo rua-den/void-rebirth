@@ -127,22 +127,32 @@ static func _abbey(rig: EnemyRig, id: StringName) -> void:
 			var hood := _poly(head,[Vector2(-12,-4),Vector2(-10,-21),Vector2(11,-12),Vector2(12,-4)],slate)
 			hood.name = "BellRingerHood"
 		&"undertow":
-			_poly(head,[Vector2(-22,-9),Vector2(-40,-26),Vector2(-20,-20),Vector2(-2,-13),Vector2(10,-6)],edge)
-			_poly(torso,[Vector2(-21,2),Vector2(-46,10),Vector2(-30,-2),Vector2(-48,-8),Vector2(-12,-11)],sea)
+			var crest := _poly(head,[Vector2(-22,-9),Vector2(-40,-26),Vector2(-20,-20),Vector2(-2,-13),Vector2(10,-6)],edge)
+			crest.name = "UndertowCrest"
+			var tail := _poly(torso,[Vector2(-21,2),Vector2(-46,10),Vector2(-30,-2),Vector2(-48,-8),Vector2(-12,-11)],sea)
+			tail.name = "UndertowTail"
 		&"drowned_prior":
-			_poly(head,[Vector2(-16,-4),Vector2(-13,-24),Vector2(0,-37),Vector2(13,-23),Vector2(14,-4)],gold)
-			_poly(head,[Vector2(-10,-8),Vector2(0,-30),Vector2(9,-8)],slate)
-			_bell(torso,Vector2(26,0),1.05)
+			var mitre := _poly(head,[Vector2(-16,-4),Vector2(-13,-24),Vector2(0,-37),Vector2(13,-23),Vector2(14,-4)],gold)
+			mitre.name = "DrownedPriorMitre"
+			var inset := _poly(head,[Vector2(-10,-8),Vector2(0,-30),Vector2(9,-8)],slate)
+			inset.name = "DrownedPriorMitreInset"
+			_bell(torso, Vector2(26,0), 1.05, "DrownedPrior")
 		&"abbess_of_tides":
 			for side: float in [-1.0,1.0]:
+				var placement := "Back" if side < 0.0 else "Front"
 				var veil := _poly(head,[Vector2(-9,-11),Vector2(-23,-20),Vector2(-36,-15),Vector2(-41,28),Vector2(-33,49),Vector2(-24,19),Vector2(-19,27),Vector2(-17,-2)],sea)
 				veil.scale.x = side
+				veil.name = "Abbess" + placement + "Veil"
 				var branch := _poly(head,[Vector2(-14,-9),Vector2(-25,-31),Vector2(-23,-44),Vector2(-17,-32),Vector2(-6,-21)],gold)
 				branch.scale.x = side
-			_poly(head,[Vector2(-12,-11),Vector2(0,-47),Vector2(12,-11)],slate)
-			_disc(head,Vector2(0,-23),5,edge)
-			_poly(torso,[Vector2(-13,-38),Vector2(9,-41),Vector2(18,32),Vector2(0,22),Vector2(-14,35)],slate)
-			_bell(torso,Vector2(5,-4),0.62)
+				branch.name = "Abbess" + placement + "Branch"
+			var crown := _poly(head,[Vector2(-12,-11),Vector2(0,-47),Vector2(12,-11)],slate)
+			crown.name = "AbbessCrown"
+			var stone := _disc(head,Vector2(0,-23),5,edge)
+			stone.name = "AbbessCrownStone"
+			var mantle := _poly(torso,[Vector2(-13,-38),Vector2(9,-41),Vector2(18,32),Vector2(0,22),Vector2(-14,35)],slate)
+			mantle.name = "AbbessMantle"
+			_bell(torso, Vector2(5, -4), 0.62, "Abbess")
 
 
 static func _bell(parent: Node2D, location: Vector2, unit: float, name_prefix: String = "") -> void:
