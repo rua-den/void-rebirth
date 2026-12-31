@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_wizard_t3_rod",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY review candidate based on docs/visual/art_candidates/weapon_wizard_t3_rod/r03. Opaque main-hand contact at [36, 204], alpha bounds (23, 10, 49, 246), projected pre-rotation footprint (4.1, 37.4) px at authoring scale 0.32.",
+  "provenance": "Original OpenAI ImageGen cutout; alpha crop, uniform normalization, and derived inventory portrait.",
+  "visual_key": "weapon_wizard_t3_rod",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    72,
+    256
+  ],
+  "atlas_sha256": "cd91f9a20113f582a89137433d29617e751a081957b6cdf261699bc0071166ea",
+  "parts": [
+    {
+      "part_id": "rod",
+      "role": "gear",
+      "file": "sprites/rod.png",
+      "size": [
+        72,
+        256
+      ],
+      "pivot_px": [
+        36,
+        204
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.4957627118644068,
+        0.4957627118644068
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "bf3a65c1e16f879f5bbb9312620a6247a4a56149797faea076e1fc0879d3e1a7",
+      "rect": [
+        0,
+        0,
+        72,
+        256
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "bf3a65c1e16f879f5bbb9312620a6247a4a56149797faea076e1fc0879d3e1a7"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "9518da59a69d3d3fb967fe86d27cf3c19ed7f83d94af03256cd52ca40473cbbc",
+      "sha256": "9518da59a69d3d3fb967fe86d27cf3c19ed7f83d94af03256cd52ca40473cbbc"
+    }
+  ]
+}

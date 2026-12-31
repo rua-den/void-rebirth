@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_wizard_t3_rod",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY review candidate based on docs/visual/art_candidates/weapon_wizard_t3_rod/r03. Opaque main-hand contact at [36, 204], alpha bounds (23, 10, 49, 246), projected pre-rotation footprint (4.1, 37.4) px at authoring scale 0.32.",
+  "provenance": "Original OpenAI ImageGen cutout; alpha crop, uniform normalization, and derived inventory portrait.",
+  "parts": [
+    {
+      "part_id": "rod",
+      "role": "gear",
+      "file": "rod.png",
+      "size": [
+        72,
+        256
+      ],
+      "pivot_px": [
+        36,
+        204
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.4957627118644068,
+        0.4957627118644068
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "inventory.png"
+    }
+  ]
+}
