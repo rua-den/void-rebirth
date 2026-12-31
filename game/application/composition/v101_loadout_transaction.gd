@@ -119,7 +119,7 @@ static func _append_mastery(rows: Array[TypedStatContribution], context: V101Loa
 		diag.add(CODE_SCOPE, "loadout", "w2_mastery_actor", "Mastery must match the current live actor and generation.")
 		return null
 	if ((scope.rank_id == AttributeAllocation.BASE and context.class_id != &"base")
-			or (scope.rank_id == AttributeAllocation.RANK_1
+			or (RankRules.order(scope.rank_id) >= 1
 			and V101ItemTemplate.FAMILY_CLASSES.get(scope.career_family_id, &"") != context.class_id)):
 		diag.add(CODE_SCOPE, "loadout", "w2_mastery_career", "Mastery career must match the committed class.")
 		return null
