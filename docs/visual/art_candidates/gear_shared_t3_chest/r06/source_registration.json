@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_chest",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Provisional revision based on docs/visual/art_candidates/gear_shared_t3_chest/r05. The chest shell and separate near shoulder cap keep the prior candidate pivots, mounts and layers. Each is centered inside the prior painted envelope.",
+  "provenance": "Original OpenAI ImageGen artwork for VOID REBIRTH, alpha-trimmed and uniformly resized.",
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    },
+    {
+      "part_id": "chest_shell",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "chest_shell.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "chest",
+      "rotation_deg": 90,
+      "scale": [
+        0.625,
+        0.625
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    },
+    {
+      "part_id": "near_shoulder_cap",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "near_shoulder_cap.png",
+      "pivot_px": [
+        49,
+        64
+      ],
+      "mount_id": "shoulder_r",
+      "rotation_deg": 0,
+      "scale": [
+        0.2558139534883721,
+        0.2558139534883721
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    }
+  ]
+}

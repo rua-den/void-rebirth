@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_chest",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Provisional revision based on docs/visual/art_candidates/gear_shared_t3_chest/r05. The chest shell and separate near shoulder cap keep the prior candidate pivots, mounts and layers. Each is centered inside the prior painted envelope.",
+  "provenance": "Original OpenAI ImageGen artwork for VOID REBIRTH, alpha-trimmed and uniformly resized.",
+  "visual_key": "gear_shared_t3_chest",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    256,
+    128
+  ],
+  "atlas_sha256": "21a4fcb0b411909b26b8f01d1d85f029457457eb2ef75ee441ef6f14b8f01da7",
+  "parts": [
+    {
+      "part_id": "chest_shell",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/chest_shell.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "chest",
+      "rotation_deg": 90,
+      "scale": [
+        0.625,
+        0.625
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "2fd727618801fd87391115fe890c65ba7a4c55059fb643147141eb1f19189884",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "2fd727618801fd87391115fe890c65ba7a4c55059fb643147141eb1f19189884"
+    },
+    {
+      "part_id": "near_shoulder_cap",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/near_shoulder_cap.png",
+      "pivot_px": [
+        49,
+        64
+      ],
+      "mount_id": "shoulder_r",
+      "rotation_deg": 0,
+      "scale": [
+        0.2558139534883721,
+        0.2558139534883721
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "57643c8aef1a2f7f2a101360b6dc99687221e2c9489955b883107768b099d5af",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "57643c8aef1a2f7f2a101360b6dc99687221e2c9489955b883107768b099d5af"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "55318d42af303877e38e138b2767c084d83ebcf1c0d707e252afa131aee567f0",
+      "sha256": "55318d42af303877e38e138b2767c084d83ebcf1c0d707e252afa131aee567f0"
+    }
+  ]
+}
