@@ -1,0 +1,52 @@
+[
+  {
+    "actual": "REJECTED",
+    "detail": "delivered steps do not match adjacent tick advancement",
+    "name": "zero steps while tick advances"
+  },
+  {
+    "actual": "REJECTED",
+    "detail": "timed frame exceeds accumulator step cap",
+    "name": "steps beyond accumulator cap"
+  },
+  {
+    "actual": "REJECTED",
+    "detail": "sample wall interval exceeds execution receipt",
+    "name": "wall interval exceeds whole run"
+  },
+  {
+    "actual": "REJECTED",
+    "detail": "sample synchronous pipeline exceeds execution receipt",
+    "name": "pipeline sum exceeds whole arm receipt"
+  },
+  {
+    "actual": "REJECTED",
+    "detail": "synchronous pipeline exceeds elapsed frame",
+    "name": "pipeline exceeds second measured frame but within arm receipt"
+  },
+  {
+    "actual": "REJECTED",
+    "detail": "timed tick/wave outside legal fixed route",
+    "name": "all four arms wrong authoritative wave"
+  },
+  {
+    "actual": "REJECTED",
+    "detail": "timed live profile composition differs from fixed snapshot",
+    "name": "same-tick fixed live roster mismatch"
+  },
+  {
+    "actual": "REJECTED",
+    "detail": "timed live profile composition differs from fixed snapshot",
+    "name": "same live IDs but incorrect authoritative per-ID count"
+  },
+  {
+    "actual": "REJECTED",
+    "detail": "empty/truncated JSONL: /tmp/w24-boss-negative-rmm49vfn/diagnostic-1/fixed_stock/boss-state.jsonl",
+    "name": "identically empty boss state"
+  },
+  {
+    "actual": "REJECTED",
+    "detail": "fixed boss trace count mismatch",
+    "name": "identically truncated boss state"
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "gearwright": {
+    "actual_pngs": 32,
+    "artifact_id": 18302576069,
+    "artifact_sha256": "1130d90d4162cadb5e635b3282253964dcb1ce1a7325b2f96ed175a41086601b",
+    "source_commit": "417fe80c19912349ffbccbbfc492f311678138f4",
+    "source_tree": "3c690b83782941b4366fa97533ad0b5198bacd3c"
+  },
+  "iron_bailiff": {
+    "actual_pngs": 32,
+    "artifact_id": 18302443153,
+    "artifact_sha256": "0a2e7c564360cdaae4f2bd333aca290e34203347ec36beebeadb8b0120997a4f",
+    "source_commit": "417fe80c19912349ffbccbbfc492f311678138f4",
+    "source_tree": "3c690b83782941b4366fa97533ad0b5198bacd3c"
+  },
+  "re_signed_truncated_png_negative": {
+    "reason": "cannot identify image file '/tmp/w24-qa-damaged-historical-png-wq6l8pob/vent_keeper/stock/00000.png'",
+    "rejected": true
+  },
+  "vent_keeper": {
+    "actual_pngs": 32,
+    "artifact_id": 18301684689,
+    "artifact_sha256": "eb0a4f95256aafc2df1a9777b81a4e606b606c7e7f296ff464fcfb40db2e92b6",
+    "source_commit": "417fe80c19912349ffbccbbfc492f311678138f4",
+    "source_tree": "3c690b83782941b4366fa97533ad0b5198bacd3c"
+  }
+}

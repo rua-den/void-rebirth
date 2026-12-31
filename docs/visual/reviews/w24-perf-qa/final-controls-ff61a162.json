@@ -1,0 +1,317 @@
+[
+  {
+    "actual": "invalid",
+    "detail": "arm source_tree mismatch",
+    "expected": "invalid",
+    "name": "wrong source tree",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "arm probe_sha256 mismatch",
+    "expected": "invalid",
+    "name": "wrong probe hash",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "arm plan or fixture digest mismatch",
+    "expected": "invalid",
+    "name": "wrong fixture hash",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "arm plan or fixture digest mismatch",
+    "expected": "invalid",
+    "name": "wrong plan hash",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "arm engine_version mismatch",
+    "expected": "invalid",
+    "name": "wrong receipt engine",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "arm engine_sha256 mismatch",
+    "expected": "invalid",
+    "name": "wrong engine binary digest",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "missing or mismatched same-runner host identity",
+    "expected": "invalid",
+    "name": "different campaign",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "timed host differs from fixed campaign",
+    "expected": "invalid",
+    "name": "different host even with re-signed host hash",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "wrong execution chronology/order",
+    "expected": "invalid",
+    "name": "cross-case chronology overlap",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "wrong flags or failed execution",
+    "expected": "invalid",
+    "name": "legacy lab flag",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "wrong flags or failed execution",
+    "expected": "invalid",
+    "name": "fake fixed-fps flag",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "wrong execution chronology/order",
+    "expected": "invalid",
+    "name": "ABBA overlap",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "wrong execution chronology/order",
+    "expected": "invalid",
+    "name": "zero duration",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "wrong flags or failed execution",
+    "expected": "invalid",
+    "name": "nonzero exit",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "profile actual atlas binding mismatch charger",
+    "expected": "invalid",
+    "name": "missing observed profile in R01",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "unexpected profile IDs",
+    "expected": "invalid",
+    "name": "unknown zero-density profile",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "bad profile counters charger",
+    "expected": "invalid",
+    "name": "bool masquerading as count",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "profile actual atlas binding mismatch charger",
+    "expected": "invalid",
+    "name": "atlas dying without dying view",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "impossible profile cue count charger",
+    "expected": "invalid",
+    "name": "impossible persistent cue count",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "profile sample order/tick mismatch",
+    "expected": "invalid",
+    "name": "duplicate observation frame",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "profile sample order/tick mismatch",
+    "expected": "invalid",
+    "name": "wrong observation tick",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "timed metadata mismatch renderer",
+    "expected": "invalid",
+    "name": "different renderer",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "timed metadata mismatch cache",
+    "expected": "invalid",
+    "name": "wrong cache bit",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "timed metadata mismatch renderer_vendor",
+    "expected": "invalid",
+    "name": "wrong GPU vendor",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "timed metadata mismatch renderer_api_version",
+    "expected": "invalid",
+    "name": "wrong render API version",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "timed run must remain RUNNING through target",
+    "expected": "invalid",
+    "name": "target reached but app FAILED",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "wrong integrated mode or legacy lab flag",
+    "expected": "invalid",
+    "name": "contradictory candidate flag",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "non-finite JSON: NaN",
+    "expected": "invalid",
+    "name": "nonfinite camera scale",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "invalid timed row",
+    "expected": "invalid",
+    "name": "zero wall duration",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "malformed or negative timing row",
+    "expected": "invalid",
+    "name": "negative pipeline duration",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "malformed or negative timing row",
+    "expected": "invalid",
+    "name": "nan wall duration",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "timed sample count mismatch",
+    "expected": "invalid",
+    "name": "missing trailing sample",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "delivered steps do not match adjacent tick advancement",
+    "expected": "invalid",
+    "name": "duplicate CSV observation tick not in sidecar",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "failed Godot evidence",
+    "expected": "invalid",
+    "name": "PASS with diagnostic error",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "timed live profile composition differs from fixed snapshot",
+    "expected": "insufficient",
+    "name": "profile substituted despite unchanged total density",
+    "ok": true
+  },
+  {
+    "actual": "insufficient",
+    "detail": {
+      "certified": false,
+      "exact": {
+        "diagnostic-1": "MATCHED_EXACT_TICK_COHORTS",
+        "diagnostic-4": "INSUFFICIENT_MATCHED_NATIVE_COHORTS"
+      },
+      "status": "SYNTHETIC_DIAGNOSTIC_ONLY"
+    },
+    "expected": "insufficient",
+    "name": "only grouped cohort overlap",
+    "ok": true
+  },
+  {
+    "actual": "insufficient",
+    "detail": {
+      "certified": false,
+      "exact": {
+        "diagnostic-1": "MATCHED_EXACT_TICK_COHORTS",
+        "diagnostic-4": "INSUFFICIENT_MATCHED_NATIVE_COHORTS"
+      },
+      "status": "SYNTHETIC_DIAGNOSTIC_ONLY"
+    },
+    "expected": "insufficient",
+    "name": "single exact tick despite all33 IDs",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "required profiles not observed in real fixed route",
+    "expected": "invalid",
+    "name": "required actor absent from both fixed traces despite valid re-signed parity",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "unreviewed/missing artifact fields, including actual boss trace",
+    "expected": "invalid",
+    "name": "boss without mandatory boss-state trace",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "predeclared cases must cover all 33 separately at 1x and 4x",
+    "expected": "invalid",
+    "name": "missing speed coverage",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "bad case required IDs",
+    "expected": "invalid",
+    "name": "duplicate required profile",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "duplicate or invalid case ID",
+    "expected": "invalid",
+    "name": "duplicate case ID",
+    "ok": true
+  },
+  {
+    "actual": "invalid",
+    "detail": "symlink artifact: profiles.jsonl",
+    "expected": "invalid",
+    "name": "symbolic link timing sidecar",
+    "ok": true
+  }
+]

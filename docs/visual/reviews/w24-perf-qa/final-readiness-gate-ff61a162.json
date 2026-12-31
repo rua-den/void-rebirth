@@ -1,0 +1,26 @@
+{
+  "default-runner": {
+    "exit_code": 2,
+    "no_timed_dispatch": true,
+    "results_dir_created": false,
+    "stderr": "W24 BLOCKED: actual runtime Part Atlas registry incomplete or extra: 24/33; missing ['briar_hart', 'caster', 'charger', 'encounter_rift', 'herald_of_the_void', 'lesson_rift', 'phaser', 'rift_keeper', 'weeping_stag']\n",
+    "stdout": ""
+  },
+  "explicit-no-engine": {
+    "exit_code": 2,
+    "no_timed_dispatch": true,
+    "results_dir_created": false,
+    "stderr": "W24 BLOCKED: actual runtime Part Atlas registry incomplete or extra: 24/33; missing ['briar_hart', 'caster', 'charger', 'encounter_rift', 'herald_of_the_void', 'lesson_rift', 'phaser', 'rift_keeper', 'weeping_stag']\n",
+    "stdout": ""
+  },
+  "probe_sha256": "c09fb50fdbfc911593caedfea093f542ea812adef501a3565fb2a42ac5a37716",
+  "readiness": {
+    "exit_code": 2,
+    "no_timed_dispatch": true,
+    "results_dir_created": false,
+    "stderr": "W24 BLOCKED: actual runtime Part Atlas registry incomplete or extra: 24/33; missing ['briar_hart', 'caster', 'charger', 'encounter_rift', 'herald_of_the_void', 'lesson_rift', 'phaser', 'rift_keeper', 'weeping_stag']\n",
+    "stdout": ""
+  },
+  "source_commit": "ff61a162736518ca8d5cfaeeafb5981298f012b1",
+  "source_tree": "3d663cec6b87ae77f9890a8392ce90edab269ae1"
+}
