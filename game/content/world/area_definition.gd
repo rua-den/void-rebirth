@@ -50,7 +50,7 @@ static func create(p_id: StringName, p_order: int, p_playable: bool, p_display_n
 
 ## Base areas are also available to promoted characters.
 func meets_rank_gate(rank_id: StringName) -> bool:
-	return rank_gate == AttributeAllocation.BASE or rank_id == rank_gate
+	return rank_gate == AttributeAllocation.BASE or RankRules.allows(rank_id, rank_gate)
 
 
 ## The active tier threshold at the requested wave, including the boss wave.

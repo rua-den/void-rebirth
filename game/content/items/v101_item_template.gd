@@ -20,6 +20,9 @@ const FAMILY_CLASSES: Dictionary = {
 	&"gloves": &"brawler", &"knuckle_dusters": &"brawler", &"claws": &"brawler",
 	&"dagger": &"assassin", &"curved_sword": &"assassin", &"dual_blades": &"assassin",
 }
+## V101-D89/D100: minimum level and exact class rank of every tier above the first.
+const _TIER_GATES: Dictionary = {2: [30, &"rank_1"], 3: [55, &"rank_1"],
+	4: [80, &"rank_2"], 5: [150, &"rank_3"]}
 const TRIAL_FAMILIES: Array[StringName] = [&"sword", &"slingshot", &"wand", &"gloves", &"dagger"]
 const RANK_I_WEAPON_FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow", &"bow", &"dual_blades", &"rod", &"spellbook", &"curved_sword"]
 const CLASSES: Array[StringName] = [&"base", &"warrior", &"archer", &"wizard", &"brawler", &"assassin"]
@@ -56,12 +59,9 @@ static func supports_weapon_family(family: StringName) -> bool:
 
 static func is_weapon_family_eligible(family: StringName, class_id: StringName,
 		rank_id: StringName) -> bool:
-	match rank_id:
-		&"base":
-			return class_id == &"base" and TRIAL_FAMILIES.has(family)
-		&"rank_1":
-			return supports_weapon_family(family) and FAMILY_CLASSES[family] == class_id
-	return false
+	if rank_id == &"base":
+		return class_id == &"base" and TRIAL_FAMILIES.has(family)
+	return RankRules.has(rank_id) and supports_weapon_family(family) and FAMILY_CLASSES[family] == class_id
 
 
 static func valid_id(id: StringName) -> bool:
@@ -109,10 +109,10 @@ func validate() -> ValidationResult:
 	if (slot_id == &"weapon" and not FAMILY_CLASSES.has(weapon_family_id)) \
 			or (slot_id != &"weapon" and weapon_family_id != &""):
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "weapon_family_id", "Weapon family/slot mismatch.")
-	if tier not in [1, 2, 3] or min_character_level < 1 or min_character_level > 80 \
-			or min_class_rank not in [&"base", &"rank_1"] \
-			or (tier >= 2 and (roll_schema_version != ROLL_SCHEMA_V2
-				or min_character_level < (30 if tier == 2 else 55) or min_class_rank != &"rank_1")):
+	if (tier != 1 and not _TIER_GATES.has(tier)) or min_character_level < 1 \
+			or min_character_level > RankRules.MAX_LEVEL or not RankRules.has(min_class_rank) \
+			or (_TIER_GATES.has(tier) and (roll_schema_version != ROLL_SCHEMA_V2
+				or min_character_level < _TIER_GATES[tier][0] or min_class_rank != _TIER_GATES[tier][1])):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "eligibility", "Invalid tier, rank or level requirement.")
 	var classes_seen: Dictionary = {}
 	for id: StringName in class_eligibility:
@@ -165,7 +165,8 @@ func is_eligible(class_id: StringName, rank_id: StringName, level: int) -> bool:
 		if class_id != &"base" or level > 30 or min_class_rank != &"base":
 			return false
 		return slot_id != &"weapon" or is_weapon_family_eligible(weapon_family_id, class_id, rank_id)
-	if rank_id != &"rank_1" or class_id == &"base" or level < 30 or level > 80:
+	if class_id == &"base" or level < RankRules.promote_level(rank_id) or level > RankRules.cap(rank_id) \
+			or not RankRules.allows(rank_id, min_class_rank):
 		return false
 	return slot_id != &"weapon" or is_weapon_family_eligible(weapon_family_id, class_id, rank_id)
 
