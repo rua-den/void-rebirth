@@ -38,7 +38,12 @@
         ]
       }
     },
-    {"id": "V101_FARM_RATES", "scripts": ["tests/unit/V101_FARM_RATES/test_farm_rates.gd"]},
+    {
+      "id": "V101_FARM_RATES",
+      "scripts": [
+        "tests/unit/V101_FARM_RATES/test_farm_rates.gd"
+      ]
+    },
     {
       "id": "F01",
       "scripts": [
@@ -391,7 +396,9 @@
         "tests/unit/V101_LOOP_GEAR/test_codex.gd"
       ],
       "required_cases": {
-        "tests/unit/V101_LOOP_GEAR/test_pack_gear.gd": ["test_quote_selection_cancel_confirm_and_protection"],
+        "tests/unit/V101_LOOP_GEAR/test_pack_gear.gd": [
+          "test_quote_selection_cancel_confirm_and_protection"
+        ],
         "tests/integration/V101_W2_BASE/test_v101_pack_salvage.gd": [
           "test_last_starter_is_kept_until_an_equip_eligible_replacement_is_accessible"
         ],
@@ -1187,9 +1194,33 @@
       ],
       "required_cases": {
         "tests/integration/V101_IDLE_M21/test_roster_runtime.gd": [
-          "test_five_base_slots_and_duplicate_professions_preserve_run_owner"
+          "test_five_base_slots_and_duplicate_professions_preserve_run_owner",
+          "test_salvaged_starters_are_never_granted_again",
+          "test_failed_save_leaves_roster_and_selection_untouched",
+          "test_run_refuses_roster_commands_and_rewards_stay_with_their_owner",
+          "test_switching_settles_no_time_away"
         ]
       }
+    },
+    {
+      "id": "V101_RANK23_RULES",
+      "scripts": [
+        "tests/unit/V101_RANK23/test_advancement.gd",
+        "tests/unit/V101_RANK23/test_gear_score_and_stats.gd",
+        "tests/unit/V101_RANK23/test_rank_rules.gd"
+      ]
+    },
+    {
+      "id": "V101_RANK23_SAVE",
+      "scripts": [
+        "tests/integration/V101_RANK23_SAVE/test_rank23_save.gd"
+      ]
+    },
+    {
+      "id": "V101_RANK23_SERVICES",
+      "scripts": [
+        "tests/integration/V101_RANK23_SERVICES/test_rank23_services.gd"
+      ]
     }
   ]
 }
