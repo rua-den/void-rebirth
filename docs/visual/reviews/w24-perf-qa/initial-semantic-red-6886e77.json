@@ -1,0 +1,42 @@
+[
+  {
+    "actual": "UNDETECTED",
+    "detail": "MATCHED_EXACT_TICK_COHORTS",
+    "name": "zero steps while tick advances"
+  },
+  {
+    "actual": "UNDETECTED",
+    "detail": "MATCHED_EXACT_TICK_COHORTS",
+    "name": "steps beyond accumulator cap"
+  },
+  {
+    "actual": "UNDETECTED",
+    "detail": "MATCHED_EXACT_TICK_COHORTS",
+    "name": "wall interval exceeds whole run"
+  },
+  {
+    "actual": "UNDETECTED",
+    "detail": "MATCHED_EXACT_TICK_COHORTS",
+    "name": "pipeline exceeds elapsed frame"
+  },
+  {
+    "actual": "UNDETECTED",
+    "detail": "MATCHED_EXACT_TICK_COHORTS",
+    "name": "all four arms wrong authoritative wave"
+  },
+  {
+    "actual": "UNDETECTED",
+    "detail": "MATCHED_EXACT_TICK_COHORTS",
+    "name": "same-tick fixed live roster mismatch"
+  },
+  {
+    "actual": "UNDETECTED",
+    "detail": "FIXED_AUTHORITATIVE_PARITY",
+    "name": "identically empty boss state"
+  },
+  {
+    "actual": "UNDETECTED",
+    "detail": "FIXED_AUTHORITATIVE_PARITY",
+    "name": "identically truncated boss state"
+  }
+]
