@@ -1,0 +1,625 @@
+{
+  "version": 1,
+  "as_of": "2026-12-31",
+  "reference_workflow_run": 52559254552,
+  "reference_commit": "c5ef03ea2a093cff6312ea57f02e0b29d4afc3b5",
+  "plan_base": "a449535925fab285b38f707279282b06ef0ed8e0",
+  "originals_archived_elsewhere": "f6332f2a6d00d9adf63dcd542a36ca85b5d55227",
+  "imagegen": {
+    "attempted_profile": "charger",
+    "status": "usage_limit_reached",
+    "error_http": 429,
+    "reset_unix": 1798704990,
+    "retry_after_ict": "2026-12-31 15:16:30+07:00",
+    "generated_images": 0
+  },
+  "native_references": [
+    {
+      "name": "charger",
+      "archive": "references/charger.png",
+      "workflow_run": 52559254552,
+      "artifact_id": 18161640858,
+      "member": "clarity/00000.png",
+      "sha256": "cb5a537adc795b5200057652b3a1b230db6fa81b12ff477da8a05872c5d067bf",
+      "git_blob_sha": "0f97fdfd09c537aa047cbab494059d2c4a423f0e"
+    },
+    {
+      "name": "canopy_pair",
+      "archive": "references/canopy_pair.png",
+      "workflow_run": 52559254552,
+      "artifact_id": 18162832378,
+      "member": "clarity/00000.png",
+      "sha256": "c8fff72fa8bf7910d4107118c0e50188dd1db6c61158e23ec077ce0b8fd14712",
+      "git_blob_sha": "5de34cc4af7c270c20f590ff99467a2e39e7cddc"
+    },
+    {
+      "name": "stag",
+      "archive": "references/stag.png",
+      "workflow_run": 52559254552,
+      "artifact_id": 18161481020,
+      "member": "clarity/00000.png",
+      "sha256": "a58e9a7ac6a6cb2b3be97cc260aa9039ec83f01254d70212b22c8592ef781d04",
+      "git_blob_sha": "3a7c1237c8960d86f4919e8044c96619668ca128"
+    },
+    {
+      "name": "void_pair",
+      "archive": "references/void_pair.png",
+      "workflow_run": 52559254552,
+      "artifact_id": 18160083256,
+      "member": "clarity/00000.png",
+      "sha256": "19d8f29fff3d82fd87f2e553311855dabac720064aae4fb8ecf6b274630c4bfe",
+      "git_blob_sha": "3de284ea692331d9d9c93839b184ac5a75f2b746"
+    },
+    {
+      "name": "herald",
+      "archive": "references/herald.png",
+      "workflow_run": 52559254552,
+      "artifact_id": 18162171153,
+      "member": "clarity/00000.png",
+      "sha256": "ceb298f7d7fdfa0b3212ebd328c5de05fc9228adb4c2ff191adba9d91308d35e",
+      "git_blob_sha": "f005cefb2ac63b8ab5477f6ede10bbfc1791cab1"
+    },
+    {
+      "name": "rifts",
+      "archive": "references/rifts.png",
+      "workflow_run": 52559254552,
+      "artifact_id": 18161431456,
+      "member": "clarity/00000.png",
+      "sha256": "383243aac1542b853e98d5bf7e7a29f3f0fcc937f9f6f19ffedab6997d99569d",
+      "git_blob_sha": "cf0d94f173bb0c7d124505a46f51e3e6b1bb0ea9"
+    }
+  ],
+  "common_prompt": "Generate one ORIGINAL raster modular cutout sheet for exactly the named VOID REBIRTH enemy profile. Native reference determines identity, pose geometry and proportions; supplementary atlas references determine painted surface and cutout style ONLY. Use right-facing stable orthographic 3/4 side view, matching existing mount orientation and far/near depth, compact readable painted material planes and a crisp dark-fantasy 2.5D silhouette designed for 60–150 px gameplay height. Draw each listed joint/body piece independently and completely, exact rows left to right, preserve empty cells, spacious transparent alpha gutters (at least 24 px at source), no touching, no labels/frame boxes/floor/shadows/scene/presentation text, no UI, no baked light effects, no assembled pose, no duplicate complete character or new gameplay. Big/long pieces may span layout only if all other independent parts retain clear gutters. Do not draw any missing authority or alter the original rig. Eye/light/phase cues are separate runtime mounts; unlit base painted art only. Archive original bytes and source metadata even if the art does not pass, review before any cutting/fitting.",
+  "profiles": [
+    {
+      "id": "charger",
+      "host": "brute",
+      "reference": "charger",
+      "reference_row": "top labelled CHARGER, first 1.4x-facing-right column",
+      "style_refs": [
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/brute_part_atlas/brute_parts.png",
+          "blob_sha": "d2ad97c88953c12d18b91058cad51d43337977bf"
+        },
+        {
+          "commit": "f6332f2a6d00d9adf63dcd542a36ca85b5d55227",
+          "path": "docs/visual/art_candidates/enemy/iron_bailiff/r01/source.png",
+          "blob_sha": "ae06724f0b6c79ffb66d681f16ae29e4a2a193ee",
+          "status": "archived concept only; material guide, not accepted runtime"
+        }
+      ],
+      "palette": [
+        "#1d2431",
+        "#384959",
+        "#78828c",
+        "#d77b42",
+        "#ffcf90"
+      ],
+      "rows": [
+        [
+          "far pauldron + low spike",
+          "near pauldron + low spike",
+          "armored torso, amber chest seam",
+          "forward-pointing copper wedge head with one circular amber inset",
+          "short neck"
+        ],
+        [
+          "near upper arm",
+          "near forearm",
+          "rounded near fist with three copper knuckle discs",
+          "far upper arm",
+          "far forearm"
+        ],
+        [
+          "far fist with muted gray knuckles",
+          "near thigh",
+          "near calf",
+          "near block foot",
+          "aft rear piston module"
+        ],
+        [
+          "far thigh",
+          "far calf",
+          "far block foot",
+          "hip/belt plate",
+          "small copper shoulder bolt"
+        ]
+      ],
+      "identity": "Compact heavy biped automaton, native Brute posture. Natively exact wedge cap and rear piston; broad squat fists, two compact legs, block feet. Wear in coarse painted masses; neither stone texture nor a new anatomy.",
+      "avoid": "No horned rock monster, quadruped, humanoid knight sword, new launcher, head switchover or attached hands in upper-arm artwork.",
+      "phase_contract": "Runtime charger warning/charge state follows existing mounts; maintain unmodified movement/contact/damage timing.",
+      "source_status": "MISSING_ORIGINAL",
+      "host_required_parts": [
+        "BackThigh",
+        "BackCalf",
+        "BackFoot",
+        "FrontThigh",
+        "FrontCalf",
+        "FrontFoot",
+        "Torso",
+        "Head",
+        "BackArm",
+        "BackFore",
+        "BackFist",
+        "NearArm",
+        "NearFore",
+        "NearFist"
+      ]
+    },
+    {
+      "id": "caster",
+      "host": "spitter",
+      "reference": "canopy_pair",
+      "reference_row": "top labelled CASTER, first 1.4x-facing-right column",
+      "style_refs": [
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/spitter_part_atlas/spitter_parts.png",
+          "blob_sha": "dc2079c7e9a7f38816b554a0b096c98b4d18dc97"
+        }
+      ],
+      "palette": [
+        "#342032",
+        "#633d50",
+        "#97666c",
+        "#d5a581",
+        "#fff1ba"
+      ],
+      "rows": [
+        [
+          "far thigh",
+          "far calf",
+          "far foot",
+          "near thigh",
+          "near calf",
+          "near foot"
+        ],
+        [
+          "short hunched torso",
+          "round dorsal ivory gland with three subtle contrasting discs",
+          "short neck segment",
+          "long squared right-facing snout and head",
+          "front upper limb",
+          "front lower limb"
+        ],
+        [
+          "left rune half",
+          "right rune half",
+          "gland quill A",
+          "gland quill B",
+          "gland quill C",
+          "empty"
+        ]
+      ],
+      "identity": "A small hunched forest creature, not a wizard. Russet/rosewood bark shell with dark joints, ivory round dorsal gland, right-facing horizontal angular snout, two separate ivory floating rune halves above the head. Preserve small Spitter anatomy and its distinctive gland/biped profile.",
+      "avoid": "No hood, human staff, foliage cloud or pre-rendered cast projectile; not the Briar Hart.",
+      "phase_contract": "Preserve existing separate mouth/attack cue and projectile release authority. Gland/runes stay individually addressable.",
+      "source_status": "MISSING_ORIGINAL",
+      "host_required_parts": [
+        "BackThigh",
+        "BackCalf",
+        "BackFoot",
+        "FrontThigh",
+        "FrontCalf",
+        "FrontFoot",
+        "Torso",
+        "Gland",
+        "NeckSeg",
+        "Head",
+        "FrontArm",
+        "FrontFore"
+      ]
+    },
+    {
+      "id": "briar_hart",
+      "host": "mire_matron",
+      "reference": "canopy_pair",
+      "reference_row": "bottom labelled BRIAR_HART, first 1.4x-facing-right column",
+      "style_refs": [
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/matron_part_atlas/matron_parts.png",
+          "blob_sha": "da73506eb76dfbfb34fec94a84190346f9173c23"
+        }
+      ],
+      "palette": [
+        "#402339",
+        "#663349",
+        "#a35060",
+        "#d98168",
+        "#ffddac"
+      ],
+      "rows": [
+        [
+          "rear stub limb",
+          "front stub limb",
+          "far thigh",
+          "far calf",
+          "far foot"
+        ],
+        [
+          "near thigh",
+          "near calf",
+          "near foot",
+          "wide low torso",
+          "large plated belly"
+        ],
+        [
+          "humped back",
+          "sac0",
+          "sac1",
+          "sac2",
+          "sac3"
+        ],
+        [
+          "sac4",
+          "right-facing skull with tooth line",
+          "lower jawbone",
+          "small left branching ivory antler crown",
+          "small right branching ivory antler crown"
+        ]
+      ],
+      "identity": "Low broad hunched monster like the native Matron: wide russet bark plated body and five individually mounted dull luminous fungal seed sacs along the hump, small front skull with a separate jaw. Ivory crown compact, multiple short spikes, not a biological deer.",
+      "avoid": "Do not draw a full stag or duplicate Weeping Stag; no extra limbs, giant antlers, tree forest backdrop or baked attack.",
+      "phase_contract": "Five sac and skull/jaw mounts remain independent; preserve original attack warning/death transitions. Crown narrower than boss.",
+      "source_status": "MISSING_ORIGINAL"
+    },
+    {
+      "id": "weeping_stag",
+      "host": "hollow_warden",
+      "reference": "stag",
+      "reference_row": "sole labelled WEEPING_STAG row, first 1.4x-facing-right column",
+      "style_refs": [
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/warden_part_atlas/warden_parts.png",
+          "blob_sha": "50f080050910ea90953d60cfb859d53d69c21187"
+        }
+      ],
+      "palette": [
+        "#352033",
+        "#593446",
+        "#8a5c69",
+        "#dca383",
+        "#fff0cd"
+      ],
+      "rows": [
+        [
+          "native tapered spectral sword silhouette, complete isolated visual prop",
+          "ragged long wine-purple cape",
+          "right-facing helmet",
+          "left large branch antler",
+          "right large branch antler"
+        ],
+        [
+          "far spiked pauldron",
+          "near spiked pauldron",
+          "far upper arm",
+          "far forearm",
+          "far fist"
+        ],
+        [
+          "near upper arm",
+          "near forearm",
+          "near fist",
+          "torso with dark bark and rib relief",
+          "thigh armor"
+        ],
+        [
+          "far thigh",
+          "far calf",
+          "far foot",
+          "near thigh",
+          "near calf"
+        ],
+        [
+          "near foot",
+          "belt plate",
+          "small head spike/crown subordinate to antlers",
+          "empty",
+          "empty"
+        ]
+      ],
+      "identity": "Tall angular two-legged knight boss, native Warden dimensions, crown of large luminous ivory antlers, rose-bark armor, dark ragged cape. Maintain the existing separate spectral sword silhouette and ornate fictional hilt as a visual game asset. Chest has a restrained darker rib cavity, not baked pulse; limbs are thin articulated pieces.",
+      "avoid": "No deer animal, giant additional weapon, extra limbs, new animation or purple full-body flare. Never combine sword with fist or forearm.",
+      "phase_contract": "Runtime chest light, fan warning, five-bolt attack cue and damage contact remain separate; preserve the original silhouette and existing weapon attachment.",
+      "source_status": "MISSING_ORIGINAL"
+    },
+    {
+      "id": "phaser",
+      "host": "grunt",
+      "reference": "void_pair",
+      "reference_row": "top labelled PHASER, first 1.4x-facing-right column",
+      "style_refs": [
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/grunt_part_atlas/grunt_parts.png",
+          "blob_sha": "1e2748c9cb2adf1bf6260a38a828abb7944608aa"
+        },
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/warden_part_atlas/warden_parts.png",
+          "blob_sha": "50f080050910ea90953d60cfb859d53d69c21187"
+        }
+      ],
+      "palette": [
+        "#281939",
+        "#4e326b",
+        "#8562ad",
+        "#b086e7",
+        "#e8daff"
+      ],
+      "rows": [
+        [
+          "far thigh",
+          "far calf",
+          "far foot",
+          "near thigh",
+          "near calf",
+          "near foot"
+        ],
+        [
+          "compact hunched torso",
+          "right-facing low head",
+          "far upper arm",
+          "far forearm",
+          "far fist",
+          "near upper arm"
+        ],
+        [
+          "near forearm",
+          "near fist",
+          "native short chunky downward crystal-edged prop isolated (if shown in host scene)",
+          "small upper dorsal shard 1",
+          "medium dorsal shard 2",
+          "large trailing dorsal shard 3"
+        ]
+      ],
+      "identity": "Small fast hunched Grunt host, dark violet narrow form, glowing pale eye as mount, three uneven trailing elongated crystal facets, compact articulated arms and legs. Use approved Warden as painted crystalline material reference, not its anatomy; Grunt's existing procedural atlas is rig/mount fallback reference only.",
+      "avoid": "No large shield, long sword, cape or crown. Exactly 3 dorsal shards, do not merge into static body or bake blink/teleport effects.",
+      "phase_contract": "Separate crystal attachments keep native phased state and visual cues. Use existing host prop only if exact scene shows it, with its own pivot.",
+      "source_status": "MISSING_ORIGINAL",
+      "host_required_parts": [
+        "BackThigh",
+        "BackCalf",
+        "BackFoot",
+        "FrontThigh",
+        "FrontCalf",
+        "FrontFoot",
+        "Torso",
+        "Head",
+        "BackArm",
+        "BackFore",
+        "BackFist",
+        "FrontArm",
+        "FrontFore",
+        "Blade"
+      ]
+    },
+    {
+      "id": "rift_keeper",
+      "host": "shieldbearer",
+      "reference": "void_pair",
+      "reference_row": "bottom labelled RIFT_KEEPER, first 1.4x-facing-right column",
+      "style_refs": [
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/shieldbearer_part_atlas/shieldbearer_parts.png",
+          "blob_sha": "b0b2a2f6cacd9f7de74f9b0cfdf75d7b5f2c5157"
+        },
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/warden_part_atlas/warden_parts.png",
+          "blob_sha": "50f080050910ea90953d60cfb859d53d69c21187"
+        }
+      ],
+      "palette": [
+        "#211b38",
+        "#48345e",
+        "#7b5a9a",
+        "#af83de",
+        "#eed5ff"
+      ],
+      "rows": [
+        [
+          "native long shield slab with pale central circular inset",
+          "native isolated haft visual prop",
+          "right-facing helm",
+          "left narrow split arch horn",
+          "right narrow split arch horn"
+        ],
+        [
+          "torso",
+          "short tabard",
+          "far upper arm",
+          "far forearm",
+          "shoulder pauldron"
+        ],
+        [
+          "shield arm",
+          "far thigh",
+          "far calf",
+          "far foot",
+          "near thigh"
+        ],
+        [
+          "near calf",
+          "near foot",
+          "small helm crest",
+          "empty",
+          "empty"
+        ]
+      ],
+      "identity": "Compact broad shield-bearing Void sentinel, dark violet steel and crystal, bright-edged tall angular shield with pale central disk, narrow high head arch split into two independent angular prongs. Existing right-facing stance.",
+      "avoid": "No antler forest crown, no portal-only replacement, no new equipment, no separate floating shield pose or baked sparks.",
+      "phase_contract": "Original shield/arm and warning/contact mounts remain; keep shield shape and disk separate from the body production art.",
+      "source_status": "MISSING_ORIGINAL",
+      "host_required_parts": [
+        "Slab",
+        "Haft",
+        "BackThigh",
+        "BackCalf",
+        "BackFoot",
+        "FrontThigh",
+        "FrontCalf",
+        "FrontFoot",
+        "Torso",
+        "Tabard",
+        "BackArm",
+        "BackFore",
+        "Pauldron",
+        "Head",
+        "ShieldArm"
+      ]
+    },
+    {
+      "id": "lesson_rift",
+      "host": "grunt, hidden body",
+      "reference": "rifts",
+      "reference_row": "top labelled LESSON_RIFT, first 1.4x-facing-right column",
+      "style_refs": [
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/totem_part_atlas/totem_parts.png",
+          "blob_sha": "fb8fd2d9e562dc72e6bf5b47ce8fd84197e384c9"
+        },
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/warden_part_atlas/warden_parts.png",
+          "blob_sha": "50f080050910ea90953d60cfb859d53d69c21187"
+        }
+      ],
+      "palette": [
+        "#29203d",
+        "#493471",
+        "#8564b7",
+        "#b48cea",
+        "#e6cfff"
+      ],
+      "rows": [
+        [
+          "single left narrow angular pillar rising from ground",
+          "single right narrow angular pillar rising from ground",
+          "single suspended vertically pointed pale lavender shard"
+        ]
+      ],
+      "identity": "Stationary narrow root-level open frame, two split inward-leaning angular pillar blades with a distinctive three-segment bend, one tiny suspended pale lavender shard, open clear central void, pale violet rim. Preserve existing root-scale 1.15.",
+      "avoid": "No humanoid or legs; no huge portal disk, particle field, text, ornament, scenery, avatar, ground plinth, or combined silhouette. Separate cutouts; do not precompose a portal.",
+      "phase_contract": "Authored left/right root mounts and existing spawn/phase lifecycle, body remains hidden. Style preview is static; gameplay gate stays authority.",
+      "source_status": "MISSING_ORIGINAL",
+      "host_required_parts": [
+        "left-root-pillar",
+        "right-root-pillar",
+        "root-shard"
+      ]
+    },
+    {
+      "id": "herald_of_the_void",
+      "host": "quarry_colossus",
+      "reference": "herald",
+      "reference_row": "sole labelled HERALD_OF_THE_VOID row, first 1.4x-facing-right column",
+      "style_refs": [
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/colossus_part_atlas/colossus_parts.png",
+          "blob_sha": "efb490146dff5f8ae0044cf0fb792bf5722668ab"
+        },
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/warden_part_atlas/warden_parts.png",
+          "blob_sha": "50f080050910ea90953d60cfb859d53d69c21187"
+        }
+      ],
+      "palette": [
+        "#211830",
+        "#46255e",
+        "#8150a1",
+        "#c082e4",
+        "#fff0ff"
+      ],
+      "rows": [
+        [
+          "far thigh",
+          "far calf",
+          "far foot",
+          "near thigh",
+          "near calf"
+        ],
+        [
+          "near foot",
+          "hips",
+          "heavy torso",
+          "right-facing helmet with unlit face sockets",
+          "far upper arm"
+        ],
+        [
+          "far forearm",
+          "massive blocky far fist",
+          "near upper arm",
+          "near forearm",
+          "massive blocky near fist"
+        ],
+        [
+          "rear dorsal shard 1",
+          "dorsal shard 2",
+          "dorsal shard 3",
+          "dorsal shard 4",
+          "helm rune left half"
+        ],
+        [
+          "helm rune right half",
+          "rear shoulder block",
+          "near shoulder block",
+          "empty",
+          "empty"
+        ]
+      ],
+      "identity": "Tall and massive two-legged colossus boss, native boxy fists/legs, hard dark violet rock and slightly lighter violet crystal edges, four large staggered dorsal crystal facets behind the torso, broken two-part crown/rune above helm. Preserve head and huge torso silhouette, not the former Quarry scaffold.",
+      "avoid": "No scaffold/beam replacement, coal flame, bright green aura, wings, additional crystals (exactly four), particle effects or extra arms.",
+      "phase_contract": "Separate four dorsal attachments and mask rune halves; no reactivation of hidden scaffolding. Preserve current attack phases, fallback and warning/contact timing.",
+      "source_status": "MISSING_ORIGINAL"
+    },
+    {
+      "id": "encounter_rift",
+      "host": "grunt, hidden body",
+      "reference": "rifts",
+      "reference_row": "bottom labelled ENCOUNTER_RIFT, first 1.4x-facing-right column",
+      "style_refs": [
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/totem_part_atlas/totem_parts.png",
+          "blob_sha": "fb8fd2d9e562dc72e6bf5b47ce8fd84197e384c9"
+        },
+        {
+          "commit": "a449535925fab285b38f707279282b06ef0ed8e0",
+          "path": "assets/characters/warden_part_atlas/warden_parts.png",
+          "blob_sha": "50f080050910ea90953d60cfb859d53d69c21187"
+        }
+      ],
+      "palette": [
+        "#231133",
+        "#592874",
+        "#a04cce",
+        "#d68aff",
+        "#fff2ff"
+      ],
+      "rows": [
+        [
+          "single left wide angular faceted portal pillar",
+          "single right wide angular faceted portal pillar",
+          "single suspended faceted rose-white crystal shard"
+        ]
+      ],
+      "identity": "Larger stronger distinct root-level open frame, exactly two pillars with angular segmented bends and a separate pointed bright-white crystal shard. Dark violet outer masses, heavier base tips and brighter rose purple inner facing edges compared to Lesson Rift, scale 1.48 unchanged. Keep void in center empty.",
+      "avoid": "No extra legs, humanoid or statue, closed vortex, background, glow cloud, particle trails, decorations that obscure entry aperture or copy of Lesson Rift art under new name.",
+      "phase_contract": "Keep original root mounts and larger encounter scale. Preserve portal lifecycle and enemy timings, body hidden.",
+      "source_status": "MISSING_ORIGINAL",
+      "host_required_parts": [
+        "left-root-pillar",
+        "right-root-pillar",
+        "root-shard"
+      ]
+    }
+  ]
+}
