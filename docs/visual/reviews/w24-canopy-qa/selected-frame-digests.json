@@ -1,0 +1,56 @@
+{
+  "frames/briar_hart_r01_attack.png": {
+    "bytes": 179570,
+    "profile": "briar_hart",
+    "sha256": "ffc186abc9cd758ac6ffb03e215a0d01c948d429c93cd109a0c4ec0217a5471f",
+    "zip_member": "clarity/00070.png"
+  },
+  "frames/briar_hart_r01_idle.png": {
+    "bytes": 182988,
+    "profile": "briar_hart",
+    "sha256": "2f07722df1a45267620825a90ae061255796ccacd725374bb6c8b1494ff3f4c6",
+    "zip_member": "clarity/00000.png"
+  },
+  "frames/briar_hart_stock_idle.png": {
+    "bytes": 115851,
+    "profile": "briar_hart",
+    "sha256": "32b99e9cc0cf0a746a6d54c59730705d48b634dfc47d08af42d30d8ebe44d807",
+    "zip_member": "stock/00000.png"
+  },
+  "frames/caster_r01_attack.png": {
+    "bytes": 66459,
+    "profile": "caster",
+    "sha256": "97328003cd14deef45c7ff2bad659b8bcba1d763f50fb5c71fd03ca0490d294f",
+    "zip_member": "clarity/00070.png"
+  },
+  "frames/caster_r01_idle.png": {
+    "bytes": 67189,
+    "profile": "caster",
+    "sha256": "4e6438b1ffec119a07595217c9b9f97bceb10ab6e4306ff39c905aa6fd70bff5",
+    "zip_member": "clarity/00000.png"
+  },
+  "frames/caster_stock_idle.png": {
+    "bytes": 61321,
+    "profile": "caster",
+    "sha256": "f7e168d81b9bd475e6374070d19f45fdc11f97307877b5766a9667ea640e7a46",
+    "zip_member": "stock/00000.png"
+  },
+  "frames/weeping_stag_r01_attack.png": {
+    "bytes": 297467,
+    "profile": "weeping_stag",
+    "sha256": "a7ff075126f927b9081ae9c8a71c2987fc4cdb5472001c1209c4490853c5352a",
+    "zip_member": "clarity/00070.png"
+  },
+  "frames/weeping_stag_r01_idle.png": {
+    "bytes": 294916,
+    "profile": "weeping_stag",
+    "sha256": "559c28d5ddc2ea2ff5b57b2cc98bcd85979a06fa8838dd2bbeb4f3b00bc5f93a",
+    "zip_member": "clarity/00000.png"
+  },
+  "frames/weeping_stag_stock_idle.png": {
+    "bytes": 179775,
+    "profile": "weeping_stag",
+    "sha256": "6266a2c367c4653c921929104f5841d591fd216cd5f3ee92e76086d6a5830168",
+    "zip_member": "stock/00000.png"
+  }
+}

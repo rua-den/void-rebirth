@@ -1,0 +1,292 @@
+[
+  {
+    "base": "51b0c5a590e4f8f003464e0db10768e561a4e17b",
+    "candidate": "8ea31fc10cd91809ac2ebab9da09df3ef72b8e8b",
+    "deaths": {
+      "3": {
+        "profile": "caster",
+        "tick": 526
+      },
+      "6": {
+        "profile": "briar_hart",
+        "tick": 428
+      },
+      "8": {
+        "profile": "caster",
+        "tick": 1035
+      }
+    },
+    "event_types": {
+      "briar_hart": {
+        "action_started": 2,
+        "actor_died": 1,
+        "attack_hit": 1,
+        "projectile_released": 1
+      },
+      "caster": {
+        "action_started": 5,
+        "actor_died": 2,
+        "area_utility_released": 1,
+        "attack_hit": 4,
+        "projectile_released": 4
+      }
+    },
+    "first_actions": {
+      "3": {
+        "ability": "v101_caster_orb",
+        "profile": "caster",
+        "tick": 443,
+        "timing": [
+          442,
+          482,
+          497
+        ]
+      },
+      "6": {
+        "ability": "v101_briar_hart_orb",
+        "profile": "briar_hart",
+        "tick": 127,
+        "timing": [
+          126,
+          166,
+          181
+        ]
+      },
+      "8": {
+        "ability": "v101_caster_orb",
+        "profile": "caster",
+        "tick": 623,
+        "timing": [
+          622,
+          662,
+          677
+        ]
+      }
+    },
+    "fixed_arms": 4,
+    "hashes": {
+      "final.json": "edd40a6a2a99bada09de7f9103010642a2636daa9df9da22a16a554e2effcf07",
+      "oracle.json": "e0479cdd1f35f09f2772168499cff74406f75e6afb4d94ac64dbb2c3d7bb602b",
+      "start.json": "79d61c0fd33c8dee5ff6ae0e24b89cbd5dc10727f36bd33dd900505396b247fd",
+      "ticks.jsonl": "6c7a3620a4600fd4fbf8a97673d102fff469ddfb4f8ccf92e501ff98fdf26000"
+    },
+    "oracle": {
+      "actor": 6,
+      "expected": {
+        "abilities": [],
+        "markers": [
+          127,
+          428,
+          443
+        ],
+        "phases": [],
+        "rewards": 16,
+        "segments": [
+          [
+            112,
+            187
+          ],
+          [
+            413,
+            503
+          ]
+        ],
+        "ticks": 1035
+      },
+      "targets": {
+        "briar_hart": [
+          127,
+          6
+        ],
+        "caster": [
+          443,
+          3
+        ]
+      }
+    },
+    "real_stag_fan_release_counts": {},
+    "receipts": 16,
+    "route": "7-10",
+    "spawn": {
+      "3": {
+        "profile": "caster",
+        "tick": 20
+      },
+      "6": {
+        "profile": "briar_hart",
+        "tick": 80
+      },
+      "8": {
+        "profile": "caster",
+        "tick": 120
+      }
+    },
+    "ticks": 1035
+  },
+  {
+    "base": "51b0c5a590e4f8f003464e0db10768e561a4e17b",
+    "candidate": "8ea31fc10cd91809ac2ebab9da09df3ef72b8e8b",
+    "deaths": {
+      "2": {
+        "profile": "weeping_stag",
+        "tick": 1186
+      },
+      "3": {
+        "profile": "caster",
+        "tick": 1062
+      }
+    },
+    "event_types": {
+      "caster": {
+        "action_started": 8,
+        "actor_died": 1,
+        "area_utility_released": 1,
+        "attack_hit": 5,
+        "projectile_released": 5
+      },
+      "weeping_stag": {
+        "action_missed": 16,
+        "action_started": 16,
+        "actor_died": 1,
+        "attack_hit": 5,
+        "projectile_released": 20
+      }
+    },
+    "first_actions": {
+      "2": {
+        "ability": "v101_weeping_stag_sweep",
+        "profile": "weeping_stag",
+        "tick": 120,
+        "timing": [
+          119,
+          164,
+          179
+        ]
+      },
+      "3": {
+        "ability": "v101_caster_orb",
+        "profile": "caster",
+        "tick": 561,
+        "timing": [
+          560,
+          600,
+          615
+        ]
+      },
+      "4": {
+        "ability": "v101_caster_orb",
+        "profile": "caster",
+        "tick": 1058,
+        "timing": [
+          1057,
+          1097,
+          1112
+        ]
+      },
+      "5": {
+        "ability": "v101_caster_orb",
+        "profile": "caster",
+        "tick": 1074,
+        "timing": [
+          1073,
+          1113,
+          1128
+        ]
+      }
+    },
+    "fixed_arms": 4,
+    "hashes": {
+      "boss-state.jsonl": "d59453a290f3c2f476d00c9c4efe5ce9b454bf55d9cf94689854562be1e816fa",
+      "final.json": "7343ce9b4bca6a67369c21367e16d9eeaa86bd46ce6b6403d227d3a87837b6b6",
+      "oracle.json": "fcf0d65ec32ed8b815300b6c36c073c63830753e1b73202f4a5aad5a2172e944",
+      "start.json": "3cc3038f16a875f07e3966b834416521160aac80fb05e7359e5c59d96ab9eab5",
+      "ticks.jsonl": "25f6c738e528abc24cf36200b47f1ab04073c1c7819643eec372f620cf8d576d"
+    },
+    "oracle": {
+      "actor": 2,
+      "expected": {
+        "abilities": [],
+        "markers": [
+          1,
+          120,
+          542,
+          561,
+          870,
+          1186
+        ],
+        "phases": [
+          [
+            1
+          ],
+          [
+            542
+          ],
+          [
+            870
+          ]
+        ],
+        "rewards": 1,
+        "segments": [
+          [
+            1,
+            61
+          ],
+          [
+            105,
+            180
+          ],
+          [
+            527,
+            621
+          ],
+          [
+            855,
+            930
+          ],
+          [
+            1171,
+            1186
+          ]
+        ],
+        "ticks": 1186
+      },
+      "targets": {
+        "caster": [
+          561,
+          3
+        ],
+        "weeping_stag": [
+          120,
+          2
+        ]
+      }
+    },
+    "real_stag_fan_release_counts": {
+      "300": 5,
+      "570": 5,
+      "770": 5,
+      "1040": 5
+    },
+    "receipts": 1,
+    "route": "7-21",
+    "spawn": {
+      "2": {
+        "profile": "weeping_stag",
+        "tick": 1
+      },
+      "3": {
+        "profile": "caster",
+        "tick": 542
+      },
+      "4": {
+        "profile": "caster",
+        "tick": 562
+      },
+      "5": {
+        "profile": "caster",
+        "tick": 582
+      }
+    },
+    "ticks": 1186
+  }
+]

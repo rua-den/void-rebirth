@@ -1,0 +1,36 @@
+{
+  "artifact_id": 18315394957,
+  "artifact_zip_sha256": "923d0c31d18de3ae81ff3982487da4135b7fcb04d9f907319518754776bc9434",
+  "atlas_files": {
+    "assets/characters/weeping_stag_part_atlas/manifest.tres": "aef647061369cfd6e93ac9e9b6b6ce774602a3505262fb023ad90e8f4011065c",
+    "assets/characters/weeping_stag_part_atlas/weeping_stag_parts.png": "b9f889690185ca8d4da2bedfcf027b035affb4a09d148b1cfa293abad235609d"
+  },
+  "metrics": {
+    "changed_frames_per_cell": [
+      152,
+      152,
+      152,
+      152
+    ],
+    "motion_sha256": "1128b64e1f47ac1d13e84402a96bcf845277b16a7ad4f8372773ee1645fe07dd",
+    "samples": 660
+  },
+  "native_pngs": 32,
+  "profile": "weeping_stag",
+  "source_commit": "8ea31fc10cd91809ac2ebab9da09df3ef72b8e8b",
+  "source_logs": {
+    "clarity": [
+      "OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)",
+      "",
+      "ENEMY_CLARITY_NATIVE PASS clarity=true"
+    ],
+    "stock": [
+      "OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)",
+      "",
+      "ENEMY_CLARITY_NATIVE PASS clarity=false"
+    ]
+  },
+  "source_tree": "348412d6a60ccb283a485b3cf29fc9e497639139",
+  "status": "actual stage source/metrics/motion/PNG decode+crop digest PASS",
+  "workflow_run": 52934185375
+}
