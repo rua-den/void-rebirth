@@ -99,13 +99,18 @@ static func _abbey(rig: EnemyRig, id: StringName) -> void:
 				(body as CanvasItem).hide()
 		for original: Node in rig.find_children("*", "EnemyPart", true, false):
 			(original as EnemyPart).in_silhouette = false
-		_poly(rig, [Vector2(-18,1),Vector2(-13,-8),Vector2(14,-8),Vector2(19,1)], slate)
-		_poly(rig, [Vector2(-11,-6),Vector2(-10,-38),Vector2(0,-54),Vector2(10,-38),Vector2(11,-6)], sea)
+		var plinth := _poly(rig, [Vector2(-18,1),Vector2(-13,-8),Vector2(14,-8),Vector2(19,1)], slate)
+		plinth.name = "TotemPlinth"
+		var monolith := _poly(rig, [Vector2(-11,-6),Vector2(-10,-38),Vector2(0,-54),Vector2(10,-38),Vector2(11,-6)], sea)
+		monolith.name = "TotemMonolith"
 		for side: float in [-1.0,1.0]:
 			var prong := _poly(rig,[Vector2(4,-29),Vector2(14,-51),Vector2(17,-47),Vector2(11,-21)],gold)
+			prong.name = "TotemProngLeft" if side < 0 else "TotemProngRight"
 			prong.scale.x = side
-		_disc(rig,Vector2(0,-40),6,Color("93f6df"))
-		_poly(rig,[Vector2(-6,-16),Vector2(0,-25),Vector2(6,-16),Vector2(0,-20)],edge)
+		var ward := _disc(rig,Vector2(0,-40),6,Color("93f6df"))
+		ward.name = "TotemWard"
+		var inlay := _poly(rig,[Vector2(-6,-16),Vector2(0,-25),Vector2(6,-16),Vector2(0,-20)],edge)
+		inlay.name = "TotemInlay"
 		return
 	var head := rig.find_child("Head",true,false) as Node2D
 	var torso := rig.find_child("Torso",true,false) as Node2D

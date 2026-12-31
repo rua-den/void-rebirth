@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/grunt.tscn"
+bake_scale = 4
+atlas_size = Vector2i(256, 324)
+parts = {
+"TotemPlinth": [4, 4, 148, 40, -18, -9, 37, 10],
+"TotemMonolith": [156, 4, 88, 192, -11, -54, 22, 48],
+"TotemProngLeft": [4, 200, 52, 120, 4, -51, 13, 30],
+"TotemProngRight": [60, 200, 52, 120, 4, -51, 13, 30],
+"TotemWard": [116, 200, 48, 48, -6, -6, 12, 12],
+"TotemInlay": [168, 200, 40, 40, -5, -25, 10, 10]
+}
