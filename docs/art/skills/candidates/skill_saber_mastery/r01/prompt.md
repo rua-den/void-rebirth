@@ -1,0 +1,1 @@
+One square VOID REBIRTH Saber Mastery tile. Angular cel-shaded graphite and ivory trim on a single broad curved saber swept up right. Bronze back ridge and one matte amber accent near brass guard. Strong profile and modest empty margins at 32 px. Small gold winged chevron with sparkle underneath. Flat almost-black navy. No frame, letters, UI or watermarks.
