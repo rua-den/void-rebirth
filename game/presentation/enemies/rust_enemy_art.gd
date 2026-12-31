@@ -46,15 +46,15 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 			_disc(arm,Vector2(5,4),3,RIM).name = "RiveterCylinderCore"
 			_bar(head,Vector2(-14,-13),Vector2(27,6),RIM).name = "RiveterVisor"
 		&"vent_keeper":
-			_piston(torso,Vector2(-16,2),1.0)
-			_piston(torso,Vector2(-30,5),0.8)
-			_disc(torso,Vector2(-12,0),13,COPPER)
-			_disc(torso,Vector2(-12,0),7,SLOT)
+			_piston(torso,Vector2(-16,2),1.0, "VentPistonA")
+			_piston(torso,Vector2(-30,5),0.8, "VentPistonB")
+			_disc(torso,Vector2(-12,0),13,COPPER).name = "VentRing"
+			_disc(torso,Vector2(-12,0),7,SLOT).name = "VentGlass"
 		&"iron_bailiff":
-			_poly(head,[Vector2(-21,-5),Vector2(-15,-22),Vector2(0,-28),Vector2(16,-21),Vector2(23,-6)],COPPER)
-			_bar(head,Vector2(-23,-10),Vector2(48,7),RIM)
-			_piston(torso,Vector2(-24,1),1.05)
-			_disc(torso,Vector2(17,-4),8,RIM)
+			_poly(head,[Vector2(-21,-5),Vector2(-15,-22),Vector2(0,-28),Vector2(16,-21),Vector2(23,-6)],COPPER).name = "BailiffCrown"
+			_bar(head,Vector2(-23,-10),Vector2(48,7),RIM).name = "BailiffVisor"
+			_piston(torso,Vector2(-24,1),1.05, "BailiffPiston")
+			_disc(torso,Vector2(17,-4),8,RIM).name = "BailiffCore"
 		&"gearwright":
 			var frame := rig.find_child("Scaffold",true,false) as Node2D
 			if frame != null:
@@ -62,13 +62,13 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 				for n: Node in frame.find_children("*","EnemyPart",true,false):
 					(n as EnemyPart).in_silhouette = false
 			for side: float in [-1.0,1.0]:
-				_piston(torso,Vector2(side*36,-2),1.65)
-			_disc(torso,Vector2(0,-9),22,COPPER)
-			_disc(torso,Vector2(0,-9),15,DARK)
+				_piston(torso,Vector2(side*36,-2),1.65, "GearPistonBack" if side < 0 else "GearPistonNear")
+			_disc(torso,Vector2(0,-9),22,COPPER).name = "GearRing"
+			_disc(torso,Vector2(0,-9),15,DARK).name = "GearPlate"
 			for j: int in 3:
-				_bar(torso,Vector2(-9,-16+j*6),Vector2(18,2.8),SLOT)
-			_poly(head,[Vector2(-24,-4),Vector2(-19,-21),Vector2(-7,-30),Vector2(6,-30),Vector2(21,-18),Vector2(24,-4)],COPPER)
-			_bar(head,Vector2(-28,-8),Vector2(56,7),RIM)
+				_bar(torso,Vector2(-9,-16+j*6),Vector2(18,2.8),SLOT).name = "GearSlot%d" % j
+			_poly(head,[Vector2(-24,-4),Vector2(-19,-21),Vector2(-7,-30),Vector2(6,-30),Vector2(21,-18),Vector2(24,-4)],COPPER).name = "GearCrown"
+			_bar(head,Vector2(-28,-8),Vector2(56,7),RIM).name = "GearVisor"
 
 
 static func _bar(joint: Node2D, at: Vector2, size: Vector2, tint: Color) -> EnemyPart:
@@ -77,8 +77,12 @@ static func _bar(joint: Node2D, at: Vector2, size: Vector2, tint: Color) -> Enem
 	return p
 
 
-static func _piston(joint: Node2D, at: Vector2, unit: float) -> void:
+static func _piston(joint: Node2D, at: Vector2, unit: float, label: String = "") -> void:
 	var p := _bar(joint,at+Vector2(-4,-29)*unit,Vector2(9,32),IRON)
 	p.scale = Vector2.ONE*unit
-	_bar(p,Vector2(-3,-6),Vector2(15,8),COPPER)
-	_bar(p,Vector2(-1,8),Vector2(11,4),RIM)
+	var cap := _bar(p,Vector2(-3,-6),Vector2(15,8),COPPER)
+	var rim := _bar(p,Vector2(-1,8),Vector2(11,4),RIM)
+	if not label.is_empty():
+		p.name = label
+		cap.name = label + "Cap"
+		rim.name = label + "Rim"

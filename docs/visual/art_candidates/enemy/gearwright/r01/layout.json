@@ -1,0 +1,232 @@
+{
+  "sha256": "9b76a1cce71c81968e5e39b95253ea404fed3911572d96360a6ed3190d7ff2e9",
+  "size": "1536x1024",
+  "contours": {
+    "torso": {
+      "polygon": "15,0 615,0 615,440 581,453 565,513 542,555 495,641 15,641",
+      "angle": 0
+    },
+    "head": {
+      "polygon": "1215,1 1482,1 1482,213 1215,213",
+      "angle": 0
+    },
+    "shoulder": {
+      "polygon": "637,0 910,0 918,52 901,144 866,203 795,194 763,166 720,184 635,179",
+      "angle": 0
+    },
+    "hips": {
+      "polygon": "39,671 526,671 526,931 39,931",
+      "angle": 0
+    },
+    "thigh_b": {
+      "polygon": "580,453 775,453 775,639 580,639",
+      "angle": 0
+    },
+    "thigh_f": {
+      "polygon": "812,453 996,453 996,639 812,639",
+      "angle": 0
+    },
+    "calf_b": {
+      "polygon": "553,645 724,645 724,864 553,864",
+      "angle": 0
+    },
+    "calf_f": {
+      "polygon": "796,645 971,645 971,870 796,870",
+      "angle": 0
+    },
+    "foot_b": {
+      "polygon": "533,842 623,829 708,851 768,909 783,1001 530,1001",
+      "angle": 0
+    },
+    "foot_f": {
+      "polygon": "796,842 894,830 957,855 1035,909 1055,1001 796,1001",
+      "angle": 0
+    },
+    "arm_b": {
+      "polygon": "1051,213 1268,213 1268,449 1051,449",
+      "angle": 8
+    },
+    "arm_f": {
+      "polygon": "1271,221 1467,219 1467,449 1271,449",
+      "angle": 8
+    },
+    "fore_b": {
+      "polygon": "1030,446 1252,446 1252,711 1030,711",
+      "angle": -10
+    },
+    "fore_f": {
+      "polygon": "1277,446 1500,446 1500,712 1277,712",
+      "angle": -10
+    },
+    "fist_b": {
+      "polygon": "1035,717 1283,717 1283,945 1035,945",
+      "angle": 0
+    },
+    "fist_f": {
+      "polygon": "1290,717 1535,717 1535,945 1290,945",
+      "angle": 0
+    }
+  },
+  "mounts": {
+    "Torso": {
+      "art": "torso",
+      "bounds": [
+        -69,
+        -102,
+        141,
+        100
+      ],
+      "brightness": 1
+    },
+    "Head": {
+      "art": "head",
+      "bounds": [
+        -25,
+        -29,
+        60,
+        47
+      ],
+      "brightness": 1
+    },
+    "ShoulderRock": {
+      "art": "shoulder",
+      "bounds": [
+        -47,
+        -23,
+        78,
+        47
+      ],
+      "brightness": 1
+    },
+    "Hips": {
+      "art": "hips",
+      "bounds": [
+        -45,
+        -15,
+        91,
+        42
+      ],
+      "brightness": 1
+    },
+    "BackArm": {
+      "art": "arm_b",
+      "bounds": [
+        -32,
+        -8,
+        62,
+        63
+      ],
+      "brightness": 0.77
+    },
+    "NearArm": {
+      "art": "arm_f",
+      "bounds": [
+        -32,
+        -8,
+        62,
+        63
+      ],
+      "brightness": 1
+    },
+    "BackFore": {
+      "art": "fore_b",
+      "bounds": [
+        -25,
+        -8,
+        52,
+        62
+      ],
+      "brightness": 0.77
+    },
+    "NearFore": {
+      "art": "fore_f",
+      "bounds": [
+        -25,
+        -8,
+        52,
+        62
+      ],
+      "brightness": 1
+    },
+    "BackFist": {
+      "art": "fist_b",
+      "bounds": [
+        -35,
+        -23,
+        70,
+        58
+      ],
+      "brightness": 0.77
+    },
+    "NearFist": {
+      "art": "fist_f",
+      "bounds": [
+        -35,
+        -23,
+        70,
+        58
+      ],
+      "brightness": 1
+    },
+    "BackThigh": {
+      "art": "thigh_b",
+      "bounds": [
+        -20,
+        -8,
+        42,
+        47
+      ],
+      "brightness": 0.77
+    },
+    "FrontThigh": {
+      "art": "thigh_f",
+      "bounds": [
+        -20,
+        -8,
+        42,
+        47
+      ],
+      "brightness": 1
+    },
+    "BackCalf": {
+      "art": "calf_b",
+      "bounds": [
+        -19,
+        -8,
+        38,
+        45
+      ],
+      "brightness": 0.77
+    },
+    "FrontCalf": {
+      "art": "calf_f",
+      "bounds": [
+        -19,
+        -8,
+        38,
+        45
+      ],
+      "brightness": 1
+    },
+    "BackFoot": {
+      "art": "foot_b",
+      "bounds": [
+        -24,
+        -20,
+        63,
+        34
+      ],
+      "brightness": 0.77
+    },
+    "FrontFoot": {
+      "art": "foot_f",
+      "bounds": [
+        -24,
+        -20,
+        63,
+        34
+      ],
+      "brightness": 1
+    }
+  }
+}

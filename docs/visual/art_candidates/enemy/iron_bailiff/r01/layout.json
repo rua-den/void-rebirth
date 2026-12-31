@@ -1,0 +1,204 @@
+{
+  "sha256": "817c60ae73a964ff193590617b09ef050f14740605a4d5930182eb993c3af12a",
+  "size": "1536x1024",
+  "contours": {
+    "head": {
+      "polygon": "363,0 625,0 625,236 524,236 462,225 435,205 365,194",
+      "angle": 0
+    },
+    "torso": {
+      "polygon": "225,214 350,214 423,218 458,233 521,247 628,254 628,602 225,602",
+      "angle": 0
+    },
+    "pauldron": {
+      "polygon": "775,24 1052,24 1052,246 775,246",
+      "angle": 0
+    },
+    "upper": {
+      "polygon": "9,254 199,254 199,500 9,500",
+      "angle": 8
+    },
+    "fore": {
+      "polygon": "14,511 211,511 211,782 14,782",
+      "angle": -9
+    },
+    "thigh_b": {
+      "polygon": "652,256 822,256 822,463 652,463",
+      "angle": 0
+    },
+    "thigh_f": {
+      "polygon": "829,255 995,255 995,466 829,466",
+      "angle": 0
+    },
+    "calf_b": {
+      "polygon": "643,477 804,477 804,741 643,741",
+      "angle": 3
+    },
+    "calf_f": {
+      "polygon": "815,475 978,475 978,738 815,738",
+      "angle": 3
+    },
+    "boot_b": {
+      "polygon": "630,775 858,775 858,973 630,973",
+      "angle": 0
+    },
+    "boot_f": {
+      "polygon": "860,774 1071,774 1071,973 860,973",
+      "angle": 0
+    },
+    "tabard": {
+      "polygon": "304,610 611,610 611,1001 304,1001",
+      "angle": 0
+    },
+    "shield": {
+      "polygon": "1192,212 1535,212 1535,933 1198,933 1201,695 1211,660 1209,455 1194,410",
+      "angle": 0
+    },
+    "shield_arm": {
+      "polygon": "1004,282 1100,283 1144,336 1130,466 1170,521 1121,558 1043,540 997,523 992,416",
+      "angle": 0
+    }
+  },
+  "mounts": {
+    "Torso": {
+      "art": "torso",
+      "bounds": [
+        -20,
+        -43,
+        39,
+        45
+      ],
+      "brightness": 1
+    },
+    "Head": {
+      "art": "head",
+      "bounds": [
+        -16,
+        -19,
+        34,
+        31
+      ],
+      "brightness": 1
+    },
+    "Pauldron": {
+      "art": "pauldron",
+      "bounds": [
+        -14,
+        -11,
+        28,
+        23
+      ],
+      "brightness": 1
+    },
+    "BackArm": {
+      "art": "upper",
+      "bounds": [
+        -8,
+        -5,
+        16,
+        23
+      ],
+      "brightness": 0.78
+    },
+    "BackFore": {
+      "art": "fore",
+      "bounds": [
+        -7,
+        -4,
+        14,
+        24
+      ],
+      "brightness": 0.78
+    },
+    "Tabard": {
+      "art": "tabard",
+      "bounds": [
+        -10,
+        -4,
+        21,
+        30
+      ],
+      "brightness": 1
+    },
+    "ShieldArm": {
+      "art": "shield_arm",
+      "bounds": [
+        -7,
+        -5,
+        15,
+        29
+      ],
+      "brightness": 1
+    },
+    "Slab": {
+      "art": "shield",
+      "bounds": [
+        -12,
+        -39,
+        39,
+        76
+      ],
+      "brightness": 1
+    },
+    "BackThigh": {
+      "art": "thigh_b",
+      "bounds": [
+        -8,
+        -4,
+        16,
+        24
+      ],
+      "brightness": 0.76
+    },
+    "FrontThigh": {
+      "art": "thigh_f",
+      "bounds": [
+        -8,
+        -4,
+        16,
+        24
+      ],
+      "brightness": 1
+    },
+    "BackCalf": {
+      "art": "calf_b",
+      "bounds": [
+        -7,
+        -4,
+        14,
+        25
+      ],
+      "brightness": 0.76
+    },
+    "FrontCalf": {
+      "art": "calf_f",
+      "bounds": [
+        -7,
+        -4,
+        14,
+        25
+      ],
+      "brightness": 1
+    },
+    "BackFoot": {
+      "art": "boot_b",
+      "bounds": [
+        -8,
+        -7,
+        19,
+        13
+      ],
+      "brightness": 0.76
+    },
+    "FrontFoot": {
+      "art": "boot_f",
+      "bounds": [
+        -8,
+        -7,
+        19,
+        13
+      ],
+      "brightness": 1
+    }
+  }
+}

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/colossus.tscn"
+bake_scale = 3
+atlas_size = Vector2i(1024, 785)
+parts = {
+"Torso": [4, 4, 423, 300, -69, -102, 141, 100],
+"Head": [431, 4, 180, 141, -25, -29, 60, 47],
+"ShoulderRock": [615, 4, 234, 141, -47, -23, 78, 47],
+"Hips": [4, 308, 273, 126, -45, -15, 91, 42],
+"BackArm": [281, 308, 186, 189, -32, -8, 62, 63],
+"NearArm": [471, 308, 186, 189, -32, -8, 62, 63],
+"BackFore": [661, 308, 156, 186, -25, -8, 52, 62],
+"NearFore": [821, 308, 156, 186, -25, -8, 52, 62],
+"BackFist": [4, 501, 210, 174, -35, -23, 70, 58],
+"NearFist": [218, 501, 210, 174, -35, -23, 70, 58],
+"BackThigh": [432, 501, 126, 141, -20, -8, 42, 47],
+"FrontThigh": [562, 501, 126, 141, -20, -8, 42, 47],
+"BackCalf": [692, 501, 114, 135, -19, -8, 38, 45],
+"FrontCalf": [810, 501, 114, 135, -19, -8, 38, 45],
+"BackFoot": [4, 679, 189, 102, -24, -20, 63, 34],
+"FrontFoot": [197, 679, 189, 102, -24, -20, 63, 34]
+}
