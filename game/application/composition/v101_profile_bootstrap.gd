@@ -24,15 +24,7 @@ static func initialize(store: ProfileSaveStore, initial_seed: int,
 	if not loaded.has_profile() or loaded.status != SaveLoadResult.STATUS_NEW_PROFILE:
 		return loaded
 	var profile := loaded.snapshot.duplicate_data()
-	var id := "char_1"
-	profile["characters"][id] = V101ProfileSaveCodec.new_character(id, initial_seed)
-	profile["next_character_counter"] = 2
-	profile["last_character_id"] = id
-	if w2_playtest != null:
-		if not _stage_w2_starters(profile, StringName(id), w2_playtest, rejected.diagnostics):
-			return rejected
-	elif not starter_catalog.is_empty() and not _stage_starters(profile, StringName(id), starter_catalog,
-			rejected.diagnostics):
+	if not stage_base_character(profile, initial_seed, starter_catalog, w2_playtest, rejected.diagnostics):
 		return rejected
 	var saved := store.save_snapshot(SaveSnapshot.create(profile))
 	if not saved.succeeded():
@@ -42,8 +34,26 @@ static func initialize(store: ProfileSaveStore, initial_seed: int,
 	return loaded
 
 
-## Optional W1 starting equipment is part of the first atomic Base checkpoint.
-## Existing profiles are returned unchanged, even when their inventory is empty.
+## The one Base construction: the next counter ID, its starting equipment and the selection,
+## staged on the caller's detached profile. The caller publishes only after its durable write.
+static func stage_base_character(profile: Dictionary, run_seed: int, starter_catalog: Dictionary,
+		w2_playtest: V101W2PlaytestPolicy, diag: ValidationResult) -> bool:
+	var counter := int(profile["next_character_counter"])
+	var id := "char_%d" % counter
+	if not SaveWireNumbers.is_safe_integer(counter + 1) or profile["characters"].has(id):
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "application", "next_character_counter",
+			"No unused character ID is available.")
+		return false
+	profile["characters"][id] = V101ProfileSaveCodec.new_character(id, run_seed)
+	profile["next_character_counter"] = counter + 1
+	profile["last_character_id"] = id
+	if w2_playtest != null:
+		return _stage_w2_starters(profile, StringName(id), w2_playtest, diag)
+	return starter_catalog.is_empty() or _stage_starters(profile, StringName(id), starter_catalog, diag)
+
+
+## Optional W1 starting equipment is part of the same atomic Base checkpoint.
+## Existing characters are returned unchanged, even when their inventory is empty.
 static func _stage_starters(profile: Dictionary, id: StringName, catalog: Dictionary,
 		diag: ValidationResult) -> bool:
 	var owner := V101ItemWireCodec.decode(profile, catalog, diag)
@@ -66,7 +76,9 @@ static func _stage_w2_starters(profile: Dictionary, id: StringName, policy: V101
 	var owner := V101ItemWireCodec.decode(profile, catalog, diag)
 	if owner == null:
 		return false
-	var staged := policy.stage_new_starters(owner, id, diag)
+	# The first character ever keeps the stricter brand-new-graph rule.
+	var staged := policy.stage_new_starters(owner, id, diag) if id == &"char_1" \
+			else policy.stage_character_starters(owner, id, diag)
 	return staged != null and _encode_starters(profile, id, staged, diag)
 
 

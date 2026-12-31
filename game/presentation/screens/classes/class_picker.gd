@@ -10,7 +10,9 @@ const _ROLE_TEXT: Dictionary = {
 
 ## Class controls with portraits rendered from the live rig's geometry. Each class is one card
 ## button (`Select_<class>`); portrait and level chip are decorative children of that button.
-static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: bool, widgets: Widgets, select_character: Callable) -> void:
+## A roster model also offers each unused slot (`CreateSlot_<n>`); only a press creates.
+static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: bool, widgets: Widgets,
+		select_character: Callable, create_character: Callable = Callable()) -> void:
 	var typed: bool = bool(model.get("v101", false))
 	var entries: Array = model.get("available_characters", []) if typed else [
 		_character_entry(model, "warrior").merged({"class_id": "warrior"}),
@@ -19,8 +21,11 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 	# alongside Base. Don't advertise one as a playable class button.
 	if typed and model.get("w2_reward_mode") == "approved_trial" and model.has("w2_rank1_read_only"):
 		entries = ready_base_entries(model)
-	# Two or more characters use compact cards so the roster plus loadout and attributes fit.
-	var compact := entries.size() > 1
+	var empty_from := int(model.get("roster_used", 0)) + 1
+	var empty_to := int(model.get("roster_slot_limit", 0)) if typed and create_character.is_valid() else 0
+	# Two or more characters, or a row of empty slots, use compact cards so the roster plus
+	# loadout and attributes fit.
+	var compact := entries.size() > 1 or empty_from <= empty_to
 	var card_height := 78.0 if compact else 140.0
 	var portrait_size := 64.0 if compact else 124.0
 	for item: Dictionary in entries:
@@ -66,6 +71,16 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		chip.offset_left = chip.offset_right - 64.0
 		pick.add_child(chip)
 		panel.add_child(pick)
+	if empty_from <= empty_to:
+		var row := HBoxContainer.new()
+		for slot: int in range(empty_from, empty_to + 1):
+			var empty := widgets._button("+ Slot %d" % slot, create_character)
+			empty.name = "CreateSlot_%d" % slot
+			empty.tooltip_text = "Create a new Base character in this empty slot."
+			empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			Widgets.set_disabled(empty, not profile_ready)
+			row.add_child(empty)
+		panel.add_child(row)
 
 
 ## A detached display filter for the existing roster; selection and save

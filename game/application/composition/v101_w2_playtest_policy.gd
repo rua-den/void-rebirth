@@ -235,6 +235,20 @@ func stage_new_starters(items: V101ProfileItems, character: StringName, diag: Va
 			or not items.item_ids().is_empty() or items.next_item_counter() != 1):
 		_problem(diag, "starters", "Starter staging requires one brand-new untouched character graph.")
 		return null
+	return _admit_starters(items, character, diag)
+
+
+## The one-time trial grant of a newly created roster character (M2.1). Only the row being
+## created in the same checkpoint may pass: it owns nothing and no other row changes.
+func stage_character_starters(items: V101ProfileItems, character: StringName, diag: ValidationResult) -> V101ProfileItems:
+	if (not diag.is_valid() or not _ready() or items == null or not items.character_ids().has(character)
+			or not items.inventory(character).is_empty() or not items.equipment(character).is_empty()):
+		_problem(diag, "starters", "Starter staging requires a character that owns nothing.")
+		return null
+	return _admit_starters(items, character, diag)
+
+
+func _admit_starters(items: V101ProfileItems, character: StringName, diag: ValidationResult) -> V101ProfileItems:
 	var staged := items
 	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
 		var starter: V101ItemInstance = _starters[family]
