@@ -1,0 +1,121 @@
+{
+  "title": "Deliberately altered negative controls only",
+  "commit": "24609e6fd98664b61a7599b89bf9b29724c1475d",
+  "tree": "d080ce54170ff79213277304e6de19c0ebf83952",
+  "source_pins": {
+    "manifest_sha": "8a1f140952b936759885f6aeea50c15abf709e67c70a70d9e0459e21fb1add11",
+    "atlas_sha": "23f3e412e5a45ff2d3992dd3c9093c7474f7d44c5e2d185bd41eb5adf92e473a",
+    "guard_manifest_sha": "f670faa50ae2523d671c4ce254d5cd27267dd1c457eca1047eb9cc156dd74a4a",
+    "guard_atlas_sha": "5f8e4829aabda89f6ea329296263fe545cdced221ad51a350ab0d5e3593112f3"
+  },
+  "genuine_summary": {
+    "status": "STRUCTURAL_REVIEW_PASS",
+    "mode": "LOGIC_ONLY",
+    "stages": 41,
+    "authority_ticks": 184,
+    "actual_reward_receipts": 1,
+    "equipped_foot_instances": 72,
+    "planted_plates": 56,
+    "projected_clothing_bridge_cases": [
+      {
+        "stage": "actual-contact",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "actual-idle",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "chest-removed",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "cold-reload",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "full-left",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "full-left-reference-032",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "full-left-run-phase-03",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "full-left-run-phase-04",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "full-left-run-phase-09",
+        "side": "r",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "full-right",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "full-right-reference-032",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "full-right-run-phase-03",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "full-right-run-phase-04",
+        "side": "l",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      },
+      {
+        "stage": "full-right-run-phase-09",
+        "side": "r",
+        "status": "LINING_BRIDGES_HARD_PLATES",
+        "native_visual": "REVIEW_REQUIRED"
+      }
+    ],
+    "source_alpha": "PROJECTED_LOGICAL_PIXEL_DIAGNOSTIC_NOT_FRAMEBUFFER_MASK_PROOF",
+    "native_visual": "PENDING_REVIEW",
+    "compact_B": "HOLD",
+    "runtime_admission": "NONE"
+  },
+  "authority_sha256": "2d3e1433a2e0bb254cafb6100ba55aa2879c30060ab2dffeda61dd2fec7a58c7",
+  "results": {
+    "wrong-contact-damage-both": "REJECT",
+    "wrong-contact-sequence-both": "REJECT",
+    "duplicate-exact-event": "REJECT",
+    "different-authority-raw-bytes": "REJECT",
+    "wrong-source-tree": "REJECT",
+    "wrong-slot-active-parts": "REJECT",
+    "wrong-matrix-flag": "REJECT",
+    "wrong-restored-flag": "REJECT"
+  }
+}

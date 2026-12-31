@@ -1,0 +1,5 @@
+# Durable handoff evidence, 31 December 2026
+
+Source-only review records copied byte-exact before stopping. These are a compact durable record, not all raw PNGs; all 432 native stock/R02 images remain in the three provider artifacts linked in the main handoff. Download those before expiry. Three representative PNGs here are authentic Godot native images from exact run 52965317345, in-game contact and two presentation-only poses, not R06 visuals. Three shard review summaries and SHA256SUMS refer to full provider artifact contents; not only the compact subset archived here. The raw GUT XML is the trial run. Lab A 24609 evidence is LOGIC_ONLY from exact local candidate; common authority JSON identical between original stock/candidate. No native claim from those files. Latest one-time native pilot 52970995586 decided at handoff: provider status completed, conclusion success; has not received independent artifact/visual QA and must not be certified.
+
+See [handoff](../../../maintenance/DOT_MAIN_CHARACTER_R01_HANDOFF_2026-12-31.md) for exact refs, SHA256s and instructions. Evidence only, no runtime adoption or benchmark.

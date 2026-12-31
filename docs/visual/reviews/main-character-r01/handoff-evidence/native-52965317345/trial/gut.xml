@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="GutTests" failures="0" tests="92" >
+  <testsuite name="tests/integration/V101_W2_WEARABLES/test_wearable_ownership.gd" tests="7" failures="0" skipped="0" time="3.848668" >
+      <testcase name="test_equip_all_seven_changes_stats_coexists_with_weapon_gloves_reloads_and_reverts" assertions="128" status="pass" classname="tests/integration/V101_W2_WEARABLES/test_wearable_ownership.gd" time="2.256687" >
+      </testcase>
+      <testcase name="test_stash_round_trip_and_salvage_accept_wearables" assertions="24" status="pass" classname="tests/integration/V101_W2_WEARABLES/test_wearable_ownership.gd" time="0.544976" >
+      </testcase>
+      <testcase name="test_weapon_only_profile_from_the_previous_catalog_loads_unchanged" assertions="13" status="pass" classname="tests/integration/V101_W2_WEARABLES/test_wearable_ownership.gd" time="0.103368" >
+      </testcase>
+      <testcase name="test_new_profile_still_grants_exactly_five_weapons_and_owner_kit_is_unchanged" assertions="15" status="pass" classname="tests/integration/V101_W2_WEARABLES/test_wearable_ownership.gd" time="0.121234" >
+      </testcase>
+      <testcase name="test_admitted_wearable_receipt_and_retry_dedupe" assertions="22" status="pass" classname="tests/integration/V101_W2_WEARABLES/test_wearable_ownership.gd" time="0.060726" >
+      </testcase>
+      <testcase name="test_full_pack_on_normal_first_and_boss_offers_credits_once_and_keeps_counter" assertions="51" status="pass" classname="tests/integration/V101_W2_WEARABLES/test_wearable_ownership.gd" time="0.162074" >
+      </testcase>
+      <testcase name="test_real_monster_kill_drops_a_wearable_that_equips_and_survives_reload" assertions="27" status="pass" classname="tests/integration/V101_W2_WEARABLES/test_wearable_ownership.gd" time="0.599603" >
+      </testcase>
+  </testsuite>
+  <testsuite name="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd" tests="9" failures="0" skipped="0" time="3.403865" >
+      <testcase name="test_pack_upgrade_cue_appears_from_real_runtime_rows" assertions="21" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd" time="0.510597" >
+      </testcase>
+      <testcase name="test_selected_base_card_portrait_shows_the_equipped_gear" assertions="16" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd" time="0.276041" >
+      </testcase>
+      <testcase name="test_admitted_wearable_drop_toast_carries_art_and_name" assertions="14" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd" time="0.141604" >
+      </testcase>
+      <testcase name="test_pack_toggle_keeps_the_menu_and_batch_rows_match_inspection" assertions="19" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd" time="0.173331" >
+      </testcase>
+      <testcase name="test_compare_marker_never_shares_space_with_a_long_roll_line" assertions="54" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd" time="0.169945" >
+      </testcase>
+      <testcase name="test_empty_comparison_side_shows_the_slot_glyph_not_a_weapon" assertions="14" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd" time="0.160654" >
+      </testcase>
+      <testcase name="test_skill_rejection_is_written_for_the_player" assertions="13" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd" time="0.138534" >
+      </testcase>
+      <testcase name="test_equip_weapon_notice_is_gone_once_a_weapon_is_worn" assertions="16" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd" time="0.589729" >
+      </testcase>
+      <testcase name="test_rank_button_survives_every_pack_change_and_in_place_close" assertions="27" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd" time="1.24343" >
+      </testcase>
+  </testsuite>
+  <testsuite name="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" tests="11" failures="0" skipped="0" time="0.370811" >
+      <testcase name="test_each_piece_alone_uses_its_registration" assertions="82" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.015104" >
+      </testcase>
+      <testcase name="test_equip_swap_unequip_and_fallback_clear_the_overlay" assertions="8" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.004588" >
+      </testcase>
+      <testcase name="test_leather_lining_follows_only_tier_one_registered_sprites" assertions="26" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.006644" >
+      </testcase>
+      <testcase name="test_hide_reset_and_mirroring_follow_the_rig" assertions="3" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.003256" >
+      </testcase>
+      <testcase name="test_legacy_armor_never_draws_under_a_wearable_and_returns" assertions="8" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.003539" >
+      </testcase>
+      <testcase name="test_armor_gloves_layer_with_emberguard_and_slingshot" assertions="24" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.010251" >
+      </testcase>
+      <testcase name="test_far_cuff_is_painted_between_the_far_arm_and_the_torso" assertions="54" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.121005" >
+      </testcase>
+      <testcase name="test_preview_rig_shows_the_same_wearables" assertions="1" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.022562" >
+      </testcase>
+      <testcase name="test_far_cuff_returns_when_the_emberguard_pair_leaves" assertions="3" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.005241" >
+      </testcase>
+      <testcase name="test_floating_loot_cue_uses_the_readable_wearable_name" assertions="2" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.005012" >
+      </testcase>
+      <testcase name="test_pack_try_on_changes_only_the_private_portrait_and_restores_on_selection" assertions="38" status="pass" classname="tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd" time="0.173609" >
+      </testcase>
+  </testsuite>
+  <testsuite name="tests/unit/V101_W2_TIER_ART/test_skill_tree_arsenal.gd" tests="3" failures="0" skipped="0" time="0.739305" >
+      <testcase name="test_model_lists_three_locked_families_without_numbers" assertions="80" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_skill_tree_arsenal.gd" time="0.006291" >
+      </testcase>
+      <testcase name="test_every_profession_shows_its_real_icons_inside_the_screen" assertions="470" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_skill_tree_arsenal.gd" time="0.617228" >
+      </testcase>
+      <testcase name="test_keyboard_focus_shows_the_locked_weapon_in_the_detail_pane" assertions="4" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_skill_tree_arsenal.gd" time="0.115786" >
+      </testcase>
+  </testsuite>
+  <testsuite name="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" tests="19" failures="0" skipped="0" time="0.568456" >
+      <testcase name="test_every_row_loads_and_matches_its_recorded_digest" assertions="527" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.070018" >
+      </testcase>
+      <testcase name="test_live_families_render_on_the_rig_in_both_facings" assertions="54" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.040073" >
+      </testcase>
+      <testcase name="test_tier_swaps_rebuild_without_stale_or_duplicate_sprites" assertions="75" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.030489" >
+      </testcase>
+      <testcase name="test_full_outfits_render_and_swap_with_tier_one" assertions="83" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.044979" >
+      </testcase>
+      <testcase name="test_far_cuff_still_yields_to_higher_tier_gauntlets" assertions="2" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.016944" >
+      </testcase>
+      <testcase name="test_quality_never_changes_the_art_and_pack_shows_every_family" assertions="214" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.020443" >
+      </testcase>
+      <testcase name="test_families_without_combat_get_no_held_prop_or_motion" assertions="3" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.022131" >
+      </testcase>
+      <testcase name="test_unknown_or_mismatched_rows_keep_the_fallback" assertions="11" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.021425" >
+      </testcase>
+      <testcase name="test_tier_one_looks_are_untouched" assertions="11" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.024404" >
+      </testcase>
+      <testcase name="test_higher_tier_slingshot_draws_with_its_own_band_and_pouch" assertions="15" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.01901" >
+      </testcase>
+      <testcase name="test_a_loaded_tier_texture_stays_alive_without_an_owner" assertions="7" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.02035" >
+      </testcase>
+      <testcase name="test_non_numeric_tier_falls_back_without_an_error" assertions="9" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.023241" >
+      </testcase>
+      <testcase name="test_near_match_ids_bind_nothing" assertions="35" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.037256" >
+      </testcase>
+      <testcase name="test_drawn_sockets_match_the_registered_rows_in_both_facings" assertions="629" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.074002" >
+      </testcase>
+      <testcase name="test_slingshot_rows_agree_with_the_draw_pose_constants" assertions="12" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.019051" >
+      </testcase>
+      <testcase name="test_cinder_names_and_tier_two_mounts_distinguish_both_glove_slots" assertions="38" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.020447" >
+      </testcase>
+      <testcase name="test_abbey_drop_names_use_real_tier_two_icons_and_mounts" assertions="38" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.020508" >
+      </testcase>
+      <testcase name="test_rust_names_and_existing_gear_mounts_select_actual_tier_not_just_family" assertions="99" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.02073" >
+      </testcase>
+      <testcase name="test_rank_i_equipment_and_contact_atlas_follow_the_held_tier" assertions="228" status="pass" classname="tests/unit/V101_W2_TIER_ART/test_tier_art.gd" time="0.022955" >
+      </testcase>
+  </testsuite>
+  <testsuite name="tests/integration/V101_W9_ITEMS/test_rank_i_weapon_rewards.gd" tests="3" failures="0" skipped="0" time="17.26099" >
+      <testcase name="test_new_weapons_match_existing_tier_budget_and_register_their_art" assertions="492" status="pass" classname="tests/integration/V101_W9_ITEMS/test_rank_i_weapon_rewards.gd" time="0.049898" >
+      </testcase>
+      <testcase name="test_first_clear_awards_new_weapon_then_swaps_stashes_and_cold_loads" assertions="668" status="pass" classname="tests/integration/V101_W9_ITEMS/test_rank_i_weapon_rewards.gd" time="17.077669" >
+      </testcase>
+      <testcase name="test_profession_tickets_cover_each_weight_and_preserve_nonweapon_rolls" assertions="921" status="pass" classname="tests/integration/V101_W9_ITEMS/test_rank_i_weapon_rewards.gd" time="0.133423" >
+      </testcase>
+  </testsuite>
+  <testsuite name="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" tests="39" failures="0" skipped="0" time="0.806895" >
+      <testcase name="test_rank_i_stats_actions_and_weapon_family_gate" assertions="90" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.011893" >
+      </testcase>
+      <testcase name="test_saber_normal_splashes_once_and_skips_every_primary_victim" assertions="50" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.008734" >
+      </testcase>
+      <testcase name="test_hammer_autocast_hits_radius_and_only_stuns_non_boss" assertions="36" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.007597" >
+      </testcase>
+      <testcase name="test_claws_lunges_for_ten_ticks_then_hits_only_selected_target" assertions="29" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.005639" >
+      </testcase>
+      <testcase name="test_claws_normal_has_three_contacts_but_one_splash" assertions="42" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.005971" >
+      </testcase>
+      <testcase name="test_knuckle_dusters_jabs_and_attack_speed_contribution" assertions="36" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.005311" >
+      </testcase>
+      <testcase name="test_shockwave_punch_uses_a_forward_line_and_caps_at_five_targets" assertions="40" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.006175" >
+      </testcase>
+      <testcase name="test_crossbow_three_bolts_freeze_heading_and_bonus_checks_each_interceptor" assertions="238" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.022017" >
+      </testcase>
+      <testcase name="test_piercing_arrow_orders_distinct_victims_and_grants_one_focus_credit" assertions="137" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.013886" >
+      </testcase>
+      <testcase name="test_bow_contact_limit_validates_and_partial_hits_never_emit_a_second_miss" assertions="126" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.009838" >
+      </testcase>
+      <testcase name="test_direct_rear_bonus_is_a_strict_contact_condition" assertions="91" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.008609" >
+      </testcase>
+      <testcase name="test_dual_blades_flurry_stacks_rear_terms_once_per_landed_stab" assertions="49" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.006101" >
+      </testcase>
+      <testcase name="test_dual_blades_stop_at_target_loss_without_retargeting" assertions="30" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.004624" >
+      </testcase>
+      <testcase name="test_piercing_first_positive_contact_after_earlier_trap_kill_grants_focus_once" assertions="138" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.014146" >
+      </testcase>
+      <testcase name="test_curved_sword_normal_cone_and_equipped_group" assertions="26" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.005023" >
+      </testcase>
+      <testcase name="test_spinning_dash_traverses_clipped_line_before_one_capped_impact" assertions="67" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.00758" >
+      </testcase>
+      <testcase name="test_traversal_requires_one_locked_line_and_is_data_driven" assertions="3" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.002312" >
+      </testcase>
+      <testcase name="test_spinning_dash_lands_before_overlapping_bodies_in_either_order" assertions="50" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.006628" >
+      </testcase>
+      <testcase name="test_newly_occupied_landing_also_shortens_damage_line" assertions="25" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.004794" >
+      </testcase>
+      <testcase name="test_fully_obstructed_dash_returns_to_origin_without_damage" assertions="25" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.004069" >
+      </testcase>
+      <testcase name="test_rod_guided_contact_splashes_three_then_mastery_excludes_all_four" assertions="130" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.013173" >
+      </testcase>
+      <testcase name="test_chain_uses_contact_position_and_never_returns_to_visited_bodies" assertions="59" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.00751" >
+      </testcase>
+      <testcase name="test_chain_ends_on_empty_hop_and_rejects_partial_plans" assertions="46" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.005712" >
+      </testcase>
+      <testcase name="test_explosive_bolt_only_breaks_the_first_victims_armor" assertions="70" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.010379" >
+      </testcase>
+      <testcase name="test_spellbook_guides_two_independent_releases_with_same_target_fallback" assertions="189" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.01565" >
+      </testcase>
+      <testcase name="test_sigil_places_without_contact_then_pulses_exactly_eight_times" assertions="408" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.038216" >
+      </testcase>
+      <testcase name="test_spellbook_mana_flow_combines_before_floor_and_rebind_preserves_balance_and_clock" assertions="6" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.006852" >
+      </testcase>
+      <testcase name="test_apex_frenzy_only_forks_once_inside_the_cone_and_in_reach" assertions="84" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.013281" >
+      </testcase>
+      <testcase name="test_endless_rampage_counts_kills_and_caps_the_original_window" assertions="640" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.04203" >
+      </testcase>
+      <testcase name="test_shadowstep_charges_one_normal_and_blocked_endpoint_costs_energy" assertions="107" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.013108" >
+      </testcase>
+      <testcase name="test_status_only_mark_and_credited_kill_shorten_both_lanes_once" assertions="108" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.01353" >
+      </testcase>
+      <testcase name="test_dance_visits_nearest_distinct_targets_and_ends_when_isolated" assertions="279" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.023184" >
+      </testcase>
+      <testcase name="test_blink_and_traversal_respect_the_player_leash" assertions="118" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.010855" >
+      </testcase>
+      <testcase name="test_tactics_melee_can_pursue_a_rift_beyond_the_patrol_disc" assertions="307" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.043848" >
+      </testcase>
+      <testcase name="test_each_family_lands_normal_and_weapon_active" assertions="2580" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.125169" >
+      </testcase>
+      <testcase name="test_saber_checks_each_targets_hp_on_contact" assertions="79" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.012348" >
+      </testcase>
+      <testcase name="test_claws_heal_only_applied_damage_per_hit" assertions="42" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.009408" >
+      </testcase>
+      <testcase name="test_equipped_stat_passives_reach_live_rank_i_actor" assertions="50" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.01126" >
+      </testcase>
+      <testcase name="test_all_class_actions_with_all_legal_weapons" assertions="1801" status="pass" classname="tests/integration/V101_W9_COMBAT/test_rank_i_weapons.gd" time="0.230435" >
+      </testcase>
+  </testsuite>
+  <testsuite name="tests/scenarios/V101_MAIN_CHARACTER_R01/test_catalog_appearance_contract.gd" tests="1" failures="0" skipped="0" time="0.058194" >
+      <testcase name="test_exact_legal_catalog_and_look_identity" assertions="738" status="pass" classname="tests/scenarios/V101_MAIN_CHARACTER_R01/test_catalog_appearance_contract.gd" time="0.058194" >
+      </testcase>
+  </testsuite>
+</testsuites>

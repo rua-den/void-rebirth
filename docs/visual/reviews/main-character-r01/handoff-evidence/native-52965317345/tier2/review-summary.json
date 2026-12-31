@@ -1,0 +1,165 @@
+{
+  "source_commit": "6174fd589bb4be556048d25f7df7b5b3c90e5da0",
+  "source_tree": "4c47ae2b0339fb66c8c0b953b72249bac71934e8",
+  "shard": "tier2",
+  "mode": "NATIVE_FRAMEBUFFER_1920x1080",
+  "capture_step": "success",
+  "cases": [
+    {
+      "group": "stock",
+      "family": "sword",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": []
+    },
+    {
+      "group": "stock",
+      "family": "slingshot",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": [
+        {
+          "stage": "actual-run",
+          "reason": "No qualifying gait weight in natural ranged route"
+        }
+      ]
+    },
+    {
+      "group": "stock",
+      "family": "wand",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": [
+        {
+          "stage": "actual-run",
+          "reason": "No qualifying gait weight in natural ranged route"
+        }
+      ]
+    },
+    {
+      "group": "stock",
+      "family": "gloves",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": []
+    },
+    {
+      "group": "stock",
+      "family": "dagger",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": []
+    },
+    {
+      "group": "stock",
+      "family": "saber",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": []
+    },
+    {
+      "group": "stock",
+      "family": "hammer",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": []
+    },
+    {
+      "group": "stock",
+      "family": "claws",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": []
+    },
+    {
+      "group": "stock",
+      "family": "knuckle_dusters",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": []
+    },
+    {
+      "group": "stock",
+      "family": "crossbow",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": [
+        {
+          "stage": "actual-run",
+          "reason": "No qualifying gait weight in natural ranged route"
+        }
+      ]
+    },
+    {
+      "group": "stock",
+      "family": "bow",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": [
+        {
+          "stage": "actual-run",
+          "reason": "No qualifying gait weight in natural ranged route"
+        }
+      ]
+    },
+    {
+      "group": "stock",
+      "family": "dual_blades",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": []
+    },
+    {
+      "group": "stock",
+      "family": "rod",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": [
+        {
+          "stage": "actual-run",
+          "reason": "No qualifying gait weight in natural ranged route"
+        }
+      ]
+    },
+    {
+      "group": "stock",
+      "family": "spellbook",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": [
+        {
+          "stage": "actual-run",
+          "reason": "No qualifying gait weight in natural ranged route"
+        }
+      ]
+    },
+    {
+      "group": "stock",
+      "family": "curved_sword",
+      "tier": 2,
+      "status": "PASS",
+      "png_count": 12,
+      "not_observed": []
+    }
+  ],
+  "performance": "NOT_RUN",
+  "physical_windows_gpu": "NOT_RUN",
+  "r03": "NOT_RUN_REVIEW_ONLY",
+  "visual_approval": "PENDING_OWNER_AND_INDEPENDENT_REVIEW",
+  "pass": 15,
+  "complete": true
+}

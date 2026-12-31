@@ -1,0 +1,107 @@
+{
+  "status": "STRUCTURAL_REVIEW_PASS",
+  "mode": "LOGIC_ONLY",
+  "stages": 41,
+  "authority_ticks": 184,
+  "actual_reward_receipts": 1,
+  "equipped_foot_instances": 72,
+  "planted_plates": 56,
+  "projected_clothing_bridge_cases": [
+    {
+      "stage": "actual-contact",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "actual-idle",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "chest-removed",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "cold-reload",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "full-left",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "full-left-reference-032",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "full-left-run-phase-03",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "full-left-run-phase-04",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "full-left-run-phase-09",
+      "side": "r",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "full-right",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "full-right-reference-032",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "full-right-run-phase-03",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "full-right-run-phase-04",
+      "side": "l",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    },
+    {
+      "stage": "full-right-run-phase-09",
+      "side": "r",
+      "status": "LINING_BRIDGES_HARD_PLATES",
+      "native_visual": "REVIEW_REQUIRED"
+    }
+  ],
+  "source_alpha": "PROJECTED_LOGICAL_PIXEL_DIAGNOSTIC_NOT_FRAMEBUFFER_MASK_PROOF",
+  "native_visual": "PENDING_REVIEW",
+  "compact_B": "HOLD",
+  "runtime_admission": "NONE",
+  "arms": {
+    "control": {
+      "status": "COMPLETE"
+    },
+    "candidate": {
+      "status": "COMPLETE"
+    }
+  }
+}

@@ -51,3 +51,7 @@ After explicitly resumed:
 3. Only after one real pilot passes owner visual review and independent technical/native tests, expand exact legal 35 family-tier combinations and relevant 100 catalog templates. Preserve dual-hand/sling/crossbow/bow/wizard distinctions; necklace/ring icon-only. Keep separate pose-only vs actual events and avoid fake contacts or gait. Physical Windows, iGPU/controller and performance remain NOT_RUN.
 
 **Stop boundary:** User asked to stop after handoff. No automatic schedules, no agent continuation, no additional image generation, no benchmark or merge until user requests. Existing in-flight CI may finish on GitHub; its eventual result has not been reviewed here.
+
+## Durable evidence archive (final stop)
+
+The repository also includes [handoff-evidence](../visual/reviews/main-character-r01/handoff-evidence/) containing three byte-identical representative native PNGs, each shard's raw SHA256SUMS and review summary, raw trial GUT XML, Lab A headless source-pinned candidate/control receipts, common authority bytes and independent QA negative controls. All original raw 432 PNGs remain accessible through the named provider artifacts above; download them before expiry. Do not claim those raw ZIP files were checked into Git. Final provider read of Lab A run 52970995586 at stop: **completed / success**, not independently reviewed. No rerun or further work authorized.
