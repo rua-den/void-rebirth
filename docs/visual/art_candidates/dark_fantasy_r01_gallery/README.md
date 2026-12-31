@@ -1,6 +1,8 @@
 # VOID REBIRTH — Dark Fantasy Art R01 source gallery
 
-**10 genuine original PNGs** (18,107,680 bytes total): eight area ground source plates, one sheet of five Rank-I decorative portraits, one sheet of six VFX accent motifs for the three existing capstones. Product baseline `5e67177c1b58232b9446be2e445285ce2522a6de`. All generated sources are review-only, unmodified, preserved with exact SHA-256 and provenance. [Open local HTML gallery](index.html) after checkout. GitHub Markdown gallery also links originals below.
+**10 genuine original PNGs** (18,107,680 bytes total): eight area ground source plates, one sheet of five Rank-I decorative portraits, one sheet of six VFX accent motifs for the three existing capstones. Product baseline `5e67177c1b58232b9446be2e445285ce2522a6de`. All generated sources are review-only, unmodified, preserved with exact SHA-256 and provenance. [Open HTML gallery](index.html) after checkout (immutable original raw URLs also work in a downloaded HTML with Internet access). [Machine-readable manifest](manifest.json). GitHub Markdown gallery links and embeds the original sources below.
+
+**Independent archive + visual concept review GO (10/10 originals)**. All exact original PNG blobs and byte sizes verified; current main unchanged at `5e67177c1b58232b9446be2e445285ce2522a6de`.
 
 **Runtime HOLD / NOT_RUN**: no product integration, no tile-seam/scale/contrast validation, no alpha cutting, no actual runtime cue/42px fit or performance measurements. No new mechanics, Rank-II/III artwork, skin or alternate provider. Source PNGs are not Godot framebuffer captures. No rerolls.
 
@@ -72,7 +74,7 @@ Indigo-violet crystalline stone.
 
 [Original PNG](../profession/rank_1_choice_portraits/r01/source.png) · [SOURCE.md](../profession/rank_1_choice_portraits/r01/SOURCE.md) · [41189e5c7](https://github.com/rua-den/void-rebirth/commit/41189e5c779ef993b06ff02917fb787b871757b8)
 
-Five decorative faceless class motifs. Strict transparent sixth-cell requirement HOLD (773 pixels at alpha=1; no pixel ≥8). Source only, not skins.
+Five decorative faceless class motifs. Strict transparent sixth-cell requirement HOLD (773 pixels at alpha=1; no pixel ≥8). Five isolated core components at alpha≥32/128; Warrior-vs-Assassin bright blades similar and Archer bowstring subtle, later 42px fit required. Source only, not skins.
 
 ![Rank I · 5 profession portraits — genuine original source](../profession/rank_1_choice_portraits/r01/source.png)
 
@@ -80,6 +82,6 @@ Five decorative faceless class motifs. Strict transparent sixth-cell requirement
 
 [Original PNG](../vfx/rank_1_capstone_accents/r01/source.png) · [SOURCE.md](../vfx/rank_1_capstone_accents/r01/SOURCE.md) · [74b1196c8](https://github.com/rua-den/void-rebirth/commit/74b1196c8a15f6ef2e91d1fff3681738e2fe332e)
 
-Six modular motifs for Fault Line, Meteor contact, and Lotus Bloom. Cut/alpha/brightness and runtime cue fit HOLD.
+Six modular motifs for Fault Line, Meteor contact, and Lotus Bloom. All six cells substantive (37 core components), alpha≥8 gutters clean, strict alpha0 gutters fail (407/99/660 low-alpha pixels), 5 exterior nonzero pixels. Lotus center registration/real cue fit HOLD. Advisor: Fault Line raised chips top impact-only, bottom thin fissure better persistent zone; no Meteor descent/projectile; Lotus pivot/brightness native unverified.
 
 ![Rank I · 3 capstone VFX — genuine original source](../vfx/rank_1_capstone_accents/r01/source.png)
