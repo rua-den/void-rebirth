@@ -45,8 +45,13 @@ func test_quarry_atlas_uses_the_same_rig_and_windup_in_both_facings() -> void:
 		var part := rig.find_child(part_name, true, false) as EnemyPart
 		assert_true(part.has_part_atlas(), "paint is mounted on " + part_name)
 	var gearwright_rig := layer.view_for(gearwright.actor.actor).rig()
-	for part: EnemyPart in gearwright_rig.parts():
-		assert_false(part.has_part_atlas(), "Gearwright keeps its own paint")
+	var gearwright_fist := gearwright_rig.find_child("NearFist", true, false) as EnemyPart
+	var gearwright_atlas := gearwright_fist.get("_part_atlas") as Texture2D
+	assert_not_null(gearwright_atlas, "Gearwright uses its own R01 atlas")
+	if gearwright_atlas != null:
+		assert_eq(gearwright_atlas.resource_path, "res://assets/characters/gearwright_part_atlas/gearwright_parts.png")
+		assert_ne(gearwright_atlas, fist.get("_part_atlas"), "Shared rig does not share boss art")
+	assert_false((gearwright_rig.find_child("Scaffold", true, false) as CanvasItem).visible)
 	var khan_rig := layer.view_for(ember_khan.actor.actor).rig()
 	var khan_fist := khan_rig.find_child("NearFist", true, false) as EnemyPart
 	var khan_atlas := khan_fist.get("_part_atlas") as Texture2D

@@ -32,6 +32,9 @@ const RANK_PART_ATLASES := {
 	&"undertow": preload("res://game/presentation/enemies/rig/undertow_part_atlas.gd"),
 	&"riveter": preload("res://game/presentation/enemies/rig/riveter_part_atlas.gd"),
 	&"turret": preload("res://game/presentation/enemies/rig/turret_part_atlas.gd"),
+	&"vent_keeper": preload("res://game/presentation/enemies/rig/vent_keeper_part_atlas.gd"),
+	&"iron_bailiff": preload("res://game/presentation/enemies/rig/iron_bailiff_part_atlas.gd"),
+	&"gearwright": preload("res://game/presentation/enemies/rig/gearwright_part_atlas.gd"),
 }
 const SwarmerClarity := preload("res://game/presentation/enemies/rig/swarmer_clarity.gd")
 const SwarmerPartAtlas := preload("res://game/presentation/enemies/rig/swarmer_part_atlas.gd")
