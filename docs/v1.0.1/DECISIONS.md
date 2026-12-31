@@ -98,6 +98,8 @@ Decided by the orchestrator with an Advisor under the owner's delegation of that
 | V101-D86 | A class skill merges only with its own look and sound. |
 | V101-D87 | Dagger and Slingshot class casts reuse the existing poses, by category. |
 
+V101-D88 to D102 (2027-01-01, Rank II and III): [Rank II and III plan](RANK_II_III_PLAN.md). D88 supersedes D33 for Rank II/III gameplay.
+
 V101-D80 to D87: [W3 wave 5 plan](W3_WAVE5_PLAN.md). V101-D70 to D79: [W3 wave 4 plan](W3_WAVE4_PLAN.md). V101-D55 to D69: [W3 wave 3 plan](W3_WAVE3_PLAN.md). V101-D45 to D54 cover the W3 start (waves 1-2). Exact values, oracles and slice ownership: [W3 plan](W3_PLAN.md).
 
 ## Locked roster
