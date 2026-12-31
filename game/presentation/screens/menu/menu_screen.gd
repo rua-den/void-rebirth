@@ -283,13 +283,44 @@ static func style_rank_button(button: Button, widgets: Widgets, model: Dictionar
 	var gate: Dictionary = SkillTreeModel.project(model)["gate"]
 	if bool(gate["met"]):
 		return
+	button.tooltip_text = "Locked. Needs %s." % SkillTreeModel.gate_need(gate, "the Foundation Boss in Area 03")
+	_style_locked(button, widgets, SkillTreeModel.gate_need(gate, "Boss"))
+
+
+## The Rank II or III entry (V101-D95) shares the skill button's row: the column has no height to
+## spare. A promotion that still misses something reads as locked and says how much.
+static func add_rank_up(column: Node, widgets: Widgets, status: Dictionary, open: Callable) -> Button:
+	var rank := V101RankProgressionMenu.rank_label(StringName(status.get("target_rank", "")))
+	var missing: int = status.get("requirements", []).filter(
+		func(entry: Dictionary) -> bool: return not entry["met"]).size()
+	var button := widgets._button("PROMOTE TO %s" % rank.to_upper() if missing == 0
+		else "%s  ·  %d missing" % [rank.to_upper(), missing], open, missing == 0)
+	button.name = "OpenRankUp"
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if missing > 0:
+		button.icon = Widgets.icon("lock")
+		button.add_theme_constant_override("icon_max_width", 18)
+		button.add_theme_color_override("font_color", VoidTokens.INK_MUTED)
+	var row := HBoxContainer.new()
+	row.name = "RankUpRow"
+	row.add_theme_constant_override("separation", 8)
+	var skills := column.get_node_or_null("OpenSkillTree") as Button
+	column.add_child(row)
+	if skills != null:
+		column.move_child(row, skills.get_index())
+		skills.reparent(row)
+		skills.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(button)
+	return button
+
+
+static func _style_locked(button: Button, widgets: Widgets, need: String) -> void:
 	button.icon = Widgets.icon("lock")
 	button.add_theme_constant_override("icon_max_width", 18)
 	button.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
 	button.add_theme_color_override("font_color", VoidTokens.INK_MUTED)
 	button.custom_minimum_size.y = 32.0
-	button.tooltip_text = "Locked. Needs %s." % SkillTreeModel.gate_need(gate, "the Foundation Boss in Area 03")
-	var requirement := widgets.styled_label(SkillTreeModel.gate_need(gate, "Boss"), &"MutedLabel")
+	var requirement := widgets.styled_label(need, &"MutedLabel")
 	requirement.name = "RankRequirement"
 	requirement.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
 	requirement.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -337,7 +368,8 @@ static func _start_reason(model: Dictionary, profile_ready: bool) -> String:
 
 ## One line replacing the old lone lock icon: what the Rank I gate still needs.
 static func _add_rank_gate_note(panel: VBoxContainer, widgets: Widgets, model: Dictionary) -> void:
-	if not bool(model.get("v101", false)) or not model.has("mastery_by_family"):
+	if (not bool(model.get("v101", false)) or not model.has("mastery_by_family")
+			or RankRules.order(StringName(String(model.get("rank_id", "")))) >= 1):
 		return
 	var gate: Dictionary = SkillTreeModel.project(model)["gate"]
 	if bool(gate["met"]):

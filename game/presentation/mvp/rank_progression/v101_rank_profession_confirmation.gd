@@ -31,11 +31,94 @@ static func create(profession: StringName, refunded_points: int, opener: Rect2,
 	return out
 
 
+## V101-D91/D92/D95: the Rank II or III checklist. `status` is the detached `rank_up_status`;
+## Promote is enabled only when every requirement is met on a saved profile. The same focus trap
+## and input rules as the class confirmation apply.
+static func create_rank_up(status: Dictionary, opener: Rect2, confirm: Callable,
+		cancel: Callable) -> V101RankProfessionConfirmation:
+	var out := V101RankProfessionConfirmation.new()
+	out.name = "RankUpConfirmation"
+	out.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	out.mouse_filter = Control.MOUSE_FILTER_STOP
+	out.color = Color(0.03, 0.024, 0.046, 0.86)
+	out.z_index = 500
+	out._opener = opener
+	out._confirm_action = confirm
+	out._cancel_action = cancel
+	out._build_rank_up(status)
+	return out
+
+
+static func requirement_text(entry: Dictionary) -> String:
+	var values := [int(entry.get("have", 0)), int(entry.get("need", 0))]
+	var text := ""
+	match StringName(entry.get("id", "")):
+		AdvancementGate.MISSING_LEVEL:
+			text = "Level %d / %d" % values
+		AdvancementGate.MISSING_AREA_CLEAR:
+			text = "Defeat Herald of the Void"
+		AdvancementGate.MISSING_RIFT_FLOOR:
+			text = "Void Rift floor %d / %d" % values
+		AdvancementGate.MISSING_FRAGMENTS:
+			text = "Class Fragments %d / %d" % values
+		AdvancementGate.MISSING_GEAR_SCORE:
+			text = "Gear Score %d / %d" % values
+	return "%s  ·  %s" % [text, "Met" if entry.get("met", false) else "Missing"]
+
+
 func _ready() -> void:
 	_cancel.grab_focus.call_deferred()
 
 
 func _build(profession: StringName, refunded_points: int) -> void:
+	var copy := _build_box()
+	var widgets := Widgets.new()
+	copy.add_child(widgets.styled_label("Confirm class", &"HeadingLabel"))
+	var valid := (profession != &"base" and V101ItemTemplate.CLASSES.has(profession)
+		and refunded_points >= 0 and _confirm_action.is_valid() and _cancel_action.is_valid())
+	if valid:
+		copy.add_child(widgets.styled_label("%s · Rank I" % RankMenu.profession_label(profession), &"HeadingLabel"))
+		copy.add_child(widgets.styled_label("Refunds %d attribute points." % refunded_points, &"MutedLabel"))
+	_add_note(copy, "The choice is permanent. Gear and reserve EXP are kept. No EXP is released yet."
+		if valid else "No valid confirmation.")
+	if valid:
+		_add_note(copy, _rank_note(profession)).name = "FirstAdvancementWarning"
+	_build_controls(copy, widgets, "FirstAdvancement", "Confirm class", valid)
+
+
+func _build_rank_up(status: Dictionary) -> void:
+	var copy := _build_box()
+	var widgets := Widgets.new()
+	var rank := RankMenu.rank_label(StringName(status.get("target_rank", "")))
+	var profession := StringName(status.get("profession", ""))
+	copy.add_child(widgets.styled_label("Promote to %s" % rank, &"HeadingLabel"))
+	copy.add_child(widgets.styled_label(RankMenu.profession_label(profession), &"MutedLabel"))
+	var fragments_missing := false
+	for entry: Dictionary in status.get("requirements", []):
+		var line := widgets.styled_label(requirement_text(entry), &"BodyLabel")
+		line.name = "Requirement_%s" % entry["id"]
+		line.add_theme_color_override("font_color",
+			VoidTokens.HP_GOOD if entry["met"] else VoidTokens.HP_LOW)
+		copy.add_child(line)
+		fragments_missing = fragments_missing or (not entry["met"]
+			and StringName(entry["id"]) == AdvancementGate.MISSING_FRAGMENTS)
+	if fragments_missing:
+		_add_note(copy, "Each Herald of the Void clear counts as one Class Fragment.")
+	var valid: bool = (status.get("ready", false) and _confirm_action.is_valid()
+		and _cancel_action.is_valid())
+	copy.add_child(widgets.styled_label(
+		"Refunds %d attribute points." % int(status.get("refunded_points", 0)), &"MutedLabel"))
+	_add_note(copy, "Class, gear and skills are kept. Banked EXP buys at most 5 levels.")
+	var closing := "The promotion is permanent."
+	if not status.get("saved", false):
+		closing = "Waiting for the save. Try again shortly."
+	elif not status.get("ready", false):
+		closing = "Meet every requirement to promote."
+	_add_note(copy, closing).name = "RankUpNote"
+	_build_controls(copy, widgets, "RankUp", "Promote", valid)
+
+
+func _build_box() -> VBoxContainer:
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -56,32 +139,26 @@ func _build(profession: StringName, refunded_points: int) -> void:
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.add_theme_constant_override("separation", 12)
 	box.add_child(copy)
-	var widgets := Widgets.new()
-	copy.add_child(widgets.styled_label("Confirm class", &"HeadingLabel"))
-	var valid := (profession != &"base" and V101ItemTemplate.CLASSES.has(profession)
-		and refunded_points >= 0 and _confirm_action.is_valid() and _cancel_action.is_valid())
-	if valid:
-		copy.add_child(widgets.styled_label("%s · Rank I" % RankMenu.profession_label(profession), &"HeadingLabel"))
-		copy.add_child(widgets.styled_label("Refunds %d attribute points." % refunded_points, &"MutedLabel"))
-	var note := widgets.styled_label(
-		"The choice is permanent. Gear and reserve EXP are kept. No EXP is released yet."
-		if valid else "No valid confirmation.", &"BodyLabel")
+	return copy
+
+
+func _add_note(copy: VBoxContainer, text: String) -> Label:
+	var note := Widgets.new().styled_label(text, &"BodyLabel")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.add_child(note)
-	if valid:
-		var warning := widgets.styled_label(_rank_note(profession), &"BodyLabel")
-		warning.name = "FirstAdvancementWarning"
-		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		copy.add_child(warning)
+	return note
+
+
+func _build_controls(copy: VBoxContainer, widgets: Widgets, suffix: String, confirm_text: String,
+		valid: bool) -> void:
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation", 12)
 	copy.add_child(controls)
 	_cancel = widgets._button("Cancel", _finish.bind(false))
-	_cancel.name = "CancelFirstAdvancement"
-	_confirm = widgets._button("Confirm class", _finish.bind(true), true)
-	_confirm.name = "ConfirmFirstAdvancement"
+	_cancel.name = "Cancel" + suffix
+	_confirm = widgets._button(confirm_text, _finish.bind(true), true)
+	_confirm.name = "Confirm" + suffix
 	for button: Button in [_cancel, _confirm]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		controls.add_child(button)

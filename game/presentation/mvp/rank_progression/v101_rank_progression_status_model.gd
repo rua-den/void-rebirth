@@ -102,7 +102,7 @@ func copy_vi() -> Copy:
 	if _level > 0:
 		# Base characters have no profession, so "Base" appears once.
 		out.character_line = ("Lv.%d · Base" % _level if _rank_id == &"base"
-			else "Lv.%d · Rank I · %s" % [_level, _CLASS_VI[_class_id]])
+			else "Lv.%d · Rank %s · %s" % [_level, "I".repeat(RankRules.order(_rank_id)), _CLASS_VI[_class_id]])
 		out.reserve_line = "Reserve EXP: " + _exp_vi(_reserve_x100)
 	match _foundation:
 		Foundation.NOT_CLEARED:
@@ -141,7 +141,7 @@ static func _reason_consistent(read: Read, foundation: Foundation) -> bool:
 		Reason.EQUIPMENT_INCOMPATIBLE, Reason.ELIGIBLE:
 			return read.rank_id == &"base" and read.level == AttributeAllocation.BASE_CAP 				and foundation == Foundation.DURABLE_CLEAR
 		Reason.ALREADY_SPECIALIZED:
-			return read.rank_id == &"rank_1"
+			return RankRules.order(read.rank_id) >= 1
 	return false
 
 

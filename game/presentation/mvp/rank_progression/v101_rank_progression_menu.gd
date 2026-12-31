@@ -32,6 +32,12 @@ static func profession_label(profession: StringName) -> String:
 	return _LABELS.get(profession, "Unknown class")
 
 
+## "Rank II" for a ranked id (V101-D89), empty for Base and unknown ids.
+static func rank_label(rank_id: StringName) -> String:
+	var order := RankRules.order(rank_id)
+	return "Rank " + "I".repeat(order) if order >= 1 else ""
+
+
 static func matches_scope(a: Dictionary, b: Dictionary) -> bool:
 	var character := _identifier(a.get("character_id"))
 	if not V101ItemTemplate.valid_id(character) or character != _identifier(b.get("character_id")):
@@ -57,7 +63,7 @@ static func create(scope: Dictionary, safe_read: Dictionary, selected_profession
 	out._read = safe_read.duplicate(true) if matches_scope(scope, safe_read) else {}
 	out._on_pick = picked
 	out._on_request = request
-	out._read_only = (not allow_picker or _identifier(out._read.get("rank_id")) == &"rank_1"
+	out._read_only = (not allow_picker or RankRules.order(_identifier(out._read.get("rank_id"))) >= 1
 		or _identifier(out._read.get("reason")) == &"recovery_only")
 	if not out._read_only and _is_profession(selected_profession):
 		out._choice = selected_profession
@@ -75,7 +81,7 @@ func is_read_only() -> bool:
 
 
 func read_only_profession() -> String:
-	if (not _projection_ok or not _has_verified_primary() or _identifier(_read.get("rank_id")) != &"rank_1"
+	if (not _projection_ok or not _has_verified_primary() or RankRules.order(_identifier(_read.get("rank_id"))) < 1
 			or _identifier(_read.get("reason")) == &"recovery_only"):
 		return "Unknown class"
 	return profession_label(_identifier(_read.get("class_id")))

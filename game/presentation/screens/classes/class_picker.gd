@@ -37,7 +37,7 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		var caption := label_of(class_id, rank_id, String(item.get("profession", "")))
 		if typed and entries.size() > 1:
 			# A Rank I label takes its own line: both parts do not fit beside the level chip.
-			caption += ("\n" if rank_id == String(AttributeAllocation.RANK_1) else "  ") \
+			caption += ("\n" if RankRules.order(StringName(rank_id)) >= 1 else "  ") \
 					+ "Character %s" % String(choice).trim_prefix("char_")
 		var pick := widgets._button(caption, func(): select_character.call(choice))
 		pick.name = "Select_%s" % choice
@@ -102,12 +102,13 @@ static func class_name_of(class_id: String) -> String:
 	return "WARRIOR" if class_id == "warrior" else "MAGE"
 
 
-## Shown class name (V101-D57). A Rank I character keeps class_id "base" for body and motion, so
+## Shown class name (V101-D57). A ranked character keeps class_id "base" for body and motion, so
 ## its label comes from the profession.
 static func label_of(class_id: String, rank_id: String, profession: String) -> String:
-	if rank_id != String(AttributeAllocation.RANK_1):
+	if RankRules.order(StringName(rank_id)) < 1:
 		return class_name_of(class_id)
-	return "%s · RANK I" % V101RankProgressionMenu.profession_label(StringName(profession)).to_upper()
+	return "%s · %s" % [V101RankProgressionMenu.profession_label(StringName(profession)).to_upper(),
+		V101RankProgressionMenu.rank_label(StringName(rank_id)).to_upper()]
 
 
 ## Player heading only; class cards, actor identity and save ownership are unchanged.

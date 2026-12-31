@@ -1819,4 +1819,28 @@ Gold / Cogs|Vàng / Bánh răng
 Checkpoint|Trạng thái lưu
 Items filtered|Đồ đã lọc
 Too many active threats to restore safely.|Quá nhiều mối nguy để hiện lại trận an toàn.
+Rank II|Bậc II
+Rank III|Bậc III
+%s · RANK II|%s · BẬC II
+%s · RANK III|%s · BẬC III
+Lv.%d · Rank II · %s|Cấp %d · Bậc II · %s
+Lv.%d · Rank III · %s|Cấp %d · Bậc III · %s
+Promote to Rank II|Thăng lên bậc II
+Promote to Rank III|Thăng lên bậc III
+Promote|Thăng bậc
+%d missing|Còn thiếu %d
+Level %d / %d|Cấp %d / %d
+Void Rift floor %d / %d|Tầng khe nứt hư không %d / %d
+Class Fragments %d / %d|Mảnh nghề %d / %d
+Gear Score %d / %d|Điểm trang bị %d / %d
+Met|Đạt
+Missing|Thiếu
+Each Herald of the Void clear counts as one Class Fragment.|Mỗi lần hạ Sứ Giả Hư Không được tính một mảnh nghề.
+Class, gear and skills are kept. Banked EXP buys at most 5 levels.|Giữ nguyên nghề, trang bị và kỹ năng. EXP dự trữ đổi được tối đa 5 cấp.
+The promotion is permanent.|Không thể hoàn tác việc thăng bậc.
+Waiting for the save. Try again shortly.|Đang chờ lưu. Hãy thử lại sau giây lát.
+Meet every requirement to promote.|Đạt đủ mọi yêu cầu để thăng bậc.
+Cannot promote yet. Check the requirements.|Chưa thể thăng bậc. Hãy xem lại yêu cầu.
+Promoted to %s. %d attribute points refunded.|Đã lên %s. Hoàn lại %d điểm thuộc tính.
+Could not save. Nothing changed.|Không lưu được. Không có gì thay đổi.
 """
