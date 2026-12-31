@@ -475,8 +475,11 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 			"AbbessBackBranch", "AbbessFrontBranch", "AbbessCrown", "AbbessCrownStone",
 			"AbbessMantle", "AbbessClapper"],
 		&"undertow": ["Head", "Gland", "NeckSeg", "FrontFore", "UndertowCrest", "UndertowTail"],
+		&"riveter": ["Head", "Torso", "RiveterCylinder", "RiveterCylinderHousing", "RiveterCylinderCore", "RiveterVisor"],
+		&"turret": ["TurretChassis", "TurretStem", "TurretHousing", "TurretSleeve", "TurretCollar",
+			"TurretIndicatorRing", "TurretIndicatorGlass"],
 	}
-	for id: StringName in IDS + [&"splitter_unregistered", &"lesson_rift_extra", &"unknown"]:
+	for id: StringName in IDS + [&"splitter_unregistered", &"lesson_rift_extra", &"riveter_extra", &"turret_extra", &"unknown"]:
 		var supported := id in IDS
 		assert_eq(EnemyView.supports_enemy_clarity(id), supported, String(id))
 		var layer := _layer()
@@ -504,12 +507,14 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 					for joint: String in ATLAS_JOINTS[id]:
 						var paint := target.rig().find_child(joint, true, false) as EnemyPart
 						assert_eq(paint.has_part_atlas(), enabled, joint)
-			if id in [&"cinder_bomber", &"bell_ringer"]:
-				for joint: String in ["Handle", "Blade", "Edge"]:
-					var cleaver_part := rig.find_child(joint, true, false) as EnemyPart
-					assert_false(cleaver_part.has_part_atlas(), joint)
-			if id == &"totem":
-				assert_false((rig.get_node("Body") as CanvasItem).visible)
+			if id in [&"cinder_bomber", &"bell_ringer", &"riveter"]:
+				for target: EnemyView in [view, spawned]:
+					for joint: String in ["Handle", "Blade", "Edge"]:
+						var cleaver_part := target.rig().find_child(joint, true, false) as EnemyPart
+						assert_false(cleaver_part.has_part_atlas(), joint)
+			if id in [&"totem", &"turret"]:
+				for target: EnemyView in [view, spawned]:
+					assert_false((target.rig().get_node("Body") as CanvasItem).visible)
 			if id == &"ember_khan":
 				var core_glow := rig.find_child("CoreGlow", true, false) as EnemyPart
 				assert_false(core_glow.has_part_atlas())
