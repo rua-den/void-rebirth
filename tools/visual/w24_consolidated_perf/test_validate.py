@@ -137,6 +137,25 @@ class ValidatorTests(unittest.TestCase):
         self.alter_frame_pair('diagnostic-1/stock1',mutate);self.bad()
     def test_wall_span_cannot_exceed_execution_receipt(self):
         self.alter_frame_pair('diagnostic-1/stock1',lambda rows,_:rows[1].update(wall_us=900000000));self.bad()
+    def test_impossible_pipeline_span_rejected(self):
+        self.alter_frame_pair('diagnostic-1/stock1',lambda rows,_:rows[0].update(pipeline_us=900000000));self.bad()
+    def test_pipeline_after_warmup_cannot_exceed_frame_wall(self):
+        self.alter_frame_pair('diagnostic-1/stock1',lambda rows,_:rows[1].update(pipeline_us=10001));self.bad()
+    def test_live_profile_absent_from_paired_authority_tick(self):
+        for mode in ('stock','r01'):
+            d=self.root/('diagnostic-1/fixed_'+mode);p=d/'ticks.jsonl'
+            rows=v.jsonl(p);rows[30][1][3]=[a for a in rows[30][1][3] if a[1]!='charger']
+            p.write_text(''.join(json.dumps(x)+'\n' for x in rows))
+            self.alter('diagnostic-1/fixed_'+mode+'/run.json',lambda r:r['files'].update({'ticks.jsonl':v.sha256(p)}))
+        self.bad()
+    def test_live_profile_count_must_match_paired_authority_tick(self):
+        for mode in ('stock','r01'):
+            d=self.root/('diagnostic-1/fixed_'+mode);p=d/'ticks.jsonl'
+            rows=v.jsonl(p);actor=copy.deepcopy(next(a for a in rows[30][1][3] if a[1]=='charger'))
+            actor[0]=[1,9999];rows[30][1][3].append(actor)
+            p.write_text(''.join(json.dumps(x)+'\n' for x in rows))
+            self.alter('diagnostic-1/fixed_'+mode+'/run.json',lambda r:r['files'].update({'ticks.jsonl':v.sha256(p)}))
+        self.bad()
     def boss_fixed_case(self):
         case=dict(self.plan['cases'][0],wave=30)
         directory=self.root/'diagnostic-1'

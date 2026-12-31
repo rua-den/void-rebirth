@@ -231,10 +231,11 @@ def fixed_pair(directory,plan,case,previous=0,host=None):
         require(host==r['host_sha256'],'fixed host mismatch')
         route=read(d/'route.json');require(route.get('integrated') is (mode=='r01') and route.get('completed') is True and route.get('failure') is False and route.get('start_wave')==case['wave'] and integer(route.get('tick'),case['target_tick']+1),'fixed route failed or target not in legal encounter')
         rows=jsonl(d/'ticks.jsonl');require(len(rows)==route['tick'] and all(isinstance(x,list) and len(x)==7 and x[0]==i and isinstance(x[1],list) and x[1][1]==i+1 for i,x in enumerate(rows)),'fixed authoritative trace incomplete')
-        observed=set();wave_by_tick={}
+        observed=set();wave_by_tick={};live_by_tick={}
         for row in rows:
             require(integer(row[3],case['wave']) and row[3]<=case['wave']+1 and (not wave_by_tick or row[3]>=wave_by_tick[row[1][1]-1]),'invalid fixed wave envelope')
             wave_by_tick[row[1][1]]=row[3]
+            tick_live={};live_by_tick[row[1][1]]=tick_live
             require(isinstance(row[2],list),'fixed step event list missing')
             require(isinstance(row[1][3],list),'fixed actor snapshot missing')
             for actor in row[1][3]:
@@ -242,6 +243,8 @@ def fixed_pair(directory,plan,case,previous=0,host=None):
                 if actor[7]==1:
                     require(actor[1] in PROFILES,'unexpected fixed enemy '+str(actor[1]))
                     observed.add(actor[1])
+                    require(integer(actor[4],1),'dead actor incorrectly included in fixed live snapshot')
+                    tick_live[actor[1]]=tick_live.get(actor[1],0)+1
         require(set(case['required_profiles'])<=observed,'required profiles not observed in real fixed route')
         if 'boss-state.jsonl' in r['files']:
             validate_boss_trace(jsonl(d/'boss-state.jsonl'),rows,AREA_BOSSES[case['area']])
@@ -250,10 +253,10 @@ def fixed_pair(directory,plan,case,previous=0,host=None):
     f0,f1=records;require(set(f0[0]['files'])==set(f1[0]['files']),'fixed boss evidence missing')
     compare_files=set(f0[0]['files'])-{'route.json','run.log'}
     for name in compare_files:require(f0[0]['files'][name]==f1[0]['files'][name],'fixed authoritative mismatch '+name)
-    return {'status':'FIXED_AUTHORITATIVE_PARITY','observed_profiles':sorted(observed),'ticks':f0[1]['tick'],'reward_count':f0[1]['reward_count'],'start_sha256':f0[0]['files']['start.json'],'host_sha256':host,'wave_by_tick':wave_by_tick},previous
+    return {'status':'FIXED_AUTHORITATIVE_PARITY','observed_profiles':sorted(observed),'ticks':f0[1]['tick'],'reward_count':f0[1]['reward_count'],'start_sha256':f0[0]['files']['start.json'],'host_sha256':host,'wave_by_tick':wave_by_tick,'live_by_tick':live_by_tick},previous
 
 
-def timed_arm(directory,plan,case,name,ordinal,previous,start_hash,host,wave_by_tick):
+def timed_arm(directory,plan,case,name,ordinal,previous,start_hash,host,wave_by_tick,live_by_tick,observed_profiles):
     mode='r01' if name.startswith('r01') else 'stock';enhanced=mode=='r01'
     d=inside(directory,name);r=receipt(d,plan,case,mode,'timed',ordinal,previous)
     require(r['files']['start.json']==start_hash,'timed start differs from paired fixed fixture')
@@ -274,13 +277,17 @@ def timed_arm(directory,plan,case,name,ordinal,previous,start_hash,host,wave_by_
             rows.append({k:int(value) for k,value in row.items()})
     obs=jsonl(d/'profiles.jsonl');require(len(rows)==len(obs)==meta['frames'],'timed sample count mismatch')
     require(rows[0]['tick']==meta['start_tick'] and rows[-1]['tick']==meta['last_tick'] and rows[-2]['tick']<case['target_tick'],'timed start/end mismatch or extra post-target samples')
-    require(sum(row['wall_us'] for row in rows)*1000<=r['finish_ns']-r['start_ns'],'sample wall interval exceeds execution receipt')
+    elapsed_ns=r['finish_ns']-r['start_ns']
+    require(sum(row['wall_us'] for row in rows)*1000<=elapsed_ns,'sample wall interval exceeds execution receipt')
+    require(sum(row['pipeline_us'] for row in rows)*1000<=elapsed_ns,'sample synchronous pipeline exceeds execution receipt')
     last=None;terminal_tick=max(wave_by_tick)
     for i,(row,o) in enumerate(zip(rows,obs)):
         require(row['tick']>=30 and row['wall_us']>0,'invalid timed row')
         require(row['tick']<terminal_tick and wave_by_tick.get(row['tick'])==row['wave'],'timed tick/wave outside legal fixed route')
         require(row['steps']+row['deferred_steps']<=5*case['speed'],'timed frame exceeds accumulator step cap')
-        if last is not None: require(row['tick']-last==row['steps'],'delivered steps do not match adjacent tick advancement')
+        if last is not None:
+            require(row['tick']-last==row['steps'],'delivered steps do not match adjacent tick advancement')
+            require(row['pipeline_us']<=row['wall_us'],'synchronous pipeline exceeds elapsed frame')
         last=row['tick']
         require(o.get('frame')==i and o.get('tick')==row['tick'] and o.get('wave')==row['wave'],'profile sample order/tick mismatch')
         profiles=o.get('profiles');require(serial(profiles) and set(profiles)<=PROFILES,'unexpected profile IDs')
@@ -288,6 +295,8 @@ def timed_arm(directory,plan,case,name,ordinal,previous,start_hash,host,wave_by_
             require(serial(c) and set(c)==set(COUNT_FIELDS) and all(integer(x) for x in c.values()) and c['live']+c['dying']>0,'bad profile counters '+p)
             require(c['atlas_live']==(c['live'] if enhanced else 0) and c['atlas_dying']==(c['dying'] if enhanced else 0),'profile actual atlas binding mismatch '+p)
             require(all(c[k]<=c['live']+c['dying'] for k in ('windup','attack','guard','elite','enraged')),'impossible profile cue count '+p)
+        require({p:c['live'] for p,c in profiles.items() if c['live']}==live_by_tick[row['tick']],'timed live profile composition differs from fixed snapshot')
+        require({p for p,c in profiles.items() if c['dying']}<=observed_profiles,'dying profile never observed on paired fixed route')
         require(sum(v['live'] for v in profiles.values())==row['live'] and sum(v['dying'] for v in profiles.values())==row['dying'],'profile density mismatch')
         g=profiles.get('grunt',{'live':0,'dying':0});require(g['live']==row['grunt_live'] and g['dying']==row['grunt_dying'],'grunt density mismatch')
         require(row['mounted_live']==(row['grunt_live'] if enhanced else 0) and row['drawn_live']==row['mounted_live'],'grunt mounted/drawn mismatch')
@@ -345,10 +354,10 @@ def compare_packet(plan,root,*,allow_synthetic=False,repo=None,evidence=None):
         results={};coverage={1:set(),4:set()};previous=0;host=None
         for case in plan['cases']:
             directory=inside(Path(root),case['id']);fixed,previous=fixed_pair(directory,plan,case,previous,host);host=fixed['host_sha256']
-            wave_by_tick=fixed.pop('wave_by_tick')
+            wave_by_tick=fixed.pop('wave_by_tick');live_by_tick=fixed.pop('live_by_tick')
             data={}; metas=[]
             for ordinal,name in enumerate(ORDER,2):
-                rows,meta,previous=timed_arm(directory,plan,case,name,ordinal,previous,fixed['start_sha256'],host,wave_by_tick);data[name]=rows;metas.append(meta)
+                rows,meta,previous=timed_arm(directory,plan,case,name,ordinal,previous,fixed['start_sha256'],host,wave_by_tick,live_by_tick,set(fixed['observed_profiles']));data[name]=rows;metas.append(meta)
             require(all(m['arena_scale']==metas[0]['arena_scale'] and m['display']==metas[0]['display'] for m in metas),'timed camera/display differs')
             exact=cohorts(data,case,True,plan);grouped=cohorts(data,case,False,plan)
             coverage[case['speed']].update(exact['covered_profiles'])
