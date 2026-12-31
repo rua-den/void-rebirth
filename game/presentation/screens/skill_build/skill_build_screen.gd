@@ -752,7 +752,7 @@ func _wrapped(parent: Node, label_name: String, variation: StringName, font_size
 # --- state ---------------------------------------------------------------------------------------
 func _refresh() -> void:
 	var valid: bool = _projection["valid"]
-	_title.text = "%s · Rank I · Lv.%d" % [_projection["profession_label"], _projection["level"]] \
+	_title.text = "%s · %s · Lv.%d" % [_projection["profession_label"], _projection["rank_label"], _projection["level"]] \
 		if valid else String(_projection["profession_label"])
 	_points.text = "Skill points: %d" % _projection["points"]
 	_core.text = "" if String(_projection["core"]).is_empty() else "Core passive, always on: %s" % _projection["core"]

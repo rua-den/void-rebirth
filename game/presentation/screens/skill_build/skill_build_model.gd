@@ -34,6 +34,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 	var out := {"valid": not tree.is_empty(), "profession": profession,
 		"profession_label": Progression.profession_label(profession) if not tree.is_empty() else "No profession",
 		"level": int(skill_build.get("level", 0)), "points": int(skill_build.get("points", 0)),
+		"rank_label": Progression.rank_label(StringName(skill_build.get("rank_id", AttributeAllocation.RANK_1))),
 		"revision": int(skill_build.get("revision", 0)), "core": "", "notice": "", "branches": [], "loadout": [],
 		"weapon_family": family,
 		"respec": {"cost": 0, "gold": 0, "reason": "", "short": "", "ask": ""}}
