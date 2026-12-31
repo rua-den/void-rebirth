@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_necklace",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "Asset Animation Lock A04 icon-first jewelry; one 128px inventory icon.",
+  "provenance": "Original ImageGen pixels, cropped by alpha and uniformly reduced.",
+  "visual_key": "gear_shared_t3_necklace",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "8713015039c95036e6275b644e9ba3a515aaf8e3785b9800810cb5cb305f380f",
+      "sha256": "8713015039c95036e6275b644e9ba3a515aaf8e3785b9800810cb5cb305f380f"
+    }
+  ]
+}
