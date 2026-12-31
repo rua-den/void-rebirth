@@ -1,0 +1,235 @@
+{
+  "workflow_run": "https://github.com/rua-den/void-rebirth/actions/runs/52915929526",
+  "tested_harness_head": "93d321dda0913284799fa355e44bea51c7844c0a",
+  "source": {
+    "baseline": [
+      "e0368f3aee934efcdffacf80011b4897797efd73",
+      "fd7afb9144f6ed7c3c2ea9d03a05bddebcc3073c"
+    ],
+    "candidate": [
+      "3f71bff5170becda4aa8397bee9c9f016bd8e0f1",
+      "a1a3f56244d2bcd1536540b5d1ebfefdb8020848"
+    ]
+  },
+  "verdict": "PASS_NAMING_ONLY",
+  "profile_count": 9,
+  "actual_pngs": 576,
+  "identical_full_png_pairs": 288,
+  "identical_region_hash_pairs": 11880,
+  "identical_motion_pairs": 11880,
+  "approved_distinct_renamed_nodes": 33,
+  "artifacts": [
+    {
+      "artifact_id": 18309876437,
+      "modes": {
+        "clarity": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 3,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "a0c9296d01ab435eae35f293af754bf2c5715e9c473cede0361ce2975f95cc39"
+        },
+        "stock": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 3,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "17ce0b8fa7581ab383cde46a39502eb606bdea1ffba2c2b2348f3bdcba23e131"
+        }
+      },
+      "profile": "rift_keeper",
+      "zip_sha256": "49959fa3e506c6be077aa02a00975c4de975425240ee2305dec6e7b08ca61fe0"
+    },
+    {
+      "artifact_id": 18309717207,
+      "modes": {
+        "clarity": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 2,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "e852aa563d7cd73c1ac6b7daaf2343e7596417367e3e1baa809148fb406a9bf9"
+        },
+        "stock": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 2,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "a11cb61b4d4d2a7b80b1f32149384fdd4d4c83e25ad46261a790f49c54113a9e"
+        }
+      },
+      "profile": "weeping_stag",
+      "zip_sha256": "de6271c3007016e9f8c8cb88a0347812fbe3e5ea406a8211d22ce0c354d9b0f2"
+    },
+    {
+      "artifact_id": 18309404391,
+      "modes": {
+        "clarity": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 3,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "28464397971313a6296bea279d2c1c105baf780d1589f05de89f9190d34f0449"
+        },
+        "stock": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 3,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "f8e63bedf875c5d0bd19a6ac77712dd030a1a6219b4831ef728fc5bce96ed45e"
+        }
+      },
+      "profile": "caster",
+      "zip_sha256": "528b4407e72bb10d2926c6044832137cfc0c69e54447e678b71faa6c5c1e4367"
+    },
+    {
+      "artifact_id": 18309333553,
+      "modes": {
+        "clarity": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 4,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "28e60187535e82a9a3d670bef7e46bcc1630f77232059375dc13933963a94c51"
+        },
+        "stock": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 4,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "3cc01121af753b3e81a91e6b99316d7572a9c201b6ef108a58d2ec9b7c302704"
+        }
+      },
+      "profile": "lesson_rift",
+      "zip_sha256": "2b49156e3f298a1f76d67a181668969c891dfb5636a874198de8a5b9baf56a3b"
+    },
+    {
+      "artifact_id": 18309278533,
+      "modes": {
+        "clarity": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 3,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "3fd0544d38253b4c0041009ab8d4722a446a936f0eb6d110caefb908e7b71b45"
+        },
+        "stock": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 3,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "71a96474f97dc88061813dca5655ffa43b043b87a4bec45fb1a8f0319cec7fc1"
+        }
+      },
+      "profile": "phaser",
+      "zip_sha256": "1094f24f6f78c2d7ef191891060bcdc57f47984395f7bd4b4666c239d0890287"
+    },
+    {
+      "artifact_id": 18309208759,
+      "modes": {
+        "clarity": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 7,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "0eea9c3fcb46b38f7e829786d7148ec6a7128dc89b75a18a73a754f4ae6b16a1"
+        },
+        "stock": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 7,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "2dcbb14cec637851ab2ebf85fec2d333f48420c823ef0a0313264598b9c9d78e"
+        }
+      },
+      "profile": "herald_of_the_void",
+      "zip_sha256": "34412f561efc12b348939c87e07e11c2c4e45cdee066fcd8e541bee8377250f6"
+    },
+    {
+      "artifact_id": 18309007992,
+      "modes": {
+        "clarity": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 4,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "abe859db217480227948d72985b5e643db59cd1b44760e19605005964b544fcf"
+        },
+        "stock": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 4,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "c938eea50588e884869cd5ae5bf45311405e2a9b850614c577faa2abbd8bfd39"
+        }
+      },
+      "profile": "encounter_rift",
+      "zip_sha256": "40e8f470c0de42f7b6ee308f91e31a221b311be33a37a2b78ba5723fd198705d"
+    },
+    {
+      "artifact_id": 18308979484,
+      "modes": {
+        "clarity": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 2,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "04415921e401c8b1dca8e5cb6df9ae8cae35a7796c73d7617cc70a887e6f133a"
+        },
+        "stock": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 2,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "4b85c1ffb055f0fe428b6b5fbb36c8022d05e05f95f14958aea2806470677431"
+        }
+      },
+      "profile": "briar_hart",
+      "zip_sha256": "47c5e51ff520f5f698d5b23b340dfccaa11f8aad11fdf4201b58ea145de76959"
+    },
+    {
+      "artifact_id": 18310005577,
+      "modes": {
+        "clarity": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 5,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "cdfd1d805e9c5080b7d4e7b98902bc16ac3340dd2eeebde872ad8cdf54ec340a"
+        },
+        "stock": {
+          "crop_hash_pairs": 660,
+          "full_png_pairs": 16,
+          "mapped_nodes_per_cell": 5,
+          "motion_pairs": 660,
+          "raw_pngs": 32,
+          "region_sha256": "6bade3a6afffd04e9de2d19cd1eebcb6d5523e19f00ca7614aabeaaa48e55176"
+        }
+      },
+      "profile": "charger",
+      "zip_sha256": "dbcf96a698b08f819a7d692b3190cfb8a5cfa2ab7420ccce4b430dc0c6c5d2e5"
+    }
+  ],
+  "scope_limits": [
+    "No new R01 source or runtime atlas registration",
+    "Native Linux software renderer, not physical target platform",
+    "No benchmark until 33/33 exact R01 on main"
+  ]
+}

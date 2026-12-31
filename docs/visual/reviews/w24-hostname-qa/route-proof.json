@@ -1,0 +1,493 @@
+{
+  "commands": {
+    "import": "godot --headless --editor --path . --import (isolated XDG_DATA_HOME, disposable override.cfg)",
+    "oracle": "python tools/visual/compare_enemy_area.py boss-plan OUT AREA-WAVE",
+    "run": "godot --headless --path . --script tools/visual/grunt_modular_lab/live_game_probe.gd -- OUT fixed WAVE 16000 [--stock-actor-art|--enemy-clarity] --area=area_N --level=80 --strength-percent=STRENGTH"
+  },
+  "engine": "4.8.stable.official.6b1d9928d",
+  "environment": "Linux headless independently cloned exact refs",
+  "fixtures": {
+    "exceptions": {
+      "6-21": 65
+    },
+    "level": 80,
+    "seed": 11,
+    "strength_percent": 45
+  },
+  "results": [
+    {
+      "completed_tick": 1336,
+      "hashes_by_arm": {
+        "baseline/clarity": {
+          "final.json": "94c0fc9e7bfe9c7f7ccb145baba08254888219e87a3ed3788b12f34a1d0d6d5d",
+          "oracle.json": "77ca8348f7d1765cb9c9ae08faeaaef3d9367e71b19830f4a4e8bd47c2c26cb2",
+          "route.json": "16ea640d9db0af458b36915d7408236ab0cfc48dc01d05c96db2a4f5a2ea03dc",
+          "run.log": "82e30b909704ddb652f5ae1d37f163abec1a98b749e332a4206b3cbd6e071499",
+          "start.json": "1b71cc82d234d370b18a74ed126ef2f064379da2a045c350b3236d3551169b55",
+          "ticks.jsonl": "30974d5d9da2082b7311928eaf5bbd7a9d94fee55d1f8800821c51694870ce8b"
+        },
+        "baseline/stock": {
+          "final.json": "94c0fc9e7bfe9c7f7ccb145baba08254888219e87a3ed3788b12f34a1d0d6d5d",
+          "oracle.json": "77ca8348f7d1765cb9c9ae08faeaaef3d9367e71b19830f4a4e8bd47c2c26cb2",
+          "route.json": "d82ad5354a84facbb148956bbc44ed7711dbbd1fb601b3be87f5f8675d4f8147",
+          "run.log": "8e2a2539e205b8e7221340fe80f754712eab5b20ea863dba52f310860a75376e",
+          "start.json": "1b71cc82d234d370b18a74ed126ef2f064379da2a045c350b3236d3551169b55",
+          "ticks.jsonl": "30974d5d9da2082b7311928eaf5bbd7a9d94fee55d1f8800821c51694870ce8b"
+        },
+        "candidate/clarity": {
+          "final.json": "94c0fc9e7bfe9c7f7ccb145baba08254888219e87a3ed3788b12f34a1d0d6d5d",
+          "oracle.json": "77ca8348f7d1765cb9c9ae08faeaaef3d9367e71b19830f4a4e8bd47c2c26cb2",
+          "route.json": "16ea640d9db0af458b36915d7408236ab0cfc48dc01d05c96db2a4f5a2ea03dc",
+          "run.log": "8fdba11876b7b55f1014669ad022b9e0ce71650399a0e7f65592aced5f31eb7c",
+          "start.json": "1b71cc82d234d370b18a74ed126ef2f064379da2a045c350b3236d3551169b55",
+          "ticks.jsonl": "30974d5d9da2082b7311928eaf5bbd7a9d94fee55d1f8800821c51694870ce8b"
+        },
+        "candidate/stock": {
+          "final.json": "94c0fc9e7bfe9c7f7ccb145baba08254888219e87a3ed3788b12f34a1d0d6d5d",
+          "oracle.json": "77ca8348f7d1765cb9c9ae08faeaaef3d9367e71b19830f4a4e8bd47c2c26cb2",
+          "route.json": "d82ad5354a84facbb148956bbc44ed7711dbbd1fb601b3be87f5f8675d4f8147",
+          "run.log": "6a6aeeeec460172f9f990a2c9202319699ca927e352a262fd43e75c5fb316b83",
+          "start.json": "1b71cc82d234d370b18a74ed126ef2f064379da2a045c350b3236d3551169b55",
+          "ticks.jsonl": "30974d5d9da2082b7311928eaf5bbd7a9d94fee55d1f8800821c51694870ce8b"
+        }
+      },
+      "oracle_targets": {
+        "charger": [
+          544,
+          3
+        ],
+        "riveter": [
+          719,
+          9
+        ],
+        "turret": [
+          591,
+          7
+        ],
+        "vent_keeper": [
+          713,
+          8
+        ]
+      },
+      "reward_count": 23,
+      "route": "6-14",
+      "stationary_portals": [],
+      "status": "PASS",
+      "target_actions": {
+        "charger": [
+          "v101_charger_attack",
+          "v101_charger_charge"
+        ],
+        "riveter": [
+          "v101_riveter_attack"
+        ],
+        "turret": [
+          "v101_turret_attack"
+        ],
+        "vent_keeper": [
+          "v101_vent_keeper_attack"
+        ]
+      }
+    },
+    {
+      "completed_tick": 4334,
+      "hashes_by_arm": {
+        "baseline/clarity": {
+          "boss-state.jsonl": "a50574c21e70b7a33cfabc97279736af4c5dfa91121fae3b666158d9b61c86a3",
+          "final.json": "4fad052f7996705781b26a6a8f7a22d500590c270e34c842b25553f6bf129333",
+          "oracle.json": "7aaac0d0520a1e40afc40fc864c987674c8688825d828a2ea6a71d6ae082ccb1",
+          "route.json": "0331b02c1e11c93295ffe94299f70ba8ba67e5864c49966b5e31fb0ac4d37874",
+          "run.log": "50567bb109712f80eb7fbe00219c503557fcf462e9c7ffdf562897c95a9eff9e",
+          "start.json": "65a977adc051582d1d0b0303befbe3973ff5dabf6696c12ecca6163fdf590f54",
+          "ticks.jsonl": "abe579ccad76d03175bf8be9250a20628ecfa2db5556aa6ce55ecaf5effcd435"
+        },
+        "baseline/stock": {
+          "boss-state.jsonl": "a50574c21e70b7a33cfabc97279736af4c5dfa91121fae3b666158d9b61c86a3",
+          "final.json": "4fad052f7996705781b26a6a8f7a22d500590c270e34c842b25553f6bf129333",
+          "oracle.json": "7aaac0d0520a1e40afc40fc864c987674c8688825d828a2ea6a71d6ae082ccb1",
+          "route.json": "34010b389143eec444d78bedbba1ca44f37699c0fc2d324a891caed98679e11b",
+          "run.log": "b9d09533b960959e7c3d2927f6d68131937d4cd2fdb849f3cdd1f4f46ec3e246",
+          "start.json": "65a977adc051582d1d0b0303befbe3973ff5dabf6696c12ecca6163fdf590f54",
+          "ticks.jsonl": "abe579ccad76d03175bf8be9250a20628ecfa2db5556aa6ce55ecaf5effcd435"
+        },
+        "candidate/clarity": {
+          "boss-state.jsonl": "a50574c21e70b7a33cfabc97279736af4c5dfa91121fae3b666158d9b61c86a3",
+          "final.json": "4fad052f7996705781b26a6a8f7a22d500590c270e34c842b25553f6bf129333",
+          "oracle.json": "7aaac0d0520a1e40afc40fc864c987674c8688825d828a2ea6a71d6ae082ccb1",
+          "route.json": "0331b02c1e11c93295ffe94299f70ba8ba67e5864c49966b5e31fb0ac4d37874",
+          "run.log": "4971c9a0c1a308f7403156280e224075336f0109e0174fb1b453838ce8cb5716",
+          "start.json": "65a977adc051582d1d0b0303befbe3973ff5dabf6696c12ecca6163fdf590f54",
+          "ticks.jsonl": "abe579ccad76d03175bf8be9250a20628ecfa2db5556aa6ce55ecaf5effcd435"
+        },
+        "candidate/stock": {
+          "boss-state.jsonl": "a50574c21e70b7a33cfabc97279736af4c5dfa91121fae3b666158d9b61c86a3",
+          "final.json": "4fad052f7996705781b26a6a8f7a22d500590c270e34c842b25553f6bf129333",
+          "oracle.json": "7aaac0d0520a1e40afc40fc864c987674c8688825d828a2ea6a71d6ae082ccb1",
+          "route.json": "34010b389143eec444d78bedbba1ca44f37699c0fc2d324a891caed98679e11b",
+          "run.log": "6bc9179d18d58338d9e68daf71c6798e7b00340a67d79bbfe8d2deef67606775",
+          "start.json": "65a977adc051582d1d0b0303befbe3973ff5dabf6696c12ecca6163fdf590f54",
+          "ticks.jsonl": "abe579ccad76d03175bf8be9250a20628ecfa2db5556aa6ce55ecaf5effcd435"
+        }
+      },
+      "oracle_targets": {
+        "charger": [
+          1913,
+          9
+        ],
+        "gearwright": [
+          2,
+          2
+        ],
+        "turret": [
+          48,
+          3
+        ]
+      },
+      "reward_count": 1,
+      "route": "6-21",
+      "stationary_portals": [],
+      "status": "PASS",
+      "target_actions": {
+        "charger": [
+          "v101_charger_attack",
+          "v101_charger_charge"
+        ],
+        "gearwright": [
+          "v101_gearwright_attack",
+          "v101_gearwright_deploy",
+          "v101_gearwright_overheat"
+        ],
+        "turret": [
+          "v101_turret_attack"
+        ]
+      }
+    },
+    {
+      "completed_tick": 1035,
+      "hashes_by_arm": {
+        "baseline/clarity": {
+          "final.json": "edd40a6a2a99bada09de7f9103010642a2636daa9df9da22a16a554e2effcf07",
+          "oracle.json": "e0479cdd1f35f09f2772168499cff74406f75e6afb4d94ac64dbb2c3d7bb602b",
+          "route.json": "5c3ddcdefa2f77194eb6e766e8439d3e80fe2280857112fba1e3223acbe3d31f",
+          "run.log": "81c36967785b8e07d63821c360750965e3fa1c931de116153283869627881ecb",
+          "start.json": "79d61c0fd33c8dee5ff6ae0e24b89cbd5dc10727f36bd33dd900505396b247fd",
+          "ticks.jsonl": "6c7a3620a4600fd4fbf8a97673d102fff469ddfb4f8ccf92e501ff98fdf26000"
+        },
+        "baseline/stock": {
+          "final.json": "edd40a6a2a99bada09de7f9103010642a2636daa9df9da22a16a554e2effcf07",
+          "oracle.json": "e0479cdd1f35f09f2772168499cff74406f75e6afb4d94ac64dbb2c3d7bb602b",
+          "route.json": "1758d1f1210d67d5fd9601f0f44ef3d9b456592a02b2f5e12cebdbc5a31e2b51",
+          "run.log": "50cc460fc0c11849d2f9f0866d7df6e11ee63efbba5909875f1c74603aeca473",
+          "start.json": "79d61c0fd33c8dee5ff6ae0e24b89cbd5dc10727f36bd33dd900505396b247fd",
+          "ticks.jsonl": "6c7a3620a4600fd4fbf8a97673d102fff469ddfb4f8ccf92e501ff98fdf26000"
+        },
+        "candidate/clarity": {
+          "final.json": "edd40a6a2a99bada09de7f9103010642a2636daa9df9da22a16a554e2effcf07",
+          "oracle.json": "e0479cdd1f35f09f2772168499cff74406f75e6afb4d94ac64dbb2c3d7bb602b",
+          "route.json": "5c3ddcdefa2f77194eb6e766e8439d3e80fe2280857112fba1e3223acbe3d31f",
+          "run.log": "7325dbb7b6c342f671fdaaa53a729f511c426513667672000a8958c08f36d043",
+          "start.json": "79d61c0fd33c8dee5ff6ae0e24b89cbd5dc10727f36bd33dd900505396b247fd",
+          "ticks.jsonl": "6c7a3620a4600fd4fbf8a97673d102fff469ddfb4f8ccf92e501ff98fdf26000"
+        },
+        "candidate/stock": {
+          "final.json": "edd40a6a2a99bada09de7f9103010642a2636daa9df9da22a16a554e2effcf07",
+          "oracle.json": "e0479cdd1f35f09f2772168499cff74406f75e6afb4d94ac64dbb2c3d7bb602b",
+          "route.json": "1758d1f1210d67d5fd9601f0f44ef3d9b456592a02b2f5e12cebdbc5a31e2b51",
+          "run.log": "3390320bc429089eb1d9c188df2e300f03f3bc2038e3453f8c29e5f1f94e02f4",
+          "start.json": "79d61c0fd33c8dee5ff6ae0e24b89cbd5dc10727f36bd33dd900505396b247fd",
+          "ticks.jsonl": "6c7a3620a4600fd4fbf8a97673d102fff469ddfb4f8ccf92e501ff98fdf26000"
+        }
+      },
+      "oracle_targets": {
+        "briar_hart": [
+          127,
+          6
+        ],
+        "caster": [
+          443,
+          3
+        ]
+      },
+      "reward_count": 16,
+      "route": "7-10",
+      "stationary_portals": [],
+      "status": "PASS",
+      "target_actions": {
+        "briar_hart": [
+          "v101_briar_hart_orb",
+          "v101_briar_hart_shelter"
+        ],
+        "caster": [
+          "v101_caster_orb",
+          "v101_caster_sigil"
+        ]
+      }
+    },
+    {
+      "completed_tick": 1186,
+      "hashes_by_arm": {
+        "baseline/clarity": {
+          "boss-state.jsonl": "d59453a290f3c2f476d00c9c4efe5ce9b454bf55d9cf94689854562be1e816fa",
+          "final.json": "7343ce9b4bca6a67369c21367e16d9eeaa86bd46ce6b6403d227d3a87837b6b6",
+          "oracle.json": "fcf0d65ec32ed8b815300b6c36c073c63830753e1b73202f4a5aad5a2172e944",
+          "route.json": "64d3530ddec1a2269eec2e094dd238bcc50f638bc8eed036b3d9f7d3e2b8b4ed",
+          "run.log": "771a12083cd6de6a2caeab7257a310350f0916a3958e7a456989b50ccd19cd07",
+          "start.json": "3cc3038f16a875f07e3966b834416521160aac80fb05e7359e5c59d96ab9eab5",
+          "ticks.jsonl": "25f6c738e528abc24cf36200b47f1ab04073c1c7819643eec372f620cf8d576d"
+        },
+        "baseline/stock": {
+          "boss-state.jsonl": "d59453a290f3c2f476d00c9c4efe5ce9b454bf55d9cf94689854562be1e816fa",
+          "final.json": "7343ce9b4bca6a67369c21367e16d9eeaa86bd46ce6b6403d227d3a87837b6b6",
+          "oracle.json": "fcf0d65ec32ed8b815300b6c36c073c63830753e1b73202f4a5aad5a2172e944",
+          "route.json": "ecb3993b250f44bbea938331f97f2305f333aa9696d1746fc3501da7cf029c50",
+          "run.log": "3e3ca93381ca5878ec206bde405e230eb8e67fca150334d10bf09f07d677e445",
+          "start.json": "3cc3038f16a875f07e3966b834416521160aac80fb05e7359e5c59d96ab9eab5",
+          "ticks.jsonl": "25f6c738e528abc24cf36200b47f1ab04073c1c7819643eec372f620cf8d576d"
+        },
+        "candidate/clarity": {
+          "boss-state.jsonl": "d59453a290f3c2f476d00c9c4efe5ce9b454bf55d9cf94689854562be1e816fa",
+          "final.json": "7343ce9b4bca6a67369c21367e16d9eeaa86bd46ce6b6403d227d3a87837b6b6",
+          "oracle.json": "fcf0d65ec32ed8b815300b6c36c073c63830753e1b73202f4a5aad5a2172e944",
+          "route.json": "64d3530ddec1a2269eec2e094dd238bcc50f638bc8eed036b3d9f7d3e2b8b4ed",
+          "run.log": "1bb67e0d2bd97e82d6eb0f7a0d98dd00e4c802270ff1759e6c3f591f21d15d29",
+          "start.json": "3cc3038f16a875f07e3966b834416521160aac80fb05e7359e5c59d96ab9eab5",
+          "ticks.jsonl": "25f6c738e528abc24cf36200b47f1ab04073c1c7819643eec372f620cf8d576d"
+        },
+        "candidate/stock": {
+          "boss-state.jsonl": "d59453a290f3c2f476d00c9c4efe5ce9b454bf55d9cf94689854562be1e816fa",
+          "final.json": "7343ce9b4bca6a67369c21367e16d9eeaa86bd46ce6b6403d227d3a87837b6b6",
+          "oracle.json": "fcf0d65ec32ed8b815300b6c36c073c63830753e1b73202f4a5aad5a2172e944",
+          "route.json": "ecb3993b250f44bbea938331f97f2305f333aa9696d1746fc3501da7cf029c50",
+          "run.log": "2ed90cab348477ce0977fdf12e8df8c5ab728fad7e506d0787088e736c877f3c",
+          "start.json": "3cc3038f16a875f07e3966b834416521160aac80fb05e7359e5c59d96ab9eab5",
+          "ticks.jsonl": "25f6c738e528abc24cf36200b47f1ab04073c1c7819643eec372f620cf8d576d"
+        }
+      },
+      "oracle_targets": {
+        "caster": [
+          561,
+          3
+        ],
+        "weeping_stag": [
+          120,
+          2
+        ]
+      },
+      "reward_count": 1,
+      "route": "7-21",
+      "stationary_portals": [],
+      "status": "PASS",
+      "target_actions": {
+        "caster": [
+          "v101_caster_orb",
+          "v101_caster_sigil"
+        ],
+        "weeping_stag": [
+          "v101_weeping_stag_lament",
+          "v101_weeping_stag_sweep",
+          "v101_weeping_stag_volley"
+        ]
+      }
+    },
+    {
+      "completed_tick": 1038,
+      "hashes_by_arm": {
+        "baseline/clarity": {
+          "final.json": "4d8597f4c915b657ee03fe39b3f46a3a6376ae11e3579a6e91b350edf6515c9a",
+          "oracle.json": "eaa00baab278c8e8bd54dca6a476235f45ed78a9f8471244fc6d5bc82914acae",
+          "route.json": "e42ad05c5f34aa1a769ae4efa11105de42f8d4af9134e85171e73bb5bf5e6ef2",
+          "run.log": "8196c6a0dd9716fd0645c52b899675eaa9fbc12ac6cc7a28fd9d893ad806b764",
+          "start.json": "374a480f4029ab60c222f81557d91682a16ac52b4714deeb21fbefabff62b926",
+          "ticks.jsonl": "3a8a37adc68f69944af59ab9733235c492d1f58b336e20e92fccb489bf768939"
+        },
+        "baseline/stock": {
+          "final.json": "4d8597f4c915b657ee03fe39b3f46a3a6376ae11e3579a6e91b350edf6515c9a",
+          "oracle.json": "eaa00baab278c8e8bd54dca6a476235f45ed78a9f8471244fc6d5bc82914acae",
+          "route.json": "83fea697a669ce37ead94776e6525f2e239d9d4f9befef43feacf798ee5bcf87",
+          "run.log": "79d3b9f62d2db0df9d80f7bf1013827fad720943291320836dbf55f6509e0c00",
+          "start.json": "374a480f4029ab60c222f81557d91682a16ac52b4714deeb21fbefabff62b926",
+          "ticks.jsonl": "3a8a37adc68f69944af59ab9733235c492d1f58b336e20e92fccb489bf768939"
+        },
+        "candidate/clarity": {
+          "final.json": "4d8597f4c915b657ee03fe39b3f46a3a6376ae11e3579a6e91b350edf6515c9a",
+          "oracle.json": "eaa00baab278c8e8bd54dca6a476235f45ed78a9f8471244fc6d5bc82914acae",
+          "route.json": "e42ad05c5f34aa1a769ae4efa11105de42f8d4af9134e85171e73bb5bf5e6ef2",
+          "run.log": "0583534142b2eafa453271ccf28d1631678843a005fb2b692071bb98937f25d5",
+          "start.json": "374a480f4029ab60c222f81557d91682a16ac52b4714deeb21fbefabff62b926",
+          "ticks.jsonl": "3a8a37adc68f69944af59ab9733235c492d1f58b336e20e92fccb489bf768939"
+        },
+        "candidate/stock": {
+          "final.json": "4d8597f4c915b657ee03fe39b3f46a3a6376ae11e3579a6e91b350edf6515c9a",
+          "oracle.json": "eaa00baab278c8e8bd54dca6a476235f45ed78a9f8471244fc6d5bc82914acae",
+          "route.json": "83fea697a669ce37ead94776e6525f2e239d9d4f9befef43feacf798ee5bcf87",
+          "run.log": "0316d8c593c3e35548d6fe3a44193d1bb293b25813f6fd7b9a1c5c1d09baa9d8",
+          "start.json": "374a480f4029ab60c222f81557d91682a16ac52b4714deeb21fbefabff62b926",
+          "ticks.jsonl": "3a8a37adc68f69944af59ab9733235c492d1f58b336e20e92fccb489bf768939"
+        }
+      },
+      "oracle_targets": {
+        "lesson_rift": [
+          338,
+          15
+        ],
+        "phaser": [
+          201,
+          3
+        ],
+        "rift_keeper": [
+          206,
+          6
+        ]
+      },
+      "reward_count": 16,
+      "route": "8-10",
+      "stationary_portals": [
+        {
+          "actor": [
+            1,
+            15
+          ],
+          "position_count": 1,
+          "profile": "lesson_rift",
+          "snapshot_span": [
+            338,
+            346
+          ]
+        }
+      ],
+      "status": "PASS",
+      "target_actions": {
+        "lesson_rift": [],
+        "phaser": [
+          "v101_phaser_blink",
+          "v101_phaser_followup",
+          "v101_phaser_melee"
+        ],
+        "rift_keeper": [
+          "v101_rift_keeper_melee",
+          "v101_rift_keeper_rift"
+        ]
+      }
+    },
+    {
+      "completed_tick": 2739,
+      "hashes_by_arm": {
+        "baseline/clarity": {
+          "boss-state.jsonl": "bc30e7245d179990bf29fd8be94f8a42d939b0b33bf8ac2c77a1bd61f5cf83da",
+          "final.json": "04ab62245767b09cce5e75bab0b73e7a0e1813a21fe3963c0c70bdf883de650f",
+          "oracle.json": "b4c9be8a9af1ae196750b49209437280544a233a8b6d224702afd7a0c590c0e1",
+          "route.json": "5d9fd77174e75ebbae869ab195b93bcb3c32fd724ca39b2936e0de227a668408",
+          "run.log": "50cd4f4f76f28a4769e0f8e010736366b501693d4b9fde2249f7d2647e6656f6",
+          "start.json": "764c920d5760fcba59de82df256c8cdc9f03bc536d18b9a21178b14bd3db7c79",
+          "ticks.jsonl": "1637c7f9aba4396dff0611ee91c57f605eed182b3eaa7c9178381c8bb52c079f"
+        },
+        "baseline/stock": {
+          "boss-state.jsonl": "bc30e7245d179990bf29fd8be94f8a42d939b0b33bf8ac2c77a1bd61f5cf83da",
+          "final.json": "04ab62245767b09cce5e75bab0b73e7a0e1813a21fe3963c0c70bdf883de650f",
+          "oracle.json": "b4c9be8a9af1ae196750b49209437280544a233a8b6d224702afd7a0c590c0e1",
+          "route.json": "84ef026c5dee6efd8740eed8cf4d7321e2fc0f167dbffffe5f1ac20399982e99",
+          "run.log": "2291bc83c5d6b339a5422c3011b30b47f07e73ca5b9486b14fc9fc9df6db8ffe",
+          "start.json": "764c920d5760fcba59de82df256c8cdc9f03bc536d18b9a21178b14bd3db7c79",
+          "ticks.jsonl": "1637c7f9aba4396dff0611ee91c57f605eed182b3eaa7c9178381c8bb52c079f"
+        },
+        "candidate/clarity": {
+          "boss-state.jsonl": "bc30e7245d179990bf29fd8be94f8a42d939b0b33bf8ac2c77a1bd61f5cf83da",
+          "final.json": "04ab62245767b09cce5e75bab0b73e7a0e1813a21fe3963c0c70bdf883de650f",
+          "oracle.json": "b4c9be8a9af1ae196750b49209437280544a233a8b6d224702afd7a0c590c0e1",
+          "route.json": "5d9fd77174e75ebbae869ab195b93bcb3c32fd724ca39b2936e0de227a668408",
+          "run.log": "86d508fb53168a8ab9b8537028a9c92f8e58b4657680cee89a2a629f332f0177",
+          "start.json": "764c920d5760fcba59de82df256c8cdc9f03bc536d18b9a21178b14bd3db7c79",
+          "ticks.jsonl": "1637c7f9aba4396dff0611ee91c57f605eed182b3eaa7c9178381c8bb52c079f"
+        },
+        "candidate/stock": {
+          "boss-state.jsonl": "bc30e7245d179990bf29fd8be94f8a42d939b0b33bf8ac2c77a1bd61f5cf83da",
+          "final.json": "04ab62245767b09cce5e75bab0b73e7a0e1813a21fe3963c0c70bdf883de650f",
+          "oracle.json": "b4c9be8a9af1ae196750b49209437280544a233a8b6d224702afd7a0c590c0e1",
+          "route.json": "84ef026c5dee6efd8740eed8cf4d7321e2fc0f167dbffffe5f1ac20399982e99",
+          "run.log": "0c548add661ddedf7ef1e3987048bbb91e3b10e9d746df6705cf37ea101ad569",
+          "start.json": "764c920d5760fcba59de82df256c8cdc9f03bc536d18b9a21178b14bd3db7c79",
+          "ticks.jsonl": "1637c7f9aba4396dff0611ee91c57f605eed182b3eaa7c9178381c8bb52c079f"
+        }
+      },
+      "oracle_targets": {
+        "caster": [
+          1156,
+          6
+        ],
+        "encounter_rift": [
+          794,
+          3
+        ],
+        "herald_of_the_void": [
+          128,
+          2
+        ],
+        "phaser": [
+          1202,
+          5
+        ]
+      },
+      "reward_count": 1,
+      "route": "8-21",
+      "stationary_portals": [
+        {
+          "actor": [
+            1,
+            3
+          ],
+          "position_count": 1,
+          "profile": "encounter_rift",
+          "snapshot_span": [
+            794,
+            934
+          ]
+        },
+        {
+          "actor": [
+            1,
+            4
+          ],
+          "position_count": 1,
+          "profile": "encounter_rift",
+          "snapshot_span": [
+            794,
+            1249
+          ]
+        }
+      ],
+      "status": "PASS",
+      "target_actions": {
+        "caster": [
+          "v101_caster_orb"
+        ],
+        "encounter_rift": [],
+        "herald_of_the_void": [
+          "v101_herald_blink",
+          "v101_herald_bolt",
+          "v101_herald_collapse",
+          "v101_herald_melee"
+        ],
+        "phaser": [
+          "v101_phaser_melee"
+        ]
+      }
+    }
+  ],
+  "scope": "W24 exact-host-name-only QA; no R01 source registration, no performance",
+  "source": {
+    "baseline": [
+      "e0368f3aee934efcdffacf80011b4897797efd73",
+      "fd7afb9144f6ed7c3c2ea9d03a05bddebcc3073c"
+    ],
+    "candidate": [
+      "3f71bff5170becda4aa8397bee9c9f016bd8e0f1",
+      "a1a3f56244d2bcd1536540b5d1ebfefdb8020848"
+    ]
+  },
+  "summary": {
+    "actual_runs": 24,
+    "matched_logical_ticks_per_arm": 11668,
+    "matched_receipts_per_arm": 58,
+    "native_windows_performance": "NOT_RUN"
+  }
+}
