@@ -10,6 +10,16 @@ on:
       - 'game/presentation/enemies/rig/enemy_part.gd'
       - 'tools/visual/enemy_clarity_probe.gd'
       - '.github/workflows/r01-part-atlas-evidence.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/characters/*_part_atlas/**'
+      - 'game/presentation/enemies/enemy_view.gd'
+      - 'game/presentation/enemies/rig/*part_atlas.gd'
+      - 'game/presentation/enemies/rig/enemy_part.gd'
+      - 'tools/visual/enemy_clarity_probe.gd'
+      - '.github/workflows/r01-part-atlas-evidence.yml'
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -20,20 +30,21 @@ concurrency:
 
 jobs:
   staged-rig:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        profiles: [quarry_colossus, swarmer, brute, shieldbearer, hollow_warden, mire_matron, spitter, grunt, splitter, cinder_bomber, splitter_child, ash_caller, coal_warden, ember_khan, totem, bell_ringer, drowned_prior, abbess_of_tides, undertow, riveter, turret, vent_keeper, iron_bailiff, gearwright, charger, briar_hart, weeping_stag, caster]
+        profiles: [quarry_colossus, swarmer, brute, shieldbearer, hollow_warden, mire_matron, spitter, grunt, splitter, cinder_bomber, splitter_child, ash_caller, coal_warden, ember_khan, totem, bell_ringer, drowned_prior, abbess_of_tides, undertow, riveter, turret, vent_keeper, iron_bailiff, gearwright, charger, briar_hart, weeping_stag, caster, phaser, rift_keeper, lesson_rift, herald_of_the_void, encounter_rift]
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
-      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       PROFILES: ${{ matrix.profiles }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ env.SOURCE_SHA }}
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:

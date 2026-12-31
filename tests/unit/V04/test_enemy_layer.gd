@@ -376,7 +376,7 @@ func test_new_base_clarity_never_overwrites_shared_rig_variants() -> void:
 			assert_eq(view.rig().enemy_id, profiles[index])
 			var has_atlas := view.rig().parts().any(func(part: EnemyPart) -> bool:
 				return part.has_part_atlas())
-			var rank_atlas: bool = profiles[index] in [&"ash_caller", &"coal_warden", &"drowned_prior", &"undertow", &"vent_keeper", &"iron_bailiff", &"caster"]
+			var rank_atlas: bool = profiles[index] in [&"ash_caller", &"coal_warden", &"drowned_prior", &"undertow", &"vent_keeper", &"iron_bailiff", &"caster", &"rift_keeper"]
 			assert_eq(has_atlas, enabled and (index < 2 or rank_atlas))
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
@@ -427,11 +427,11 @@ func test_boss_clarity_preserves_phase_and_separates_shared_skeletons() -> void:
 			var ember_khan: bool = profiles[i] == &"ember_khan"
 			var abbess: bool = profiles[i] == &"abbess_of_tides"
 			var gearwright: bool = profiles[i] == &"gearwright"
-			var exact_atlas: bool = i < 3 or ember_khan or abbess or gearwright or profiles[i] in [&"briar_hart", &"weeping_stag"]
+			var exact_atlas: bool = i < 3 or ember_khan or abbess or gearwright or profiles[i] in [&"briar_hart", &"weeping_stag", &"herald_of_the_void"]
 			assert_eq(has_atlas, enabled and exact_atlas)
 			var head := view.rig().find_child("Head", true, false) as EnemyPart
 			if head != null:
-				assert_eq(head.has_part_atlas(), enabled and (i == 2 or ember_khan or gearwright))
+				assert_eq(head.has_part_atlas(), enabled and (i == 2 or ember_khan or gearwright or profiles[i] == &"herald_of_the_void"))
 			if gearwright and enabled:
 				assert_eq(head._part_atlas.resource_path, "res://assets/characters/gearwright_part_atlas/gearwright_parts.png")
 			if abbess:
@@ -465,6 +465,11 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 		&"turret", &"iron_bailiff", &"gearwright", &"briar_hart", &"weeping_stag",
 		&"rift_keeper", &"lesson_rift", &"herald_of_the_void", &"encounter_rift"]
 	const ATLAS_JOINTS := {
+		&"phaser": ["Torso", "Head", "BackFist", "Blade", "Handle", "PhaserShard0", "PhaserShard1", "PhaserShard2"],
+		&"rift_keeper": ["Torso", "Head", "Slab", "Pauldron", "RiftKeeperPillarLeft", "RiftKeeperPillarRight"],
+		&"lesson_rift": ["LessonRiftPillarLeft", "LessonRiftPillarRight", "LessonRiftShard"],
+		&"herald_of_the_void": ["Torso", "Head", "NearFist", "ShoulderRock", "HeraldShard0", "HeraldShard1", "HeraldShard2", "HeraldShard3", "HeraldRuneLeft", "HeraldRuneRight"],
+		&"encounter_rift": ["EncounterRiftPillarLeft", "EncounterRiftPillarRight", "EncounterRiftShard"],
 		&"caster": ["Torso", "Head", "Gland", "FrontFoot", "CasterRuneLeft", "CasterRuneRight"],
 		&"briar_hart": ["Torso", "Skull", "JawBone", "Hump", "Sac0", "Sac1", "Sac2", "Sac3", "Sac4", "BriarHartHornLeft", "BriarHartHornRight"],
 		&"weeping_stag": ["Torso", "Helm", "Steel", "Cape", "FrontPauldron", "WeepingStagHornLeft", "WeepingStagHornRight", "CrownBand"],
@@ -522,6 +527,23 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 					for joint: String in ["Handle", "Blade", "Edge"]:
 						var cleaver_part := target.rig().find_child(joint, true, false) as EnemyPart
 						assert_false(cleaver_part.has_part_atlas(), joint)
+			if id in [&"phaser", &"rift_keeper", &"herald_of_the_void"]:
+				var live_names := ["Eye"]
+				if id == &"rift_keeper":
+					live_names.append_array(["Haft", "MaulHead"])
+				elif id == &"herald_of_the_void":
+					live_names.append_array(["EyeB", "CoreGlow"])
+				for target: EnemyView in [view, spawned]:
+					for live_name: String in live_names:
+						var cue := target.rig().find_child(live_name, true, false) as EnemyPart
+						assert_not_null(cue, live_name)
+						assert_false(cue.has_part_atlas(), "live or held native painter: " + live_name)
+			if id in [&"lesson_rift", &"encounter_rift"]:
+				for target: EnemyView in [view, spawned]:
+					for painter: EnemyPart in target.rig().parts():
+						if painter.owner != null:
+							assert_false(painter.visible, String(painter.name))
+							assert_false(painter.has_part_atlas(), "hidden stock body is never packed")
 			if id in [&"briar_hart", &"weeping_stag"]:
 				var live_names := ["MawGlow", "Eye", "EyeB"] if id == &"briar_hart" else ["CoreGlow", "Core", "CoreSpark", "BladeFire", "Aura", "EyeBack", "EyeFront", "EnrageHornL", "EnrageHornR"]
 				for target: EnemyView in [view, spawned]:

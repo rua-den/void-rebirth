@@ -1,0 +1,1037 @@
+{
+  "status": "HOLD_NATIVE_FIT",
+  "not_runtime": true,
+  "profile": "phaser",
+  "source_sha256": "164e26e765c60f8bfedd30c33ace0054a64f91cb3b5b1ba61beef9747417cb2e",
+  "source_size": [
+    1536,
+    1024
+  ],
+  "source_bytes": 1639746,
+  "contract_sha256": "eaad071422e7f7aa1615f80a9181fbf312f078c48b3c681949c66fd1def5d777",
+  "host_scene": "res://game/presentation/enemies/scenes/grunt.tscn",
+  "alpha_threshold": 32,
+  "excluded_low_alpha_pixels": 65771,
+  "component_count": 22,
+  "proposed_mount_count": 22,
+  "cutout_atlas_size": [
+    2048,
+    421
+  ],
+  "cutout_atlas_rgba_sha256": "dfb443f4a1252156e7ba57e7276a31c2ec2a0436041c1b987ed7254e1df9fc97",
+  "required_fit_review": "Head embeds horns/eye; maintain one authoritative live eye and avoid duplicate horn/thorn silhouettes. Tiny visual prop separate. Verify real grip, phased opacity and contact. All proposed mounts remain unaccepted.",
+  "components": [
+    {
+      "component": 1,
+      "source_rect_xyxy": [
+        78,
+        30,
+        203,
+        222
+      ],
+      "pixels_retained": 14840,
+      "isolated_rgba_sha256": "929d3704530800e72808db1b59376680f2b809c098f869b495d59480204fcfab",
+      "mount_proposal": "BackThigh",
+      "review_only": true,
+      "host_path": "Body/Pelvis/BackThigh",
+      "mount_local_transform": [
+        [
+          0.78202,
+          -0.6232500000000001
+        ],
+        [
+          0.6232500000000001,
+          0.78202
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -4.25,
+        -4.25,
+        8.5,
+        23.75
+      ],
+      "host_pivot_in_bounds": [
+        0.5,
+        0.17895
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        8,
+        8,
+        125,
+        192
+      ]
+    },
+    {
+      "component": 2,
+      "source_rect_xyxy": [
+        829,
+        32,
+        964,
+        222
+      ],
+      "pixels_retained": 16567,
+      "isolated_rgba_sha256": "16f89e5c92cf136f89b0467695261c0584a4261ddfa47cf5a7c50609b4663888",
+      "mount_proposal": "FrontThigh",
+      "review_only": true,
+      "host_path": "Body/Pelvis/FrontThigh",
+      "mount_local_transform": [
+        [
+          0.6003700000000001,
+          -0.7997200000000001
+        ],
+        [
+          0.7997200000000001,
+          0.6003700000000001
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -4.25,
+        -4.25,
+        8.5,
+        23.75
+      ],
+      "host_pivot_in_bounds": [
+        0.5,
+        0.17895
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        141,
+        8,
+        135,
+        190
+      ]
+    },
+    {
+      "component": 3,
+      "source_rect_xyxy": [
+        1111,
+        37,
+        1206,
+        222
+      ],
+      "pixels_retained": 10187,
+      "isolated_rgba_sha256": "78b573eed7c77c09de81a44aa29f2985b53a16cbed90cf5d93f4e7be8f7af4b8",
+      "mount_proposal": "FrontCalf",
+      "review_only": true,
+      "host_path": "Body/Pelvis/FrontThigh/FrontCalf",
+      "mount_local_transform": [
+        [
+          0.02987,
+          0.99955
+        ],
+        [
+          -0.99955,
+          0.02987
+        ],
+        [
+          0.0,
+          16.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -3.5,
+        -3.5,
+        7.0,
+        23.5
+      ],
+      "host_pivot_in_bounds": [
+        0.5,
+        0.14894
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        284,
+        8,
+        95,
+        185
+      ]
+    },
+    {
+      "component": 4,
+      "source_rect_xyxy": [
+        354,
+        38,
+        439,
+        213
+      ],
+      "pixels_retained": 8241,
+      "isolated_rgba_sha256": "aafb2c15438634ae9932dbf27adb5749194f46c42ecc95d057bc8a6077ce00cb",
+      "mount_proposal": "BackCalf",
+      "review_only": true,
+      "host_path": "Body/Pelvis/BackThigh/BackCalf",
+      "mount_local_transform": [
+        [
+          0.02987,
+          0.99955
+        ],
+        [
+          -0.99955,
+          0.02987
+        ],
+        [
+          0.0,
+          16.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -3.5,
+        -3.5,
+        7.0,
+        23.5
+      ],
+      "host_pivot_in_bounds": [
+        0.5,
+        0.14894
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        387,
+        8,
+        85,
+        175
+      ]
+    },
+    {
+      "component": 5,
+      "source_rect_xyxy": [
+        585,
+        134,
+        699,
+        216
+      ],
+      "pixels_retained": 6397,
+      "isolated_rgba_sha256": "8dddba584ce0156cb0217178d8c07b6dd24f1272a7f607febb17bc841621db16",
+      "mount_proposal": "BackFoot",
+      "review_only": true,
+      "host_path": "Body/Pelvis/BackThigh/BackCalf/BackFoot",
+      "mount_local_transform": [
+        [
+          0.6463300000000001,
+          -0.7630600000000001
+        ],
+        [
+          0.7630600000000001,
+          0.6463300000000001
+        ],
+        [
+          0.0,
+          17.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -5.0,
+        -3.0,
+        15.0,
+        7.5
+      ],
+      "host_pivot_in_bounds": [
+        0.33333,
+        0.4
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        480,
+        8,
+        114,
+        82
+      ]
+    },
+    {
+      "component": 6,
+      "source_rect_xyxy": [
+        1338,
+        138,
+        1469,
+        214
+      ],
+      "pixels_retained": 6887,
+      "isolated_rgba_sha256": "e7840b6c3e84622178097c0e54eae8580d059552068c07ba112d8bcb9b46f8fb",
+      "mount_proposal": "FrontFoot",
+      "review_only": true,
+      "host_path": "Body/Pelvis/FrontThigh/FrontCalf/FrontFoot",
+      "mount_local_transform": [
+        [
+          0.8173,
+          -0.57621
+        ],
+        [
+          0.57621,
+          0.8173
+        ],
+        [
+          0.0,
+          17.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -5.0,
+        -3.0,
+        15.0,
+        7.5
+      ],
+      "host_pivot_in_bounds": [
+        0.33333,
+        0.4
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        602,
+        8,
+        131,
+        76
+      ]
+    },
+    {
+      "component": 7,
+      "source_rect_xyxy": [
+        323,
+        291,
+        449,
+        483
+      ],
+      "pixels_retained": 16099,
+      "isolated_rgba_sha256": "be2fc3be390c4c131ed20d3abb62585d7d86b9bbae183804000d1ca59a9469cb",
+      "mount_proposal": "Torso",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso",
+      "mount_local_transform": [
+        [
+          0.99875,
+          0.049980000000000004
+        ],
+        [
+          -0.049980000000000004,
+          0.99875
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -8.0,
+        -32.0,
+        30.0,
+        33.0
+      ],
+      "host_pivot_in_bounds": [
+        0.26667,
+        0.9697
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        741,
+        8,
+        126,
+        192
+      ]
+    },
+    {
+      "component": 8,
+      "source_rect_xyxy": [
+        1114,
+        305,
+        1202,
+        463
+      ],
+      "pixels_retained": 7952,
+      "isolated_rgba_sha256": "1a3961ba01f15a037423b84e71b5c6031e86adcd8d27747db7039bab010800a1",
+      "mount_proposal": "BackFore",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore",
+      "mount_local_transform": [
+        [
+          0.69671,
+          0.7173600000000001
+        ],
+        [
+          -0.7173600000000001,
+          0.69671
+        ],
+        [
+          0.0,
+          17.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -3.2,
+        -3.2,
+        6.4,
+        24.0
+      ],
+      "host_pivot_in_bounds": [
+        0.5,
+        0.13333
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        875,
+        8,
+        88,
+        158
+      ]
+    },
+    {
+      "component": 9,
+      "source_rect_xyxy": [
+        847,
+        317,
+        955,
+        460
+      ],
+      "pixels_retained": 8777,
+      "isolated_rgba_sha256": "b056cc54eca4221f7099686e1d0f293bd7b1ce63a1ea5bffb1954a8161c64743",
+      "mount_proposal": "BackArm",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/BackArm",
+      "mount_local_transform": [
+        [
+          0.8912100000000001,
+          -0.45360000000000006
+        ],
+        [
+          0.45360000000000006,
+          0.8912100000000001
+        ],
+        [
+          -5.0,
+          1.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -3.6,
+        -3.6,
+        7.2,
+        23.8
+      ],
+      "host_pivot_in_bounds": [
+        0.5,
+        0.15126
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        971,
+        8,
+        108,
+        143
+      ]
+    },
+    {
+      "component": 10,
+      "source_rect_xyxy": [
+        581,
+        321,
+        717,
+        447
+      ],
+      "pixels_retained": 11005,
+      "isolated_rgba_sha256": "6c7986051b50a7cc1a82ee9396628a8a08d7a1dc42a3bbf937701a9233be716a",
+      "mount_proposal": "Head",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/Head",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          10.0,
+          -5.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -8.2,
+        -8.2,
+        16.4,
+        16.4
+      ],
+      "host_pivot_in_bounds": [
+        0.5,
+        0.5
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        1087,
+        8,
+        136,
+        126
+      ]
+    },
+    {
+      "component": 11,
+      "source_rect_xyxy": [
+        64,
+        340,
+        195,
+        445
+      ],
+      "pixels_retained": 9395,
+      "isolated_rgba_sha256": "e0c7f6526228ee76f6e5a45e7dbae6f18882681183a18bde70e75daec7d0d49d",
+      "mount_proposal": "Pelvis",
+      "review_only": true,
+      "host_path": "Body/Pelvis",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          -3.0000000000000004,
+          -29.000000000000004
+        ]
+      ],
+      "host_bounds_xywh": [
+        -9.0,
+        -3.0,
+        21.0,
+        17.0
+      ],
+      "host_pivot_in_bounds": [
+        0.42857,
+        0.17647
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        1231,
+        8,
+        131,
+        105
+      ]
+    },
+    {
+      "component": 12,
+      "source_rect_xyxy": [
+        1366,
+        362,
+        1449,
+        433
+      ],
+      "pixels_retained": 4546,
+      "isolated_rgba_sha256": "b955660f6371d375cefe3e5fc7b25c40640916cd801dc375e3bc2ffc3652b91e",
+      "mount_proposal": "BackFist",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore/BackFist",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          18.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -3.0,
+        -3.0,
+        8.0,
+        8.0
+      ],
+      "host_pivot_in_bounds": [
+        0.375,
+        0.375
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        1370,
+        8,
+        83,
+        71
+      ]
+    },
+    {
+      "component": 13,
+      "source_rect_xyxy": [
+        346,
+        557,
+        432,
+        730
+      ],
+      "pixels_retained": 9245,
+      "isolated_rgba_sha256": "16f5f9b7ac4ebf08aff72f11b7f4a576c479f23d418591009a2537629d76a32c",
+      "mount_proposal": "FrontFore",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore",
+      "mount_local_transform": [
+        [
+          0.7316900000000001,
+          0.68164
+        ],
+        [
+          -0.68164,
+          0.7316900000000001
+        ],
+        [
+          0.0,
+          17.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -3.2,
+        -3.2,
+        6.4,
+        24.0
+      ],
+      "host_pivot_in_bounds": [
+        0.5,
+        0.13333
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        1461,
+        8,
+        86,
+        173
+      ]
+    },
+    {
+      "component": 14,
+      "source_rect_xyxy": [
+        62,
+        559,
+        196,
+        726
+      ],
+      "pixels_retained": 12580,
+      "isolated_rgba_sha256": "ad70691be384c1b5c06699569ef791d8593360acb06b27c315e17c9fba29c550",
+      "mount_proposal": "FrontArm",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/FrontArm",
+      "mount_local_transform": [
+        [
+          0.9127600000000001,
+          -0.40849
+        ],
+        [
+          0.40849,
+          0.9127600000000001
+        ],
+        [
+          2.0,
+          2.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -3.6,
+        -3.6,
+        7.2,
+        23.8
+      ],
+      "host_pivot_in_bounds": [
+        0.5,
+        0.15126
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        1555,
+        8,
+        134,
+        167
+      ]
+    },
+    {
+      "component": 15,
+      "source_rect_xyxy": [
+        1376,
+        559,
+        1435,
+        720
+      ],
+      "pixels_retained": 4105,
+      "isolated_rgba_sha256": "c1e0694bf18fcd3473f324085d4a6eccd73d0af67d43e7b5ace4cd3c4075857f",
+      "mount_proposal": "Spike1",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/Spike1",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          -8.5,
+          -2.5
+        ]
+      ],
+      "host_bounds_xywh": [
+        -7.0,
+        -10.0,
+        9.0,
+        10.0
+      ],
+      "host_pivot_in_bounds": [
+        0.77778,
+        1.0
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        1697,
+        8,
+        59,
+        161
+      ]
+    },
+    {
+      "component": 16,
+      "source_rect_xyxy": [
+        1122,
+        562,
+        1197,
+        720
+      ],
+      "pixels_retained": 4188,
+      "isolated_rgba_sha256": "34881691792fa8e9474ae037dfaee017e8cd368aeaed9774782ebd606a855c8b",
+      "mount_proposal": "Spike0",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/Spike0",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          -16.0,
+          3.0000000000000004
+        ]
+      ],
+      "host_bounds_xywh": [
+        -7.0,
+        -9.0,
+        9.0,
+        9.0
+      ],
+      "host_pivot_in_bounds": [
+        0.77778,
+        1.0
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        1764,
+        8,
+        75,
+        158
+      ]
+    },
+    {
+      "component": 17,
+      "source_rect_xyxy": [
+        600,
+        588,
+        672,
+        705
+      ],
+      "pixels_retained": 4878,
+      "isolated_rgba_sha256": "07e4bfac991011d79c855bae37e929dd46b1ae4d5b6ff22da52bd8721d6328b9",
+      "mount_proposal": "Handle",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver/Handle",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          -3.0000000000000004
+        ]
+      ],
+      "host_bounds_xywh": [
+        -1.8,
+        -1.8,
+        3.6,
+        16.6
+      ],
+      "host_pivot_in_bounds": [
+        0.5,
+        0.10843
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        1847,
+        8,
+        72,
+        117
+      ]
+    },
+    {
+      "component": 18,
+      "source_rect_xyxy": [
+        849,
+        590,
+        940,
+        713
+      ],
+      "pixels_retained": 6579,
+      "isolated_rgba_sha256": "20684934f6f877d6eaf4701fd027e839e85dd352d3b971d094175ab23bfb8bd6",
+      "mount_proposal": "Blade",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver/Blade",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -6.5,
+        7.0,
+        13.5,
+        21.0
+      ],
+      "host_pivot_in_bounds": [
+        0.48148,
+        -0.33333
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        1927,
+        8,
+        91,
+        123
+      ]
+    },
+    {
+      "component": 19,
+      "source_rect_xyxy": [
+        846,
+        792,
+        946,
+        997
+      ],
+      "pixels_retained": 10040,
+      "isolated_rgba_sha256": "210102e9dc43fd023fd5129e8ef5e9483a4bcfc97a7a5307c27d7d3bac2c5a1e",
+      "mount_proposal": "PhaserShard2",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/PhaserShard2",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -26.88,
+        -30.0,
+        10.64,
+        21.98
+      ],
+      "host_pivot_in_bounds": [
+        2.52632,
+        1.36488
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        8,
+        208,
+        100,
+        205
+      ]
+    },
+    {
+      "component": 20,
+      "source_rect_xyxy": [
+        105,
+        808,
+        172,
+        982
+      ],
+      "pixels_retained": 4322,
+      "isolated_rgba_sha256": "58a083bddd657cfa0fae391e79b087e6893696c0434c604686c28aa0480933d4",
+      "mount_proposal": "Spike2",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/Shoulders/Spike2",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          -1.0,
+          -8.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -7.0,
+        -11.0,
+        9.0,
+        11.0
+      ],
+      "host_pivot_in_bounds": [
+        0.77778,
+        1.0
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        116,
+        208,
+        67,
+        174
+      ]
+    },
+    {
+      "component": 21,
+      "source_rect_xyxy": [
+        608,
+        822,
+        678,
+        972
+      ],
+      "pixels_retained": 5692,
+      "isolated_rgba_sha256": "01c54417ceea92578600f4c1226fc0fdfb9e67f6986cd449c8cf4582d42b4304",
+      "mount_proposal": "PhaserShard1",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/PhaserShard1",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -20.3,
+        -28.0,
+        11.4,
+        23.55
+      ],
+      "host_pivot_in_bounds": [
+        1.7807,
+        1.18896
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        191,
+        208,
+        70,
+        150
+      ]
+    },
+    {
+      "component": 22,
+      "source_rect_xyxy": [
+        367,
+        853,
+        415,
+        950
+      ],
+      "pixels_retained": 2642,
+      "isolated_rgba_sha256": "4857df2dee4c322e5a9cd180356efd414a0666094d7947fafd4f6c0f5b580654",
+      "mount_proposal": "PhaserShard0",
+      "review_only": true,
+      "host_path": "Body/Pelvis/Torso/PhaserShard0",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -13.72,
+        -26.0,
+        12.16,
+        25.12
+      ],
+      "host_pivot_in_bounds": [
+        1.12829,
+        1.03503
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        269,
+        208,
+        48,
+        97
+      ]
+    }
+  ]
+}

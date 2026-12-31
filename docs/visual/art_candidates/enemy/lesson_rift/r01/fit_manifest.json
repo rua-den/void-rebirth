@@ -1,0 +1,114 @@
+{
+  "status": "REVIEW_ONLY_NATIVE_REQUIRED",
+  "not_runtime": true,
+  "profile": "lesson_rift",
+  "source_sha256": "4f297ee28493043fcd7f8557fe6df9d4c34ebdc74d7c0c32e7b53c6df3ae33c4",
+  "archive_cutout_sha256": "83769b5998def5315f7c24c96bcfc917adf7259faf6caa3543bb96d47aff162c",
+  "source_scene": "res://game/presentation/enemies/scenes/grunt.tscn",
+  "atlas_size": [
+    256,
+    188
+  ],
+  "bake_scale": 3,
+  "parts": {
+    "LessonRiftPillarLeft": [
+      4,
+      4,
+      54,
+      180,
+      5.0,
+      -60.0,
+      18.0,
+      60.0
+    ],
+    "LessonRiftPillarRight": [
+      62,
+      4,
+      54,
+      180,
+      5.0,
+      -60.0,
+      18.0,
+      60.0
+    ],
+    "LessonRiftShard": [
+      120,
+      4,
+      48,
+      99,
+      -8.82,
+      -61.0,
+      15.96,
+      32.97
+    ]
+  },
+  "registrations": [
+    {
+      "mount": "LessonRiftPillarLeft",
+      "host_path": "LessonRiftArch/LessonRiftPillarLeft",
+      "source_component": 1,
+      "source_mask_sha256": "d89da872dc24cdf0afd18717c90f07615d26f5f12365519d6bd676c002ad3a8f",
+      "already_canonical_left": true,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ],
+      "proposed_bounds": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ]
+    },
+    {
+      "mount": "LessonRiftPillarRight",
+      "host_path": "LessonRiftArch/LessonRiftPillarRight",
+      "source_component": 2,
+      "source_mask_sha256": "6c42e49f31cd7cae04057d5ea7c0ffc0b56d40db2f9589aa6fe8914fb43a7060",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ],
+      "proposed_bounds": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ]
+    },
+    {
+      "mount": "LessonRiftShard",
+      "host_path": "LessonRiftShard",
+      "source_component": 3,
+      "source_mask_sha256": "a6b7111b95c4e3636223d8bbf0ac58f76d374f776f7ca24f9decfe7572f77099",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -8.82,
+        -61.0,
+        15.96,
+        32.97
+      ],
+      "proposed_bounds": [
+        -8.82,
+        -61.0,
+        15.96,
+        32.97
+      ]
+    }
+  ],
+  "preview_sha256": "b3819ec3a4add4be2ffcd47766055fea6c9c6e2cb16baa33e15625c0f6ffb683",
+  "live_parts": [],
+  "conditional_stock_paint": [],
+  "held_source_components": [],
+  "optional_fit": {},
+  "optional_preview_sha256": null,
+  "notes": "Root-only stationary three mounts, exact arch/pillar and shard bounds; left source canonicalized once at intake, hidden Body remains hidden, no limbs or locomotion. Actual thin aperture/scale/death/removal require native."
+}

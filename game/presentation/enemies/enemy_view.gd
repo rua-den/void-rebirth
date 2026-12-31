@@ -19,6 +19,11 @@ const ShieldbearerClarity := preload("res://game/presentation/enemies/rig/shield
 const BrutePartAtlas := preload("res://game/presentation/enemies/rig/brute_part_atlas.gd")
 const BruteClarity := preload("res://game/presentation/enemies/rig/brute_clarity.gd")
 const RANK_PART_ATLASES := {
+	&"phaser": preload("res://game/presentation/enemies/rig/phaser_part_atlas.gd"),
+	&"rift_keeper": preload("res://game/presentation/enemies/rig/rift_keeper_part_atlas.gd"),
+	&"lesson_rift": preload("res://game/presentation/enemies/rig/lesson_rift_part_atlas.gd"),
+	&"herald_of_the_void": preload("res://game/presentation/enemies/rig/herald_of_the_void_part_atlas.gd"),
+	&"encounter_rift": preload("res://game/presentation/enemies/rig/encounter_rift_part_atlas.gd"),
 	&"caster": preload("res://game/presentation/enemies/rig/caster_part_atlas.gd"),
 	&"briar_hart": preload("res://game/presentation/enemies/rig/briar_hart_part_atlas.gd"),
 	&"weeping_stag": preload("res://game/presentation/enemies/rig/weeping_stag_part_atlas.gd"),

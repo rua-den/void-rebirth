@@ -1,0 +1,34 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/colossus.tscn"
+bake_scale = 3
+atlas_size = Vector2i(768, 1167)
+parts = {
+"FrontThigh": [4, 4, 90, 188, -15.0, -15.0, 30.0, 62.5],
+"BackCalf": [98, 4, 108, 204, -18.0, -16.0, 36.0, 68.0],
+"FrontCalf": [210, 4, 108, 204, -18.0, -16.0, 36.0, 68.0],
+"BackThigh": [322, 4, 90, 188, -15.0, -15.0, 30.0, 62.5],
+"BackFoot": [416, 4, 150, 72, -22.0, -12.0, 50.0, 24.0],
+"Torso": [4, 212, 324, 318, -54, -112, 108, 106],
+"BackArm": [332, 212, 96, 234, -16, -14, 32, 78],
+"Hips": [432, 212, 198, 78, -34.0, -12.0, 66.0, 26.0],
+"Head": [4, 534, 141, 114, -27, -26, 47, 38],
+"FrontFoot": [149, 534, 150, 72, -22.0, -12.0, 50.0, 24.0],
+"BackFore": [303, 534, 114, 231, -19.0, -14.0, 38.0, 77.0],
+"NearFore": [421, 534, 114, 231, -19.0, -14.0, 38.0, 77.0],
+"BackFist": [539, 534, 168, 120, -28.0, -18.0, 56.0, 40.0],
+"NearArm": [4, 769, 96, 234, -16, -14, 32, 78],
+"NearFist": [104, 769, 168, 120, -28.0, -18.0, 56.0, 40.0],
+"HeraldShard0": [276, 769, 96, 198, -63.64, -77.0, 31.92, 65.94],
+"HeraldRuneLeft": [376, 769, 36, 84, 3.0, -19.0, 12.0, 28.0],
+"HeraldShard1": [416, 769, 87, 179, -41.96, -85.0, 28.88, 59.66],
+"HeraldShard2": [507, 769, 78, 160, -20.28, -69.0, 25.84, 53.38],
+"HeraldShard3": [589, 769, 68, 141, 1.4, -77.0, 22.8, 47.1],
+"HeraldRuneRight": [661, 769, 36, 84, 3.0, -19.0, 12.0, 28.0],
+"ShoulderRock": [4, 1007, 174, 156, -32, -30, 58, 52]
+}
