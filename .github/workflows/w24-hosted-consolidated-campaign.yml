@@ -1,0 +1,125 @@
+name: W24 hosted consolidated campaign (explicit two gates)
+
+on:
+  push:
+    branches: [qa/w24-final-plan-prep]
+    paths: [docs/qa/w24/HOSTED_CAMPAIGN_LAUNCH.json]
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: w24-hosted-consolidated-campaign
+  cancel-in-progress: false
+
+jobs:
+  single-host:
+    if: github.run_attempt == 1 && github.repository == 'rua-den/void-rebirth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      DISPLAY: ':97'
+      QA_LAUNCH: docs/qa/w24/HOSTED_CAMPAIGN_LAUNCH.json
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          path: qa
+      - name: Check this push adds only the explicit launch file (never replace or replay)
+        working-directory: qa
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = refs/heads/qa/w24-final-plan-prep
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' "$QA_LAUNCH")"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+          path: final-main
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Bootstrap pinned engine, one private X11 display
+        working-directory: final-main
+        run: |
+          set -euo pipefail
+          python tools/bootstrap/setup.py --engine
+          python -m pip install Pillow==11.3.0
+          command -v Xvfb
+          Xvfb "$DISPLAY" -screen 0 2048x1200x24 +extension GLX -nolisten tcp > "$RUNNER_TEMP/w24-xvfb.log" 2>&1 &
+          for n in {1..20}; do xdpyinfo -display "$DISPLAY" >/dev/null 2>&1 && exit 0; sleep 1; done
+          exit 2
+      - name: Download genuine exact stage witnesses and scout, NOT timings
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python qa/tools/visual/w24_consolidated_perf/hosted_campaign.py prep --repo final-main --engine final-main/.tools/godot/Godot_v4.8-stable_linux.x86_64 --launch "qa/$QA_LAUNCH" --root "$RUNNER_TEMP/w24-hosted"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: w24-prep-unreviewed-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/w24-hosted/prep-lock.json
+            ${{ runner.temp }}/w24-hosted/intake-unreviewed.json
+            ${{ runner.temp }}/w24-hosted/evidence/**
+            !${{ runner.temp }}/w24-hosted/evidence/**/user-data/**
+            !${{ runner.temp }}/w24-hosted/evidence/**/config/**
+            !${{ runner.temp }}/w24-hosted/evidence/**/cache/**
+            ${{ runner.temp }}/w24-xvfb.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Wait for exact same-host reviewed preparation gate and freeze plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python qa/tools/visual/w24_consolidated_perf/hosted_campaign.py plan --repo final-main --engine final-main/.tools/godot/Godot_v4.8-stable_linux.x86_64 --launch "qa/$QA_LAUNCH" --root "$RUNNER_TEMP/w24-hosted"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: w24-frozen-plan-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/w24-hosted/plan.json
+            ${{ runner.temp }}/w24-hosted/plan-receipt.json
+            ${{ runner.temp }}/w24-hosted/prep-approval.json
+            ${{ runner.temp }}/w24-hosted/intake-reviewed.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Wait for exact frozen plan approval and execute only once on same host
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python qa/tools/visual/w24_consolidated_perf/hosted_campaign.py execute --repo final-main --engine final-main/.tools/godot/Godot_v4.8-stable_linux.x86_64 --launch "qa/$QA_LAUNCH" --root "$RUNNER_TEMP/w24-hosted"
+      - name: Always retain execution status, including partial or NOT_RUN
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])/"w24-hosted"
+          p.mkdir(exist_ok=True)
+          status="NOT_RUN" if not (p/"execution-once.json").exists() else ("RESULT_PRESENT_REVIEW_REQUIRED" if (p/"results/qualification.json").exists() else "DISPATCHED_PARTIAL_OR_FAILED")
+          (p/"hosted-final-status.json").write_text(json.dumps({"status":status,"run_id":int(os.environ["GITHUB_RUN_ID"]),"attempt":int(os.environ["GITHUB_RUN_ATTEMPT"])})+"\n")
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: w24-result-or-not-run-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/w24-hosted/hosted-final-status.json
+            ${{ runner.temp }}/w24-hosted/execution-once.json
+            ${{ runner.temp }}/w24-hosted/plan-approval.json
+            ${{ runner.temp }}/w24-hosted/results/**
+            !${{ runner.temp }}/w24-hosted/results/**/user-data/**
+            !${{ runner.temp }}/w24-hosted/results/**/config/**
+            !${{ runner.temp }}/w24-hosted/results/**/cache/**
+          retention-days: 14
+          if-no-files-found: warn
