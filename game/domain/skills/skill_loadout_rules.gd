@@ -1,9 +1,10 @@
 class_name SkillLoadoutRules
 extends RefCounted
-## Class-active slots (V101-D22/D51): an ordered list of 0-2 learned, distinct actives of
+## Class-active slots (V101-D22/D51/D89): an ordered list of up to the rank's slot count of learned, distinct actives of
 ## the character's class, with no empty placeholders. Pure: inputs are never mutated.
 ## The menu-only rule belongs to the transaction that commits the list.
 
+## What the current build screen shows (wave 1 of Rank II keeps two on screen).
 const RANK_1_SLOTS: int = 2
 
 const OK: StringName = &""
@@ -25,7 +26,7 @@ class SlotResult extends RefCounted:
 
 
 static func slot_count(rank_id: StringName) -> int:
-	return RANK_1_SLOTS if rank_id == AttributeAllocation.RANK_1 else 0
+	return RankRules.class_slots(rank_id)
 
 
 ## Empty when the whole list is legal for this ledger.

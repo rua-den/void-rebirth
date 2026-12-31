@@ -66,7 +66,7 @@ func test_rank_cap_projects_a_level_without_truncating_any_raw_bank() -> void:
 	assert_eq(Rules.effective_level(52000, 0, BASE), -1)
 	assert_eq(Rules.effective_level(-1, 5, BASE), -1)
 	assert_eq(Rules.effective_level(Rules.MAX_XP_X100 + 1, 80, RANK_1), -1)
-	assert_eq(Rules.effective_level(52000, 80, &"rank_2"), -1)
+	assert_eq(Rules.effective_level(52000, 79, &"rank_2"), -1) # V101-D89: Rank II starts at 80.
 
 
 func test_frozen_base_kill_credits_only_matching_origin_not_other_wieldable_lines() -> void:

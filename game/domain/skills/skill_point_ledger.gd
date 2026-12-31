@@ -39,6 +39,7 @@ var _known_capstones: Dictionary = {} # skill id (String) -> true
 
 
 ## -1 for an unplayable rank/level. Base has no tree and earns nothing.
+@warning_ignore("integer_division")
 static func earned_for(level: int, rank_id: StringName, cleared_area_ids: Array) -> int:
 	if AttributeAllocation.earned_for(level, rank_id) < 0:
 		return -1
@@ -48,7 +49,10 @@ static func earned_for(level: int, rank_id: StringName, cleared_area_ids: Array)
 	for id: Variant in cleared_area_ids:
 		if typeof(id) in [TYPE_STRING, TYPE_STRING_NAME] and BONUS_AREA_IDS.has(String(id)):
 			cleared[String(id)] = true
-	return maxi(0, level - AttributeAllocation.BASE_CAP) + cleared.size()
+	# V101-D50/D96: one point per level to 80, one per two levels to 150, none above.
+	return clampi(level - RankRules.BASE_CAP, 0, RankRules.RANK_1_CAP - RankRules.BASE_CAP) \
+		+ clampi(level - RankRules.RANK_1_CAP, 0, RankRules.RANK_2_CAP - RankRules.RANK_1_CAP) / 2 \
+		+ cleared.size()
 
 
 ## SP already spent on a {skill_id: rank} dictionary in `tree`. Skills outside the tree and

@@ -1,5 +1,7 @@
 {
   "schema_version": 1,
+  "contract_revision": 2,
+  "contract_revision_decision": "V101-D88",
   "status": "W0 documentation contract; not runtime content or balance",
   "decision_namespace": "V101",
   "tick_rate_hz": 60,
@@ -24,17 +26,21 @@
   ],
   "playable_ranks": [
     "base",
-    "rank_1"
+    "rank_1",
+    "rank_2",
+    "rank_3"
   ],
   "rank_level_caps": {
     "base": 30,
     "rank_1": 80,
-    "rank_2": 150
+    "rank_2": 150,
+    "rank_3": 200
   },
   "attribute_points_per_level": {
     "base": 5,
     "rank_1": 7,
-    "rank_2": 10
+    "rank_2": 10,
+    "rank_3": 10
   },
   "weapon_families": {
     "warrior": [
