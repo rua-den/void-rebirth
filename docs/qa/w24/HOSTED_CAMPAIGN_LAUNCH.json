@@ -1,0 +1,173 @@
+{
+  "kind": "w24-hosted-explicit-launch-v1",
+  "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+  "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+  "stage_workflow_run_id": 52938329209,
+  "stage_reviews": {
+    "abbess_of_tides": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/abbess_of_tides.json"
+    },
+    "ash_caller": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/ash_caller.json"
+    },
+    "bell_ringer": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/bell_ringer.json"
+    },
+    "briar_hart": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/briar_hart.json"
+    },
+    "brute": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/brute.json"
+    },
+    "caster": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/caster.json"
+    },
+    "charger": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/charger.json"
+    },
+    "cinder_bomber": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/cinder_bomber.json"
+    },
+    "coal_warden": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/coal_warden.json"
+    },
+    "drowned_prior": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/drowned_prior.json"
+    },
+    "ember_khan": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/ember_khan.json"
+    },
+    "encounter_rift": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/encounter_rift.json"
+    },
+    "gearwright": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/gearwright.json"
+    },
+    "grunt": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/grunt.json"
+    },
+    "herald_of_the_void": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/herald_of_the_void.json"
+    },
+    "hollow_warden": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/hollow_warden.json"
+    },
+    "iron_bailiff": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/iron_bailiff.json"
+    },
+    "lesson_rift": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/lesson_rift.json"
+    },
+    "mire_matron": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/mire_matron.json"
+    },
+    "phaser": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/phaser.json"
+    },
+    "quarry_colossus": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/quarry_colossus.json"
+    },
+    "rift_keeper": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/rift_keeper.json"
+    },
+    "riveter": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/riveter.json"
+    },
+    "shieldbearer": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/shieldbearer.json"
+    },
+    "spitter": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/spitter.json"
+    },
+    "splitter": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/splitter.json"
+    },
+    "splitter_child": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/splitter_child.json"
+    },
+    "swarmer": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/swarmer.json"
+    },
+    "totem": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/totem.json"
+    },
+    "turret": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/turret.json"
+    },
+    "undertow": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/undertow.json"
+    },
+    "vent_keeper": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/vent_keeper.json"
+    },
+    "weeping_stag": {
+      "reviewed": true,
+      "reviewer": "Independent Advisor + QA",
+      "review_ref": "https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/ADVISOR_REVIEW.md | https://github.com/rua-den/void-rebirth/blob/41be4a67ff6499de4cbb517afea94c1b34f57174/docs/visual/reviews/w24-final-main-stage/profiles/weeping_stag.json"
+    }
+  }
+}
