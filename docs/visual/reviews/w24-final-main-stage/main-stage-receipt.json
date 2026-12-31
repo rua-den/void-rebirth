@@ -1,0 +1,973 @@
+{
+  "actual_crop_witnesses": 4224,
+  "artifacts": [
+    {
+      "artifact_id": 18319430243,
+      "artifact_name": "r01-parts-17",
+      "artifact_zip_sha256": "fdc5871f7d873ad9b6449ad7b7bd0e030cf959d4a988c4efcf3c530c67f5f4ea",
+      "atlas_files": {
+        "assets/characters/abbess_of_tides_part_atlas/abbess_of_tides_parts.png": "e01634c0881fd4e397d7bc12991175da2d897aa2b87479a8ea303e2258fec15b",
+        "assets/characters/abbess_of_tides_part_atlas/manifest.tres": "448c48fbf126e9b405343d348afb0821ccb15cd5c8e40df45e153e6d1d072aad"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          152,
+          152,
+          152,
+          152
+        ],
+        "motion_sha256": "f7af32fe27c5e737a6451ebee8fc5cbc8f72a5ab24e9093dcfa15ad50dc1aa0d",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "abbess_of_tides",
+      "provider_digest": "sha256:fdc5871f7d873ad9b6449ad7b7bd0e030cf959d4a988c4efcf3c530c67f5f4ea",
+      "receipt": "profiles/abbess_of_tides.json",
+      "receipt_sha256": "815f8907e6e7c687eebc206bf1b7571294ba16987f959cddf47f4d686c3af559",
+      "selected_original_frame": "frames/abbess_of_tides.png",
+      "selected_original_frame_sha256": "1714a904e84f7db6e6404933887b644fc32f0e612ea5158cf97505a8a5acd7f5",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318528323,
+      "artifact_name": "r01-parts-11",
+      "artifact_zip_sha256": "b726062be2bd5e2cec353d83b1926807635842f51a3e8fb69c7484206f7eb587",
+      "atlas_files": {
+        "assets/characters/ash_caller_part_atlas/ash_caller_parts.png": "c6ef264411e204c7904ee2ed786a8fb89cd15a1e6b49f8f02fe03c39d22af7ce",
+        "assets/characters/ash_caller_part_atlas/manifest.tres": "b2d38c25d06423e1641a0852e3baaa87025bfff5effe1b356091a86014f12f7e"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "a8776fdbd0dad6d4591deebd955a592b4103f841346f28ca7a43970dbb4a5f84",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "ash_caller",
+      "provider_digest": "sha256:b726062be2bd5e2cec353d83b1926807635842f51a3e8fb69c7484206f7eb587",
+      "receipt": "profiles/ash_caller.json",
+      "receipt_sha256": "6aaaa3236625e72246228ea840d71e9b8ebdf7478598402737d70c5a85d5a774",
+      "selected_original_frame": "frames/ash_caller.png",
+      "selected_original_frame_sha256": "b7fe5f50bb53e43205fd98275abd7aeacf79ea278a274d04c8b1c7199dba4340",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318736169,
+      "artifact_name": "r01-parts-15",
+      "artifact_zip_sha256": "500ec9ed58dc29062661be9df0fcddfd1b7019be43222c287e3702355020c001",
+      "atlas_files": {
+        "assets/characters/bell_ringer_part_atlas/bell_ringer_parts.png": "7eee433581c3922e6fce3b39ce5b512f44dfd6cb3d53c59551d573cb88173526",
+        "assets/characters/bell_ringer_part_atlas/manifest.tres": "ba6693cce14b4165c02af984b072b1dc99948a7c05b63c8f76b16df5564a5b2f"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "88bc2a08b40df737329510398b45fdf9b0138cd19948ffa9367ed00c15029304",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "bell_ringer",
+      "provider_digest": "sha256:500ec9ed58dc29062661be9df0fcddfd1b7019be43222c287e3702355020c001",
+      "receipt": "profiles/bell_ringer.json",
+      "receipt_sha256": "cb4eb7e8712092c8b14ed46875732d54bd21497464887950409fb0418007a812",
+      "selected_original_frame": "frames/bell_ringer.png",
+      "selected_original_frame_sha256": "2512f9a3fe84cdbf129f2ab816238e29a93364e1d4adc9e1219291c79fdb98a0",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318396903,
+      "artifact_name": "r01-parts-25",
+      "artifact_zip_sha256": "bc83b941b40186b844b2b668079979ff767b0198a0737e05467c4df1af4d7f42",
+      "atlas_files": {
+        "assets/characters/briar_hart_part_atlas/briar_hart_parts.png": "75c11fd69eddf960b8fb9d4b30ca8d3e2fa466d8aa246605c12346856bd409cb",
+        "assets/characters/briar_hart_part_atlas/manifest.tres": "ccf277076e2a77434b55c82122ea79759f2b3451bf93f3984a1892770b81ed71"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          152,
+          152,
+          152,
+          152
+        ],
+        "motion_sha256": "0c9d7e6ba319e6294c0003de1ddebf29619558f82b79c9bfe817095b41768153",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "briar_hart",
+      "provider_digest": "sha256:bc83b941b40186b844b2b668079979ff767b0198a0737e05467c4df1af4d7f42",
+      "receipt": "profiles/briar_hart.json",
+      "receipt_sha256": "0a1d69bb382c3e9e7e436674fadfd440a4f747898faf45960d60f18f3a2c181a",
+      "selected_original_frame": "frames/briar_hart.png",
+      "selected_original_frame_sha256": "2f07722df1a45267620825a90ae061255796ccacd725374bb6c8b1494ff3f4c6",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319210423,
+      "artifact_name": "r01-parts-2",
+      "artifact_zip_sha256": "ebc1cb484f798eb844288225a09e6f03a599f4911a66758953d73bff8cb173de",
+      "atlas_files": {
+        "assets/characters/brute_part_atlas/brute_parts.png": "dc229a8d20f0ec066241b6336a346700566eab293a3c164ea6f768a641dfcdf3",
+        "assets/characters/brute_part_atlas/manifest.tres": "74b1a61701315b11825f3855d7242cdb9ae53190b476f994cc714f334ad4f235"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          137,
+          137,
+          137,
+          137
+        ],
+        "motion_sha256": "5284ba80cdab1454a0d09eda133c5dd0aa042eae89e838b8eb16a084853e0895",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "brute",
+      "provider_digest": "sha256:ebc1cb484f798eb844288225a09e6f03a599f4911a66758953d73bff8cb173de",
+      "receipt": "profiles/brute.json",
+      "receipt_sha256": "d0d918183e5db870ca46ffb2d6337c9f94681a20b4a60fe741ee63f7d7c11af0",
+      "selected_original_frame": "frames/brute.png",
+      "selected_original_frame_sha256": "c4e6d95b555fa80bab2fe1e0e6443e50613cab66a326033869a6e1b74661e804",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318836623,
+      "artifact_name": "r01-parts-27",
+      "artifact_zip_sha256": "71c833f9bdb9e92b213de8cc180368e02d1e8eac89a394fbeac9b5419202e3af",
+      "atlas_files": {
+        "assets/characters/caster_part_atlas/caster_parts.png": "9768fd66ef298b725abf16ebf83454212a9ca2d1b39a46441a690101b69ff560",
+        "assets/characters/caster_part_atlas/manifest.tres": "a8c6cccc830c56f4b24964ef02e7dccd4e790dec1816da17514a28645b06702f"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "0e9eb1d282f682887195ebfed86854952c0f1fbacb75e3e790e37bf3d081a423",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "caster",
+      "provider_digest": "sha256:71c833f9bdb9e92b213de8cc180368e02d1e8eac89a394fbeac9b5419202e3af",
+      "receipt": "profiles/caster.json",
+      "receipt_sha256": "6a35cfcd1fd6ad11947e187f3d1676f4b89b705f63662f3716df4563c782a19b",
+      "selected_original_frame": "frames/caster.png",
+      "selected_original_frame_sha256": "4e6438b1ffec119a07595217c9b9f97bceb10ab6e4306ff39c905aa6fd70bff5",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18317434373,
+      "artifact_name": "r01-parts-24",
+      "artifact_zip_sha256": "76f480877448c83aae96514a226eaaf93831518c4f72937d71c95c4d363087f3",
+      "atlas_files": {
+        "assets/characters/charger_part_atlas/charger_parts.png": "cfdbf890e3fc3bbf8e77345950a54178d24e24c3cc8c83b1204b389dc173404f",
+        "assets/characters/charger_part_atlas/manifest.tres": "6ad8df978a859da208243bb30a7f87e55baf4127b2bb80f4c76e09f86812a5b7"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          137,
+          137,
+          137,
+          137
+        ],
+        "motion_sha256": "c8e5cbc67ded99e966e7522b51005ff6074d1755f2b0aaf8b70bd3e2b244dbf4",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "charger",
+      "provider_digest": "sha256:76f480877448c83aae96514a226eaaf93831518c4f72937d71c95c4d363087f3",
+      "receipt": "profiles/charger.json",
+      "receipt_sha256": "64ad4816aa9a99941972dc3e2fb7cef9ca960c3fb4aacf094df84cfb26fe973b",
+      "selected_original_frame": "frames/charger.png",
+      "selected_original_frame_sha256": "d8282f8354b053c923519c044b647de846a348b89097f3eeb9c0ccfe27c9bf31",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319100749,
+      "artifact_name": "r01-parts-9",
+      "artifact_zip_sha256": "a3b3aae9d094264e1f1589f9cfd80cc45ae9371fe771f2bcb54ddaa831db79a9",
+      "atlas_files": {
+        "assets/characters/cinder_bomber_part_atlas/cinder_bomber_parts.png": "5372d630ff160b6aad4167c3f982ee0ec78c39830a96391301e3089ad9b0be32",
+        "assets/characters/cinder_bomber_part_atlas/manifest.tres": "a46dd42a08e2048455dd3948b988adb682c0a186ddb8b866c06046983187088e"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "aed2341701cd24cfd37c29937decc84ca2681c99732394bce99f7b9c48664b45",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "cinder_bomber",
+      "provider_digest": "sha256:a3b3aae9d094264e1f1589f9cfd80cc45ae9371fe771f2bcb54ddaa831db79a9",
+      "receipt": "profiles/cinder_bomber.json",
+      "receipt_sha256": "e5a41c4ee81326aa19c8f724ff98332ad382fe1f614a5d14eae555bf719cc568",
+      "selected_original_frame": "frames/cinder_bomber.png",
+      "selected_original_frame_sha256": "3d192fe20ed32a7c07be1e0e1c65fa86f02699831fa36436e0ff98c6fd4b5c9e",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319216439,
+      "artifact_name": "r01-parts-12",
+      "artifact_zip_sha256": "26829c636cf15f221346650c34acf82a2d70c77276908d1407d0d294f20527bc",
+      "atlas_files": {
+        "assets/characters/coal_warden_part_atlas/coal_warden_parts.png": "074f7061b501bc8cc787dee8f70a7f7109ceaaf9002b9fbf8c76c09dd688a356",
+        "assets/characters/coal_warden_part_atlas/manifest.tres": "17d113e447eeae9b39b88ecc0e85e7ed17815d0ee2b599253ea33c1cc6b4c108"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          132,
+          132,
+          132,
+          132
+        ],
+        "motion_sha256": "001ef7ca00a39c7d0da6f3b1139783418c7595145468522ec9c888d5646039be",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "coal_warden",
+      "provider_digest": "sha256:26829c636cf15f221346650c34acf82a2d70c77276908d1407d0d294f20527bc",
+      "receipt": "profiles/coal_warden.json",
+      "receipt_sha256": "382bfb636a082a52cd28e674d1512a94b07963e887d098ddde68e252b62122e0",
+      "selected_original_frame": "frames/coal_warden.png",
+      "selected_original_frame_sha256": "53eab1d7562465f753927669b9558a29d83552d1a08db03149167a9b038380b6",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319355353,
+      "artifact_name": "r01-parts-16",
+      "artifact_zip_sha256": "bd27a529f3295cc53320f6117302b829f6559df7b43a8e601604ff39b5e3b355",
+      "atlas_files": {
+        "assets/characters/drowned_prior_part_atlas/drowned_prior_parts.png": "002dd88cf7c860180e2669c21bc7998049523a3d833f08e148bee7960c6cf8a8",
+        "assets/characters/drowned_prior_part_atlas/manifest.tres": "59a464597b62f0b74c6f286d506047e0d73de351d4b5d3df87a79644a3a28b5e"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          132,
+          132,
+          132,
+          132
+        ],
+        "motion_sha256": "955c70fe86da6f87fbf513f0200335ac65a722c49943eae6cce61802a4fec49f",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "drowned_prior",
+      "provider_digest": "sha256:bd27a529f3295cc53320f6117302b829f6559df7b43a8e601604ff39b5e3b355",
+      "receipt": "profiles/drowned_prior.json",
+      "receipt_sha256": "4341a164b84d46dd50ddbd89b53168d8f5b197fd694208bd9c9dc9709ee048a9",
+      "selected_original_frame": "frames/drowned_prior.png",
+      "selected_original_frame_sha256": "9f730ae3223d50a9c2711564cd22d749c28cb977a1bdce4864ec17f856dc3c91",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318662868,
+      "artifact_name": "r01-parts-13",
+      "artifact_zip_sha256": "d8eb126990bfe75b8fb7eb3fec9e64775fd238becd7f26b516ce375115f9b10e",
+      "atlas_files": {
+        "assets/characters/ember_khan_part_atlas/ember_khan_parts.png": "e6d214e6a22faf9cd412286fa809601a8efc9272bc592d87489ddd946852024a",
+        "assets/characters/ember_khan_part_atlas/manifest.tres": "9bbfa5f8a5cfb371aef1171d15c1a507269d111c5d102e7ff0a523cab724e0b2"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          157,
+          157,
+          157,
+          157
+        ],
+        "motion_sha256": "6fcf68460920b18f79a9d7c074cc6b0959799399e7f05f23090775eba280b332",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "ember_khan",
+      "provider_digest": "sha256:d8eb126990bfe75b8fb7eb3fec9e64775fd238becd7f26b516ce375115f9b10e",
+      "receipt": "profiles/ember_khan.json",
+      "receipt_sha256": "09fed73e22262e1b58ba28a2b70193b3da30b204bd8e61e1ccc2943bede5750e",
+      "selected_original_frame": "frames/ember_khan.png",
+      "selected_original_frame_sha256": "114266360849c6bdb061ee7b177ca9e4404b1d7fb1b8bfaf8d996f329ff068e3",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318353705,
+      "artifact_name": "r01-parts-32",
+      "artifact_zip_sha256": "ec44523d72332d24b91a0d69c0daac83b2721d0e11959a229d5c94b13e00d486",
+      "atlas_files": {
+        "assets/characters/encounter_rift_part_atlas/encounter_rift_parts.png": "f6f2c2d40e7a588d95b0efc3a34bdc0a0a5a45710bd2f492f3d8ee1483c55b39",
+        "assets/characters/encounter_rift_part_atlas/manifest.tres": "7843ee77964ee19915c17ad837c2cb38fba63ceaef4eb4136a31385415fc2dca"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "a58db31625fcd6983ae2993142c5a87cbe135323ee7662034f89b60fae5bf57b",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "encounter_rift",
+      "provider_digest": "sha256:ec44523d72332d24b91a0d69c0daac83b2721d0e11959a229d5c94b13e00d486",
+      "receipt": "profiles/encounter_rift.json",
+      "receipt_sha256": "7baf692def849a45f5f386b0188f4859fa305adfccb80ef811e34088816b83a0",
+      "selected_original_frame": "frames/encounter_rift.png",
+      "selected_original_frame_sha256": "a79196e193eb7b1274d95beea8737a5c1b29c7fff4652d8f9361fe0ee49c0b6a",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18317673800,
+      "artifact_name": "r01-parts-23",
+      "artifact_zip_sha256": "ead81c6e38f80f8d53a315decea0936d5c88f3937233ca70e3ce9f89139ab361",
+      "atlas_files": {
+        "assets/characters/gearwright_part_atlas/gearwright_parts.png": "e54c7727879ed28b70d4909367508eeb1c0afc30cbe547767254dcd668d73548",
+        "assets/characters/gearwright_part_atlas/manifest.tres": "5bb44c8cda8d94e949a3f34ac9e052f1a24ca0064b65bbc90c92294023e4c08c"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          157,
+          157,
+          157,
+          157
+        ],
+        "motion_sha256": "f0902364440cdddf7f7f1c67be17d5aadf46a2f44204235cf6cf6ae893449b3c",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "gearwright",
+      "provider_digest": "sha256:ead81c6e38f80f8d53a315decea0936d5c88f3937233ca70e3ce9f89139ab361",
+      "receipt": "profiles/gearwright.json",
+      "receipt_sha256": "16c80652b338b08128b79bf33321b4cd934cb785a1ac482142c8fe198b0e6c65",
+      "selected_original_frame": "frames/gearwright.png",
+      "selected_original_frame_sha256": "dc04a5622d5897eb0f0d9b10781418c7c4b2e72c65605bec78bbe78110637c47",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318396793,
+      "artifact_name": "r01-parts-7",
+      "artifact_zip_sha256": "58adb7aa7ee5f96ac887e7d6979bdf6ef08c1fda51d35dff40bfe729c55be56e",
+      "atlas_files": {
+        "assets/enemies/clarity/cleaver.png": "64035c6e484ee6e70cca4478c2a7ef782f57b8b629339a998d2788830d27060f",
+        "assets/enemies/clarity/grunt.png": "d2bca966d2c9416b40669aefae41fbe23e59ab5638f94598c46b48335286ed1f"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "f627c0922d6bf891977a63bb7f56ee306744ad49a59f6156ab04160a2777c769",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "grunt",
+      "provider_digest": "sha256:58adb7aa7ee5f96ac887e7d6979bdf6ef08c1fda51d35dff40bfe729c55be56e",
+      "receipt": "profiles/grunt.json",
+      "receipt_sha256": "fbc2f34fbd921970c507c9784677cf3625052910513ca0c382f23ab59ee9ac1c",
+      "selected_original_frame": "frames/grunt.png",
+      "selected_original_frame_sha256": "53af9ef241f62c8b6efb9f35588d6e9af23243d90f5b3a960916dbe253272f19",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318566892,
+      "artifact_name": "r01-parts-31",
+      "artifact_zip_sha256": "e5a9be80a0b553a6239701b421bbe7d20bd17d3f2d20b39f811fedf8059090eb",
+      "atlas_files": {
+        "assets/characters/herald_of_the_void_part_atlas/herald_of_the_void_parts.png": "3daed5f165502d239baf3fd280173cda3b28407445fc2b3420f9ac51d6c75007",
+        "assets/characters/herald_of_the_void_part_atlas/manifest.tres": "58d1fe2f5ace2daa97fa37dc8a86d819ebad1823d3c6f0dc144ab67ddf3e9029"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          157,
+          157,
+          157,
+          157
+        ],
+        "motion_sha256": "459d7dbda8b9512de1a41f31fe35d4418eeaaed7081d968eb44c7d2b44e32086",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "herald_of_the_void",
+      "provider_digest": "sha256:e5a9be80a0b553a6239701b421bbe7d20bd17d3f2d20b39f811fedf8059090eb",
+      "receipt": "profiles/herald_of_the_void.json",
+      "receipt_sha256": "271cba18622cc66267fbbd5de56fbbf194f0cd05a8f0741cafeb53bccdf1cdda",
+      "selected_original_frame": "frames/herald_of_the_void.png",
+      "selected_original_frame_sha256": "91889b244a8aaa5f32fc322f08ad6815d793393a2db25a4b8f0adb8dfce4fdbc",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319510113,
+      "artifact_name": "r01-parts-4",
+      "artifact_zip_sha256": "6ffb6683f14d94f9609bb2e4cbcca6bc7ab793425e48ba304e0344882706b690",
+      "atlas_files": {
+        "assets/characters/warden_part_atlas/manifest.tres": "8463683d9f6efc9839ac5a25a589b50a3791ea333efd6c9fe993eac929c832f3",
+        "assets/characters/warden_part_atlas/warden_parts.png": "5d6beb79640db6a1a999867d80acc6339d409f237ad3df5e3f03f0fd54b7d04e"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          152,
+          152,
+          152,
+          152
+        ],
+        "motion_sha256": "3da6121c676bc5f12c38937a31eed47bfb2701630e913adf0b5b3cb07f6bb07b",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "hollow_warden",
+      "provider_digest": "sha256:6ffb6683f14d94f9609bb2e4cbcca6bc7ab793425e48ba304e0344882706b690",
+      "receipt": "profiles/hollow_warden.json",
+      "receipt_sha256": "7789d45c690cd3f46ef08dd7e99a5a28b17c7b060ba84bf4243b694b96114ab6",
+      "selected_original_frame": "frames/hollow_warden.png",
+      "selected_original_frame_sha256": "da93c9543b1df26f068bf19b5ab9453f38bc4e9dfd98c0e295c0fc0400c7481d",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318451777,
+      "artifact_name": "r01-parts-22",
+      "artifact_zip_sha256": "661de978f422b3d29135205d52b4cab9f9de9e3fb0eff2c44f1c2a37fc9dfc08",
+      "atlas_files": {
+        "assets/characters/iron_bailiff_part_atlas/iron_bailiff_parts.png": "786b8a2b0fc412e52ee5dd40613dd0f75fd030956929d7b507eb1c167242376a",
+        "assets/characters/iron_bailiff_part_atlas/manifest.tres": "02325415e1bbedb666d290a8231de525645f496551a64ae45f2bf1aff2a102dd"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          132,
+          132,
+          132,
+          132
+        ],
+        "motion_sha256": "b7b355ac9318900a0a1b54c6ea8a20e937fdb49830f2fc870a90e87a5b232bbf",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "iron_bailiff",
+      "provider_digest": "sha256:661de978f422b3d29135205d52b4cab9f9de9e3fb0eff2c44f1c2a37fc9dfc08",
+      "receipt": "profiles/iron_bailiff.json",
+      "receipt_sha256": "f35a273ad1d3082bc5153fb809eab703871719c6da171e415c16cf1798e91693",
+      "selected_original_frame": "frames/iron_bailiff.png",
+      "selected_original_frame_sha256": "8951d2acce41ef68af0c37521f66e2660bdad41ee7736603444ebeaba95baba8",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318332528,
+      "artifact_name": "r01-parts-30",
+      "artifact_zip_sha256": "1fb45f0ca5c6ffcc630890df732d7f3c7d75a378d9a34ebbde3c7b60a8b9d100",
+      "atlas_files": {
+        "assets/characters/lesson_rift_part_atlas/lesson_rift_parts.png": "b3819ec3a4add4be2ffcd47766055fea6c9c6e2cb16baa33e15625c0f6ffb683",
+        "assets/characters/lesson_rift_part_atlas/manifest.tres": "8233b0c5ff4146efd529755e1113e476be12550d238695d9c79d380e4b0665df"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "5eea095b429c138d2b445a2f3518ad7e64bc04115a94edf78b7991ed296dc4c9",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "lesson_rift",
+      "provider_digest": "sha256:1fb45f0ca5c6ffcc630890df732d7f3c7d75a378d9a34ebbde3c7b60a8b9d100",
+      "receipt": "profiles/lesson_rift.json",
+      "receipt_sha256": "dc03f06dd3452c9d5a1fb7a1a08f370694cfb57b21977af19b7d37089a2ebbde",
+      "selected_original_frame": "frames/lesson_rift.png",
+      "selected_original_frame_sha256": "b89d2a8dab20b4387550f0cd5fecd0eba78ca75fcdace1d4f662480778e76014",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18317054605,
+      "artifact_name": "r01-parts-5",
+      "artifact_zip_sha256": "fd278f502ecea3d8544ee59158ed44f049332d6568538c11dfee348715668626",
+      "atlas_files": {
+        "assets/characters/matron_part_atlas/manifest.tres": "6fea3c27e3475b10ea1e436f38b1e242f92b1c1e60b6ec67a29579928e757d46",
+        "assets/characters/matron_part_atlas/matron_parts.png": "c40c0c2f5bb6c9c54fb010beaef1ab9084199796fbdee52c82048316aa16e5e1"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          152,
+          152,
+          152,
+          152
+        ],
+        "motion_sha256": "ba2fc4fe08adccb7b14a60bd4eca1ca080ec08723ced81d814884f4dc52a800a",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "mire_matron",
+      "provider_digest": "sha256:fd278f502ecea3d8544ee59158ed44f049332d6568538c11dfee348715668626",
+      "receipt": "profiles/mire_matron.json",
+      "receipt_sha256": "25d2dc0a61ab304b133551ae352f4b629904420ff17dfb004ffa1957fdd83431",
+      "selected_original_frame": "frames/mire_matron.png",
+      "selected_original_frame_sha256": "4fa0d28d8c284626970c28cd5e4e6a081740bba572958ed4a7bfffe77adb0219",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318448529,
+      "artifact_name": "r01-parts-28",
+      "artifact_zip_sha256": "b3f10cd943ca8a9d2e9c096d924720031b7d00ce062ebb02ba235c8b3f077b7f",
+      "atlas_files": {
+        "assets/characters/phaser_part_atlas/manifest.tres": "f2c5eff6964d7ea5f7deb63eb5930fa9e656069fe94665bf04ca5813033fb8bd",
+        "assets/characters/phaser_part_atlas/phaser_parts.png": "2b90c5ec3a0c39d3fbaee64b6b4ac778c22d30a9f96907b512198c94732d63cc"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "aa5fc02267a68a0c4ec43f94d2656e471054f18316e8c6e3afef38dc44cdc607",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "phaser",
+      "provider_digest": "sha256:b3f10cd943ca8a9d2e9c096d924720031b7d00ce062ebb02ba235c8b3f077b7f",
+      "receipt": "profiles/phaser.json",
+      "receipt_sha256": "a77ded6b19e4c0911de7dabf9648dc9fa77b149cc136e37d8096cea40257e3e6",
+      "selected_original_frame": "frames/phaser.png",
+      "selected_original_frame_sha256": "f90b28f3ca7050d3a21c0b3bf69a639e6cb0079316ae194ce9f606dcb0f26d1c",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318836493,
+      "artifact_name": "r01-parts-0",
+      "artifact_zip_sha256": "07b28f1ea5ce69323f79d53fcbf59303e8c97d8b3e8980de9c0510bb88cfa276",
+      "atlas_files": {
+        "assets/characters/colossus_part_atlas/colossus_parts.png": "101b6985e81b62dd3d4f970fe672c3c3da5421cce70c890eff34c364ff6e2a27",
+        "assets/characters/colossus_part_atlas/manifest.tres": "6547bd8e2a3ff02ae6a57b4adcc875902879e9fc96849addb5a21f27867bea1e"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          157,
+          157,
+          157,
+          157
+        ],
+        "motion_sha256": "31d0671e861d7093058bf760a5c67598b2745ee8d675b3c7fac05543b65100da",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "quarry_colossus",
+      "provider_digest": "sha256:07b28f1ea5ce69323f79d53fcbf59303e8c97d8b3e8980de9c0510bb88cfa276",
+      "receipt": "profiles/quarry_colossus.json",
+      "receipt_sha256": "76972191e5288efa5a71e3049706f00eabbfacd9cb2c53968f021812b74c949b",
+      "selected_original_frame": "frames/quarry_colossus.png",
+      "selected_original_frame_sha256": "8a5963d8dd01e56b268ccc6d1af2fdab7d84be056fb81fcdf4deb943f3c96a7c",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319490752,
+      "artifact_name": "r01-parts-29",
+      "artifact_zip_sha256": "c49d4c773b1f4dad1c3fd9f89da1345a52eeab0351eb2c8071f99552e3f6f29b",
+      "atlas_files": {
+        "assets/characters/rift_keeper_part_atlas/manifest.tres": "39a45fda8faf6414fecfec86dbb293f1d9eff2e8a87a20da6e9ec30ece160079",
+        "assets/characters/rift_keeper_part_atlas/rift_keeper_parts.png": "81efe1fd01ac3036f9992d88e14c9e30c51fe85f99048f036a410dd1212a9694"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          132,
+          132,
+          132,
+          132
+        ],
+        "motion_sha256": "13b2f2f8233b56abbc261b10738c193e518808dde91e3fa3a1ba1090efac36c8",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "rift_keeper",
+      "provider_digest": "sha256:c49d4c773b1f4dad1c3fd9f89da1345a52eeab0351eb2c8071f99552e3f6f29b",
+      "receipt": "profiles/rift_keeper.json",
+      "receipt_sha256": "94596be27beccfdb89912aa97fe689eb5943be0af5d8a3675b2e7c6dd67b3b97",
+      "selected_original_frame": "frames/rift_keeper.png",
+      "selected_original_frame_sha256": "fc45f7eea77cdab1d27628eee574b69d18eaac2e9d533ffe4c27788c6ab0f293",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319450351,
+      "artifact_name": "r01-parts-19",
+      "artifact_zip_sha256": "9145ffc8fc43f8a5110692de4a0b54833046121840907fe28967daa79e4516cc",
+      "atlas_files": {
+        "assets/characters/riveter_part_atlas/manifest.tres": "5f3921c7aa3ca3c0ad2292bb8a6718c71da40ae6a481e1e5e5963157feca6719",
+        "assets/characters/riveter_part_atlas/riveter_parts.png": "2ae69549bb5cd4dc26b29b83bae97b6a1e37753c93bea9306d48021f844f2ddc"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "b37993b1ee70494fa95533bdc59901c5507293d98ade103bbe93e932eaa47b00",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "riveter",
+      "provider_digest": "sha256:9145ffc8fc43f8a5110692de4a0b54833046121840907fe28967daa79e4516cc",
+      "receipt": "profiles/riveter.json",
+      "receipt_sha256": "bbb2226d2fe116a381992b0d44caaff3ad18458657a5725df5b62c5acec9d251",
+      "selected_original_frame": "frames/riveter.png",
+      "selected_original_frame_sha256": "7605a89a52f7f2c20df8ecb97dcb89e4fb1dc965289bcbf05428a9c492b83d3e",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318396822,
+      "artifact_name": "r01-parts-3",
+      "artifact_zip_sha256": "67ea09f4f0c6888cad026072aee5fd62ce4649e85edca7ad059e07d8edf7e9f3",
+      "atlas_files": {
+        "assets/characters/shieldbearer_part_atlas/manifest.tres": "47524a81889552789c9bbc705d48dca7dc76602e8f743d0e7a20935edee108b7",
+        "assets/characters/shieldbearer_part_atlas/shieldbearer_parts.png": "6b9cedaa91fed1d3e2ac2d731e25bf2792fdc474f35842d6159c163fc08274a9"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          132,
+          132,
+          132,
+          132
+        ],
+        "motion_sha256": "2b8e8b07390bd2bcb3228f6444ef8a3d8ba270f8570edaf8078ec4e543dc6eec",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "shieldbearer",
+      "provider_digest": "sha256:67ea09f4f0c6888cad026072aee5fd62ce4649e85edca7ad059e07d8edf7e9f3",
+      "receipt": "profiles/shieldbearer.json",
+      "receipt_sha256": "7e435fee6a6350f976a5b93eebb809ac0bdfd1883d3e44df841e66da1379db5b",
+      "selected_original_frame": "frames/shieldbearer.png",
+      "selected_original_frame_sha256": "88d977018328ff098f66ca2ea12b55edd9c38f6950e6216a7bb3122536364054",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318189770,
+      "artifact_name": "r01-parts-6",
+      "artifact_zip_sha256": "fce27e3f3aef32082701ca69280d4b7b0df5244ed91c070080b193dcba42a27f",
+      "atlas_files": {
+        "assets/characters/spitter_part_atlas/manifest.tres": "0500b5b3b356608e0807685928504440662b1199b358a7a4fc229280a76ec665",
+        "assets/characters/spitter_part_atlas/spitter_parts.png": "148d3132da227eb001f12392cd96743420646a3fbd1742d6b7e5f575aa983ed3"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "64b1c122247f64bcedd5f28078b0b18eaab15a5aa0832aa68dfeb0cb89643160",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "spitter",
+      "provider_digest": "sha256:fce27e3f3aef32082701ca69280d4b7b0df5244ed91c070080b193dcba42a27f",
+      "receipt": "profiles/spitter.json",
+      "receipt_sha256": "a503994c0ab719b443a295f50712a1d6f9c7ad3d9a2da209a4298590ccdb21db",
+      "selected_original_frame": "frames/spitter.png",
+      "selected_original_frame_sha256": "fb2dd0d67622881aa3ebd21f9529deeb9af21b1d971570547d4d7dbca17d180e",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319600125,
+      "artifact_name": "r01-parts-8",
+      "artifact_zip_sha256": "50c0dbd8ef8adb1f62c198fc67b547a0e403919dfd71a49468b8cbeb6c003dc9",
+      "atlas_files": {
+        "assets/characters/splitter_part_atlas/manifest.tres": "9174b3071dc8cb20afedabc5b6435876cb3d4a07ef39f94332a450f1c95fa517",
+        "assets/characters/splitter_part_atlas/splitter_parts.png": "6d6d6ff16cde9e31c3adaf31827085b895a2d694738fc4f7272c908849937c84"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          137,
+          137,
+          137,
+          137
+        ],
+        "motion_sha256": "211a540250a66913fc6877b467e6a7e7db150b7919114c572e8a664a15c16136",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "splitter",
+      "provider_digest": "sha256:50c0dbd8ef8adb1f62c198fc67b547a0e403919dfd71a49468b8cbeb6c003dc9",
+      "receipt": "profiles/splitter.json",
+      "receipt_sha256": "c5078ca6825679e03d938be76b27e13fc8422011296219ca3f1496726e15d81c",
+      "selected_original_frame": "frames/splitter.png",
+      "selected_original_frame_sha256": "03ade04472be387a6d10479d513bda050b3a86ac80a0ca7347639adaacd7bbde",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319585355,
+      "artifact_name": "r01-parts-10",
+      "artifact_zip_sha256": "0479bdd50470ea6bbb1cd1ee7b715b6290c2c3b2a825253a32261c781d267b2c",
+      "atlas_files": {
+        "assets/characters/splitter_child_part_atlas/manifest.tres": "e59612ede0000643eb0916f27b29fb7a7e1a3f44624cb53d3d35e98f660dee88",
+        "assets/characters/splitter_child_part_atlas/splitter_child_parts.png": "3c5e39ef54fddfd5ae84b97a32a9283909ae59d22436d33e46d24580e67946dc"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          121,
+          121,
+          121,
+          121
+        ],
+        "motion_sha256": "b34b5f9fe44d974a5316649b3bb07f8c05fe497f6d9ed4ed044737c5ba63c764",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "splitter_child",
+      "provider_digest": "sha256:0479bdd50470ea6bbb1cd1ee7b715b6290c2c3b2a825253a32261c781d267b2c",
+      "receipt": "profiles/splitter_child.json",
+      "receipt_sha256": "c5237ecc00bba6fdfd1c841ad2880fa03cf1c02dd6d597b8b27ac9e335f7c272",
+      "selected_original_frame": "frames/splitter_child.png",
+      "selected_original_frame_sha256": "3e3986f001704954cf56be6633111cb3ecbc7dd98e82d4e7cb2d9f4235a27175",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18317419298,
+      "artifact_name": "r01-parts-1",
+      "artifact_zip_sha256": "3523a755cfb5c73d2a5c026e48f08b8ef0a5358ea149d1bdc9b2479017e82ea3",
+      "atlas_files": {
+        "assets/characters/swarmer_part_atlas/manifest.tres": "c69b6f041f52ea59252afe01a656ce89762de61c34e1f384887526241f8981f7",
+        "assets/characters/swarmer_part_atlas/swarmer_parts.png": "f2eb64e5423bf7b46a130ecdc0b51da6d0d7c22cbaf1ccf1f591dce2d3d9da3c"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          121,
+          121,
+          121,
+          121
+        ],
+        "motion_sha256": "718e04cc71a29ead6545e39690c4bfc8624c2d2e7ea892026239635aaa3a6f62",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "swarmer",
+      "provider_digest": "sha256:3523a755cfb5c73d2a5c026e48f08b8ef0a5358ea149d1bdc9b2479017e82ea3",
+      "receipt": "profiles/swarmer.json",
+      "receipt_sha256": "e00ff3f2c42bc7b506d758a6463c73d650d364636d7e25011f39add0d193c41e",
+      "selected_original_frame": "frames/swarmer.png",
+      "selected_original_frame_sha256": "2a6b07dbea52656eed6835f89c06f3c8bfe4630e30a708cdf7916d9b3dc63e7b",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319535141,
+      "artifact_name": "r01-parts-14",
+      "artifact_zip_sha256": "ae2044630cef95d29c57cebd442db78e8cf4fb7a4aef45b4ec1922ffe752c564",
+      "atlas_files": {
+        "assets/characters/totem_part_atlas/manifest.tres": "f9c7d9c551062e71eef175f57bfc8899c04d1ab8d4f3babe367e385d0d5af30c",
+        "assets/characters/totem_part_atlas/totem_parts.png": "bbf9856ab1ee5284529244a24577f241e63ef9d91f07f8261e5126dc5fdd5ecc"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "b5de1fee9aa835cc7ae3244d8964d3a3209678fadab916a680fffb06b6e1891c",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "totem",
+      "provider_digest": "sha256:ae2044630cef95d29c57cebd442db78e8cf4fb7a4aef45b4ec1922ffe752c564",
+      "receipt": "profiles/totem.json",
+      "receipt_sha256": "2555826938a39afb45f7dee569655fb29b1fa7423648f29331e32d8cf01f6254",
+      "selected_original_frame": "frames/totem.png",
+      "selected_original_frame_sha256": "ffb976cfa77f48d3bddd190dc53d8b67e5b17dca79efd67f7bac7a84422ee184",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318900871,
+      "artifact_name": "r01-parts-20",
+      "artifact_zip_sha256": "6348f570b1e4d26616da1802584db682603a0e022c32744aa345465d1322012f",
+      "atlas_files": {
+        "assets/characters/turret_part_atlas/manifest.tres": "a5ebced2eb368c5dfb5a06ed3a6858478a34a391544a91fe81dedc125f1bcc30",
+        "assets/characters/turret_part_atlas/turret_parts.png": "5d1a650f1e5ecdb06205a80aa1f4ba779a719dd257e607171c9c87f04500d567"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "e96693ebd7fbe66ef7d8911384e65058e810357f2589f02b12d8415591fbdd35",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "turret",
+      "provider_digest": "sha256:6348f570b1e4d26616da1802584db682603a0e022c32744aa345465d1322012f",
+      "receipt": "profiles/turret.json",
+      "receipt_sha256": "2a3f4709ead4b1e9de25bde525250eff1ea0673f7c4ac3410216fd354bd70237",
+      "selected_original_frame": "frames/turret.png",
+      "selected_original_frame_sha256": "c74664e9cdc7449874072293fd8c390e1b7270b74bca30e1145a9f432cd939a7",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318292623,
+      "artifact_name": "r01-parts-18",
+      "artifact_zip_sha256": "55908165cb0c9d751b937c6232ce49059f988eba51e6bd121f003c707b21ec77",
+      "atlas_files": {
+        "assets/characters/undertow_part_atlas/manifest.tres": "fac652369c65285a5a17674a7781fe63e8dd835bbe7653d1f647c64b2ed9a051",
+        "assets/characters/undertow_part_atlas/undertow_parts.png": "9cc0858f1916245aeb0cb18256fbae6fb7d9386460ffa0105327ec9a7e939b12"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "1e83bd6004cab1e9b460c6e1ae352d5db300889fd759d0fc153bd97c67fea909",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "undertow",
+      "provider_digest": "sha256:55908165cb0c9d751b937c6232ce49059f988eba51e6bd121f003c707b21ec77",
+      "receipt": "profiles/undertow.json",
+      "receipt_sha256": "ac4fa7deafb1b3a7e0d550581ca25081d53761a046208a361b55ea0b1c5a63c1",
+      "selected_original_frame": "frames/undertow.png",
+      "selected_original_frame_sha256": "784a4d65bd8c5fce9c8c1e42e272d9f864924d2793e1fb703298c6e2f6fde959",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18318686547,
+      "artifact_name": "r01-parts-21",
+      "artifact_zip_sha256": "9f7acb30e4244933e75d1b64d1cf42a31857372cab6280322d15ed9c0f740da8",
+      "atlas_files": {
+        "assets/characters/vent_keeper_part_atlas/manifest.tres": "8f888924d658c196846a4425beac2e18f2f3b17e0d0318471d81eba683c94450",
+        "assets/characters/vent_keeper_part_atlas/vent_keeper_parts.png": "5235a9713d859996f31751cd1b0326984032e1d2aa56e4808a0cc9564039a465"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "motion_sha256": "19a47d8583db6d9688ae8f12d1a0fce096d4480958cb39108bcb01731d642e7f",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "vent_keeper",
+      "provider_digest": "sha256:9f7acb30e4244933e75d1b64d1cf42a31857372cab6280322d15ed9c0f740da8",
+      "receipt": "profiles/vent_keeper.json",
+      "receipt_sha256": "6d09b4e687d0851ac3deef490c0b54f2170b422e195d3e7de0ed2516149f529f",
+      "selected_original_frame": "frames/vent_keeper.png",
+      "selected_original_frame_sha256": "b0290d5f8cea158b328d97226e319e005b510aa89d24af301d471fcae13fda71",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    },
+    {
+      "artifact_id": 18319321538,
+      "artifact_name": "r01-parts-26",
+      "artifact_zip_sha256": "a79e05d21581c08b485a76e1e77dcf509fc33038f41eb26b50d951af9f913d7b",
+      "atlas_files": {
+        "assets/characters/weeping_stag_part_atlas/manifest.tres": "aef647061369cfd6e93ac9e9b6b6ce774602a3505262fb023ad90e8f4011065c",
+        "assets/characters/weeping_stag_part_atlas/weeping_stag_parts.png": "b9f889690185ca8d4da2bedfcf027b035affb4a09d148b1cfa293abad235609d"
+      },
+      "metrics": {
+        "changed_frames_per_cell": [
+          152,
+          152,
+          152,
+          152
+        ],
+        "motion_sha256": "1128b64e1f47ac1d13e84402a96bcf845277b16a7ad4f8372773ee1645fe07dd",
+        "samples": 660
+      },
+      "native_pngs": 32,
+      "profile": "weeping_stag",
+      "provider_digest": "sha256:a79e05d21581c08b485a76e1e77dcf509fc33038f41eb26b50d951af9f913d7b",
+      "receipt": "profiles/weeping_stag.json",
+      "receipt_sha256": "89f9ed36ca7fd35971d9e8beecfc542809f913038129f3b0927e8e10ab78b169",
+      "selected_original_frame": "frames/weeping_stag.png",
+      "selected_original_frame_sha256": "559c28d5ddc2ea2ff5b57b2cc98bcd85979a06fa8838dd2bbeb4f3b00bc5f93a",
+      "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+      "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+      "workflow_run": 52938329209
+    }
+  ],
+  "device": "Hosted Linux X11 OpenGL compatibility Mesa llvmpipe staged studio environment only",
+  "motion_rows_equal_in_each_mode": 21780,
+  "native_framebuffers": 1056,
+  "official_workflow_success": true,
+  "real_timing": "NOT_RUN",
+  "registry_profiles": 33,
+  "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+  "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+  "unique_profile_archives": 33,
+  "verdict": "PASS_EXACT_MAIN_NATIVE_STAGE_ROSTER_ONLY",
+  "workflow_run": 52938329209
+}

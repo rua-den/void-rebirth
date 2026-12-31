@@ -1,0 +1,84 @@
+{
+  "artifact_id": 18319100749,
+  "artifact_name": "r01-parts-9",
+  "artifact_zip_sha256": "a3b3aae9d094264e1f1589f9cfd80cc45ae9371fe771f2bcb54ddaa831db79a9",
+  "atlas_files": {
+    "assets/characters/cinder_bomber_part_atlas/cinder_bomber_parts.png": "5372d630ff160b6aad4167c3f982ee0ec78c39830a96391301e3089ad9b0be32",
+    "assets/characters/cinder_bomber_part_atlas/manifest.tres": "a46dd42a08e2048455dd3948b988adb682c0a186ddb8b866c06046983187088e"
+  },
+  "file_digests": {
+    "clarity.log": "9adb160225ad23a2a4b7a77c3d448db7af35311e8a4003f07d39a93848b81fa3",
+    "clarity/00000.png": "3d192fe20ed32a7c07be1e0e1c65fa86f02699831fa36436e0ff98c6fd4b5c9e",
+    "clarity/00025.png": "3f120053291f2842cb112b745509c0144d1ade6057cea886d5a3c367a5cc9e09",
+    "clarity/00046.png": "0e1193196de08d647d52eb3ed2e22b102edf6f4c55f1d2d55a7a96effbe35c7b",
+    "clarity/00060.png": "6b05cdb8d24709e7d7f8fbc3152d6f90c5d72209a51468c7fdbca6ef910e4037",
+    "clarity/00065.png": "024a9fa8081d0301bf8d4d40ef43e102526d13969d8711f5357082ac3ceed079",
+    "clarity/00070.png": "e0a3bae393901dc0df718cf2e2e73e6192d7027d1c7a0b7f69d716b7ffb35fba",
+    "clarity/00084.png": "e2c86c4c2474434842a01663d229291438e690759dea65028f5a72cc406da682",
+    "clarity/00088.png": "b4b17ae648b5e6fa643910eb0044cc8f62f53b5dc5e1261d9f8a3114a846c83c",
+    "clarity/00104.png": "56b0ab8faa3224a20e989df0fb41b0e7d1309b91d33e7b508bae368ca82f1574",
+    "clarity/00105.png": "5f8223bc3fd875013bc49e40b316e51e07d246e5174e98659f7a20b4f2412067",
+    "clarity/00112.png": "aff65d9398eb952895f1c0bdc80581c042cac601ecf5df88cec4ae790d65845a",
+    "clarity/00118.png": "3f75254d335bf74befa8c70ce00142e5c4ec8a4e61615acde665ee2cb39af2b8",
+    "clarity/00134.png": "a743d962c2312771472b2dd4657f7100a80078424d6ac4a7e9234ba2dba92675",
+    "clarity/00149.png": "d509db1ecd225d29af34a6f9aa57ac63a7863f1ece301ffe897713344361f631",
+    "clarity/00158.png": "4a5ea9a8b33d617ef5a82f0b52fd102ccc0f7e8ed71723d9e272724b63f9914b",
+    "clarity/00164.png": "d8025ac66ae9c07c6e975ab5145fcff2d5c879890fb9cfe9f4dd7577bfb27f2b",
+    "clarity/SHA256SUMS": "5d9967738edd45af18a94dc968489ac106f15d1266612b1fbd02b90f2d9c4d6f",
+    "clarity/motion.jsonl": "aed2341701cd24cfd37c29937decc84ca2681c99732394bce99f7b9c48664b45",
+    "clarity/regions.jsonl": "ca149ca11371df3e8d9bd93fe37d5804bdde0ddac72ef3279b6e1a24097fb787",
+    "godot-version.txt": "999759e84bca51927f291f41814d2c01a131ae1610b28bd777a55fca115696ac",
+    "import.log": "c139ed4b9145736db5906f02c4df619794dc29148ef41602bdff0d3f5b015976",
+    "metrics.json": "220c7029521c93aaadffa937faaa694da8c4e92d7340b8cfa327f8f5ef0dc646",
+    "source.txt": "dbaa305fcd6b640429405bc9870f09a8f1f3abe1ebfc284cf750f15a2a892992",
+    "stock.log": "29f9c31f8fe9c807ec52d64c6597c0f64a4db52cfd5d177ba11a56880b2db341",
+    "stock/00000.png": "07c85fadea14f63a684fd38c53c96fa70d52a9ce2588f121de4fd34f16db0451",
+    "stock/00025.png": "5d6c71c710a69ef5051130df44a6c7a0ba39e8404bf5e52d09ce52304d214dde",
+    "stock/00046.png": "f9938aa7239354626f6a38d49c8e2110c8612f593b294cdd0ca9b6df15c52fbe",
+    "stock/00060.png": "bc5753f62cc7b43e4c4cc75b8deccc1ae703df15065eb68dbc2a41a1f2da4a11",
+    "stock/00065.png": "196c2813592f360b5ab305c2444b9a2b347c66ad9939fef2a6f22740b8a347cd",
+    "stock/00070.png": "11a4edebf9aa8d9e57f81bd227d52baed008ab3ee79be3574c775eb6a35c5245",
+    "stock/00084.png": "a82e95032aee533e47bfcc726635199e6dfb8fa4a69045843ed7703afbd2f381",
+    "stock/00088.png": "e81e13e5ff4648f008b2c41c051fdabbbb716e4c060de154a56c97e5146d75d5",
+    "stock/00104.png": "0575dc732a35e469d602297079697af981971e8ab751ff48065dda6ca922cdb3",
+    "stock/00105.png": "c897a55a9fbb79b6f29bad89374af8acb47bf0b9d29b1e06b344480485407cb4",
+    "stock/00112.png": "7980c89134b0bf0699be1b056fca5c2696c004d391abcf602adcc5ce630da8b6",
+    "stock/00118.png": "66b137d8db2ca53c46f16617fb6e327306ef3a2c6a346c2fcd6083eef2aed174",
+    "stock/00134.png": "a127fa89c512922dfb7e1c9c85dccefca0b068d05311dfe00999911bc3a57573",
+    "stock/00149.png": "92c128818f3edc953c338abf086af8654a352646ed5e48168863e993ad87e247",
+    "stock/00158.png": "55469e551ed5e738ec649b44118f2a923251c8cc957fb8b54e391386d782f5f7",
+    "stock/00164.png": "faff31ab724f49df1d70b9b87966f985c51ec0ce80e68bedbe85c41978f3dc20",
+    "stock/SHA256SUMS": "6c29af1433b0aaff8f382c40df8f6dc8c90e34c77b1d7f5a63fc97f5f80b74d3",
+    "stock/motion.jsonl": "aed2341701cd24cfd37c29937decc84ca2681c99732394bce99f7b9c48664b45",
+    "stock/regions.jsonl": "9925741355f74c894f0b074168921485d0eb456b095b3e03439c563b463eac26"
+  },
+  "metrics": {
+    "changed_frames_per_cell": [
+      128,
+      128,
+      128,
+      128
+    ],
+    "motion_sha256": "aed2341701cd24cfd37c29937decc84ca2681c99732394bce99f7b9c48664b45",
+    "samples": 660
+  },
+  "native_pngs": 32,
+  "profile": "cinder_bomber",
+  "provider_digest": "sha256:a3b3aae9d094264e1f1589f9cfd80cc45ae9371fe771f2bcb54ddaa831db79a9",
+  "source_commit": "5e67177c1b58232b9446be2e445285ce2522a6de",
+  "source_logs": {
+    "clarity": [
+      "OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)",
+      "",
+      "ENEMY_CLARITY_NATIVE PASS clarity=true"
+    ],
+    "stock": [
+      "OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)",
+      "",
+      "ENEMY_CLARITY_NATIVE PASS clarity=false"
+    ]
+  },
+  "source_tree": "e4a748d28aa8697b2d2bdc64665028cc769278ff",
+  "status": "actual exact main stage source/engine/metrics/motion/PNG decode+crop digest PASS",
+  "workflow_run": 52938329209
+}
