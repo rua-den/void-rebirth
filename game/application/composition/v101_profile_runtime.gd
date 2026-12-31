@@ -296,7 +296,7 @@ func dashboard_owner_facts() -> Dictionary:
 		"profile_revision": _revision, "durable_revision": _durable_revision,
 		"checkpoint_pending": _store.has_pending_async(),
 		"checkpoint_dirty": _revision != _durable_revision or _closed_receipt_prefix > 0,
-		"rank_id": String(row.rank_id), "exp_scale": ProgressionRecord.POINTS_X100_SCALE}
+		"rank_id": String(row.rank_id), "profession": String(row.class_id), "exp_scale": ProgressionRecord.POINTS_X100_SCALE}
 
 
 ## Detached reader view. `world_progress` is the derived Area 01 shape that W2

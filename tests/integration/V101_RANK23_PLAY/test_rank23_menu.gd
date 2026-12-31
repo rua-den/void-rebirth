@@ -201,3 +201,12 @@ func test_rank_labels_translate_for_every_rank() -> void:
 		assert_ne(String(TranslationServer.translate(text)), text, text)
 	assert_eq(Confirmation.requirement_text({"id": &"gear_score", "have": 1, "need": 172, "met": false}),
 		"Gear Score 1 / 172  ·  Missing")
+
+
+## M1 playtest defects: the dashboard button and its character row.
+func test_the_dashboard_names_the_menu_button_and_the_character() -> void:
+	Translations.apply(1)
+	assert_eq(String(TranslationServer.translate("Return to menu")), "Về trình đơn")
+	var dashboard := load("res://game/presentation/hud/simulation_dashboard.gd")
+	assert_eq([dashboard._character_name("char_1"), dashboard._character_name("char_3")],
+		["Kane", "Character 3"])

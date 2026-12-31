@@ -183,6 +183,7 @@ Retry save|Lưu lại
 Leave|Rời trận
 Stop|Dừng
 Return to Menu|Về trình đơn
+Return to menu|Về trình đơn
 Retry this wave|Thử lại đợt này
 Stop, save and return to the menu|Dừng, lưu và về trình đơn
 Leave the run|Rời trận

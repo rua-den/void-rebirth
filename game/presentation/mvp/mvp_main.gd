@@ -57,6 +57,7 @@ const KillStreakModel = preload("res://game/presentation/hud/kill_streak_model.g
 const KillStreakView = preload("res://game/presentation/hud/kill_streak_view.gd")
 var _kill_streak := KillStreakModel.new()
 var _kill_streak_view: KillStreakView
+const KILL_STREAK_TOP := 132.0
 var _audio: AudioDirector
 var _audio_panel: AudioPanel
 var _display_prefs: AudioPrefs
@@ -657,7 +658,7 @@ func _build_shell() -> void:
 	_kill_streak_view.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_kill_streak_view.offset_left = -150.0
 	_kill_streak_view.offset_right = 150.0
-	_kill_streak_view.offset_top = 132.0
+	_kill_streak_view.offset_top = KILL_STREAK_TOP
 	_root = VBoxContainer.new()
 	_root.add_theme_constant_override("separation", 28)
 	margin.add_child(_root)
@@ -710,6 +711,9 @@ func _build_shell() -> void:
 	_loop_panel = LoopPanel.new()
 	_loop_panel.settings_closed.connect(_restore_after_rebuild.bind("OpenLoopSettings"))
 	_loop_panel.z_index = 420
+	# The Auto farm strip draws over that spot; the streak moves under it while it shows.
+	_loop_panel.strip_changed.connect(func(bottom: float) -> void:
+		_kill_streak_view.offset_top = maxf(KILL_STREAK_TOP, bottom + 6.0))
 	add_child(_loop_panel)
 	_hud_status.item_rect_changed.connect(func() -> void:
 		if not _simulation_active:
