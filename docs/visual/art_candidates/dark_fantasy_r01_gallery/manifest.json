@@ -13,12 +13,12 @@
   "tile_seams_scale_filter": "NOT_RUN",
   "portrait_42px_fit": "NOT_RUN",
   "alpha_cleanup": "HOLD",
-  "original_count": 10,
-  "total_original_bytes": 18107680,
-  "imagegen_successful_originals": 10,
-  "additional_generation_calls_after_A03": 9,
+  "original_count": 12,
+  "total_original_bytes": 21901200,
+  "imagegen_successful_originals": 12,
+  "additional_generation_calls_after_A03": 11,
   "rerolls": 0,
-  "scope": "Eight floor material original sources, one Rank-I five-profession portrait board, one Rank-I three-capstone six-motif accent board.",
+  "scope": "Eight floor material original sources, one Rank-I five-profession portrait board, one Rank-I three-capstone six-motif accent board. Additionally owner-authorized Rank II and Rank III full-body advancement visual concept boards, five existing professions per board; deliberately different silhouette, armor construction, item form, and stance. No gameplay definition, equippable gear tier, or runtime skin implied.",
   "assets": [
     {
       "id": "a01",
@@ -189,6 +189,45 @@
       "design_concept_verdict": "GO",
       "runtime_verdict": "HOLD",
       "visual_notes": "Six substantive cells, alpha>=32 counts [29139,41967,36200;6493,6685,19997], 37 components [6,12,7;4,5,3]; ±8px seams zero >=8; strict alpha0 gutters fail 407/99/660 low-alpha pixels, 5 exterior nonzero pixels, total113825 low-alpha. Lotus visually open but hypothetical center-left window has 152 alpha>=32 pixels; actor center/pivot/contrast NOT_RUN. Fault Line top raised chips impact-only; bottom thin fissure is better persistent zone. Meteor contact only, no descent/projectile. Restrained brightness/cleanup/actual cue fit HOLD."
+    },
+    {
+      "id": "rank2Concept",
+      "source_commit": "7c2a719258981ba55c024c56e59cf285a6067add",
+      "path": "docs/visual/art_candidates/profession/rank_2_concept_portraits/r01/source.png",
+      "provenance": "docs/visual/art_candidates/profession/rank_2_concept_portraits/r01/SOURCE.md",
+      "raw_url": "https://raw.githubusercontent.com/rua-den/void-rebirth/7c2a719258981ba55c024c56e59cf285a6067add/docs/visual/art_candidates/profession/rank_2_concept_portraits/r01/source.png",
+      "git_blob": "c8f2a8c702821d2ac3a71d7768a66871cf6a4a55",
+      "sha256": "8cf579e38da4b6688505fe43e55265dbb5f47baed306dcd2bba00040d62456bb",
+      "width": 1536,
+      "height": 1024,
+      "format": "PNG RGBA8",
+      "bytes": 1970201,
+      "archive_verdict": "PASS",
+      "design_concept_verdict": "GO",
+      "runtime_verdict": "HOLD",
+      "runtime_scope": "Concept only, not implemented. No equippable T2/T3 gear, no gameplay model.",
+      "visual_notes": "Full-body elite form redesign: segmented warrior, sweeping hunter, layered robe wizard, martial wrapped brawler, slim asymmetric assassin. Five isolated cores at alpha≥32/128, seam gutters ±8px zero ≥8. Sixth cell strict blank FAIL: 5,954 nonzero pixels, 1,216≥8, max27, none≥32; faint pseudo-text near Wizard edge. Archer bow tip reaches outer edge (two ≥32 pixels, max77, none≥128). Preserve source, crop/alpha/42px fit HOLD."
+    },
+    {
+      "id": "rank3Concept",
+      "source_commit": "a450fa3d5d9c0cc80390996310302e46a505678c",
+      "path": "docs/visual/art_candidates/profession/rank_3_concept_portraits/r01/source.png",
+      "provenance": "docs/visual/art_candidates/profession/rank_3_concept_portraits/r01/SOURCE.md",
+      "raw_url": "https://raw.githubusercontent.com/rua-den/void-rebirth/a450fa3d5d9c0cc80390996310302e46a505678c/docs/visual/art_candidates/profession/rank_3_concept_portraits/r01/source.png",
+      "git_blob": "924c8e109e993cda6382daf0b0dfcedd44cb7e28",
+      "sha256": "6730191ac68b70ea8d44c0842b71db9c2641cfa7fd5df80dba1feb83dcacd83f",
+      "width": 1536,
+      "height": 1024,
+      "format": "PNG RGBA8",
+      "bytes": 1823319,
+      "archive_verdict": "PASS",
+      "design_concept_verdict": "GO",
+      "runtime_verdict": "HOLD",
+      "runtime_scope": "Concept only, not implemented. No equippable T2/T3 gear, no gameplay model.",
+      "visual_notes": "Materially changed mythic silhouettes: crowned fortress knight, circlet leaf ranger/crescent bow, wide-brim robe mage, paired ringed bracers, razor-slim hooded assassin with curved short dagger. Five isolated components at ≥32/128, seams ±8 zero ≥8, outer edge zero ≥32 (max1). Sixth strict blank FAIL: 523 alpha1 pixels, none≥8. Source concept GO; alpha/crop/42px/pivot/runtime fit HOLD."
     }
-  ]
+  ],
+  "rank_2_3_concept_verdict": "GO",
+  "rank_2_3_runtime": "NOT_IMPLEMENTED",
+  "rank_2_3_notes": "Current main implements Base / Rank I only. Rank II/III are speculative owner-approved art discussion; existing T2/T3 equipment tiers are separate. No new subclass/skill/mechanic."
 }

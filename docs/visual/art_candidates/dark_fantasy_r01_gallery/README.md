@@ -1,10 +1,31 @@
 # VOID REBIRTH — Dark Fantasy Art R01 source gallery
 
-**10 genuine original PNGs** (18,107,680 bytes total): eight area ground source plates, one sheet of five Rank-I decorative portraits, one sheet of six VFX accent motifs for the three existing capstones. Product baseline `5e67177c1b58232b9446be2e445285ce2522a6de`. All generated sources are review-only, unmodified, preserved with exact SHA-256 and provenance. [Open HTML gallery](index.html) after checkout (immutable original raw URLs also work in a downloaded HTML with Internet access). [Machine-readable manifest](manifest.json). GitHub Markdown gallery links and embeds the original sources below.
+**12 genuine original PNGs** (21,901,200 bytes total): eight area ground source plates, one sheet of five Rank-I decorative portraits, one sheet of six VFX accent motifs for the three existing capstones, plus two owner-authorized Rank II and Rank III advancement silhouette concept boards. Product baseline `5e67177c1b58232b9446be2e445285ce2522a6de`. All generated sources are review-only, unmodified, preserved with exact SHA-256 and provenance. [Open HTML gallery](index.html) after checkout (immutable original raw URLs also work in a downloaded HTML with Internet access). [Machine-readable manifest](manifest.json). GitHub Markdown gallery links and embeds the original sources below.
 
-**Independent archive + visual concept review GO (10/10 originals)**. All exact original PNG blobs and byte sizes verified; current main unchanged at `5e67177c1b58232b9446be2e445285ce2522a6de`.
+**Independent archive + visual concept review GO (12/12 originals)**. All exact original PNG blobs and byte sizes verified; current main unchanged at `5e67177c1b58232b9446be2e445285ce2522a6de`.
 
-**Runtime HOLD / NOT_RUN**: no product integration, no tile-seam/scale/contrast validation, no alpha cutting, no actual runtime cue/42px fit or performance measurements. No new mechanics, Rank-II/III artwork, skin or alternate provider. Source PNGs are not Godot framebuffer captures. No rerolls.
+**Runtime HOLD / NOT_RUN**: no product integration, no tile-seam/scale/contrast validation, no alpha cutting, no actual runtime cue/42px fit or performance measurements. No new mechanics, actual Rank-II/III classes, gameplay skins or alternate provider; Rank II/III sources are speculative visual concepts only. Source PNGs are not Godot framebuffer captures. No rerolls.
+
+## New: Rank II and Rank III advancement concepts
+
+Owner-requested genuine form/silhouette redesign, not more ornament. The five existing profession roles remain recognizable, each has visibly new armor/cloth construction, weapon-family form and stance. These are visual concepts only; current game does not implement Rank II/III, and T2/T3 equipment tiers are a separate concept.
+
+### Rank II · Elite evolution — 5 new silhouettes
+
+[Original PNG](../profession/rank_2_concept_portraits/r01/source.png) · [SOURCE.md](../profession/rank_2_concept_portraits/r01/SOURCE.md) · [7c2a71925](https://github.com/rua-den/void-rebirth/commit/7c2a719258981ba55c024c56e59cf285a6067add)
+
+Full-body elite form redesign: segmented warrior, sweeping hunter, layered robe wizard, martial wrapped brawler, slim asymmetric assassin. Five isolated cores at alpha≥32/128, seam gutters ±8px zero ≥8. Sixth cell strict blank FAIL: 5,954 nonzero pixels, 1,216≥8, max27, none≥32; faint pseudo-text near Wizard edge. Archer bow tip reaches outer edge (two ≥32 pixels, max77, none≥128). Preserve source, crop/alpha/42px fit HOLD.
+
+![Rank II · Elite evolution — 5 new silhouettes — genuine original concept source](../profession/rank_2_concept_portraits/r01/source.png)
+
+### Rank III · Mythic culmination — 5 new silhouettes
+
+[Original PNG](../profession/rank_3_concept_portraits/r01/source.png) · [SOURCE.md](../profession/rank_3_concept_portraits/r01/SOURCE.md) · [a450fa3d5](https://github.com/rua-den/void-rebirth/commit/a450fa3d5d9c0cc80390996310302e46a505678c)
+
+Materially changed mythic silhouettes: crowned fortress knight, circlet leaf ranger/crescent bow, wide-brim robe mage, paired ringed bracers, razor-slim hooded assassin with curved short dagger. Five isolated components at ≥32/128, seams ±8 zero ≥8, outer edge zero ≥32 (max1). Sixth strict blank FAIL: 523 alpha1 pixels, none≥8. Source concept GO; alpha/crop/42px/pivot/runtime fit HOLD.
+
+![Rank III · Mythic culmination — 5 new silhouettes — genuine original concept source](../profession/rank_3_concept_portraits/r01/source.png)
+
 
 ## A01 · Ashen Outskirts
 
