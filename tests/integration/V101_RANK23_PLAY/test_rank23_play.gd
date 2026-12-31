@@ -172,7 +172,8 @@ func test_after_promotion_combat_reaches_level_81_and_class_skills_cast() -> voi
 	assert_eq(int(game._v101.selected_row()["level"]), 80)
 	var table := ExpFixtureData.for_rank(ExpFixtureData.w1_table(), &"rank_2")
 	game = _edit(game, func(row: Dictionary) -> void: row["exp"] = table.exp_to_next(80) - 1)
-	assert_true(game.select_area(&"area_08").accepted, game.last_message)
+	# Area 01: the refunded character has no attributes placed, so Area 08 survival would be luck.
+	assert_true(game.select_area(&"area_01").accepted, game.last_message)
 	var started := game.start_run(game._v101.revision())
 	assert_true(started.accepted, "%s %s" % [started, game.last_message])
 	if not started.accepted:
