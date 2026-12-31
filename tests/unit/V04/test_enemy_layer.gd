@@ -376,7 +376,7 @@ func test_new_base_clarity_never_overwrites_shared_rig_variants() -> void:
 			assert_eq(view.rig().enemy_id, profiles[index])
 			var has_atlas := view.rig().parts().any(func(part: EnemyPart) -> bool:
 				return part.has_part_atlas())
-			var rank_atlas: bool = profiles[index] in [&"ash_caller", &"coal_warden", &"drowned_prior"]
+			var rank_atlas: bool = profiles[index] in [&"ash_caller", &"coal_warden", &"drowned_prior", &"undertow"]
 			assert_eq(has_atlas, enabled and (index < 2 or rank_atlas))
 			var paints := []
 			for part: EnemyPart in view.rig().parts():
@@ -474,6 +474,7 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 		&"abbess_of_tides": ["Helm", "Cape", "AbbessBackVeil", "AbbessFrontVeil", "AbbessBell",
 			"AbbessBackBranch", "AbbessFrontBranch", "AbbessCrown", "AbbessCrownStone",
 			"AbbessMantle", "AbbessClapper"],
+		&"undertow": ["Head", "Gland", "NeckSeg", "FrontFore", "UndertowCrest", "UndertowTail"],
 	}
 	for id: StringName in IDS + [&"splitter_unregistered", &"lesson_rift_extra", &"unknown"]:
 		var supported := id in IDS
@@ -522,10 +523,11 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 					for joint: String in ["Steel", "BladeFire", "Aura", "CoreGlow"]:
 						var live_part := target.rig().find_child(joint, true, false) as EnemyPart
 						assert_false(live_part.has_part_atlas(), joint)
-			if id == &"ash_caller":
-				var glow := rig.find_child("MouthGlow", true, false) as EnemyPart
-				assert_eq(glow.shape, EnemyPart.Shape.GLOW)
-				assert_false(glow.has_part_atlas())
+			if id in [&"ash_caller", &"undertow"]:
+				for target: EnemyView in [view, spawned]:
+					var glow := target.rig().find_child("MouthGlow", true, false) as EnemyPart
+					assert_eq(glow.shape, EnemyPart.Shape.GLOW)
+					assert_false(glow.has_part_atlas())
 			assert_eq(_rig_paint(spawned), _rig_paint(view), String(id))
 			if enabled and supported and not uses_atlas:
 				var current := _rig_paint(view)

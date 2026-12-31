@@ -127,8 +127,10 @@ static func _abbey(rig: EnemyRig, id: StringName) -> void:
 			var hood := _poly(head,[Vector2(-12,-4),Vector2(-10,-21),Vector2(11,-12),Vector2(12,-4)],slate)
 			hood.name = "BellRingerHood"
 		&"undertow":
-			_poly(head,[Vector2(-22,-9),Vector2(-40,-26),Vector2(-20,-20),Vector2(-2,-13),Vector2(10,-6)],edge)
-			_poly(torso,[Vector2(-21,2),Vector2(-46,10),Vector2(-30,-2),Vector2(-48,-8),Vector2(-12,-11)],sea)
+			var crest := _poly(head,[Vector2(-22,-9),Vector2(-40,-26),Vector2(-20,-20),Vector2(-2,-13),Vector2(10,-6)],edge)
+			crest.name = "UndertowCrest"
+			var tail := _poly(torso,[Vector2(-21,2),Vector2(-46,10),Vector2(-30,-2),Vector2(-48,-8),Vector2(-12,-11)],sea)
+			tail.name = "UndertowTail"
 		&"drowned_prior":
 			var mitre := _poly(head,[Vector2(-16,-4),Vector2(-13,-24),Vector2(0,-37),Vector2(13,-23),Vector2(14,-4)],gold)
 			mitre.name = "DrownedPriorMitre"

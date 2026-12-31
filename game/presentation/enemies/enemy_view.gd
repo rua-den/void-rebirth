@@ -29,6 +29,7 @@ const RANK_PART_ATLASES := {
 	&"bell_ringer": preload("res://game/presentation/enemies/rig/bell_ringer_part_atlas.gd"),
 	&"drowned_prior": preload("res://game/presentation/enemies/rig/drowned_prior_part_atlas.gd"),
 	&"abbess_of_tides": preload("res://game/presentation/enemies/rig/abbess_of_tides_part_atlas.gd"),
+	&"undertow": preload("res://game/presentation/enemies/rig/undertow_part_atlas.gd"),
 }
 const SwarmerClarity := preload("res://game/presentation/enemies/rig/swarmer_clarity.gd")
 const SwarmerPartAtlas := preload("res://game/presentation/enemies/rig/swarmer_part_atlas.gd")
