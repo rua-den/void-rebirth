@@ -180,6 +180,7 @@ func test_rank_two_and_three_show_every_class_slot() -> void:
 			_slot("warrior_rending_slash", 2500, 240, false)].slice(0, mini(count, 3))
 		strip.show_ranked(_rage(3500), slots, count)
 		assert_eq(strip.tiles.size(), count)
+		assert_lt(strip.get_combined_minimum_size().x, 450.0, "the footer keeps its width at %d slots" % count)
 		if count > 2:
 			assert_eq(strip.tiles[2].view["name"], "Rending Slash")
 			assert_eq(strip.tiles[2].view["state"], Strip.COOLDOWN)
