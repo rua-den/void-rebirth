@@ -8,6 +8,27 @@ const NAMESPACE := "void-rebirth-test-a03ca4e4a202"
 const LEVEL := 29
 const SEED := 11
 const AREA := &"area_01"
+# Qualification only: actual exact W24 registry, not the historical vector detail count.
+const W24_RANK_IDS := [&"splitter", &"splitter_child", &"totem", &"charger", &"caster", &"phaser", &"cinder_bomber", &"ash_caller", &"coal_warden", &"ember_khan", &"bell_ringer", &"undertow", &"drowned_prior", &"abbess_of_tides", &"riveter", &"vent_keeper", &"turret", &"iron_bailiff", &"gearwright", &"briar_hart", &"weeping_stag", &"rift_keeper", &"lesson_rift", &"herald_of_the_void", &"encounter_rift"]
+const W24_BASE_IDS := [&"grunt", &"swarmer", &"brute", &"spitter", &"shieldbearer", &"hollow_warden", &"mire_matron", &"quarry_colossus"]
+const W24_ALIASES := {&"hollow_warden": "warden", &"mire_matron": "matron", &"quarry_colossus": "colossus"}
+
+static func _w24_texture_path(profile: StringName) -> String:
+	var stem := String(W24_ALIASES.get(profile, profile))
+	return "res://assets/characters/%s_part_atlas/%s_parts.png" % [stem, stem]
+
+static func _w24_registered() -> bool:
+	if EnemyView.RANK_PART_ATLASES.size() != W24_RANK_IDS.size():
+		return false
+	for profile: StringName in W24_RANK_IDS + W24_BASE_IDS:
+		if profile in W24_RANK_IDS and not EnemyView.RANK_PART_ATLASES.has(profile):
+			return false
+		if profile == &"grunt":
+			if not ResourceLoader.exists("res://assets/enemies/clarity/grunt.png") or not ResourceLoader.exists("res://assets/enemies/clarity/cleaver.png"):
+				return false
+		elif not ResourceLoader.exists(_w24_texture_path(profile)):
+			return false
+	return true
 var game: MvpGame
 var main: Control
 var arena: ArenaView
@@ -16,6 +37,7 @@ var out := ""
 var use_d := false
 var use_e := false
 var integrated := false
+var w24_exact := false
 var wave := 29
 var area_id := AREA
 var fixture_level := LEVEL
@@ -42,6 +64,53 @@ class MountObserver extends Node:
 	var mounted_total := 0
 	var drawn := {}
 	var max_anchor_error := 0.0
+	var w24_exact := false
+	var w24_bound: Dictionary = {}
+	var w24_counts: Dictionary = {}
+
+	# Only the opt-in W24 qualification observes exact texture identity. Hidden
+	# superseded painters alone are not a mount. This uses the existing scan.
+	func _w24_binding(view: EnemyView) -> bool:
+		var profile := view.profile_id
+		if profile not in W24_RANK_IDS and profile not in W24_BASE_IDS:
+			problem = "unknown W24 runtime profile: " + String(profile)
+			return false
+		var art := view.get_node_or_null("GruntClarity")
+		if profile == &"grunt":
+			if art == null:
+				return false
+			var sheet := art.get("_sheet") as Texture2D
+			var blade := art.get("_blade") as Texture2D
+			return sheet != null and sheet.resource_path == "res://assets/enemies/clarity/grunt.png" and blade != null and blade.resource_path == "res://assets/enemies/clarity/cleaver.png" and not view.rig().visible and art.get("_anchors").size() == 17
+		var mounted := false
+		var stem := String(W24_ALIASES.get(profile, profile))
+		var texture_path := "res://assets/characters/%s_part_atlas/%s_parts.png" % [stem, stem]
+		for part: EnemyPart in view.rig().parts():
+			var texture := part.get("_part_atlas") as Texture2D
+			if texture != null:
+				if texture.resource_path != texture_path:
+					problem = "wrong exact W24 texture: " + String(profile)
+					return false
+				mounted = true
+		return mounted
+
+	func _w24_observe(view: EnemyView, dying: bool) -> void:
+		var key := String(view.profile_id)
+		if not w24_counts.has(key):
+			w24_counts[key] = {"live": 0, "dying": 0, "atlas_live": 0, "atlas_dying": 0, "windup": 0, "attack": 0, "guard": 0, "elite": 0, "enraged": 0}
+		var row: Dictionary = w24_counts[key]
+		var id := view.get_instance_id()
+		if not w24_bound.has(id):
+			problem = "W24 profile not observed in current scan: " + key
+			return
+		row["dying" if dying else "live"] += 1
+		if w24_bound[id][1]:
+			row["atlas_dying" if dying else "atlas_live"] += 1
+		row.windup += int(view.is_winding_up())
+		row.attack += int(view.is_attacking())
+		row.guard += int(view.guard_visible())
+		row.elite += int(not view.elite_affix.is_empty())
+		row.enraged += int(view.enraged)
 
 	func _process(_delta: float) -> void:
 		scan(false)
@@ -50,6 +119,7 @@ class MountObserver extends Node:
 		if not is_instance_valid(layer):
 			return
 		var present := {}
+		var w24_present := {}
 		for child: Node in layer.get_children():
 			var view := child as EnemyView
 			if view==null or view.is_queued_for_deletion():
@@ -59,6 +129,19 @@ class MountObserver extends Node:
 			if explicit_pose:
 				view.advance(CombatConstants.DT)
 			var id := view.get_instance_id()
+			if w24_exact:
+				# Fixed art selection for this native leg. Verify exact resources once
+				# at first observation/rig replacement, retain bounded per-view
+				# binding receipt. Legacy checks below still guard selection/pose.
+				var rig_id := view.rig().get_instance_id()
+				if not w24_bound.has(id) or w24_bound[id][0] != rig_id:
+					w24_bound[id] = [rig_id, _w24_binding(view)]
+				var exact_bound: bool = w24_bound[id][1]
+				if not problem.is_empty() or exact_bound != integrated:
+					if problem.is_empty():
+						problem = "W24 selected mode does not bind its exact texture: " + String(view.profile_id)
+					return
+				w24_present[id] = true
 			var variant := view.rig().has_meta(&"_roster_original_paint")
 			var expected_variant := integrated and EnemyView.RosterClarity.supports(view.profile_id)
 			if EnemyView.RANK_PART_ATLASES.has(view.profile_id):
@@ -120,6 +203,10 @@ class MountObserver extends Node:
 						problem="invalid full candidate mount"
 			elif view.get_node_or_null("R01ModularLabBody")!=null:
 				problem="A gained candidate art"
+		if w24_exact:
+			for id: int in w24_bound.keys():
+				if not w24_present.has(id):
+					w24_bound.erase(id)
 		for id: int in bound.keys():
 			if not present.has(id):
 				bound.erase(id)
@@ -189,8 +276,12 @@ class MountObserver extends Node:
 		var max_detail:=0
 		var mounted_live:=0
 		var drawn_live:=0
+		if w24_exact:
+			w24_counts = {}
 		for entry: EnemyView in layer.get("_views").values():
 			max_detail=maxi(max_detail,entry.rig().detail)
+			if w24_exact:
+				_w24_observe(entry, false)
 			if entry.profile_id==&"grunt":
 				grunt+=1
 				if integrated:
@@ -206,6 +297,8 @@ class MountObserver extends Node:
 					if body._draw_count==17:
 						drawn_live+=1
 		for entry: EnemyView in layer.get("_dying"):
+			if w24_exact:
+				_w24_observe(entry, true)
 			if entry.profile_id==&"grunt":
 				dying_grunt+=1
 		return [live,grunt,dying,dying_grunt,bound.size(),int(layer.get("_lod")),max_detail,mounted_live,drawn_live]
@@ -356,6 +449,7 @@ func setup() -> bool:
 	hook.layer=arena.enemy_layer()
 	hook.candidate=use_d
 	hook.integrated=integrated
+	hook.w24_exact=w24_exact
 	hook.detailed_clocks=extended_clocks
 	hook.boss_clocks=boss_profile!=&""
 	hook.process_priority=1000
@@ -586,6 +680,7 @@ func timed_pass(target_tick:int) -> void:
 	hook.set_process(true)
 	game.clock().set_process(true)
 	var rows:=PackedStringArray(["wall_us,tick,wave,live,grunt_live,dying,grunt_dying,bound,lod,max_detail,mounted_live,drawn_live,draws,nodes,texture_bytes,video_bytes,pipeline_us,steps,deferred_steps"])
+	var w24_samples: Array[Dictionary] = []
 	var previous:=Time.get_ticks_usec()
 	var deadline:=previous+180_000_000
 	var started:=false
@@ -606,6 +701,8 @@ func timed_pass(target_tick:int) -> void:
 				int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 				int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)),int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),
 				clock.last_frame_work_us(),clock.last_frame_steps(),clock.last_frame_deferred_steps()])
+			if w24_exact:
+				w24_samples.append({"frame": w24_samples.size(), "tick": tick, "wave": game.director.run.wave, "profiles": hook.w24_counts})
 		previous=now
 		if not need(hook.problem.is_empty(),hook.problem):
 			break
@@ -616,11 +713,21 @@ func timed_pass(target_tick:int) -> void:
 	if need(f!=null,"timed CSV"):
 		f.store_string("\n".join(rows)+"\n")
 		f.close()
-	write_json("perf-meta.json",{"start_tick":first_tick,"last_tick":game.snapshot().tick,"target_tick":target_tick,
+	var meta := {"start_tick":first_tick,"last_tick":game.snapshot().tick,"target_tick":target_tick,
 		"clarity":use_e,"speed":game.time_scale,"integrated":integrated,"candidate":use_d or integrated,"frames":rows.size()-1,"window":str(DisplayServer.window_get_size()),
 		"renderer":RenderingServer.get_video_adapter_name(),"fps_cap":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode(),
 		"arena_scale":arena.scale.x,"cache":arena.static_environment_cache_active(),"mounted_total":hook.mounted_total,
-		"reward_count":receipts.size(),"state":int(game.app_state)})
+		"reward_count":receipts.size(),"state":int(game.app_state)}
+	if w24_exact:
+		meta.merge({"w24_instrumentation": "exact-profile-v1", "display": DisplayServer.get_name(),
+			"render_method": RenderingServer.get_current_rendering_method(), "renderer_vendor": RenderingServer.get_video_adapter_vendor(), "renderer_api_version": RenderingServer.get_video_adapter_api_version()})
+		need(Vector2i(root.get_visible_rect().size) == Vector2i(1920, 1080) and DisplayServer.window_get_size() == Vector2i(1920, 1080), "W24 native viewport/client 1080p")
+		var profile_file := FileAccess.open(out.path_join("profiles.jsonl"), FileAccess.WRITE)
+		if need(profile_file != null, "W24 profile evidence file"):
+			for sample: Dictionary in w24_samples:
+				profile_file.store_line(JSON.stringify(sample, "", true, true))
+			profile_file.close()
+	write_json("perf-meta.json", meta)
 	need(rows.size()>10 and game.snapshot().tick>=target_tick,"same real-clock tick interval achieved")
 	need(not use_d or hook.mounted_total>0,"D mounted actual Grunt")
 	print("GRUNT_LIVE_TIMED ",use_d," samples=",rows.size()-1," tick=",game.snapshot().tick)
@@ -630,6 +737,10 @@ func run() -> void:
 	integrated = args.has("--enemy-clarity")
 	if args.size()<4 or integrated == args.has("--stock-actor-art") or (integrated and (args.has("--r01-mounted") or args.has("--r01-clarity"))):
 		push_error("Usage: -- output [scout|fixed|capture|timed] wave tick_limit (--enemy-clarity | --stock-actor-art) [--r01-mounted|--r01-clarity] [--r01-speed4]")
+		quit(2)
+		return
+	w24_exact = args.has("--w24-exact-profile-evidence")
+	if w24_exact and not need(args[1] == "timed" and not args.has("--r01-mounted") and not args.has("--r01-clarity") and _w24_registered() and OS.get_environment("VOID_W24_READY_PLAN_SHA256").length() == 64, "W24 requires readiness-approved complete 33-profile runtime and actual timed mode"):
 		quit(2)
 		return
 	out=args[0]
