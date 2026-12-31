@@ -123,8 +123,9 @@ static func _abbey(rig: EnemyRig, id: StringName) -> void:
 	match id:
 		&"bell_ringer":
 			var arm := rig.find_child("FrontHand",true,false) as Node2D
-			_bell(arm if arm != null else torso,Vector2(8,3),0.83)
-			_poly(head,[Vector2(-12,-4),Vector2(-10,-21),Vector2(11,-12),Vector2(12,-4)],slate)
+			_bell(arm if arm != null else torso, Vector2(8,3), 0.83, "BellRinger")
+			var hood := _poly(head,[Vector2(-12,-4),Vector2(-10,-21),Vector2(11,-12),Vector2(12,-4)],slate)
+			hood.name = "BellRingerHood"
 		&"undertow":
 			_poly(head,[Vector2(-22,-9),Vector2(-40,-26),Vector2(-20,-20),Vector2(-2,-13),Vector2(10,-6)],edge)
 			_poly(torso,[Vector2(-21,2),Vector2(-46,10),Vector2(-30,-2),Vector2(-48,-8),Vector2(-12,-11)],sea)
@@ -144,8 +145,11 @@ static func _abbey(rig: EnemyRig, id: StringName) -> void:
 			_bell(torso,Vector2(5,-4),0.62)
 
 
-static func _bell(parent: Node2D, location: Vector2, unit: float) -> void:
+static func _bell(parent: Node2D, location: Vector2, unit: float, name_prefix: String = "") -> void:
 	var body := _poly(parent,[Vector2(-5,-13),Vector2(5,-13),Vector2(9,-7),Vector2(10,2),Vector2(16,8),Vector2(16,11),Vector2(-16,11),Vector2(-16,8),Vector2(-10,2),Vector2(-9,-7)],Color("b79964"))
 	body.position = location
 	body.scale = Vector2.ONE * unit
-	_disc(body,Vector2(0,12),3.7,Color("e0ce9c"))
+	var clapper := _disc(body,Vector2(0,12),3.7,Color("e0ce9c"))
+	if not name_prefix.is_empty():
+		body.name = name_prefix + "Bell"
+		clapper.name = name_prefix + "Clapper"

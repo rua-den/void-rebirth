@@ -461,6 +461,7 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 		&"coal_warden": ["Slab", "Torso", "Head", "CoalCrownCore", "CoalNearFin"],
 		&"ember_khan": ["NearFist", "ShoulderRock", "Head", "KhanCrown", "KhanBackFinCore"],
 		&"totem": ["TotemPlinth", "TotemMonolith", "TotemProngLeft", "TotemProngRight", "TotemWard", "TotemInlay"],
+		&"bell_ringer": ["Torso", "Head", "BellRingerHood", "BellRingerBell", "BellRingerClapper"],
 	}
 	for id: StringName in IDS + [&"splitter_unregistered", &"lesson_rift_extra", &"unknown"]:
 		var supported := id in IDS
@@ -490,7 +491,7 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 					for joint: String in ATLAS_JOINTS[id]:
 						var paint := target.rig().find_child(joint, true, false) as EnemyPart
 						assert_eq(paint.has_part_atlas(), enabled, joint)
-			if id == &"cinder_bomber":
+			if id in [&"cinder_bomber", &"bell_ringer"]:
 				for joint: String in ["Handle", "Blade", "Edge"]:
 					var cleaver_part := rig.find_child(joint, true, false) as EnemyPart
 					assert_false(cleaver_part.has_part_atlas(), joint)
