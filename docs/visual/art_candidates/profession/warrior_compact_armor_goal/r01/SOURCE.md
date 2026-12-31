@@ -1,0 +1,9 @@
+# Compact Warrior armor — Design Ultra source R01
+
+Owner explicitly requested OC and Design GPT-6.2 Astra / ultra review + generation on 2026-12-31 at 19:34 ICT. One authentic ImageGen call, no reroll. Original PNG 1448 × 1086 RGBA, 1,344,651 bytes, SHA-256 `b32a0a001f955af99255da9d4ffcefd4fba65bf985695e4f5644cb7ab881b326`, Git blob `5e4aef4b0ac0a5a0eb674315917257a3e211a59d`. Raw archive commit `67f7dce1f6a6a826e2e868b5bc76fccbed7f0be9`.
+
+Brief: compact roughly 3.5-head polished dark-fantasy faceless original Stickman; armor rests on shoulders and waist; discreet brass on cool gunmetal; open helmet, separate articulated greave/boot, enclosed heel/sole, empty hands. Assembled hero guide on left; 13 isolated right-hand modules: helmet, chest, waist, 2 shoulders, 2 bracers, 2 cuisses, 2 greaves, 2 boots.
+
+References: earlier T2 armor source `docs/visual/art_candidates/profession/warrior_tier_2_wearable_pilot/r01/source.png`, original bare rig proof `docs/visual/reviews/equipment-v081/sheets/idle-right-bare-0.000.png`, exact R04 foot coverage review `docs/visual/reviews/main-character-r01/fit_r04/foot-coverage-closeup.png` at 5abfa6d87b7dccf305a3217e65ba5226b52a9829. The original generated image is not edited.
+
+Design art GO for cutting/iteration, **runtime HOLD**. Full outfit guide is not a replacement body sprite; it looks fuller/more armored than bare Stickman, use separate source pieces and approved smooth underbody. Helmet cutout has transparent face opening. No left-facing/run/slash drawn; both-facings, knee/ankle articulation, layer ownership, foot occlusion while equipped + restoration on unequip, actual gameplay-scale fit and all present weapon families need in-engine validation. No new sockets, runtime equipment, animations, combat or balance changes. Prior R04 is a different review-only 83px art projection; do not call it native based on stock/R02 native campaign.
