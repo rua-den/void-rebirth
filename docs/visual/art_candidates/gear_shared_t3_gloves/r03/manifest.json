@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_gloves",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Provisional revision based on docs/visual/art_candidates/gear_shared_t3_gloves/r02. One reversible bracer design is packed into separate anatomical forearm slots with their existing rotations and layers.",
+  "provenance": "Original OpenAI ImageGen artwork for VOID REBIRTH, alpha-trimmed and uniformly resized.",
+  "visual_key": "gear_shared_t3_gloves",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    256,
+    128
+  ],
+  "atlas_sha256": "18d97d603bb642ffec9916aff8bd429fafaec73c492a40a593b692467fe7c1c3",
+  "parts": [
+    {
+      "part_id": "bracer_l",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/bracer_l.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "forearm_l",
+      "rotation_deg": -90,
+      "scale": [
+        0.2191780821917808,
+        0.2191780821917808
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "13b5f3ba63e41c417843b41b819a8d1b103ebec30eff8ee34b71d9d56224d6b1",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "13b5f3ba63e41c417843b41b819a8d1b103ebec30eff8ee34b71d9d56224d6b1"
+    },
+    {
+      "part_id": "bracer_r",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/bracer_r.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "forearm_r",
+      "rotation_deg": -90,
+      "scale": [
+        0.2191780821917808,
+        0.2191780821917808
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "13b5f3ba63e41c417843b41b819a8d1b103ebec30eff8ee34b71d9d56224d6b1",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "13b5f3ba63e41c417843b41b819a8d1b103ebec30eff8ee34b71d9d56224d6b1"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "60e114cb4b899198677afc5fb1495618fab1283ba7f81c62f67163a256d1f391",
+      "sha256": "60e114cb4b899198677afc5fb1495618fab1283ba7f81c62f67163a256d1f391"
+    }
+  ]
+}

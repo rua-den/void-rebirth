@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_gloves",
+  "revision": "r03",
+  "kind": "equipment",
+  "class_id": null,
+  "tier": 3,
+  "family_id": null,
+  "slot_id": "gloves",
+  "quality_id": null,
+  "material_label": "Graphite plates, bronze bevels, honey-amber inset.",
+  "base_sha": "ad9e185555c181cd59145499b0e4cc5db09c71a0",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Art inspected offline. Both-facing Godot fit and owner review pending."
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_gloves",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Provisional revision based on docs/visual/art_candidates/gear_shared_t3_gloves/r02. One reversible bracer design is packed into separate anatomical forearm slots with their existing rotations and layers.",
+  "provenance": "Original OpenAI ImageGen artwork for VOID REBIRTH, alpha-trimmed and uniformly resized.",
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    },
+    {
+      "part_id": "bracer_l",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/bracer_l.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "forearm_l",
+      "rotation_deg": -90,
+      "scale": [
+        0.2191780821917808,
+        0.2191780821917808
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    },
+    {
+      "part_id": "bracer_r",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/bracer_r.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "forearm_r",
+      "rotation_deg": -90,
+      "scale": [
+        0.2191780821917808,
+        0.2191780821917808
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    }
+  ]
+}
