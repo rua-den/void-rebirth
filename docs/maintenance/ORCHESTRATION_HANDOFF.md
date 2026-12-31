@@ -2,7 +2,26 @@
 
 Resume at the first section. Older sections are history.
 
-## Rank II/III goal, wave 1A to 1C and M2.1 merged (2027-01-01). Start here
+## Rank II promotion is playable in `main` (2027-01-01 06:15). Start here
+
+Slice 1D is merged: a Lv.80 character sees each missing requirement, promotes to Rank II, gets attribute points refunded and levels past 80; Rank III uses the same path. The three M1 playtest defects are fixed. Owner direction and wave 1 details are in the next section.
+
+| Check | SHA | Result |
+|---|---|---|
+| Full gate, first 103 suites (`V101_LOOP_DIRECTOR_LIVE` run per script) | `b79d7c26` | PASS up to `V101_LOOP_WARRIOR`, which had one outdated oracle |
+| Remaining suites, smoke, negative controls | `d261878d` (one test line later) | PASS |
+| Reviewer | `d261878d` | No must-fix |
+
+NOT_RUN: rendered gate (F00-AC04), 1920x1080 captures, owner playtest, iGPU.
+
+**Owner playtest:** `godot --headless --path . -s tests/support/make_rank_fixture.gd -- lv80_ready` (also `lv79`, `lv149`, `lv150_ready`; it refuses to overwrite a save). After promotion the attribute points are unspent; a level-80 character with none placed may die early in Area 08 (developer's unconfirmed reading of one test failure).
+
+**Next step:** wave 2 (class slots 3 and 4, next-goal entry for Rank II/III) and wave 3 (weapon active evolution), then waves 4 and 5.
+
+**Open nits from 1D review:** no test confirms the same promotion twice or earns XP with more than five levels banked; every promotion refusal shows the "Could not save" message (`mvp_main.gd:2524`).
+
+
+## Rank II/III goal, wave 1A to 1C and M2.1 merged (2027-01-01)
 
 **Owner direction (2027-01-01):** make the game playable through Rank II and Rank III, with skills for every weapon; the Orchestrator and Advisor decide open details. Merge verified work into local `main` and commit; never push (the owner pushes `main` only). Pause at 98% of the 5-hour limit and resume after the reset; stop for good at 80% of the 7-day limit.
 
