@@ -223,6 +223,16 @@ func test_a_version_eight_file_loads_unchanged_and_is_not_rewritten() -> void:
 	assert_eq(loaded.snapshot.duplicate_data(), current)
 	assert_eq(current["save_version"], 9)
 	assert_eq(_read(), bytes)
+	# V101-D101: the first v9 write keeps the exact v8 bytes for rollback.
+	var copy := DIRECTORY + ProfileSaveStore.V8_COPY_NAME
+	if FileAccess.file_exists(copy):
+		DirAccess.remove_absolute(copy)
+	var store := _store(game)
+	var profile := store.load_snapshot().snapshot.duplicate_data()
+	for write: int in 2:
+		var saved := store.save_snapshot(SaveSnapshot.create(profile))
+		assert_true(saved.succeeded(), saved.diagnostics.summary())
+		assert_eq(FileAccess.get_file_as_string(copy), bytes, str(write))
 
 
 func test_a_version_eight_file_cannot_hold_rank_two() -> void:
