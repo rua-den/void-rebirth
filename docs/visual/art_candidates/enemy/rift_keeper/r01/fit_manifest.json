@@ -1,0 +1,587 @@
+{
+  "status": "REVIEW_ONLY_NATIVE_REQUIRED",
+  "not_runtime": true,
+  "profile": "rift_keeper",
+  "source_sha256": "d32a6e1bcf5912bd1fdb85b7df78ec6a23818692baa2004edd48ccac10ae86c7",
+  "archive_cutout_sha256": "4892ffb4a3a5388b35ba67af11278757f85147d2a5c841f6d2b27113506cb714",
+  "source_scene": "res://game/presentation/enemies/scenes/shieldbearer.tscn",
+  "atlas_size": [
+    768,
+    324
+  ],
+  "bake_scale": 3,
+  "parts": {
+    "Slab": [
+      4,
+      4,
+      102,
+      222,
+      -13,
+      -39,
+      34.03,
+      73.92
+    ],
+    "RiftKeeperPillarRight": [
+      110,
+      4,
+      54,
+      180,
+      5.0,
+      -60.0,
+      18.0,
+      60.0
+    ],
+    "RiftKeeperPillarLeft": [
+      168,
+      4,
+      54,
+      180,
+      5.0,
+      -60.0,
+      18.0,
+      60.0
+    ],
+    "Head": [
+      226,
+      4,
+      93,
+      84,
+      -15,
+      -18,
+      31,
+      28
+    ],
+    "Torso": [
+      323,
+      4,
+      108,
+      129,
+      -19,
+      -40,
+      36,
+      43
+    ],
+    "BackArm": [
+      435,
+      4,
+      36,
+      76,
+      -6,
+      -5,
+      12,
+      25.5
+    ],
+    "Pauldron": [
+      475,
+      4,
+      78,
+      75,
+      -12,
+      -12,
+      26,
+      25
+    ],
+    "BackFore": [
+      557,
+      4,
+      36,
+      70,
+      -6,
+      -4.5,
+      12,
+      23.5
+    ],
+    "Tabard": [
+      597,
+      4,
+      54,
+      54,
+      -9.0,
+      -2.0,
+      18.0,
+      18.0
+    ],
+    "ShieldArm": [
+      655,
+      4,
+      36,
+      72,
+      -6,
+      -5,
+      12,
+      24
+    ],
+    "BackThigh": [
+      695,
+      4,
+      39,
+      90,
+      -6.5,
+      -6.5,
+      13.0,
+      30.0
+    ],
+    "FrontThigh": [
+      4,
+      230,
+      39,
+      90,
+      -6.5,
+      -6.5,
+      13.0,
+      30.0
+    ],
+    "BackCalf": [
+      47,
+      230,
+      33,
+      87,
+      -5.5,
+      -5.5,
+      11.0,
+      29.0
+    ],
+    "BackFoot": [
+      84,
+      230,
+      63,
+      30,
+      -8.0,
+      -5.0,
+      21.0,
+      10.0
+    ],
+    "FrontCalf": [
+      151,
+      230,
+      33,
+      87,
+      -5.5,
+      -5.5,
+      11.0,
+      29.0
+    ],
+    "Crest": [
+      188,
+      230,
+      75,
+      36,
+      -10,
+      -25,
+      25,
+      12
+    ],
+    "FrontFoot": [
+      267,
+      230,
+      63,
+      30,
+      -8.0,
+      -5.0,
+      21.0,
+      10.0
+    ]
+  },
+  "registrations": [
+    {
+      "mount": "Slab",
+      "host_path": "Body/Shield/Slab",
+      "source_component": 1,
+      "source_mask_sha256": "e7cad7bbe667493feba05e2dda733e0f858157d88849d44bc3b02c19c7572822",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -8.0,
+        -39.0,
+        25.0,
+        74.0
+      ],
+      "proposed_bounds": [
+        -13,
+        -39,
+        34.03,
+        73.92
+      ]
+    },
+    {
+      "mount": "RiftKeeperPillarRight",
+      "host_path": "Body/Pelvis/Torso/Head/RiftKeeperArch/RiftKeeperPillarRight",
+      "source_component": 2,
+      "source_mask_sha256": "d60d8ce3508cdfea3d67beb37933bc2b3b04eaea52e8b806084bcdc22351b4bf",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ],
+      "proposed_bounds": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ]
+    },
+    {
+      "mount": "RiftKeeperPillarLeft",
+      "host_path": "Body/Pelvis/Torso/Head/RiftKeeperArch/RiftKeeperPillarLeft",
+      "source_component": 3,
+      "source_mask_sha256": "66e917b201cb258da5ef4e3f4779ec68173f1044095b75e7edf0adad675bba04",
+      "already_canonical_left": true,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ],
+      "proposed_bounds": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ]
+    },
+    {
+      "mount": "Head",
+      "host_path": "Body/Pelvis/Torso/Head",
+      "source_component": 5,
+      "source_mask_sha256": "c2855dd1627ccff72db7cd2fbac28edcdb9ae2a75dcf485e4b93e3e95759ee69",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -11.0,
+        -18.0,
+        24.0,
+        23.0
+      ],
+      "proposed_bounds": [
+        -15,
+        -18,
+        31,
+        28
+      ]
+    },
+    {
+      "mount": "Torso",
+      "host_path": "Body/Pelvis/Torso",
+      "source_component": 6,
+      "source_mask_sha256": "f8ffe37ee38640c25d363670e95d6a84290c0a4ed4c8335a5ed9215b1c3dc361",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -19.0,
+        -40.0,
+        36.0,
+        43.0
+      ],
+      "proposed_bounds": [
+        -19,
+        -40,
+        36,
+        43
+      ]
+    },
+    {
+      "mount": "BackArm",
+      "host_path": "Body/Pelvis/Torso/BackArm",
+      "source_component": 7,
+      "source_mask_sha256": "80de9fb4210746963f75d846e08eb675141002d49a234c39d039b38c6d9c771c",
+      "already_canonical_left": false,
+      "rotation_ccw": -8,
+      "stock_bounds": [
+        -5.0,
+        -5.0,
+        10.0,
+        25.5
+      ],
+      "proposed_bounds": [
+        -6,
+        -5,
+        12,
+        25.5
+      ]
+    },
+    {
+      "mount": "Pauldron",
+      "host_path": "Body/Pelvis/Torso/Pauldron",
+      "source_component": 8,
+      "source_mask_sha256": "1063f3b307defed41290b35cc5c12047c2c1eda5526627e4a896a0f3b5433935",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -10.0,
+        -10.0,
+        20.0,
+        20.0
+      ],
+      "proposed_bounds": [
+        -12,
+        -12,
+        26,
+        25
+      ]
+    },
+    {
+      "mount": "BackFore",
+      "host_path": "Body/Pelvis/Torso/BackArm/BackFore",
+      "source_component": 9,
+      "source_mask_sha256": "77c5437293d4070344a2424de29d5afba84ef3ae8a9ecac3c6dd875c1129878a",
+      "already_canonical_left": false,
+      "rotation_ccw": -10,
+      "stock_bounds": [
+        -4.5,
+        -4.5,
+        9.0,
+        23.5
+      ],
+      "proposed_bounds": [
+        -6,
+        -4.5,
+        12,
+        23.5
+      ]
+    },
+    {
+      "mount": "Tabard",
+      "host_path": "Body/Pelvis/Torso/Tabard",
+      "source_component": 10,
+      "source_mask_sha256": "0468d35237c689d3ff4a1f900b2d0f1194b2d7e1cca8a0036212b03765aab641",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -9.0,
+        -2.0,
+        18.0,
+        18.0
+      ],
+      "proposed_bounds": [
+        -9.0,
+        -2.0,
+        18.0,
+        18.0
+      ]
+    },
+    {
+      "mount": "ShieldArm",
+      "host_path": "Body/Pelvis/Torso/ShieldArm",
+      "source_component": 11,
+      "source_mask_sha256": "9ae120de44d8ae42a6712e0100bf0857b1382bda2ca771d4979ceb32c5a4f0b5",
+      "already_canonical_left": false,
+      "rotation_ccw": 15,
+      "stock_bounds": [
+        -5.0,
+        -5.0,
+        10.0,
+        23.5
+      ],
+      "proposed_bounds": [
+        -6,
+        -5,
+        12,
+        24
+      ]
+    },
+    {
+      "mount": "BackThigh",
+      "host_path": "Body/Pelvis/BackThigh",
+      "source_component": 12,
+      "source_mask_sha256": "4a9471c46ce7585e6e651cb54666b9e094ab8278ac3869fc3528928eab0c7308",
+      "already_canonical_left": false,
+      "rotation_ccw": 12,
+      "stock_bounds": [
+        -6.5,
+        -6.5,
+        13.0,
+        30.0
+      ],
+      "proposed_bounds": [
+        -6.5,
+        -6.5,
+        13.0,
+        30.0
+      ]
+    },
+    {
+      "mount": "FrontThigh",
+      "host_path": "Body/Pelvis/FrontThigh",
+      "source_component": 13,
+      "source_mask_sha256": "58b95e77e06df6601bf54b094eb8c4c139c99b196591d408434ce5087e801e71",
+      "already_canonical_left": false,
+      "rotation_ccw": 14,
+      "stock_bounds": [
+        -6.5,
+        -6.5,
+        13.0,
+        30.0
+      ],
+      "proposed_bounds": [
+        -6.5,
+        -6.5,
+        13.0,
+        30.0
+      ]
+    },
+    {
+      "mount": "BackCalf",
+      "host_path": "Body/Pelvis/BackThigh/BackCalf",
+      "source_component": 14,
+      "source_mask_sha256": "306aa08587dd7b515b987cbdd4583f4f29f3656bffe3dfc4e2331c9e9ed511c7",
+      "already_canonical_left": false,
+      "rotation_ccw": 6,
+      "stock_bounds": [
+        -5.5,
+        -5.5,
+        11.0,
+        29.0
+      ],
+      "proposed_bounds": [
+        -5.5,
+        -5.5,
+        11.0,
+        29.0
+      ]
+    },
+    {
+      "mount": "BackFoot",
+      "host_path": "Body/Pelvis/BackThigh/BackCalf/BackFoot",
+      "source_component": 15,
+      "source_mask_sha256": "d7e7df6433205be4d4760a122c8547df14af2093970f05fc27e15efed3bc78d5",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -8.0,
+        -5.0,
+        21.0,
+        10.0
+      ],
+      "proposed_bounds": [
+        -8.0,
+        -5.0,
+        21.0,
+        10.0
+      ]
+    },
+    {
+      "mount": "FrontCalf",
+      "host_path": "Body/Pelvis/FrontThigh/FrontCalf",
+      "source_component": 16,
+      "source_mask_sha256": "82b1586926c542e36b27c442a92a2deb16e5063fd028d047a602a6a1edfb5e1c",
+      "already_canonical_left": false,
+      "rotation_ccw": 6,
+      "stock_bounds": [
+        -5.5,
+        -5.5,
+        11.0,
+        29.0
+      ],
+      "proposed_bounds": [
+        -5.5,
+        -5.5,
+        11.0,
+        29.0
+      ]
+    },
+    {
+      "mount": "Crest",
+      "host_path": "Body/Pelvis/Torso/Head/Crest",
+      "source_component": 17,
+      "source_mask_sha256": "5d74739f5381318621b150436dcdc009fd641fca71a9f3b4f3ebbfe1ace976d1",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -9.0,
+        -25.0,
+        23.0,
+        12.0
+      ],
+      "proposed_bounds": [
+        -10,
+        -25,
+        25,
+        12
+      ]
+    },
+    {
+      "mount": "FrontFoot",
+      "host_path": "Body/Pelvis/FrontThigh/FrontCalf/FrontFoot",
+      "source_component": 19,
+      "source_mask_sha256": "2b942aa8d3ee2cafa29c50a00736d88a098ea0ed6dda2796b98eed44e0877d2f",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -8.0,
+        -5.0,
+        21.0,
+        10.0
+      ],
+      "proposed_bounds": [
+        -8.0,
+        -5.0,
+        21.0,
+        10.0
+      ]
+    }
+  ],
+  "preview_sha256": "81efe1fd01ac3036f9992d88e14c9e30c51fe85f99048f036a410dd1212a9694",
+  "live_parts": [
+    "Eye",
+    "Haft",
+    "MaulHead"
+  ],
+  "conditional_stock_paint": [
+    "Slit",
+    "Face",
+    "Edge",
+    "BandA",
+    "BandB",
+    "Boss"
+  ],
+  "held_source_components": [
+    4,
+    18
+  ],
+  "optional_fit": {
+    "MaulHead": {
+      "status": "OPTIONAL_HOLD_NATIVE",
+      "source_component": 4,
+      "split_y": 82,
+      "host_path": "Body/Pelvis/Torso/BackArm/BackFore/Maul/MaulHead",
+      "bounds": [
+        -10,
+        -7,
+        20,
+        14
+      ],
+      "preview_rect": [
+        4,
+        4,
+        60,
+        42
+      ],
+      "source_split_rgba_sha256": "9813f64e26926b46560304834a4735fbf15d848712228f9141b339ed0a33db81"
+    },
+    "Haft": {
+      "status": "OPTIONAL_HOLD_NATIVE",
+      "source_component": 4,
+      "split_y": 82,
+      "host_path": "Body/Pelvis/Torso/BackArm/BackFore/Maul/Haft",
+      "bounds": [
+        -3.0,
+        -2,
+        6.0,
+        28.0
+      ],
+      "preview_rect": [
+        68,
+        4,
+        18,
+        84
+      ],
+      "source_split_rgba_sha256": "01303c01072597f825c04aece3e24e2d47c9acaf1f2261ea879836a82d559563"
+    }
+  },
+  "optional_preview_sha256": "d02a212e0b427465ee6a57c91be1edf6563ac6d00d7e1db985ae52824c7d9e61",
+  "notes": "Shield inset already painted in Slab; separate disk not duplicated. Eye, original Haft/MaulHead retained native by default. Optional maul split is visible review-only, must be independently accepted before choosing it. Shield guard cue, exact arch mounts and stock fallback remain."
+}

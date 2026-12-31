@@ -1,0 +1,693 @@
+{
+  "status": "REVIEW_ONLY_NATIVE_REQUIRED",
+  "not_runtime": true,
+  "profile": "phaser",
+  "source_sha256": "164e26e765c60f8bfedd30c33ace0054a64f91cb3b5b1ba61beef9747417cb2e",
+  "archive_cutout_sha256": "dfb443f4a1252156e7ba57e7276a31c2ec2a0436041c1b987ed7254e1df9fc97",
+  "source_scene": "res://game/presentation/enemies/scenes/grunt.tscn",
+  "atlas_size": [
+    768,
+    186
+  ],
+  "bake_scale": 3,
+  "parts": {
+    "BackThigh": [
+      4,
+      4,
+      33,
+      71,
+      -5.5,
+      -4.25,
+      11,
+      23.75
+    ],
+    "FrontThigh": [
+      41,
+      4,
+      33,
+      71,
+      -5.5,
+      -4.25,
+      11,
+      23.75
+    ],
+    "FrontCalf": [
+      78,
+      4,
+      27,
+      70,
+      -4.5,
+      -3.5,
+      9,
+      23.5
+    ],
+    "BackCalf": [
+      109,
+      4,
+      27,
+      70,
+      -4.5,
+      -3.5,
+      9,
+      23.5
+    ],
+    "BackFoot": [
+      140,
+      4,
+      45,
+      22,
+      -5.0,
+      -3.0,
+      15.0,
+      7.5
+    ],
+    "FrontFoot": [
+      189,
+      4,
+      45,
+      22,
+      -5.0,
+      -3.0,
+      15.0,
+      7.5
+    ],
+    "Torso": [
+      238,
+      4,
+      96,
+      99,
+      -10,
+      -32,
+      32,
+      33
+    ],
+    "BackFore": [
+      338,
+      4,
+      26,
+      72,
+      -4.3,
+      -3.2,
+      8.6,
+      24
+    ],
+    "BackArm": [
+      368,
+      4,
+      31,
+      71,
+      -5.2,
+      -3.6,
+      10.4,
+      23.8
+    ],
+    "Head": [
+      403,
+      4,
+      72,
+      66,
+      -15,
+      -18,
+      24,
+      22
+    ],
+    "Pelvis": [
+      479,
+      4,
+      66,
+      54,
+      -10,
+      -4,
+      22,
+      18
+    ],
+    "BackFist": [
+      549,
+      4,
+      24,
+      24,
+      -3.0,
+      -3.0,
+      8.0,
+      8.0
+    ],
+    "FrontFore": [
+      577,
+      4,
+      26,
+      72,
+      -4.3,
+      -3.2,
+      8.6,
+      24
+    ],
+    "FrontArm": [
+      607,
+      4,
+      31,
+      71,
+      -5.2,
+      -3.6,
+      10.4,
+      23.8
+    ],
+    "Spike1": [
+      642,
+      4,
+      27,
+      30,
+      -7.0,
+      -10.0,
+      9.0,
+      10.0
+    ],
+    "Spike0": [
+      673,
+      4,
+      27,
+      27,
+      -7.0,
+      -9.0,
+      9.0,
+      9.0
+    ],
+    "Handle": [
+      704,
+      4,
+      11,
+      50,
+      -1.8,
+      -1.8,
+      3.6,
+      16.6
+    ],
+    "Blade": [
+      719,
+      4,
+      40,
+      63,
+      -6.5,
+      7.0,
+      13.5,
+      21.0
+    ],
+    "PhaserShard2": [
+      4,
+      107,
+      32,
+      66,
+      -26.88,
+      -30.0,
+      10.64,
+      21.98
+    ],
+    "Spike2": [
+      40,
+      107,
+      27,
+      33,
+      -7.0,
+      -11.0,
+      9.0,
+      11.0
+    ],
+    "PhaserShard1": [
+      71,
+      107,
+      34,
+      71,
+      -20.3,
+      -28.0,
+      11.4,
+      23.55
+    ],
+    "PhaserShard0": [
+      109,
+      107,
+      36,
+      75,
+      -13.72,
+      -26.0,
+      12.16,
+      25.12
+    ]
+  },
+  "registrations": [
+    {
+      "mount": "BackThigh",
+      "host_path": "Body/Pelvis/BackThigh",
+      "source_component": 1,
+      "source_mask_sha256": "929d3704530800e72808db1b59376680f2b809c098f869b495d59480204fcfab",
+      "already_canonical_left": false,
+      "rotation_ccw": 20,
+      "stock_bounds": [
+        -4.25,
+        -4.25,
+        8.5,
+        23.75
+      ],
+      "proposed_bounds": [
+        -5.5,
+        -4.25,
+        11,
+        23.75
+      ]
+    },
+    {
+      "mount": "FrontThigh",
+      "host_path": "Body/Pelvis/FrontThigh",
+      "source_component": 2,
+      "source_mask_sha256": "16f89e5c92cf136f89b0467695261c0584a4261ddfa47cf5a7c50609b4663888",
+      "already_canonical_left": false,
+      "rotation_ccw": 24,
+      "stock_bounds": [
+        -4.25,
+        -4.25,
+        8.5,
+        23.75
+      ],
+      "proposed_bounds": [
+        -5.5,
+        -4.25,
+        11,
+        23.75
+      ]
+    },
+    {
+      "mount": "FrontCalf",
+      "host_path": "Body/Pelvis/FrontThigh/FrontCalf",
+      "source_component": 3,
+      "source_mask_sha256": "78b573eed7c77c09de81a44aa29f2985b53a16cbed90cf5d93f4e7be8f7af4b8",
+      "already_canonical_left": false,
+      "rotation_ccw": 10,
+      "stock_bounds": [
+        -3.5,
+        -3.5,
+        7.0,
+        23.5
+      ],
+      "proposed_bounds": [
+        -4.5,
+        -3.5,
+        9,
+        23.5
+      ]
+    },
+    {
+      "mount": "BackCalf",
+      "host_path": "Body/Pelvis/BackThigh/BackCalf",
+      "source_component": 4,
+      "source_mask_sha256": "aafb2c15438634ae9932dbf27adb5749194f46c42ecc95d057bc8a6077ce00cb",
+      "already_canonical_left": false,
+      "rotation_ccw": 15,
+      "stock_bounds": [
+        -3.5,
+        -3.5,
+        7.0,
+        23.5
+      ],
+      "proposed_bounds": [
+        -4.5,
+        -3.5,
+        9,
+        23.5
+      ]
+    },
+    {
+      "mount": "BackFoot",
+      "host_path": "Body/Pelvis/BackThigh/BackCalf/BackFoot",
+      "source_component": 5,
+      "source_mask_sha256": "8dddba584ce0156cb0217178d8c07b6dd24f1272a7f607febb17bc841621db16",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -5.0,
+        -3.0,
+        15.0,
+        7.5
+      ],
+      "proposed_bounds": [
+        -5.0,
+        -3.0,
+        15.0,
+        7.5
+      ]
+    },
+    {
+      "mount": "FrontFoot",
+      "host_path": "Body/Pelvis/FrontThigh/FrontCalf/FrontFoot",
+      "source_component": 6,
+      "source_mask_sha256": "e7840b6c3e84622178097c0e54eae8580d059552068c07ba112d8bcb9b46f8fb",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -5.0,
+        -3.0,
+        15.0,
+        7.5
+      ],
+      "proposed_bounds": [
+        -5.0,
+        -3.0,
+        15.0,
+        7.5
+      ]
+    },
+    {
+      "mount": "Torso",
+      "host_path": "Body/Pelvis/Torso",
+      "source_component": 7,
+      "source_mask_sha256": "be2fc3be390c4c131ed20d3abb62585d7d86b9bbae183804000d1ca59a9469cb",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -8.0,
+        -32.0,
+        30.0,
+        33.0
+      ],
+      "proposed_bounds": [
+        -10,
+        -32,
+        32,
+        33
+      ]
+    },
+    {
+      "mount": "BackFore",
+      "host_path": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore",
+      "source_component": 8,
+      "source_mask_sha256": "1a3961ba01f15a037423b84e71b5c6031e86adcd8d27747db7039bab010800a1",
+      "already_canonical_left": false,
+      "rotation_ccw": 25,
+      "stock_bounds": [
+        -3.2,
+        -3.2,
+        6.4,
+        24.0
+      ],
+      "proposed_bounds": [
+        -4.3,
+        -3.2,
+        8.6,
+        24
+      ]
+    },
+    {
+      "mount": "BackArm",
+      "host_path": "Body/Pelvis/Torso/Shoulders/BackArm",
+      "source_component": 9,
+      "source_mask_sha256": "b056cc54eca4221f7099686e1d0f293bd7b1ce63a1ea5bffb1954a8161c64743",
+      "already_canonical_left": false,
+      "rotation_ccw": -10,
+      "stock_bounds": [
+        -3.6,
+        -3.6,
+        7.2,
+        23.8
+      ],
+      "proposed_bounds": [
+        -5.2,
+        -3.6,
+        10.4,
+        23.8
+      ]
+    },
+    {
+      "mount": "Head",
+      "host_path": "Body/Pelvis/Torso/Shoulders/Head",
+      "source_component": 10,
+      "source_mask_sha256": "6c7986051b50a7cc1a82ee9396628a8a08d7a1dc42a3bbf937701a9233be716a",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -8.2,
+        -8.2,
+        16.4,
+        16.4
+      ],
+      "proposed_bounds": [
+        -15,
+        -18,
+        24,
+        22
+      ]
+    },
+    {
+      "mount": "Pelvis",
+      "host_path": "Body/Pelvis",
+      "source_component": 11,
+      "source_mask_sha256": "e0c7f6526228ee76f6e5a45e7dbae6f18882681183a18bde70e75daec7d0d49d",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -9.0,
+        -3.0,
+        21.0,
+        17.0
+      ],
+      "proposed_bounds": [
+        -10,
+        -4,
+        22,
+        18
+      ]
+    },
+    {
+      "mount": "BackFist",
+      "host_path": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore/BackFist",
+      "source_component": 12,
+      "source_mask_sha256": "b955660f6371d375cefe3e5fc7b25c40640916cd801dc375e3bc2ffc3652b91e",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -3.0,
+        -3.0,
+        8.0,
+        8.0
+      ],
+      "proposed_bounds": [
+        -3.0,
+        -3.0,
+        8.0,
+        8.0
+      ]
+    },
+    {
+      "mount": "FrontFore",
+      "host_path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore",
+      "source_component": 13,
+      "source_mask_sha256": "16f5f9b7ac4ebf08aff72f11b7f4a576c479f23d418591009a2537629d76a32c",
+      "already_canonical_left": false,
+      "rotation_ccw": 18,
+      "stock_bounds": [
+        -3.2,
+        -3.2,
+        6.4,
+        24.0
+      ],
+      "proposed_bounds": [
+        -4.3,
+        -3.2,
+        8.6,
+        24
+      ]
+    },
+    {
+      "mount": "FrontArm",
+      "host_path": "Body/Pelvis/Torso/Shoulders/FrontArm",
+      "source_component": 14,
+      "source_mask_sha256": "ad70691be384c1b5c06699569ef791d8593360acb06b27c315e17c9fba29c550",
+      "already_canonical_left": false,
+      "rotation_ccw": 20,
+      "stock_bounds": [
+        -3.6,
+        -3.6,
+        7.2,
+        23.8
+      ],
+      "proposed_bounds": [
+        -5.2,
+        -3.6,
+        10.4,
+        23.8
+      ]
+    },
+    {
+      "mount": "Spike1",
+      "host_path": "Body/Pelvis/Torso/Shoulders/Spike1",
+      "source_component": 15,
+      "source_mask_sha256": "c1e0694bf18fcd3473f324085d4a6eccd73d0af67d43e7b5ace4cd3c4075857f",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -7.0,
+        -10.0,
+        9.0,
+        10.0
+      ],
+      "proposed_bounds": [
+        -7.0,
+        -10.0,
+        9.0,
+        10.0
+      ]
+    },
+    {
+      "mount": "Spike0",
+      "host_path": "Body/Pelvis/Torso/Shoulders/Spike0",
+      "source_component": 16,
+      "source_mask_sha256": "34881691792fa8e9474ae037dfaee017e8cd368aeaed9774782ebd606a855c8b",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -7.0,
+        -9.0,
+        9.0,
+        9.0
+      ],
+      "proposed_bounds": [
+        -7.0,
+        -9.0,
+        9.0,
+        9.0
+      ]
+    },
+    {
+      "mount": "Handle",
+      "host_path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver/Handle",
+      "source_component": 17,
+      "source_mask_sha256": "07e4bfac991011d79c855bae37e929dd46b1ae4d5b6ff22da52bd8721d6328b9",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -1.8,
+        -1.8,
+        3.6,
+        16.6
+      ],
+      "proposed_bounds": [
+        -1.8,
+        -1.8,
+        3.6,
+        16.6
+      ]
+    },
+    {
+      "mount": "Blade",
+      "host_path": "Body/Pelvis/Torso/Shoulders/FrontArm/FrontFore/Cleaver/Blade",
+      "source_component": 18,
+      "source_mask_sha256": "20684934f6f877d6eaf4701fd027e839e85dd352d3b971d094175ab23bfb8bd6",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -6.5,
+        7.0,
+        13.5,
+        21.0
+      ],
+      "proposed_bounds": [
+        -6.5,
+        7.0,
+        13.5,
+        21.0
+      ]
+    },
+    {
+      "mount": "PhaserShard2",
+      "host_path": "Body/Pelvis/Torso/PhaserShard2",
+      "source_component": 19,
+      "source_mask_sha256": "210102e9dc43fd023fd5129e8ef5e9483a4bcfc97a7a5307c27d7d3bac2c5a1e",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -26.88,
+        -30.0,
+        10.64,
+        21.98
+      ],
+      "proposed_bounds": [
+        -26.88,
+        -30.0,
+        10.64,
+        21.98
+      ]
+    },
+    {
+      "mount": "Spike2",
+      "host_path": "Body/Pelvis/Torso/Shoulders/Spike2",
+      "source_component": 20,
+      "source_mask_sha256": "58a083bddd657cfa0fae391e79b087e6893696c0434c604686c28aa0480933d4",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -7.0,
+        -11.0,
+        9.0,
+        11.0
+      ],
+      "proposed_bounds": [
+        -7.0,
+        -11.0,
+        9.0,
+        11.0
+      ]
+    },
+    {
+      "mount": "PhaserShard1",
+      "host_path": "Body/Pelvis/Torso/PhaserShard1",
+      "source_component": 21,
+      "source_mask_sha256": "01c54417ceea92578600f4c1226fc0fdfb9e67f6986cd449c8cf4582d42b4304",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -20.3,
+        -28.0,
+        11.4,
+        23.55
+      ],
+      "proposed_bounds": [
+        -20.3,
+        -28.0,
+        11.4,
+        23.55
+      ]
+    },
+    {
+      "mount": "PhaserShard0",
+      "host_path": "Body/Pelvis/Torso/PhaserShard0",
+      "source_component": 22,
+      "source_mask_sha256": "4857df2dee4c322e5a9cd180356efd414a0666094d7947fafd4f6c0f5b580654",
+      "already_canonical_left": false,
+      "rotation_ccw": 0,
+      "stock_bounds": [
+        -13.72,
+        -26.0,
+        12.16,
+        25.12
+      ],
+      "proposed_bounds": [
+        -13.72,
+        -26.0,
+        12.16,
+        25.12
+      ]
+    }
+  ],
+  "preview_sha256": "2b90c5ec3a0c39d3fbaee64b6b4ac778c22d30a9f96907b512198c94732d63cc",
+  "live_parts": [
+    "Eye"
+  ],
+  "conditional_stock_paint": [
+    "Horn",
+    "Jaw",
+    "Tooth",
+    "Brow",
+    "Ribs",
+    "Edge"
+  ],
+  "held_source_components": [],
+  "optional_fit": {},
+  "optional_preview_sha256": null,
+  "notes": "Native Grunt joints and Eye stay live; integrated head horn and jaw replace duplicate stock paints, separate shoulder spikes/dorsal shard trio and small existing visual prop stay on their original mounts. Inspect head Eye overlap and phase/contact in native."
+}
