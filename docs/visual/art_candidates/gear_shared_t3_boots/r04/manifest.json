@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_boots",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Provisional revision based on docs/visual/art_candidates/gear_shared_t3_boots/r03. The symmetric profile is used for both anatomical boots. The right and left cap keep the prior pivots and layers, with sole envelope lower edge at y=88.",
+  "provenance": "Original OpenAI ImageGen artwork for VOID REBIRTH, alpha-trimmed and uniformly resized.",
+  "visual_key": "gear_shared_t3_boots",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    256,
+    128
+  ],
+  "atlas_sha256": "4f237a77c5c634eb002a7b84d7844e3f53433d57aff173d7eaa4677164ca5fa2",
+  "parts": [
+    {
+      "part_id": "boot_l",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/boot_l.png",
+      "pivot_px": [
+        52,
+        69
+      ],
+      "mount_id": "boot_l",
+      "rotation_deg": 0,
+      "scale": [
+        0.22916666666666666,
+        0.22916666666666666
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "4f2bd752f13566da3c6c75d263284f985da450e92b0becda452da9e123b0d8cc",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "4f2bd752f13566da3c6c75d263284f985da450e92b0becda452da9e123b0d8cc"
+    },
+    {
+      "part_id": "boot_r",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/boot_r.png",
+      "pivot_px": [
+        52,
+        69
+      ],
+      "mount_id": "boot_r",
+      "rotation_deg": 0,
+      "scale": [
+        0.22916666666666666,
+        0.22916666666666666
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "4f2bd752f13566da3c6c75d263284f985da450e92b0becda452da9e123b0d8cc",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "4f2bd752f13566da3c6c75d263284f985da450e92b0becda452da9e123b0d8cc"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "a6e9ad19626e0e42fd61cf2b4a7d0b8b3b45939942f42d2fb021919186c0943c",
+      "sha256": "a6e9ad19626e0e42fd61cf2b4a7d0b8b3b45939942f42d2fb021919186c0943c"
+    }
+  ]
+}

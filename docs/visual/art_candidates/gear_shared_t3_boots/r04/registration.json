@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_boots",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Provisional revision based on docs/visual/art_candidates/gear_shared_t3_boots/r03. The symmetric profile is used for both anatomical boots. The right and left cap keep the prior pivots and layers, with sole envelope lower edge at y=88.",
+  "provenance": "Original OpenAI ImageGen artwork for VOID REBIRTH, alpha-trimmed and uniformly resized.",
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    },
+    {
+      "part_id": "boot_l",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/boot_l.png",
+      "pivot_px": [
+        52,
+        69
+      ],
+      "mount_id": "boot_l",
+      "rotation_deg": 0,
+      "scale": [
+        0.22916666666666666,
+        0.22916666666666666
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    },
+    {
+      "part_id": "boot_r",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/boot_r.png",
+      "pivot_px": [
+        52,
+        69
+      ],
+      "mount_id": "boot_r",
+      "rotation_deg": 0,
+      "scale": [
+        0.22916666666666666,
+        0.22916666666666666
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    }
+  ]
+}
