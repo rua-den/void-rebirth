@@ -30,7 +30,7 @@ def write_receipt(d, plan, case, flags, ordinal, files):
     write_json(d/"run.json", dict(kind=plan["kind"], source_commit=plan["source_commit"],
         source_tree=plan["source_tree"], probe_sha256=plan["probe_sha256"], plan_sha256=v.digest_json(plan),
         fixture_sha256=v.digest_json(case), engine_version=plan["engine_version"], engine_sha256=plan["engine_sha256"], ordinal=ordinal,
-        start_ns=1000*case["speed"]+ordinal*10, finish_ns=1000*case["speed"]+ordinal*10+5, exit_code=0, flags=flags, campaign_id=plan["campaign_id"], host=host, host_sha256=v.digest_json(host),
+        start_ns=10_000_000_000*case["speed"]+ordinal*1_000_000_000, finish_ns=10_000_000_000*case["speed"]+ordinal*1_000_000_000+500_000_000, exit_code=0, flags=flags, campaign_id=plan["campaign_id"], host=host, host_sha256=v.digest_json(host),
         files={name: v.sha256(d/name) for name in files}))
 
 
@@ -55,7 +55,7 @@ def synthetic_packet(root, plan):
                 observations.append(dict(frame=frame,tick=tick,wave=29,profiles=profile_counts))
                 row={key:0 for key in v.CSV_FIELDS};row.update(wall_us=10000,tick=tick,wave=29,live=33,grunt_live=1,
                     bound=int(mode=="r01"),mounted_live=int(mode=="r01"),drawn_live=int(mode=="r01"),draws=100,nodes=1000,
-                    texture_bytes=1024,video_bytes=0,pipeline_us=120,steps=1 if case["speed"]==1 else 4)
+                    texture_bytes=1024,video_bytes=0,pipeline_us=120,steps=1)
                 rows.append(row)
             with (d/"frames.csv").open("w",newline="") as f:
                 w=csv.DictWriter(f,fieldnames=v.CSV_FIELDS);w.writeheader();w.writerows(rows)
@@ -110,12 +110,74 @@ class ValidatorTests(unittest.TestCase):
             with (d/'frames.csv').open() as f: rows=list(csv.DictReader(f))
             observations=[json.loads(x) for x in (d/'profiles.jsonl').read_text().splitlines()]
             even=name.startswith('stock');ticks=[tick for tick in range(30 if even else 31,50,2) for _ in range(2)]+[50]
-            for row,o,tick in zip(rows,observations,ticks):row['tick']=str(tick);o['tick']=tick
+            for index,(row,o,tick) in enumerate(zip(rows,observations,ticks)):
+                row['tick']=str(tick);o['tick']=tick
+                if index:row['steps']=str(tick-ticks[index-1])
             with (d/'frames.csv').open('w',newline='') as f:
                 w=csv.DictWriter(f,fieldnames=v.CSV_FIELDS);w.writeheader();w.writerows(rows)
             (d/'profiles.jsonl').write_text(''.join(json.dumps(o)+'\n' for o in observations));self.alter(f'diagnostic-4/{name}/perf-meta.json',lambda m:m.update(start_tick=ticks[0]))
             self.alter(f'diagnostic-4/{name}/run.json',lambda r:r['files'].update({k:v.sha256(d/k) for k in ('frames.csv','profiles.jsonl')}))
         out=self.compare();self.assertEqual(out['cases']['diagnostic-4']['exact']['status'],'INSUFFICIENT_MATCHED_NATIVE_COHORTS')
+    def alter_frame_pair(self, rel, change):
+        d=self.root/rel
+        with (d/'frames.csv').open() as f: rows=list(csv.DictReader(f))
+        observations=[json.loads(x) for x in (d/'profiles.jsonl').read_text().splitlines()]
+        change(rows,observations)
+        with (d/'frames.csv').open('w',newline='') as f:
+            w=csv.DictWriter(f,fieldnames=v.CSV_FIELDS);w.writeheader();w.writerows(rows)
+        (d/'profiles.jsonl').write_text(''.join(json.dumps(o)+'\n' for o in observations))
+        self.alter(rel+'/run.json',lambda r:r['files'].update({k:v.sha256(d/k) for k in ('frames.csv','profiles.jsonl')}))
+    def test_steps_must_match_tick_delta(self):
+        self.alter_frame_pair('diagnostic-1/stock1',lambda rows,_:rows[1].update(steps=0));self.bad()
+    def test_accumulator_frame_cap(self):
+        self.alter_frame_pair('diagnostic-1/stock1',lambda rows,_:rows[0].update(deferred_steps=6));self.bad()
+    def test_sampled_wave_matches_fixed_authority(self):
+        def mutate(rows,observations):
+            rows[1]['wave']=30;observations[1]['wave']=30
+        self.alter_frame_pair('diagnostic-1/stock1',mutate);self.bad()
+    def test_wall_span_cannot_exceed_execution_receipt(self):
+        self.alter_frame_pair('diagnostic-1/stock1',lambda rows,_:rows[1].update(wall_us=900000000));self.bad()
+    def boss_fixed_case(self):
+        case=dict(self.plan['cases'][0],wave=30)
+        directory=self.root/'diagnostic-1'
+        for ordinal,mode in enumerate(('stock','r01')):
+            d=directory/('fixed_'+mode)
+            start=v.read(d/'start.json');start['wave']=30;write_json(d/'start.json',start)
+            route=v.read(d/'route.json');route['start_wave']=30;write_json(d/'route.json',route)
+            ticks=v.jsonl(d/'ticks.jsonl');boss_rows=[]
+            for i,row in enumerate(ticks,1):
+                row[3]=30
+                enemy=[a for a in row[1][3] if a[1]=='hollow_warden'][0]
+                body=[enemy[0],enemy[4],enemy[5],0,10000]
+                if i==60:
+                    row[2].append([1,'char_1',1,i-1,'actor_died',enemy[0]])
+                    row[1][3].remove(enemy);body=[]
+                boss_rows.append([i,body,[[a[0],a[1]] for a in row[1][3] if a[1]!='hollow_warden'],False,1,0,[]])
+            for name,rows in [('ticks.jsonl',ticks),('boss-state.jsonl',boss_rows)]:
+                (d/name).write_text(''.join(json.dumps(x)+'\n' for x in rows))
+            write_receipt(d,self.plan,case,v.flags(case,mode,'fixed'),ordinal,(*v.FIXED_FILES,'boss-state.jsonl'))
+        return directory,case
+    def test_boss_fixed_valid_schema(self):
+        directory,case=self.boss_fixed_case()
+        self.assertEqual(v.fixed_pair(directory,self.plan,case)[0]['status'],'FIXED_AUTHORITATIVE_PARITY')
+    def test_boss_equal_empty_trace_rejected(self):
+        directory,case=self.boss_fixed_case()
+        for mode in ('stock','r01'):
+            d=directory/('fixed_'+mode);(d/'boss-state.jsonl').write_text('')
+            self.alter('diagnostic-1/fixed_'+mode+'/run.json',lambda r:r['files'].update({'boss-state.jsonl':v.sha256(d/'boss-state.jsonl')}))
+        with self.assertRaises(v.Invalid):v.fixed_pair(directory,self.plan,case)
+    def test_boss_equal_truncated_trace_rejected(self):
+        directory,case=self.boss_fixed_case()
+        for mode in ('stock','r01'):
+            d=directory/('fixed_'+mode);p=d/'boss-state.jsonl';p.write_text(''.join(p.read_text().splitlines(keepends=True)[:-1]))
+            self.alter('diagnostic-1/fixed_'+mode+'/run.json',lambda r:r['files'].update({'boss-state.jsonl':v.sha256(p)}))
+        with self.assertRaises(v.Invalid):v.fixed_pair(directory,self.plan,case)
+    def test_boss_equal_wrong_body_rejected(self):
+        directory,case=self.boss_fixed_case()
+        for mode in ('stock','r01'):
+            d=directory/('fixed_'+mode);p=d/'boss-state.jsonl';rows=v.jsonl(p);rows[0][1][0]=[1,9999];p.write_text(''.join(json.dumps(x)+'\n' for x in rows))
+            self.alter('diagnostic-1/fixed_'+mode+'/run.json',lambda r:r['files'].update({'boss-state.jsonl':v.sha256(p)}))
+        with self.assertRaises(v.Invalid):v.fixed_pair(directory,self.plan,case)
     def test_timing_artifact_tampered(self):
         with (self.root/"diagnostic-1/stock1/frames.csv").open("a") as f:f.write("junk\n")
         self.bad()
