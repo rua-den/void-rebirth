@@ -20,7 +20,7 @@ func test_the_build_read_model_and_the_four_operations() -> void:
 	var game := _build(60, {}, [])
 	var live: Array = ["warrior_war_cry", "warrior_iron_skin", "warrior_whirl", "warrior_maelstrom", "warrior_rending_slash",
 		"warrior_bloodlust", "warrior_rampage", "warrior_endless_rampage", "warrior_earthsplitter", "warrior_tremor", "warrior_seismic_ring", "warrior_fault_line"]
-	assert_eq(game.get_read_model()["skill_build"], {"profession": "warrior", "level": 60, "points": 30,
+	assert_eq(game.get_read_model()["skill_build"], {"profession": "warrior", "rank_id": "rank_1", "level": 60, "points": 30,
 		"learned": {}, "loadout": [], "available": live, "revision": game._v101.revision(),
 		"character_id": String(HERO), "weapon_family": "sword",
 		"known_capstones": [], "skill_books": 0, "respec_cost": 3000, "gold": 500})
