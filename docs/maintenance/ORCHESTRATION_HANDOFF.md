@@ -2,7 +2,36 @@
 
 Resume at the first section. Older sections are history.
 
-## Idle M2.1 session paused on a usage limit (2027-01-01 01:10). Start here
+## Rank II/III goal, wave 1A to 1C and M2.1 merged (2027-01-01). Start here
+
+**Owner direction (2027-01-01):** make the game playable through Rank II and Rank III, with skills for every weapon; the Orchestrator and Advisor decide open details. Merge verified work into local `main` and commit; never push (the owner pushes `main` only). Pause at 98% of the 5-hour limit and resume after the reset; stop for good at 80% of the 7-day limit.
+
+Plan and decisions V101-D88 to D102: `docs/v1.0.1/RANK_II_III_PLAN.md`. All 15 weapon families already have a normal attack, active, passive and class branch; the missing work is Rank II/III.
+
+**Merged:** IDLE-M2.1 (five roster slots) and RANK23-1A to 1C (rank table, gates, Gear Score, save version 9, rank-aware services). Players cannot promote to Rank II yet: that is slice 1D.
+
+**Evidence**
+
+| Check | SHA | Result |
+|---|---|---|
+| Full gate (`V101_LOOP_DIRECTOR_LIVE` run per script) | `f51441d3` | 135 suites, 3,012 tests pass; FAIL at the launch smoke only (`check.py` expected save version 8) |
+| `check.py` with W1 entry and save suites, smoke, negative controls | `d918a83b` | PASS. The other suites were not rerun after the small fix |
+| Reviewer: M2.1 `191feff3`, rank wave `a017c3b6`, fix `d918a83b` | | No must-fix |
+
+NOT_RUN: rendered gate (F00-AC04), owner F5 playtest, iGPU.
+
+**Next step:** slice 1D (promote and play), then waves 2 to 5 of the plan.
+
+**Carry into later slices**
+
+- 1D: `v101_profile_runtime.gd` Rank I assumptions (skill point sync, `_is_rank1` roster filter, level tables), `v101_w2_playtest_policy.gd:91` and `:301`, `skill_build_model.gd` (`_ledger`), require the current revision in `stage_rank_up`.
+- Wave 4: `v101_item_instance.gd` `price()` returns zero for Tier 4 and 5; check `G3 = 275` against compiled Tier IV.
+- Economy, unchanged and for the owner: each new character's starters and first-salvage milestone give 25 Gold and 5 Cogs without combat (at most 100 and 20 across four slots). Matters before M2.2 shares currency.
+- M1 playtest defects still open: VI dashboard button caption, `char_1` shown as character name, kill streak hidden behind the Auto farm panel.
+- A first version 9 write keeps the version 8 save as `profile.v8.json`.
+
+
+## Idle M2.1 session paused on a usage limit (2027-01-01 01:10)
 
 Run `git ls-remote` first: a later commit on a branch wins over this table. These branches were **not pushed** by this session (the owner's latest written instruction is commit only). A cloud session can continue only after the owner pushes them.
 
