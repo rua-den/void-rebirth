@@ -9,7 +9,8 @@ const DIRS := [DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY, ProfileSaveStore.
 const DESIGN := Vector2i(1920, 1080)
 const SCOPED := ["selected_character_id", "class_id", "profession", "rank_id", "level", "exp", "wallet",
 	"inventory", "equipment", "weapon_family", "mastery_by_family", "area_id", "area_unlocks", "can_start",
-	"attribute_allocations", "unspent_attribute_points"]
+	"attribute_allocations", "unspent_attribute_points", "areas", "skill_build", "class_resource",
+	"class_slots", "tactics"]
 
 var _view: SubViewport
 var _main: Control
@@ -174,6 +175,9 @@ func _scoped() -> Dictionary:
 	for key: String in SCOPED:
 		var value: Variant = model.get(key)
 		out[key] = value.duplicate(true) if value is Array or value is Dictionary else value
+	# The profile revision advances with every switch; it is not row state.
+	if out.skill_build is Dictionary:
+		out.skill_build.erase("revision")
 	return out
 
 
@@ -280,6 +284,28 @@ func test_five_slots_create_switch_and_reopen_stay_row_scoped() -> void:
 	assert_eq(_runtime.snapshot().characters, stored)
 
 
+func _card_shows(id: String, text: String) -> bool:
+	var card := _control("Select_" + id)
+	return card != null and card.find_children("*", "Label", true, false).any(
+		func(node: Node) -> bool: return (node as Label).text == text)
+
+
+## Equips the selected character's own starter sword through the Pack.
+func _equip_sword() -> bool:
+	var sword := ""
+	for item: Dictionary in _game.get_read_model().inventory:
+		if item.get("weapon_family", "") == "sword":
+			sword = String(item.item_instance_id)
+	assert_ne(sword, "")
+	return sword != "" and await _click("MenuInventory") and await _click("Item_" + sword) \
+		and await _click_step("Equip_" + sword) and await _click("PackClose")
+
+
+func _advance(frames: int) -> void:
+	for frame: int in frames:
+		_game.clock().process_window_frame(0.1, false)
+
+
 func test_two_characters_promote_into_the_same_profession_with_distinct_labels() -> void:
 	if not _guard() or not await _mount():
 		return
@@ -297,6 +323,75 @@ func test_two_characters_promote_into_the_same_profession_with_distinct_labels()
 			return
 		assert_eq(_runtime.selected_row().rank_id, "rank_1")
 		assert_eq(_runtime.selected_row().class_id, "warrior")
+	# Give the second Rank I row its own level, past the Base cap.
+	await _unmount()
+	if not _edit_profile(func(data: Dictionary) -> void:
+			var row: Dictionary = data.characters.char_2
+			row.level = 35
+			row.earned_attribute_points = AttributeAllocation.earned_for(35, AttributeAllocation.RANK_1)
+			row.unspent_attribute_points = row.earned_attribute_points
+			row.skill_points = SkillPointLedger.earned_for(35, AttributeAllocation.RANK_1,
+				V101ProfileSaveCodec.cleared_area_ids(row.world_progress))) or not await _mount():
+		return
 	assert_eq((_control("Select_char_1") as Button).text, "WARRIOR · RANK I\nCharacter 1")
 	assert_eq((_control("Select_char_2") as Button).text, "WARRIOR · RANK I\nCharacter 2")
+	assert_true(_card_shows("char_1", "LV 30"), "Each card names its own level.")
+	assert_true(_card_shows("char_2", "LV 35"), "Each card names its own level.")
 	_assert_menu_fits()
+
+	# Same profession, separate skills: only char_2 learns and slots one.
+	if not await _click("Select_char_2"):
+		return
+	for command: Array in [[&"learn", -1], [&"set_slot", 0]]:
+		var result := _game.skill_command(command[0], &"warrior_war_cry", command[1],
+			{"character_id": "char_2", "profile_revision": _runtime.revision()})
+		assert_true(result.accepted, str(result))
+		await _settle()
+	assert_true(await _equip_sword(), "char_2 equips its own sword.")
+	var seen := {"char_2": _scoped()}
+	if not await _click("Select_char_1") or not await _equip_sword():
+		return
+	seen.char_1 = _scoped()
+	assert_true(seen.char_2.skill_build.learned.has("warrior_war_cry"))
+	assert_eq(seen.char_1.skill_build.learned, {})
+	assert_ne(seen.char_1.skill_build.loadout, seen.char_2.skill_build.loadout)
+
+	# One actor across Normal and Simulation: no roster control until the run is left.
+	if not await _click("Select_char_2") or not await _click("StartRun"):
+		return
+	_advance(3)
+	assert_eq(_game.app_state, MvpGame.AppState.RUNNING)
+	assert_false(_game.get_read_model().class_resource.is_empty(), "The outgoing actor holds a resource pool.")
+	if not await _click("EnterSimulation"):
+		return
+	_advance(10)
+	var dashboard := _game.get_simulation_dashboard_model()
+	assert_eq(dashboard.selected_character_id, "char_2")
+	assert_eq(dashboard.session.get("character_id"), "char_2")
+	assert_gt(int(dashboard.session.get("sim_ticks", 0)), 0)
+	assert_eq(_names("Select_*"), [])
+	assert_eq(_names("CreateSlot_*"), [])
+	assert_false(_game.select_character_id(&"char_1", _runtime.revision()).accepted)
+	assert_false(_game.create_character(_runtime.revision()).accepted)
+	if not await _click("SimulationReturnToMenu"):
+		return
+	await _settle()
+	assert_eq(_game.app_state, MvpGame.AppState.MENU)
+	var left: Dictionary = _runtime.snapshot().characters.char_2
+	if not await _click("Select_char_1"):
+		return
+	assert_eq(_game.app_state, MvpGame.AppState.MENU)
+	assert_null(_game.step(), "The next character needs an explicit start.")
+	assert_eq(_game.get_simulation_dashboard_model().session, {"available": false})
+	assert_eq(_scoped(), seen.char_1, "Nothing of the outgoing run follows the selection.")
+	assert_eq(_runtime.snapshot().characters.char_2, left)
+	await _unmount()
+	if not await _mount():
+		return
+	assert_eq(_scoped(), seen.char_1, "reopened char_1")
+	if not await _click("Select_char_2"):
+		return
+	var again := _scoped()
+	assert_eq(again.skill_build.learned, seen.char_2.skill_build.learned)
+	assert_eq(again.skill_build.loadout, seen.char_2.skill_build.loadout)
+	assert_eq(again.equipment, seen.char_2.equipment)

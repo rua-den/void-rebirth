@@ -7,6 +7,10 @@ extends "res://tests/integration/V101_LOOP_BOUNTY/board_rig.gd"
 func after_each() -> void:
 	if _owns and DirAccess.dir_exists_absolute(DIRECTORY + "profile.json.tmp"):
 		_unblock_saves()
+	var w1_route := ProfileSaveStore.V101_DIRECTORY
+	if _owns and DirAccess.dir_exists_absolute(w1_route):
+		for name: String in DirAccess.get_files_at(w1_route):
+			DirAccess.remove_absolute(w1_route + name)
 	super.after_each()
 
 
@@ -106,6 +110,9 @@ func test_existing_character_keeps_ids_and_four_empty_slots_create_legal_base_ro
 	assert_eq(_data(game).characters.char_1, before.characters.char_1, "The existing character is untouched.")
 	assert_eq(_item_count(game), 25)
 	assert_eq(seen.size(), 25)
+	assert_eq(_data(game).next_item_counter, 26)
+	for item_id: String in before.item_instances:
+		assert_eq(_data(game).item_instances[item_id], before.item_instances[item_id], "Existing item " + item_id)
 	var full := _data(game)
 	var text := _text()
 	var sixth := _create(game)
@@ -156,6 +163,9 @@ func test_five_base_slots_and_duplicate_professions_preserve_run_owner() -> void
 	assert_true(game.return_to_menu().accepted)
 	assert_eq(_data(game).characters.char_1, promoted.characters.char_1)
 	assert_ne(_data(game).characters.char_2, promoted.characters.char_2)
+	assert_true(_create(game).accepted, "Another character's rank never gates creation.")
+	assert_eq(_data(game).characters.char_3.rank_id, "base")
+	assert_eq(_data(game).characters.char_3.level, 1)
 
 
 func test_stale_replayed_creation_and_switching_mint_nothing() -> void:
@@ -180,6 +190,52 @@ func test_stale_replayed_creation_and_switching_mint_nothing() -> void:
 	game = _reopen(game)
 	assert_eq(_item_count(game), 10)
 	assert_eq(_data(game).characters, data.characters)
+
+
+## The finite entitlement M2.1 opens, pinned as it behaves today: per new character five bronze
+## starters (1 Gold, 1 Cog each) and its own first-salvage milestone. Report changes to the owner.
+func test_salvaged_starters_are_never_granted_again() -> void:
+	if not _guard():
+		return
+	var game := _fresh(AreaCatalog.live(), 1)
+	var first: Dictionary = _data(game).characters.char_1
+	assert_true(_create(game).accepted)
+	for item_id: StringName in game._v101.inventory_ids():
+		var result := game.salvage_pack_now(item_id, &"char_2", game._v101.revision())
+		assert_true(result.accepted, str(result))
+		assert_eq([result.get("gold"), result.get("cogs")], [1, 1])
+	assert_eq(game._v101.inventory_ids(), [] as Array[StringName])
+	assert_eq(_data(game).characters.char_2.wallet, {"gold": "25", "cogs": "5"})
+	assert_eq(_data(game).characters.char_1, first)
+	var counter: int = _data(game).next_item_counter
+	for id: String in ["char_1", "char_2"]:
+		assert_true(_select(game, id).accepted)
+	game = _reopen(game)
+	assert_eq(game._v101.selected_id(), &"char_2")
+	assert_eq(game._v101.inventory_ids(), [] as Array[StringName])
+	assert_eq(_data(game).next_item_counter, counter)
+	assert_eq(_item_count(game), 5, "Only the first character's starters remain.")
+
+
+func test_starter_catalog_route_creates_through_the_same_checkpoint() -> void:
+	if not _guard():
+		return
+	var diag := ValidationResult.new()
+	var catalog := V101W1BattleContent.item_catalog()
+	var store := ProfileSaveStore.create_v101(catalog, diag)
+	var runtime := V101ProfileRuntime.create(store, catalog, diag)
+	assert_not_null(runtime, diag.summary())
+	if runtime == null:
+		return
+	assert_true(runtime.initialize(3).has_profile())
+	assert_false(runtime.create_character(runtime.revision(), false, 4, ValidationResult.new()),
+		"Creation needs the safe menu boundary.")
+	assert_true(runtime.create_character(runtime.revision(), true, 4, diag), diag.summary())
+	assert_eq(runtime.selected_id(), &"char_2")
+	var data := runtime.snapshot()
+	assert_eq(data.characters.char_2.run_seed, 4)
+	assert_eq(data.characters.char_2.inventory.size(), V101W1BattleContent.FAMILIES.size())
+	assert_eq(data.item_instances.size(), 2 * V101W1BattleContent.FAMILIES.size())
 
 
 func test_failed_save_leaves_roster_and_selection_untouched() -> void:
