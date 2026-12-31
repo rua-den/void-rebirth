@@ -1,0 +1,163 @@
+{
+  "status": "HOLD_NATIVE_FIT",
+  "not_runtime": true,
+  "profile": "lesson_rift",
+  "source_sha256": "4f297ee28493043fcd7f8557fe6df9d4c34ebdc74d7c0c32e7b53c6df3ae33c4",
+  "source_size": [
+    2172,
+    724
+  ],
+  "source_bytes": 307263,
+  "contract_sha256": "eaad071422e7f7aa1615f80a9181fbf312f078c48b3c681949c66fd1def5d777",
+  "host_scene": "res://game/presentation/enemies/scenes/grunt.tscn",
+  "alpha_threshold": 32,
+  "excluded_low_alpha_pixels": 20573,
+  "component_count": 3,
+  "proposed_mount_count": 3,
+  "cutout_atlas_size": [
+    2048,
+    685
+  ],
+  "cutout_atlas_rgba_sha256": "83769b5998def5315f7c24c96bcfc917adf7259faf6caa3543bb96d47aff162c",
+  "required_fit_review": "Flip only left source into mount-local orientation before mirrored host transform. Retain hidden body, narrow opening, distinct scale and live cues.",
+  "components": [
+    {
+      "component": 1,
+      "source_rect_xyxy": [
+        440,
+        32,
+        648,
+        701
+      ],
+      "pixels_retained": 48188,
+      "isolated_rgba_sha256": "d89da872dc24cdf0afd18717c90f07615d26f5f12365519d6bd676c002ad3a8f",
+      "mount_proposal": "LessonRiftPillarLeft",
+      "review_only": true,
+      "host_path": "LessonRiftArch/LessonRiftPillarLeft",
+      "mount_local_transform": [
+        [
+          -1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ],
+      "host_pivot_in_bounds": [
+        -0.27778,
+        1.0
+      ],
+      "flip_x_before_host": true,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        8,
+        8,
+        208,
+        669
+      ]
+    },
+    {
+      "component": 2,
+      "source_rect_xyxy": [
+        1052,
+        32,
+        1255,
+        697
+      ],
+      "pixels_retained": 47564,
+      "isolated_rgba_sha256": "6c42e49f31cd7cae04057d5ea7c0ffc0b56d40db2f9589aa6fe8914fb43a7060",
+      "mount_proposal": "LessonRiftPillarRight",
+      "review_only": true,
+      "host_path": "LessonRiftArch/LessonRiftPillarRight",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ],
+      "host_pivot_in_bounds": [
+        -0.27778,
+        1.0
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        224,
+        8,
+        203,
+        665
+      ]
+    },
+    {
+      "component": 3,
+      "source_rect_xyxy": [
+        1681,
+        282,
+        1768,
+        483
+      ],
+      "pixels_retained": 8946,
+      "isolated_rgba_sha256": "a6b7111b95c4e3636223d8bbf0ac58f76d374f776f7ca24f9decfe7572f77099",
+      "mount_proposal": "LessonRiftShard",
+      "review_only": true,
+      "host_path": "LessonRiftShard",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -8.82,
+        -61.0,
+        15.96,
+        32.97
+      ],
+      "host_pivot_in_bounds": [
+        0.55263,
+        1.85017
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        435,
+        8,
+        87,
+        201
+      ]
+    }
+  ]
+}

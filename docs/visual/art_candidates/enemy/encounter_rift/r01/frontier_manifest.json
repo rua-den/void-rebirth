@@ -1,0 +1,163 @@
+{
+  "status": "HOLD_NATIVE_FIT",
+  "not_runtime": true,
+  "profile": "encounter_rift",
+  "source_sha256": "ad7d87df5db8872641d4b14877d6bcdd620354aae14f568b4493bab88d110989",
+  "source_size": [
+    1536,
+    1024
+  ],
+  "source_bytes": 1816801,
+  "contract_sha256": "eaad071422e7f7aa1615f80a9181fbf312f078c48b3c681949c66fd1def5d777",
+  "host_scene": "res://game/presentation/enemies/scenes/grunt.tscn",
+  "alpha_threshold": 32,
+  "excluded_low_alpha_pixels": 17949,
+  "component_count": 3,
+  "proposed_mount_count": 3,
+  "cutout_atlas_size": [
+    2048,
+    1003
+  ],
+  "cutout_atlas_rgba_sha256": "cc895409ddd58456bf5ab62611ca8fce98ff8b9198bc38f720aa067c05064685",
+  "required_fit_review": "Flip only left source into mount-local orientation before mirrored host transform. Retain hidden body, open aperture, larger pink scale and live cues.",
+  "components": [
+    {
+      "component": 1,
+      "source_rect_xyxy": [
+        195,
+        18,
+        628,
+        1005
+      ],
+      "pixels_retained": 193875,
+      "isolated_rgba_sha256": "9856168b8c0b2b8ef11ec86642e817deccb594350400206247bdb851de0df248",
+      "mount_proposal": "EncounterRiftPillarLeft",
+      "review_only": true,
+      "host_path": "EncounterRiftArch/EncounterRiftPillarLeft",
+      "mount_local_transform": [
+        [
+          -1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ],
+      "host_pivot_in_bounds": [
+        -0.27778,
+        1.0
+      ],
+      "flip_x_before_host": true,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        8,
+        8,
+        433,
+        987
+      ]
+    },
+    {
+      "component": 2,
+      "source_rect_xyxy": [
+        907,
+        18,
+        1343,
+        1005
+      ],
+      "pixels_retained": 196907,
+      "isolated_rgba_sha256": "7c19e628d8525ec25c250923e5c52cebd17b314b28fe241e1730a95228cdacfa",
+      "mount_proposal": "EncounterRiftPillarRight",
+      "review_only": true,
+      "host_path": "EncounterRiftArch/EncounterRiftPillarRight",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        5.0,
+        -60.0,
+        18.0,
+        60.0
+      ],
+      "host_pivot_in_bounds": [
+        -0.27778,
+        1.0
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        449,
+        8,
+        436,
+        987
+      ]
+    },
+    {
+      "component": 3,
+      "source_rect_xyxy": [
+        684,
+        358,
+        852,
+        713
+      ],
+      "pixels_retained": 30870,
+      "isolated_rgba_sha256": "7fe76b082eef7384a90b1d0a338b08946901c9cc42886ac3776104c68fbfc2e7",
+      "mount_proposal": "EncounterRiftShard",
+      "review_only": true,
+      "host_path": "EncounterRiftShard",
+      "mount_local_transform": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "host_bounds_xywh": [
+        -8.82,
+        -61.0,
+        15.96,
+        32.97
+      ],
+      "host_pivot_in_bounds": [
+        0.55263,
+        1.85017
+      ],
+      "flip_x_before_host": false,
+      "source_pivot_certified": false,
+      "cutout_rect_xywh": [
+        893,
+        8,
+        168,
+        355
+      ]
+    }
+  ]
+}

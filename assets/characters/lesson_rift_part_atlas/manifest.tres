@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/grunt.tscn"
+bake_scale = 3
+atlas_size = Vector2i(256, 188)
+parts = {
+"LessonRiftPillarLeft": [4, 4, 54, 180, 5.0, -60.0, 18.0, 60.0],
+"LessonRiftPillarRight": [62, 4, 54, 180, 5.0, -60.0, 18.0, 60.0],
+"LessonRiftShard": [120, 4, 48, 99, -8.82, -61.0, 15.96, 32.97]
+}

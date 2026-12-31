@@ -1,0 +1,34 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/grunt.tscn"
+bake_scale = 3
+atlas_size = Vector2i(768, 186)
+parts = {
+"BackThigh": [4, 4, 33, 71, -5.5, -4.25, 11, 23.75],
+"FrontThigh": [41, 4, 33, 71, -5.5, -4.25, 11, 23.75],
+"FrontCalf": [78, 4, 27, 70, -4.5, -3.5, 9, 23.5],
+"BackCalf": [109, 4, 27, 70, -4.5, -3.5, 9, 23.5],
+"BackFoot": [140, 4, 45, 22, -5.0, -3.0, 15.0, 7.5],
+"FrontFoot": [189, 4, 45, 22, -5.0, -3.0, 15.0, 7.5],
+"Torso": [238, 4, 96, 99, -10, -32, 32, 33],
+"BackFore": [338, 4, 26, 72, -4.3, -3.2, 8.6, 24],
+"BackArm": [368, 4, 31, 71, -5.2, -3.6, 10.4, 23.8],
+"Head": [403, 4, 72, 66, -15, -18, 24, 22],
+"Pelvis": [479, 4, 66, 54, -10, -4, 22, 18],
+"BackFist": [549, 4, 24, 24, -3.0, -3.0, 8.0, 8.0],
+"FrontFore": [577, 4, 26, 72, -4.3, -3.2, 8.6, 24],
+"FrontArm": [607, 4, 31, 71, -5.2, -3.6, 10.4, 23.8],
+"Spike1": [642, 4, 27, 30, -7.0, -10.0, 9.0, 10.0],
+"Spike0": [673, 4, 27, 27, -7.0, -9.0, 9.0, 9.0],
+"Handle": [704, 4, 11, 50, -1.8, -1.8, 3.6, 16.6],
+"Blade": [719, 4, 40, 63, -6.5, 7.0, 13.5, 21.0],
+"PhaserShard2": [4, 107, 32, 66, -26.88, -30.0, 10.64, 21.98],
+"Spike2": [40, 107, 27, 33, -7.0, -11.0, 9.0, 11.0],
+"PhaserShard1": [71, 107, 34, 71, -20.3, -28.0, 11.4, 23.55],
+"PhaserShard0": [109, 107, 36, 75, -13.72, -26.0, 12.16, 25.12]
+}

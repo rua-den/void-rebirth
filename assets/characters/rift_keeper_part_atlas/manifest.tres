@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/shieldbearer.tscn"
+bake_scale = 3
+atlas_size = Vector2i(768, 324)
+parts = {
+"Slab": [4, 4, 102, 222, -13, -39, 34.03, 73.92],
+"RiftKeeperPillarRight": [110, 4, 54, 180, 5.0, -60.0, 18.0, 60.0],
+"RiftKeeperPillarLeft": [168, 4, 54, 180, 5.0, -60.0, 18.0, 60.0],
+"Head": [226, 4, 93, 84, -15, -18, 31, 28],
+"Torso": [323, 4, 108, 129, -19, -40, 36, 43],
+"BackArm": [435, 4, 36, 76, -6, -5, 12, 25.5],
+"Pauldron": [475, 4, 78, 75, -12, -12, 26, 25],
+"BackFore": [557, 4, 36, 70, -6, -4.5, 12, 23.5],
+"Tabard": [597, 4, 54, 54, -9.0, -2.0, 18.0, 18.0],
+"ShieldArm": [655, 4, 36, 72, -6, -5, 12, 24],
+"BackThigh": [695, 4, 39, 90, -6.5, -6.5, 13.0, 30.0],
+"FrontThigh": [4, 230, 39, 90, -6.5, -6.5, 13.0, 30.0],
+"BackCalf": [47, 230, 33, 87, -5.5, -5.5, 11.0, 29.0],
+"BackFoot": [84, 230, 63, 30, -8.0, -5.0, 21.0, 10.0],
+"FrontCalf": [151, 230, 33, 87, -5.5, -5.5, 11.0, 29.0],
+"Crest": [188, 230, 75, 36, -10, -25, 25, 12],
+"FrontFoot": [267, 230, 63, 30, -8.0, -5.0, 21.0, 10.0]
+}
