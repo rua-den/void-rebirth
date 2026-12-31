@@ -1,0 +1,97 @@
+{
+  "status": "HOLD_CANONICAL_JOB_CANCELLED",
+  "run_id": 52915814327,
+  "run_url": "https://github.com/rua-den/void-rebirth/actions/runs/52915814327",
+  "candidate": "3f71bff5170becda4aa8397bee9c9f016bd8e0f1",
+  "synthetic_merge": "f670b752d6b2802786dda7238dccde4d349b6b48",
+  "candidate_tree": "a1a3f56244d2bcd1536540b5d1ebfefdb8020848",
+  "synthetic_file_delta": 0,
+  "attempt1": {
+    "overall_conclusion": "cancelled",
+    "shard1_job": 163823939122,
+    "all_raw_suites": 131,
+    "all_raw_tests": 2966,
+    "all_raw_assertions": 209622,
+    "all_raw_negative_controls": 28,
+    "shard1_command_seconds": 582.878,
+    "runner_start_utc": "2026-12-31T06:26:49.5360023Z",
+    "test_result_pass_utc": "2026-12-31T06:36:48.0355346Z",
+    "artifact_finalized_utc": "2026-12-31T06:36:53.8260799Z",
+    "artifacts": [
+      {
+        "assertions": 64158,
+        "feature": "BLOCKED",
+        "id": 18310425055,
+        "negative_controls": 7,
+        "sha256": "sha256:da9a8ad5a5f7629a7bb2d982d98627b64f1b2aa096113d68c8470955dd8c281c",
+        "suites": 32,
+        "targets": {},
+        "tests": 797
+      },
+      {
+        "assertions": 46683,
+        "feature": "BLOCKED",
+        "id": 18310196526,
+        "negative_controls": 7,
+        "sha256": "sha256:1630511b0de833cf4ed8577ff18680e5742e97e4806cd3a71fd64c6d1f4febac",
+        "suites": 33,
+        "targets": {
+          "V101_LOOP_AREA_VIEW": [
+            36,
+            730
+          ]
+        },
+        "tests": 747
+      },
+      {
+        "assertions": 59856,
+        "feature": "BLOCKED",
+        "id": 18310331221,
+        "negative_controls": 7,
+        "sha256": "sha256:46a623f1d5f16163938b1be2eb4502d8dad8b9fbed62beb77b95c15f1d8e30e4",
+        "suites": 33,
+        "targets": {},
+        "tests": 738
+      },
+      {
+        "assertions": 38925,
+        "feature": "BLOCKED",
+        "id": 18310160998,
+        "negative_controls": 7,
+        "sha256": "sha256:553ffca0816cb10a0a55d1d184dd9f044cb395a5316ca6f74d54e54372ca3149",
+        "suites": 33,
+        "targets": {
+          "V04": [
+            75,
+            7760
+          ]
+        },
+        "tests": 684
+      }
+    ]
+  },
+  "attempt2": {
+    "overall_conclusion": "cancelled",
+    "shard1_job": 163828231582,
+    "new_raw_artifact": 18310766101,
+    "sha256": "696eb0b1c3b30787ed52b31913faf084b2df1d8d93fee1132e62cc978b7fb680",
+    "raw_suites": 33,
+    "raw_tests": 684,
+    "raw_assertions": 38927,
+    "raw_negative_controls": 7,
+    "V04": [
+      75,
+      7760
+    ],
+    "automation_verdict": "PASS",
+    "result_exit": 0,
+    "failed_or_timed_out_actual_suites": 0,
+    "command_seconds": 593.192,
+    "runner_start_utc": "2026-12-31T06:37:22.7836911Z",
+    "test_started_utc": "2026-12-31T06:37:39.1449272Z",
+    "cancel_log_utc": "2026-12-31T06:47:34.4737132Z",
+    "cancel_log": "The operation was canceled.",
+    "artifact_finalized_utc": "2026-12-31T06:47:41.2271791Z"
+  },
+  "interpretation": "Strong evidence of 10-minute whole-job envelope cancellation; no failing raw test or individual actual suite timeout. Canonical workflow is NOT green and must not be overridden. Proposed 15-minute job envelope only, preserving individual command/oracle thresholds; new SHA and exact CI/review required. No runtime performance measurement."
+}
