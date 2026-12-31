@@ -335,7 +335,7 @@ func test_exact_brute_r01_toggles_existing_and_new_without_repainting_rank_sibli
 	for id: int in [2, 3, 4]:
 		var sibling := layer.view_for(ActorRef.create(GEN, id))
 		assert_true(EnemyView.supports_enemy_clarity(sibling.profile_id))
-		var variant_atlas := sibling.profile_id in [&"splitter", &"splitter_child"]
+		var variant_atlas := sibling.profile_id in [&"splitter", &"splitter_child", &"charger"]
 		assert_eq(sibling.rig().has_meta(&"_roster_original_paint"), not variant_atlas)
 		var has_atlas := sibling.rig().parts().any(func(part: EnemyPart) -> bool:
 			return part.has_part_atlas())
@@ -465,6 +465,7 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 		&"turret", &"iron_bailiff", &"gearwright", &"briar_hart", &"weeping_stag",
 		&"rift_keeper", &"lesson_rift", &"herald_of_the_void", &"encounter_rift"]
 	const ATLAS_JOINTS := {
+		&"charger": ["Head", "Torso", "NearFist", "FrontFoot", "ChargerLance", "ChargerCore", "ChargerPiston", "ChargerPistonCap", "ChargerPistonRim"],
 		&"splitter": ["ChestPlate", "ChestSeam", "BackSplitterSpur", "FrontSplitterSpurCore"],
 		&"cinder_bomber": ["Torso", "Head", "BackFore", "FrontFoot", "CinderVessel", "CinderFlue"],
 		&"splitter_child": ["Torso", "Head", "FrontClaw", "Stinger", "BackSplitterSpurCore", "FrontSplitterSpur"],
@@ -518,6 +519,11 @@ func test_rank_frontier_and_summon_clarity_is_reversible_for_every_exact_id() ->
 					for joint: String in ["Handle", "Blade", "Edge"]:
 						var cleaver_part := target.rig().find_child(joint, true, false) as EnemyPart
 						assert_false(cleaver_part.has_part_atlas(), joint)
+			if id == &"charger":
+				for target: EnemyView in [view, spawned]:
+					var eye := target.rig().find_child("Eye", true, false) as EnemyPart
+					assert_true(eye.tone_exempt)
+					assert_false(eye.has_part_atlas(), "live Charger eye remains unbaked")
 			if id in [&"totem", &"turret"]:
 				for target: EnemyView in [view, spawned]:
 					assert_false((target.rig().get_node("Body") as CanvasItem).visible)

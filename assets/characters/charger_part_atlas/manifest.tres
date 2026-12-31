@@ -1,0 +1,35 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/brute.tscn"
+bake_scale = 4
+atlas_size = Vector2i(512, 976)
+parts = {
+"BackThigh": [4, 4, 88, 172, -11, -10, 22, 43],
+"BackCalf": [96, 4, 80, 160, -10, -8, 20, 40],
+"BackFoot": [180, 4, 120, 52, -10, -6, 30, 13],
+"FrontThigh": [304, 4, 88, 172, -11, -10, 22, 43],
+"FrontCalf": [396, 4, 80, 160, -10, -8, 20, 40],
+"FrontFoot": [4, 180, 120, 52, -10, -6, 30, 13],
+"BackArm": [128, 180, 96, 196, -12, -10, 24, 49],
+"BackFore": [228, 180, 88, 184, -11, -8, 22, 46],
+"BackFist": [320, 180, 120, 120, -15, -15, 30, 30],
+"NearArm": [4, 380, 96, 196, -12, -10, 24, 49],
+"NearFore": [104, 380, 88, 184, -11, -8, 22, 46],
+"NearFist": [196, 380, 128, 128, -16, -15, 32, 32],
+"BackPauldron": [328, 380, 120, 140, -15, -20, 30, 35],
+"NearPauldron": [4, 580, 124, 140, -16, -20, 31, 35],
+"Torso": [132, 580, 272, 212, -34, -51, 68, 53],
+"Neck": [408, 580, 80, 88, -6, -65, 20, 22],
+"Head": [4, 796, 116, 104, -13, -12, 29, 26],
+"ChargerLance": [124, 796, 228, 95, -15.2, -18.8, 57, 23.8],
+"ChargerCore": [356, 796, 32, 32, -4, -4, 8, 8],
+"ChargerPiston": [392, 796, 36, 128, 0, 0, 9, 32],
+"ChargerPistonCap": [432, 796, 60, 32, 0, 0, 15, 8],
+"ChargerPistonRim": [4, 928, 44, 16, 0, 0, 11, 4],
+"Belt": [52, 928, 180, 44, -19, -3, 45, 11]
+}

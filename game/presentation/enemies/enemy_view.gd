@@ -19,6 +19,7 @@ const ShieldbearerClarity := preload("res://game/presentation/enemies/rig/shield
 const BrutePartAtlas := preload("res://game/presentation/enemies/rig/brute_part_atlas.gd")
 const BruteClarity := preload("res://game/presentation/enemies/rig/brute_clarity.gd")
 const RANK_PART_ATLASES := {
+	&"charger": preload("res://game/presentation/enemies/rig/charger_part_atlas.gd"),
 	&"splitter": preload("res://game/presentation/enemies/rig/splitter_part_atlas.gd"),
 	&"cinder_bomber": preload("res://game/presentation/enemies/rig/cinder_bomber_part_atlas.gd"),
 	&"splitter_child": preload("res://game/presentation/enemies/rig/splitter_child_part_atlas.gd"),

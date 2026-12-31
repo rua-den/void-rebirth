@@ -1,0 +1,339 @@
+{
+  "profile": "charger",
+  "scene": "res://game/presentation/enemies/scenes/brute.tscn",
+  "source_sha256": "1884710dcc61e79a27fef4d461408e67bf5575fada3563bc091b3262bd96baa5",
+  "source_size": [
+    1536,
+    1024
+  ],
+  "grid": [
+    6,
+    4
+  ],
+  "alpha_floor": 24,
+  "pixels_per_unit": 4,
+  "atlas_width": 512,
+  "gutter": 4,
+  "mounts": {
+    "BackThigh": {
+      "cell": [
+        0,
+        0
+      ],
+      "rotation_ccw": 20,
+      "bounds": [
+        -11,
+        -10,
+        22,
+        43
+      ]
+    },
+    "BackCalf": {
+      "cell": [
+        0,
+        1
+      ],
+      "rotation_ccw": 20,
+      "bounds": [
+        -10,
+        -8,
+        20,
+        40
+      ]
+    },
+    "BackFoot": {
+      "cell": [
+        0,
+        2
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -10,
+        -6,
+        30,
+        13
+      ]
+    },
+    "FrontThigh": {
+      "cell": [
+        0,
+        3
+      ],
+      "rotation_ccw": 20,
+      "bounds": [
+        -11,
+        -10,
+        22,
+        43
+      ]
+    },
+    "FrontCalf": {
+      "cell": [
+        0,
+        4
+      ],
+      "rotation_ccw": 15,
+      "bounds": [
+        -10,
+        -8,
+        20,
+        40
+      ]
+    },
+    "FrontFoot": {
+      "cell": [
+        0,
+        5
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -10,
+        -6,
+        30,
+        13
+      ]
+    },
+    "BackArm": {
+      "cell": [
+        1,
+        0
+      ],
+      "rotation_ccw": 23,
+      "bounds": [
+        -12,
+        -10,
+        24,
+        49
+      ]
+    },
+    "BackFore": {
+      "cell": [
+        1,
+        1
+      ],
+      "rotation_ccw": -24,
+      "bounds": [
+        -11,
+        -8,
+        22,
+        46
+      ]
+    },
+    "BackFist": {
+      "cell": [
+        1,
+        2
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -15,
+        -15,
+        30,
+        30
+      ]
+    },
+    "NearArm": {
+      "cell": [
+        1,
+        3
+      ],
+      "rotation_ccw": 18,
+      "bounds": [
+        -12,
+        -10,
+        24,
+        49
+      ]
+    },
+    "NearFore": {
+      "cell": [
+        1,
+        4
+      ],
+      "rotation_ccw": -25,
+      "bounds": [
+        -11,
+        -8,
+        22,
+        46
+      ]
+    },
+    "NearFist": {
+      "cell": [
+        1,
+        5
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -16,
+        -15,
+        32,
+        32
+      ]
+    },
+    "BackPauldron": {
+      "cell": [
+        2,
+        0
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -15,
+        -20,
+        30,
+        35
+      ]
+    },
+    "NearPauldron": {
+      "cell": [
+        2,
+        1
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -16,
+        -20,
+        31,
+        35
+      ]
+    },
+    "Torso": {
+      "cell": [
+        2,
+        2
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -34,
+        -51,
+        68,
+        53
+      ],
+      "crop": [
+        528,
+        531,
+        754,
+        697
+      ]
+    },
+    "Neck": {
+      "cell": [
+        2,
+        3
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -6,
+        -65,
+        20,
+        22
+      ]
+    },
+    "Head": {
+      "cell": [
+        2,
+        4
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -13,
+        -12,
+        29,
+        26
+      ]
+    },
+    "ChargerLance": {
+      "cell": [
+        2,
+        5
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -15.2,
+        -18.8,
+        57,
+        23.8
+      ]
+    },
+    "ChargerCore": {
+      "cell": [
+        3,
+        0
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -4,
+        -4,
+        8,
+        8
+      ]
+    },
+    "ChargerPiston": {
+      "cell": [
+        3,
+        1
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        0,
+        0,
+        9,
+        32
+      ],
+      "crop": [
+        352,
+        849,
+        424,
+        941
+      ]
+    },
+    "ChargerPistonCap": {
+      "cell": [
+        3,
+        2
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        0,
+        0,
+        15,
+        8
+      ]
+    },
+    "ChargerPistonRim": {
+      "cell": [
+        3,
+        3
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        0,
+        0,
+        11,
+        4
+      ]
+    },
+    "Belt": {
+      "cell": [
+        3,
+        4
+      ],
+      "rotation_ccw": 0,
+      "bounds": [
+        -19,
+        -3,
+        45,
+        11
+      ]
+    }
+  },
+  "unused_cell_notes": {
+    "3,5": "Spare shoulder bolt already represented in painted pauldrons/arms; no new mount."
+  },
+  "notes": [
+    "Cropped original near-opaque foreground alpha from each independent grid cell; alpha below 24 removed to exclude RGB glow/fringe; remaining source alpha unchanged before normal resampling.",
+    "Source torso contains built-in lower belt; cropped above lower base to use independent Belt mount.",
+    "Source piston contains baked cap ends; only center column cut for ChargerPiston, independent cap and rim maintain original child transforms.",
+    "Limb segments rotate source long axis to local +Y; exact node-local rectangular registration retains all stock transforms. Eye remains live stock cue."
+  ]
+}
