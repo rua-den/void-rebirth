@@ -76,4 +76,44 @@ class PlanPrepTests(unittest.TestCase):
             with self.assertRaisesRegex(v.Invalid,"registry incomplete"): b.check_source(self.root,self.root)
             cmd.assert_not_called()
 
+    def frozen(self):
+        binding=dict(cases=[{"id":"synthetic"}],atlas_evidence={},renderer={"renderer":"synthetic"},intake_sha256="e"*64,
+                     host=HOST,archives={},scouts={})
+        d=v.digest_json(binding)
+        plan=dict(**IDENTITY,host=HOST,host_sha256=v.digest_json(HOST),reviewed_preflight_sha256=d,
+            cases=binding["cases"],atlas_evidence=binding["atlas_evidence"],**binding["renderer"],
+            min_exact_ticks_per_profile=3,min_exact_samples_per_arm=10)
+        receipt=dict(host=HOST,host_sha256=v.digest_json(HOST),reviewed_preflight=binding,
+                     reviewed_preflight_sha256=d,plan_sha256=v.digest_json(plan))
+        return plan,receipt,binding
+
+    def test_frozen_host_binding(self):
+        plan,receipt,binding=self.frozen()
+        b.require_frozen_preflight(plan,receipt,binding,IDENTITY,HOST)
+        foreign={**HOST,"cpu":"foreign"}
+        with self.assertRaisesRegex(v.Invalid,"host mismatch"):
+            b.require_frozen_preflight(plan,receipt,binding,IDENTITY,foreign)
+
+    def test_rehashed_plan_cannot_replace_preflight(self):
+        plan,receipt,binding=self.frozen()
+        changed={**binding,"intake_sha256":"f"*64}
+        with self.assertRaisesRegex(v.Invalid,"preflight"):
+            b.require_frozen_preflight(plan,receipt,changed,IDENTITY,HOST)
+
+    def test_rehashed_plan_cannot_change_required_routes(self):
+        plan,receipt,binding=self.frozen()
+        plan["cases"]=[{"id":"different"}];receipt["plan_sha256"]=v.digest_json(plan)
+        with self.assertRaisesRegex(v.Invalid,"route or stage"):
+            b.require_frozen_preflight(plan,receipt,binding,IDENTITY,HOST)
+
+    def test_archive_bytes_digest_mutation_rejected(self):
+        d=self.root/"stage-archives";d.mkdir();records={}
+        for idx,profile in enumerate(sorted(v.PROFILES)):
+            name=f"r01-parts-{idx}";f=d/(name+".zip");f.write_bytes(profile.encode())
+            sha=v.sha256(f);records[profile]=dict(id=idx+1,name=name,archive_sha256=sha,provider_digest="sha256:"+sha)
+        r=self.root/"stage-archives.json";put(r,records);att=dict(receipt=r.name,sha256=v.sha256(r))
+        self.assertEqual(len(b.archive_binding(self.root,att)["records"]),33)
+        (d/"r01-parts-0.zip").write_bytes(b"tampered")
+        with self.assertRaisesRegex(v.Invalid,"archive bytes mismatch"):b.archive_binding(self.root,att)
+
 if __name__=="__main__": unittest.main()

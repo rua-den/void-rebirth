@@ -46,6 +46,7 @@ jobs:
         with:
           python-version: '3.12.16'
       - name: Bootstrap pinned engine, one private X11 display
+        timeout-minutes: 15
         working-directory: final-main
         run: |
           set -euo pipefail
@@ -56,6 +57,7 @@ jobs:
           for n in {1..20}; do xdpyinfo -display "$DISPLAY" >/dev/null 2>&1 && exit 0; sleep 1; done
           exit 2
       - name: Download genuine exact stage witnesses and scout, NOT timings
+        timeout-minutes: 75
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -76,6 +78,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Wait for exact same-host reviewed preparation gate and freeze plan
+        timeout-minutes: 35
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -106,7 +109,9 @@ jobs:
           from pathlib import Path
           p=Path(os.environ["RUNNER_TEMP"])/"w24-hosted"
           p.mkdir(exist_ok=True)
-          status="NOT_RUN" if not (p/"execution-once.json").exists() else ("RESULT_PRESENT_REVIEW_REQUIRED" if (p/"results/qualification.json").exists() else "DISPATCHED_PARTIAL_OR_FAILED")
+          verification=p/"execution-verification.json"
+          verified=json.loads(verification.read_text()).get("status") if verification.exists() else None
+          status="NOT_RUN" if not (p/"execution-once.json").exists() else ("HOST_BOUND_RESULT_REVIEW_REQUIRED" if verified=="HOST_BOUND_RESULT_REVIEW_REQUIRED" and (p/"results/qualification.json").exists() else ("HOST_OR_RECEIPT_MISMATCH_INVALID" if verified=="HOST_OR_RECEIPT_MISMATCH_INVALID" else "DISPATCHED_PARTIAL_OR_FAILED"))
           (p/"hosted-final-status.json").write_text(json.dumps({"status":status,"run_id":int(os.environ["GITHUB_RUN_ID"]),"attempt":int(os.environ["GITHUB_RUN_ATTEMPT"])})+"\n")
           PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -116,6 +121,8 @@ jobs:
           path: |
             ${{ runner.temp }}/w24-hosted/hosted-final-status.json
             ${{ runner.temp }}/w24-hosted/execution-once.json
+            ${{ runner.temp }}/w24-hosted/execution-verification.json
+            ${{ runner.temp }}/w24-hosted/hosted-runner.log
             ${{ runner.temp }}/w24-hosted/plan-approval.json
             ${{ runner.temp }}/w24-hosted/results/**
             !${{ runner.temp }}/w24-hosted/results/**/user-data/**

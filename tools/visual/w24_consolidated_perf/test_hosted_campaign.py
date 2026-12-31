@@ -69,4 +69,36 @@ class HostedSafetyTests(unittest.TestCase):
             with self.assertRaisesRegex(v.Invalid,"retry"):h.execute_phase(self.root,self.root,{},self.root)
             source.assert_not_called()
 
+    def test_outer_timeout_envelope_reserves_time(self):
+        lock={"prep_start_monotonic_ns":100}
+        self.assertEqual(h.execution_budget(lock,100),220*60)
+        self.assertEqual(h.execution_budget(lock,100+(280*60-120)*10**9),120)
+        with self.assertRaisesRegex(v.Invalid,"insufficient execution envelope"):
+            h.execution_budget(lock,100+280*60*10**9)
+
+    def test_outer_timeout_terminates_group_without_retry(self):
+        from unittest.mock import Mock
+        process=Mock();process.pid=123;process.wait.side_effect=[h.subprocess.TimeoutExpired("synthetic",1),
+            h.subprocess.TimeoutExpired("synthetic",15),0]
+        with patch.object(h.subprocess,"Popen",return_value=process) as start,patch.object(h.os,"killpg") as kill:
+            with self.assertRaisesRegex(ValueError,"outer execution envelope expired"):
+                h.run_once_with_deadline(["synthetic"],self.root/"run.log",1)
+            self.assertEqual(start.call_count,1)
+            self.assertEqual(kill.call_count,2)
+
+    def test_foreign_actual_leg_host_invalid(self):
+        host={"os":"synthetic","arch":"synthetic","cpu":"local","cpu_count":1}
+        plan={"cases":[{"id":"case"}],"host":host,"host_sha256":v.digest_json(host)}
+        d=self.root/"case"/"stock1";d.mkdir(parents=True)
+        other={**host,"cpu":"foreign"}
+        h.put(d/"run.json",{"host":other,"host_sha256":v.digest_json(other),"plan_sha256":v.digest_json(plan)})
+        with self.assertRaisesRegex(v.Invalid,"actual leg host"):
+            h.assert_result_hosts(self.root,plan,host,complete=False)
+
+    def test_complete_native_result_requires_all_receipts(self):
+        host={"os":"synthetic","arch":"synthetic","cpu":"local","cpu_count":1}
+        plan={"cases":[{"id":"case"}],"host":host}
+        with self.assertRaisesRegex(v.Invalid,"complete native leg"):
+            h.assert_result_hosts(self.root,plan,host,complete=True)
+
 if __name__=="__main__":unittest.main()

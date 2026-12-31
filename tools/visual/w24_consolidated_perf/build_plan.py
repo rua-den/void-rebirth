@@ -176,12 +176,30 @@ def scout_pair(root,case,identity,host):
         m:v.sha256(root/m/"scout.json") for m in ("fixed_stock","fixed_r01")})
 
 
-def build(repo,engine,evidence,intake):
+def archive_binding(evidence,attestation):
+    """Lock actual provider archives as well as their unpacked stage digests."""
+    receipt=v.inside(evidence,attestation["receipt"])
+    digest=v.sha256(receipt)
+    v.require(digest==attestation["sha256"],"stage archive receipt digest mismatch")
+    records=v.read(receipt)
+    v.require(isinstance(records,dict) and set(records)==v.PROFILES,"all33 provider archive receipts required")
+    ids=set();names=set()
+    for profile,r in records.items():
+        name=r["name"];sha=r["archive_sha256"]
+        v.require(v.integer(r["id"],1) and r["id"] not in ids and isinstance(name,str)
+            and re.fullmatch(r"r01-parts-[0-9]+",name) is not None and name not in names
+            and v.hexstr(sha,64) and r["provider_digest"]=="sha256:"+sha,"bad or duplicate stage archive receipt")
+        ids.add(r["id"]);names.add(name)
+        v.require(v.sha256(v.inside(evidence,"stage-archives/"+name+".zip"))==sha,"stage archive bytes mismatch "+profile)
+    return dict(receipt_sha256=digest,records=records)
+
+
+def reviewed_preflight(repo,evidence,intake,identity,host):
     v.require(intake.get("kind")=="native_final_main_intake","synthetic intake forbidden")
-    identity=check_source(repo,engine)
-    host=host_identity()
     renderer=reviewed_renderer(evidence,intake["renderer_attestation"],identity,host)
     stage=stage_entries(repo,evidence,intake["stage_attestations"],identity)
+    archives=archive_binding(evidence,intake["stage_archive_attestation"])
+    v.require(all(Path(row["directory"]).name==archives["records"][profile]["name"] for profile,row in stage.items()),"stage archive/profile directory mismatch")
     definitions=list(cases())
     v.require(set(intake["scout_directories"])=={c["id"] for c in definitions},"wrong scout route set")
     pairs={};planned=[];seen_scouts=set()
@@ -193,13 +211,51 @@ def build(repo,engine,evidence,intake):
         pairs[c["id"]]=pair
         for speed in (1,4):
             planned.append({**c,"id":f"{c['id']}-{speed}x","speed":speed,"target_tick":pair["target_tick"]})
-    plan=dict(schema_version=1,kind="native",campaign_id=uuid.uuid4().hex,**identity,**renderer,
-              min_exact_ticks_per_profile=MINTICKS,min_exact_samples_per_arm=MINARM,atlas_evidence=stage,cases=planned)
+    # Include every reviewed metadata reference and canonical content, explicit
+    # archive bytes, actual native staged file maps, actual scout receipts (which
+    # themselves bind raw fixed logs/on-disk inputs), renderer receipt and host.
+    binding=dict(identity=identity,host=host,host_sha256=v.digest_json(host),
+        intake_sha256=v.digest_json(intake),renderer_attestation=intake["renderer_attestation"],
+        archives=archives,stage_attestations=intake["stage_attestations"],atlas_evidence=stage,
+        scouts=pairs,renderer=renderer,cases=planned)
+    return binding
+
+
+def require_frozen_preflight(plan,receipt,binding,identity,host):
+    for k in IDENTITY:
+        v.require(plan.get(k)==identity[k],"frozen plan source identity mismatch "+k)
+    host_digest=v.digest_json(host)
+    v.require(plan.get("host")==host and plan.get("host_sha256")==host_digest
+        and receipt.get("host")==host and receipt.get("host_sha256")==host_digest,
+        "frozen planning host mismatch")
+    digest=v.digest_json(binding)
+    v.require(plan.get("reviewed_preflight_sha256")==digest and receipt.get("reviewed_preflight_sha256")==digest
+        and receipt.get("reviewed_preflight")==binding,"reviewed preflight digest/content mismatch")
+    v.require(plan.get("cases")==binding["cases"] and plan.get("atlas_evidence")==binding["atlas_evidence"],
+        "plan route or stage data differs from reviewed preflight")
+    v.require(all(plan.get(k)==val for k,val in binding["renderer"].items()),"plan renderer differs from reviewed preflight")
+    v.require(plan.get("min_exact_ticks_per_profile")==MINTICKS and plan.get("min_exact_samples_per_arm")==MINARM,
+        "frozen coverage threshold changed")
+    v.require(receipt.get("plan_sha256")==v.digest_json(plan),"plan digest mismatch")
+
+
+def build(repo,engine,evidence,intake):
+    v.require(intake.get("kind")=="native_final_main_intake","synthetic intake forbidden")
+    identity=check_source(repo,engine)
+    host=host_identity()
+    reviewed=reviewed_preflight(repo,evidence,intake,identity,host)
+    digest=v.digest_json(reviewed)
+    plan=dict(schema_version=1,kind="native",campaign_id=uuid.uuid4().hex,**identity,**reviewed["renderer"],
+              host=host,host_sha256=v.digest_json(host),reviewed_preflight_sha256=digest,
+              min_exact_ticks_per_profile=MINTICKS,min_exact_samples_per_arm=MINARM,
+              atlas_evidence=reviewed["atlas_evidence"],cases=reviewed["cases"])
     # The same existing full final-main stage reader is the last fail-closed gate.
     v.readiness(repo,plan,evidence)
     receipt=dict(status="PLAN_FROZEN_NOT_MEASURED",plan_sha256=v.digest_json(plan),host=host,host_sha256=v.digest_json(host),
-                 cases=pairs,stage_attestations=intake["stage_attestations"],renderer_attestation=intake["renderer_attestation"],
+                 reviewed_preflight_sha256=digest,reviewed_preflight=reviewed,
+                 cases=reviewed["scouts"],stage_attestations=intake["stage_attestations"],renderer_attestation=intake["renderer_attestation"],
                  warning="Logical availability is not exact matched frame coverage. A short Lesson Rift at 4x can fail the unchanged >=3-tick and >=10-sample thresholds.")
+    require_frozen_preflight(plan,receipt,reviewed,identity,host)
     return plan, receipt
 
 

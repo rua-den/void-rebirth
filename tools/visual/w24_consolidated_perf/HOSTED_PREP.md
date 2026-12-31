@@ -1,6 +1,6 @@
 # Dormant hosted W24 qualification, two independent gates
 
-This is a QA-only continuation of `b08665999c477d8323dc826aa6da88667b52458a`. Existing final-main `run.py` and `validate.py` are unchanged. NO launch request or approval files were created, no workflow dispatched, no actual renderer/scout/timed runs made. Synthetic hosted safety tests 11/11, builder10/10 and validator27/27; YAML syntax and branch/path trigger confirmed. Actual hosted flow/Godot identity script compatibility are NOT_RUN until reviewed and authorized.
+This is a QA-only continuation of `b08665999c477d8323dc826aa6da88667b52458a`. Existing final-main `run.py` and `validate.py` are unchanged. NO launch request or approval files were created, no workflow dispatched, no actual renderer/scout/timed runs made. Synthetic hosted safety tests 15/15, builder14/14 and validator27/27; YAML syntax and branch/path trigger confirmed. Actual hosted flow/Godot identity script compatibility are NOT_RUN until reviewed and authorized.
 
 ## Before launch
 
@@ -22,7 +22,7 @@ This is a QA-only continuation of `b08665999c477d8323dc826aa6da88667b52458a`. Ex
 
 ## Same-run approval files (future, explicit)
 
-Only OC may publish after real Advisor + QA reviews. Use **separate** branch `qa/w24-final-approvals`; approval file names follow `docs/qa/w24/approvals/<actual run ID>-prep.json` and subsequently `<actual run ID>-plan.json`. A native preparation review is not performance approval. No approvals are included in the prep branch; wrong or stale JSON fails closed immediately. No gate content may be interpreted as code or shell. Polling is bounded 25m first and15m second with exact repo ref and commit-anchored JSON read.
+Only OC may publish after real Advisor + QA reviews. Use **separate** branch `qa/w24-final-approvals`; approval file names follow `docs/qa/w24/approvals/<actual run ID>-prep.json` and subsequently `<actual run ID>-plan.json`. A native preparation review is not performance approval. No approvals are included in the prep branch; wrong or stale JSON fails closed immediately. No gate content may be interpreted as code or shell. Polling is bounded 25m first and15m second with exact repo ref and commit-anchored JSON read; do not adjust timing thresholds.
 
 Both gate objects have exactly:
 - kind = w24-hosted-gate-v1
@@ -34,7 +34,7 @@ Both gate objects have exactly:
 - advisor_review_ref and qa_review_ref = the actual independent reviewed evidence references (nonempty strings)
 - for phase plan only: plan_sha256 = frozen canonical JSON digest from plan-receipt.json, not SHA of pretty-print file.
 
-Retain original gate blob and commit. First gate seals genuine per-scout/renderer review refs from the approved evidence only, builds plan externally from QA helper against clean final main, and uploads exact frozen plan and receipt. Second gate approves the exact immutable plan digest, prep, source and host. Both gates recheck locks after waiting. Source/engine/main/QA refs and plan digest rechecked immediately before an exclusive once-only dispatch marker and a **single** invocation of final main's existing guarded runner. No retry or threshold adjustment; runner gates all actual final main source/stage/fixed arms. Timing and coverage verdicts are produced by unchanged validator; all matched results still need independent review.
+Retain original gate blob and commit. First gate seals genuine per-scout/renderer review refs from the approved evidence only, builds plan externally from QA helper against clean final main, and uploads exact frozen plan and receipt. Canonical plan binds actual host, host digest and reviewed_preflight_sha256 (actual renderer receipt, all reviewed scout receipts and raw evidence digests, original stage archives and workflow/atlas/stage maps, reviewed intake and reviewer references). Before marker/timing, wrapper reconstructs reviewed seals from immutable prep originals plus first gate, re-derives every attested input and reviewed preflight digest, rechecks plan receipt relation and planning host/current host/prep lock equality. Native timing is authorized only through this reviewed wrapper; no standalone --execute. Second gate approves the exact immutable plan digest, prep, source and host. Both gates recheck locks after waiting. Source/engine/main/QA refs and plan digest rechecked immediately before an exclusive once-only dispatch marker and a **single** invocation of final main's existing guarded runner. No retry or threshold adjustment; runner gates all actual final main source/stage/fixed arms. Outer subprocess deadline is min(220m, remaining until 280m from prep start), with job reserve and process-group SIGTERM then SIGKILL on timeout, never retries. Hosted wrapper checks every actual leg run.json host/plan digest after execution; any mismatch is invalid even if core qualification file exists. Timing and coverage verdicts are produced by unchanged validator; all matched results still need independent review.
 
 ## Failure and evidence
 

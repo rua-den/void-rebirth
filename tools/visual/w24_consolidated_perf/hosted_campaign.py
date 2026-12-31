@@ -10,6 +10,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -31,6 +32,8 @@ API=f"https://api.github.com/repos/{REPO}/"
 STAGE_WORKFLOW=".github/workflows/r01-part-atlas-evidence.yml"
 GATE_SECONDS={"prep":1500,"plan":900}
 LIMIT=350*1024*1024
+EXECUTION_MAX_SECONDS=220*60
+PREP_TO_RUN_DEADLINE_SECONDS=280*60
 
 def put(path,data):
     path.write_text(json.dumps(data,indent=2,sort_keys=True)+"\n")
@@ -216,6 +219,7 @@ def inventory(root):
 
 def prep(repo,engine,launch,root):
     v.require(not root.exists(),"refuse reuse of hosted evidence root")
+    prep_start=time.monotonic_ns()
     root.mkdir(parents=True); evidence=root/"evidence";evidence.mkdir()
     identity=current_source(repo,engine,launch);host=b.host_identity()
     stage=stage_download(launch,evidence,repo,identity)
@@ -246,8 +250,9 @@ def prep(repo,engine,launch,root):
     put(evidence/"renderer-unreviewed.json",dict(**identity,host=host,host_sha256=v.digest_json(host),
         **renderer,identity_probe_sha256=patched_sha,reviewed=False))
     put(root/"intake-unreviewed.json",dict(kind="native_final_main_intake",stage_attestations=stage,
-             scout_directories=scouts))
-    put(root/"prep-lock.json",dict(run_id=hosted_identity(),attempt=1,**identity,host_sha256=v.digest_json(host),
+             scout_directories=scouts,stage_archive_attestation={
+                 "receipt":"stage-archives.json","sha256":v.sha256(evidence/"stage-archives.json")}))
+    put(root/"prep-lock.json",dict(run_id=hosted_identity(),attempt=1,**identity,host=host,host_sha256=v.digest_json(host),prep_start_monotonic_ns=prep_start,
         stage_workflow_run_id=launch["stage_workflow_run_id"],files=inventory(root),status="UNREVIEWED_PREP_NOT_MEASURED"))
     print("UNREVIEWED_PREP_NOT_MEASURED")
 
@@ -280,7 +285,7 @@ def wait_gate(phase,lock,plan_digest=None):
 
 def lock_read(root,identity,host):
     p=root/"prep-lock.json";r=v.read(p);b.assert_identity(r,identity)
-    v.require(r["run_id"]==hosted_identity() and r["attempt"]==1 and r["host_sha256"]==v.digest_json(host),"wrong prep host/run")
+    v.require(r["run_id"]==hosted_identity() and r["attempt"]==1 and r["host"]==host and r["host_sha256"]==v.digest_json(host),"wrong prep host/run")
     v.verify_hashes(root,r["files"],list(r["files"]))
     return {**r,"prep_lock_sha256":v.sha256(p)}
 
@@ -302,19 +307,105 @@ def plan_phase(repo,engine,launch,root):
     with no_repo_token(): plan,receipt=b.build(repo,engine,evidence,intake)
     put(root/"plan.json",plan);put(root/"plan-receipt.json",receipt)
 
+def verify_review_seals(root,lock):
+    evidence=root/"evidence"
+    approval=v.read(root/"prep-approval.json")
+    gate=approval["gate"];validate_gate(gate,"prep",lock)
+    v.require(v.hexstr(approval.get("approval_commit"),40) and v.hexstr(approval.get("approval_blob"),40),"missing prep gate Git identity")
+    raw=v.read(root/"intake-unreviewed.json")
+    intake=v.read(root/"intake-reviewed.json")
+    review=dict(reviewed=True,reviewer="Advisor + QA",review_ref=gate["advisor_review_ref"]+" | "+gate["qa_review_ref"])
+    for cid in raw["scout_directories"]:
+        for mode in ("fixed_stock","fixed_r01"):
+            d=v.inside(evidence,"scouts/"+cid+"/"+mode)
+            v.require(v.read(v.inside(d,"scout.json"))=={**v.read(v.inside(d,"scout-unreviewed.json")),**review},
+                "reviewed scout differs from locked original or gate")
+    renderer=v.inside(evidence,"renderer-reviewed.json")
+    v.require(v.read(renderer)=={**v.read(v.inside(evidence,"renderer-unreviewed.json")),**review},
+        "reviewed renderer differs from locked original or gate")
+    expected={**raw,"renderer_attestation":{**review,"receipt":renderer.name,"sha256":v.sha256(renderer)}}
+    v.require(intake==expected,"reviewed intake differs from locked original or gate")
+    return intake
+
+
+def execution_budget(lock,now_ns=None):
+    now_ns=time.monotonic_ns() if now_ns is None else now_ns
+    start=lock.get("prep_start_monotonic_ns")
+    v.require(v.integer(start,1) and v.integer(now_ns,start),"invalid same-host monotonic prep clock")
+    remaining=PREP_TO_RUN_DEADLINE_SECONDS-(now_ns-start)/1e9
+    v.require(remaining>=60,"insufficient execution envelope; leave reserve; NOT_RUN")
+    return min(EXECUTION_MAX_SECONDS,int(remaining))
+
+
+def run_once_with_deadline(command,log_path,timeout):
+    """No retries. Kill entire child process group on timeout, retain logs."""
+    with no_repo_token(),log_path.open("x") as log:
+        process=subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+        try:
+            code=process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:os.killpg(process.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+            try:process.wait(timeout=15)
+            except subprocess.TimeoutExpired:pass
+            finally:
+                try:os.killpg(process.pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+                process.wait()
+            raise ValueError("outer execution envelope expired, partial evidence retained; no retry") from None
+        v.require(code==0,"unchanged runner failed; partial evidence retained; no retry")
+
+
+def assert_result_hosts(result,plan,host,*,complete):
+    expected={(c["id"],leg) for c in plan["cases"] for leg in ("fixed_stock","fixed_r01",*v.ORDER)}
+    seen=set()
+    for path in result.glob("*/*/run.json"):
+        key=tuple(path.relative_to(result).parts[:2])
+        v.require(key in expected and key not in seen,"unexpected actual run receipt")
+        seen.add(key)
+        r=v.read(path)
+        v.require(r.get("host")==host and r.get("host_sha256")==v.digest_json(host)
+            and r.get("plan_sha256")==v.digest_json(plan),"actual leg host or plan differs from frozen preflight")
+    if complete:v.require(seen==expected and (result/"qualification.json").is_file(),"complete native leg receipts absent")
+    return len(seen)
+
+
 def execute_phase(repo,engine,launch,root):
     v.require(not (root/"execution-once.json").exists(),"refuse execution retry")
     identity=current_source(repo,engine,launch);host=b.host_identity();lock=lock_read(root,identity,host)
     file=root/"plan.json"; plan=v.read(file);digest=v.digest_json(plan)
-    v.require(v.read(root/"plan-receipt.json")["plan_sha256"]==digest,"plan digest mismatch")
+    receipt=v.read(root/"plan-receipt.json")
+    v.require(plan.get("host")==host==receipt.get("host")
+        and plan.get("host_sha256")==lock["host_sha256"]==receipt.get("host_sha256")
+        and receipt.get("plan_sha256")==digest,"frozen planning host/plan digest mismatch")
     approval=wait_gate("plan",lock,digest);v.require(lock_read(root,identity,host)==lock,"prep changed during plan wait");put(root/"plan-approval.json",approval)
-    v.require(current_source(repo,engine,launch)==identity and v.digest_json(v.read(file))==digest,"source/engine/plan changed before dispatch")
+    v.require(current_source(repo,engine,launch)==identity and b.host_identity()==host
+        and v.digest_json(v.read(file))==digest and v.read(root/"plan-receipt.json")==receipt,
+        "source/engine/host/plan changed before dispatch")
+    evidence=root/"evidence";intake=verify_review_seals(root,lock)
+    binding=b.reviewed_preflight(repo,evidence,intake,identity,host)
+    b.require_frozen_preflight(plan,receipt,binding,identity,host)
+    v.readiness(repo,plan,evidence)
+    v.require(current_source(repo,engine,launch)==identity and b.host_identity()==host
+        and v.digest_json(v.read(file))==digest,"source/engine/host/plan changed after preflight")
+    timeout=execution_budget(lock)
     marker=root/"execution-once.json"
-    with marker.open("x") as f:json.dump({"status":"AUTHORIZED_SINGLE_EXECUTION","plan_sha256":digest},f)
-    # Exactly one call; any error is final, no retry.
-    with no_repo_token(): subprocess.run([sys.executable,str(repo/"tools/visual/w24_consolidated_perf/run.py"),"--repo",str(repo),
-       "--plan",str(file),"--evidence",str(root/"evidence"),"--results",str(root/"results"),
-       "--engine",str(engine),"--execute"],check=True)
+    with marker.open("x") as f:json.dump({"status":"AUTHORIZED_SINGLE_EXECUTION","plan_sha256":digest,
+        "host_sha256":v.digest_json(host),"outer_timeout_seconds":timeout},f)
+    result=root/"results";completed=False
+    try:
+        run_once_with_deadline([sys.executable,str(repo/"tools/visual/w24_consolidated_perf/run.py"),"--repo",str(repo),
+           "--plan",str(file),"--evidence",str(evidence),"--results",str(result),
+           "--engine",str(engine),"--execute"],root/"hosted-runner.log",timeout)
+        completed=True
+    finally:
+        try:n=assert_result_hosts(result,plan,host,complete=completed)
+        except Exception:
+            put(root/"execution-verification.json",{"status":"HOST_OR_RECEIPT_MISMATCH_INVALID","plan_sha256":digest})
+            raise
+        put(root/"execution-verification.json",{"status":"HOST_BOUND_RESULT_REVIEW_REQUIRED" if completed else "PARTIAL_OR_FAILED",
+            "actual_receipts":n,"plan_sha256":digest,"host_sha256":v.digest_json(host)})
+
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
