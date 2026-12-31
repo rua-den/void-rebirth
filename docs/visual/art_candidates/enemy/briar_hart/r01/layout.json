@@ -1,0 +1,431 @@
+{
+  "profile": "briar_hart",
+  "source_commit": "8a4cf96131f8bcee94fd901acfc3c1e8849ad331",
+  "source_sha256": "9a1e6260bbb3b70b1d22bbf56de56b3f7e83127909a69713b0a9c327586ab841",
+  "source_size": [
+    1402,
+    1122
+  ],
+  "host_scene": "res://game/presentation/enemies/scenes/matron.tscn",
+  "status": "REVIEW_ONLY",
+  "description": "SOURCE_FIT_CANDIDATE: twenty separately masked components, source crown flipped for negative local X on left; separate five sac mounts retain original pulse and jaw. Keep MawGlow and eyes live; native overlap check required.",
+  "alpha_threshold": 32,
+  "pixels_per_unit": 3,
+  "atlas_width": 768,
+  "gutter": 4,
+  "components": [
+    {
+      "name": "Stub0",
+      "source_bounds": [
+        42,
+        76,
+        242,
+        242
+      ],
+      "mount_path": "Body/Stub0",
+      "rotation_ccw": 38,
+      "flip_x": false,
+      "bounds": [
+        -8.5,
+        -8.5,
+        17.0,
+        40.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Stub2",
+      "source_bounds": [
+        325,
+        63,
+        533,
+        236
+      ],
+      "mount_path": "Body/Stub2",
+      "rotation_ccw": 30,
+      "flip_x": false,
+      "bounds": [
+        -8.5,
+        -8.5,
+        17.0,
+        40.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackThigh",
+      "source_bounds": [
+        587,
+        43,
+        806,
+        235
+      ],
+      "mount_path": "Body/Pelvis/BackThigh",
+      "rotation_ccw": 35,
+      "flip_x": false,
+      "bounds": [
+        -11.0,
+        -11.0,
+        22.0,
+        38.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackCalf",
+      "source_bounds": [
+        842,
+        49,
+        1085,
+        244
+      ],
+      "mount_path": "Body/Pelvis/BackThigh/BackCalf",
+      "rotation_ccw": 40,
+      "flip_x": false,
+      "bounds": [
+        -8.0,
+        -8.0,
+        16.0,
+        32.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackFoot",
+      "source_bounds": [
+        1162,
+        123,
+        1369,
+        212
+      ],
+      "mount_path": "Body/Pelvis/BackThigh/BackCalf/BackFoot",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -13.0,
+        -6.0,
+        35.0,
+        14.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontThigh",
+      "source_bounds": [
+        22,
+        331,
+        248,
+        535
+      ],
+      "mount_path": "Body/Pelvis/FrontThigh",
+      "rotation_ccw": 35,
+      "flip_x": false,
+      "bounds": [
+        -11.0,
+        -11.0,
+        22.0,
+        38.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontCalf",
+      "source_bounds": [
+        288,
+        362,
+        493,
+        518
+      ],
+      "mount_path": "Body/Pelvis/FrontThigh/FrontCalf",
+      "rotation_ccw": 43,
+      "flip_x": false,
+      "bounds": [
+        -8.0,
+        -8.0,
+        16.0,
+        32.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontFoot",
+      "source_bounds": [
+        523,
+        424,
+        708,
+        502
+      ],
+      "mount_path": "Body/Pelvis/FrontThigh/FrontCalf/FrontFoot",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -13.0,
+        -6.0,
+        35.0,
+        14.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Torso",
+      "source_bounds": [
+        737,
+        322,
+        1083,
+        527
+      ],
+      "mount_path": "Body/Pelvis/Torso",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -72,
+        -54,
+        126,
+        74
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Belly",
+      "source_bounds": [
+        1103,
+        397,
+        1393,
+        516
+      ],
+      "mount_path": "Body/Pelvis/Torso/Belly",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -46,
+        -4,
+        88,
+        24
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Hump",
+      "source_bounds": [
+        21,
+        608,
+        419,
+        800
+      ],
+      "mount_path": "Body/Pelvis/Torso/Hump",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -66,
+        -50,
+        100,
+        42
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Sac0",
+      "source_bounds": [
+        482,
+        651,
+        585,
+        753
+      ],
+      "mount_path": "Body/Pelvis/Torso/Sac0",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -14.0,
+        -14.0,
+        28.0,
+        28.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Sac1",
+      "source_bounds": [
+        693,
+        638,
+        836,
+        766
+      ],
+      "mount_path": "Body/Pelvis/Torso/Sac1",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -17.0,
+        -17.0,
+        34.0,
+        34.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Sac2",
+      "source_bounds": [
+        929,
+        623,
+        1099,
+        776
+      ],
+      "mount_path": "Body/Pelvis/Torso/Sac2",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -13.0,
+        -13.0,
+        26.0,
+        26.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Sac3",
+      "source_bounds": [
+        1173,
+        603,
+        1369,
+        775
+      ],
+      "mount_path": "Body/Pelvis/Torso/Sac3",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -10.0,
+        -10.0,
+        20.0,
+        20.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Sac4",
+      "source_bounds": [
+        33,
+        849,
+        277,
+        1083
+      ],
+      "mount_path": "Body/Pelvis/Torso/Sac4",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -9.0,
+        -9.0,
+        18.0,
+        18.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Skull",
+      "source_bounds": [
+        337,
+        856,
+        609,
+        1066
+      ],
+      "mount_path": "Body/Pelvis/Torso/Head/Skull",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -15,
+        -29,
+        57,
+        38
+      ],
+      "review_only": false
+    },
+    {
+      "name": "JawBone",
+      "source_bounds": [
+        645,
+        959,
+        852,
+        1055
+      ],
+      "mount_path": "Body/Pelvis/Torso/Head/Jaw/JawBone",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -6,
+        -2,
+        44,
+        20
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BriarHartHornLeft",
+      "source_bounds": [
+        925,
+        873,
+        1097,
+        1051
+      ],
+      "mount_path": "Body/Pelvis/Torso/Head/BriarHartHornLeft",
+      "rotation_ccw": 0,
+      "flip_x": true,
+      "bounds": [
+        2.0,
+        -47.0,
+        43.0,
+        47.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BriarHartHornRight",
+      "source_bounds": [
+        1157,
+        876,
+        1343,
+        1052
+      ],
+      "mount_path": "Body/Pelvis/Torso/Head/BriarHartHornRight",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        2.0,
+        -47.0,
+        43.0,
+        47.0
+      ],
+      "review_only": false
+    }
+  ],
+  "live_parts": [
+    "Eye",
+    "EyeB",
+    "MawGlow"
+  ],
+  "conditional_stock_paint": [
+    "Fold0",
+    "Fold1",
+    "Fold2",
+    "Reed0",
+    "Reed1",
+    "Reed2",
+    "Reed3",
+    "Reed4",
+    "Sac0Shine",
+    "Sac0Embryo",
+    "Sac1Shine",
+    "Sac1Embryo",
+    "Sac2Shine",
+    "Sac2Embryo",
+    "Sac3Shine",
+    "Sac3Embryo",
+    "Sac4Shine",
+    "Sac4Embryo",
+    "Tooth0",
+    "Tooth1",
+    "Tooth2",
+    "Tooth3",
+    "Fang0",
+    "Fang1",
+    "Fang2",
+    "Fang3"
+  ]
+}

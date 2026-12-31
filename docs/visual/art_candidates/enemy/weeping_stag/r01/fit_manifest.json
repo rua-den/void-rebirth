@@ -1,0 +1,526 @@
+{
+  "status": "REVIEW_ONLY",
+  "not_runtime": true,
+  "profile": "weeping_stag",
+  "source_sha256": "02c0bd6013e52bdf1c88345b7201e93204589a92ce4e157abc3dfbee4eac0964",
+  "source_component_count": 23,
+  "packed_count": 23,
+  "atlas_size": [
+    768,
+    906
+  ],
+  "bake_scale": 3,
+  "source_scene": "res://game/presentation/enemies/scenes/warden.tscn",
+  "parts": {
+    "Steel": [
+      4,
+      4,
+      159,
+      408,
+      -27.79,
+      -17.54,
+      53.08,
+      136.13
+    ],
+    "Cape": [
+      167,
+      4,
+      244,
+      467,
+      -86,
+      -12,
+      81.34,
+      155.82
+    ],
+    "Helm": [
+      415,
+      4,
+      135,
+      156,
+      -20,
+      -31,
+      45,
+      52
+    ],
+    "WeepingStagHornLeft": [
+      554,
+      4,
+      129,
+      141,
+      2.0,
+      -47.0,
+      43.0,
+      47.0
+    ],
+    "WeepingStagHornRight": [
+      4,
+      475,
+      129,
+      141,
+      2.0,
+      -47.0,
+      43.0,
+      47.0
+    ],
+    "BackPauldron": [
+      137,
+      475,
+      135,
+      123,
+      -23,
+      -27,
+      45,
+      41
+    ],
+    "FrontPauldron": [
+      276,
+      475,
+      135,
+      123,
+      -23,
+      -27,
+      45,
+      41
+    ],
+    "BackArm": [
+      415,
+      475,
+      42,
+      166,
+      -7.0,
+      -7.0,
+      14.0,
+      55.25
+    ],
+    "BackFore": [
+      461,
+      475,
+      38,
+      155,
+      -6.25,
+      -6.25,
+      12.5,
+      51.75
+    ],
+    "BackFist": [
+      503,
+      475,
+      54,
+      54,
+      -9.0,
+      -9.0,
+      18.0,
+      18.0
+    ],
+    "NearArm": [
+      561,
+      475,
+      45,
+      169,
+      -7.5,
+      -7.5,
+      15.0,
+      56.25
+    ],
+    "NearFore": [
+      610,
+      475,
+      40,
+      170,
+      -6.75,
+      -6.75,
+      13.5,
+      56.75
+    ],
+    "NearFist": [
+      654,
+      475,
+      57,
+      57,
+      -9.5,
+      -9.5,
+      19.0,
+      19.0
+    ],
+    "Torso": [
+      4,
+      649,
+      216,
+      198,
+      -27,
+      -64,
+      72,
+      66
+    ],
+    "ThighPlate": [
+      224,
+      649,
+      114,
+      111,
+      -17,
+      10,
+      38,
+      37
+    ],
+    "BackThigh": [
+      342,
+      649,
+      48,
+      177,
+      -8.0,
+      -8.0,
+      16.0,
+      59.0
+    ],
+    "BackCalf": [
+      394,
+      649,
+      42,
+      178,
+      -7.0,
+      -7.0,
+      14.0,
+      59.25
+    ],
+    "BackFoot": [
+      440,
+      649,
+      99,
+      52,
+      -10.0,
+      -9.0,
+      33.0,
+      17.5
+    ],
+    "FrontThigh": [
+      543,
+      649,
+      48,
+      177,
+      -8.0,
+      -8.0,
+      16.0,
+      59.0
+    ],
+    "FrontCalf": [
+      595,
+      649,
+      42,
+      178,
+      -7.0,
+      -7.0,
+      14.0,
+      59.25
+    ],
+    "FrontFoot": [
+      641,
+      649,
+      99,
+      52,
+      -10.0,
+      -9.0,
+      33.0,
+      17.5
+    ],
+    "Belt": [
+      4,
+      851,
+      114,
+      45,
+      -17.0,
+      -3.0,
+      38.0,
+      15.0
+    ],
+    "CrownBand": [
+      122,
+      851,
+      87,
+      51,
+      -14,
+      -21,
+      29,
+      17
+    ]
+  },
+  "alpha_threshold": 32,
+  "components": [
+    {
+      "mount": "Steel",
+      "source_bounds": [
+        75,
+        2,
+        210,
+        343
+      ],
+      "foreground_pixels": 15625,
+      "isolated_rgba_sha256": "afded356be78b9e97ff8c4ca04c251174fb601a5a461c13dba2eaf65d62788ec",
+      "review_only": false
+    },
+    {
+      "mount": "Cape",
+      "source_bounds": [
+        274,
+        13,
+        482,
+        344
+      ],
+      "foreground_pixels": 35603,
+      "isolated_rgba_sha256": "0673e7ff0d00e4723353ed973538d32ebc19be125c48949d9e9f7f3276b4921e",
+      "review_only": false
+    },
+    {
+      "mount": "Helm",
+      "source_bounds": [
+        578,
+        89,
+        703,
+        264
+      ],
+      "foreground_pixels": 13767,
+      "isolated_rgba_sha256": "f575de6634b9bc9e1fbfa09568ee611ffdc75a708288f8ffb557e5c993c4ee0e",
+      "review_only": false
+    },
+    {
+      "mount": "WeepingStagHornLeft",
+      "source_bounds": [
+        756,
+        33,
+        988,
+        292
+      ],
+      "foreground_pixels": 17117,
+      "isolated_rgba_sha256": "f6e54789df8ae1bc47f3c31a8c0fb5b465182fccf6f1b4300d407e61a95adca9",
+      "review_only": false
+    },
+    {
+      "mount": "WeepingStagHornRight",
+      "source_bounds": [
+        1046,
+        33,
+        1250,
+        291
+      ],
+      "foreground_pixels": 14059,
+      "isolated_rgba_sha256": "3f19b28a66bfc8aa3364fbfc7bce357af7e1912cbabefe0566e1c303465a5c9b",
+      "review_only": false
+    },
+    {
+      "mount": "BackPauldron",
+      "source_bounds": [
+        30,
+        359,
+        229,
+        538
+      ],
+      "foreground_pixels": 20357,
+      "isolated_rgba_sha256": "ef7fede3a16e682d0a1bcc9d5a90bb7bdf45735db66871be7e4daaf07ccf3c18",
+      "review_only": false
+    },
+    {
+      "mount": "FrontPauldron",
+      "source_bounds": [
+        293,
+        358,
+        474,
+        533
+      ],
+      "foreground_pixels": 17957,
+      "isolated_rgba_sha256": "5a59ea65546ad6b7ca9ad0b58fd959f2c5d7baf5375aa40d4728dd0adef9e5a7",
+      "review_only": false
+    },
+    {
+      "mount": "BackArm",
+      "source_bounds": [
+        561,
+        357,
+        694,
+        540
+      ],
+      "foreground_pixels": 13351,
+      "isolated_rgba_sha256": "e4be41c61e1b59b4cdbbb288379dbd7ee4ba8ed1498330e4200fd99d98091212",
+      "review_only": false
+    },
+    {
+      "mount": "BackFore",
+      "source_bounds": [
+        802,
+        351,
+        950,
+        539
+      ],
+      "foreground_pixels": 11838,
+      "isolated_rgba_sha256": "a635947e0d4c5dd01cffe7959c5c628de414cc9a4999dbd0ce4fa2ad1954714c",
+      "review_only": false
+    },
+    {
+      "mount": "BackFist",
+      "source_bounds": [
+        1076,
+        400,
+        1211,
+        497
+      ],
+      "foreground_pixels": 9413,
+      "isolated_rgba_sha256": "40c6136c2be67341f806ffd9dfb3e9404e09e8e50e6029c181fd5de3c25ddc70",
+      "review_only": false
+    },
+    {
+      "mount": "NearArm",
+      "source_bounds": [
+        68,
+        578,
+        188,
+        773
+      ],
+      "foreground_pixels": 14323,
+      "isolated_rgba_sha256": "e71ff1be37aab15d2b45f7842a61b6f1d39dbdf14f63b4161ca2da2e4c660cad",
+      "review_only": false
+    },
+    {
+      "mount": "NearFore",
+      "source_bounds": [
+        312,
+        577,
+        459,
+        776
+      ],
+      "foreground_pixels": 11794,
+      "isolated_rgba_sha256": "bccb0e1d61f3555c78fb52f1a0133bd68bad626ba6d07e81189bf7b2e42d9801",
+      "review_only": false
+    },
+    {
+      "mount": "NearFist",
+      "source_bounds": [
+        564,
+        641,
+        687,
+        736
+      ],
+      "foreground_pixels": 8407,
+      "isolated_rgba_sha256": "0483783cc859e5106519708f7a25b7cac24d3e52ea8a118f2e7f9f09f6f08e81",
+      "review_only": false
+    },
+    {
+      "mount": "Torso",
+      "source_bounds": [
+        796,
+        555,
+        966,
+        790
+      ],
+      "foreground_pixels": 27669,
+      "isolated_rgba_sha256": "defb6370f25ebd19dd90e9e191fbc86f27b6f3a59b1bacdc78b827a79846472f",
+      "review_only": false
+    },
+    {
+      "mount": "ThighPlate",
+      "source_bounds": [
+        1071,
+        577,
+        1214,
+        779
+      ],
+      "foreground_pixels": 20805,
+      "isolated_rgba_sha256": "a7bcbe5981c0b898a98b4e2848e04e6601979d43044db449f8298d76512f2c37",
+      "review_only": false
+    },
+    {
+      "mount": "BackThigh",
+      "source_bounds": [
+        68,
+        813,
+        197,
+        1012
+      ],
+      "foreground_pixels": 15614,
+      "isolated_rgba_sha256": "705ce8b93505c0a96a4ca237055c53414c30193e8265756aaa9680aa9e94afe9",
+      "review_only": false
+    },
+    {
+      "mount": "BackCalf",
+      "source_bounds": [
+        340,
+        801,
+        429,
+        1013
+      ],
+      "foreground_pixels": 12469,
+      "isolated_rgba_sha256": "7005760844b46b4948b07a3922b9f94ec21f3fb6785ea6acd69b0e9f053363c7",
+      "review_only": false
+    },
+    {
+      "mount": "BackFoot",
+      "source_bounds": [
+        549,
+        897,
+        709,
+        989
+      ],
+      "foreground_pixels": 9361,
+      "isolated_rgba_sha256": "a4b8f412e79f11cd0acfc4a9267d802b5af0ef94e18814d980dfd6ce6380496f",
+      "review_only": false
+    },
+    {
+      "mount": "FrontThigh",
+      "source_bounds": [
+        819,
+        814,
+        953,
+        1013
+      ],
+      "foreground_pixels": 16709,
+      "isolated_rgba_sha256": "14b964509a4f5d9d51e56a49fd1bcfc47832b0db361aedad83915055285b3473",
+      "review_only": false
+    },
+    {
+      "mount": "FrontCalf",
+      "source_bounds": [
+        1090,
+        802,
+        1193,
+        1013
+      ],
+      "foreground_pixels": 12219,
+      "isolated_rgba_sha256": "848e290f2776d665a095f7711a3b115ba1171de6e44e1c39a4befe8bb60d3ed6",
+      "review_only": false
+    },
+    {
+      "mount": "FrontFoot",
+      "source_bounds": [
+        44,
+        1099,
+        212,
+        1203
+      ],
+      "foreground_pixels": 11942,
+      "isolated_rgba_sha256": "3b62e5ede9f90b60f1fdfc2f8367edf22e9a1515b292379aff3ef41e9b069a4f",
+      "review_only": false
+    },
+    {
+      "mount": "Belt",
+      "source_bounds": [
+        296,
+        1061,
+        478,
+        1221
+      ],
+      "foreground_pixels": 20374,
+      "isolated_rgba_sha256": "956cd83318c3266baa0947712f3abb9e629c5cd744edfc738c27e7b54360442a",
+      "review_only": false
+    },
+    {
+      "mount": "CrownBand",
+      "source_bounds": [
+        576,
+        1067,
+        687,
+        1161
+      ],
+      "foreground_pixels": 4267,
+      "isolated_rgba_sha256": "409cbcc3bab13e45b85d3fdc720af101cd643511dd684b37373cae5daab823dd",
+      "review_only": false
+    }
+  ],
+  "preview_sha256": "b9f889690185ca8d4da2bedfcf027b035affb4a09d148b1cfa293abad235609d"
+}

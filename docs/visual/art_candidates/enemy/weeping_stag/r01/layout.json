@@ -1,0 +1,519 @@
+{
+  "profile": "weeping_stag",
+  "source_commit": "8578261f60634f06d7a30e8f566a226bbe3caf80",
+  "source_sha256": "02c0bd6013e52bdf1c88345b7201e93204589a92ce4e157abc3dfbee4eac0964",
+  "source_size": [
+    1261,
+    1247
+  ],
+  "host_scene": "res://game/presentation/enemies/scenes/warden.tscn",
+  "status": "REVIEW_ONLY",
+  "description": "SOURCE_FIT_CANDIDATE: 23 source masks, full fictional sword on existing Steel registration like approved Warden; keep BladeFire, CoreGlow/phase effects and enrage-only horns independent. Crown and belt overlap needs native review; left antler preflip compensates negative mount scale.",
+  "alpha_threshold": 32,
+  "pixels_per_unit": 3,
+  "atlas_width": 768,
+  "gutter": 4,
+  "components": [
+    {
+      "name": "Steel",
+      "source_bounds": [
+        75,
+        2,
+        210,
+        343
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/NearArm/NearFore/Blade/Steel",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -27.79,
+        -17.54,
+        53.08,
+        136.13
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Cape",
+      "source_bounds": [
+        274,
+        13,
+        482,
+        344
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/Cape",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -86,
+        -12,
+        81.34,
+        155.82
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Helm",
+      "source_bounds": [
+        578,
+        89,
+        703,
+        264
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/Head/Helm",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -20,
+        -31,
+        45,
+        52
+      ],
+      "review_only": false
+    },
+    {
+      "name": "WeepingStagHornLeft",
+      "source_bounds": [
+        756,
+        33,
+        988,
+        292
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/Head/WeepingStagHornLeft",
+      "rotation_ccw": 0,
+      "flip_x": true,
+      "bounds": [
+        2.0,
+        -47.0,
+        43.0,
+        47.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "WeepingStagHornRight",
+      "source_bounds": [
+        1046,
+        33,
+        1250,
+        291
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/Head/WeepingStagHornRight",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        2.0,
+        -47.0,
+        43.0,
+        47.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackPauldron",
+      "source_bounds": [
+        30,
+        359,
+        229,
+        538
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/BackPauldron",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -23,
+        -27,
+        45,
+        41
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontPauldron",
+      "source_bounds": [
+        293,
+        358,
+        474,
+        533
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/FrontPauldron",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -23,
+        -27,
+        45,
+        41
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackArm",
+      "source_bounds": [
+        561,
+        357,
+        694,
+        540
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/BackArm",
+      "rotation_ccw": 25,
+      "flip_x": false,
+      "bounds": [
+        -7.0,
+        -7.0,
+        14.0,
+        55.25
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackFore",
+      "source_bounds": [
+        802,
+        351,
+        950,
+        539
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore",
+      "rotation_ccw": -25,
+      "flip_x": false,
+      "bounds": [
+        -6.25,
+        -6.25,
+        12.5,
+        51.75
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackFist",
+      "source_bounds": [
+        1076,
+        400,
+        1211,
+        497
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/BackArm/BackFore/BackFist",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -9.0,
+        -9.0,
+        18.0,
+        18.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "NearArm",
+      "source_bounds": [
+        68,
+        578,
+        188,
+        773
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/NearArm",
+      "rotation_ccw": -15,
+      "flip_x": false,
+      "bounds": [
+        -7.5,
+        -7.5,
+        15.0,
+        56.25
+      ],
+      "review_only": false
+    },
+    {
+      "name": "NearFore",
+      "source_bounds": [
+        312,
+        577,
+        459,
+        776
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/NearArm/NearFore",
+      "rotation_ccw": -32,
+      "flip_x": false,
+      "bounds": [
+        -6.75,
+        -6.75,
+        13.5,
+        56.75
+      ],
+      "review_only": false
+    },
+    {
+      "name": "NearFist",
+      "source_bounds": [
+        564,
+        641,
+        687,
+        736
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/NearArm/NearFore/NearFist",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -9.5,
+        -9.5,
+        19.0,
+        19.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Torso",
+      "source_bounds": [
+        796,
+        555,
+        966,
+        790
+      ],
+      "mount_path": "Body/Pelvis/Torso",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -27,
+        -64,
+        72,
+        66
+      ],
+      "review_only": false
+    },
+    {
+      "name": "ThighPlate",
+      "source_bounds": [
+        1071,
+        577,
+        1214,
+        779
+      ],
+      "mount_path": "Body/Pelvis/Torso/ThighPlate",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -17,
+        10,
+        38,
+        37
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackThigh",
+      "source_bounds": [
+        68,
+        813,
+        197,
+        1012
+      ],
+      "mount_path": "Body/Pelvis/BackThigh",
+      "rotation_ccw": 22,
+      "flip_x": false,
+      "bounds": [
+        -8.0,
+        -8.0,
+        16.0,
+        59.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackCalf",
+      "source_bounds": [
+        340,
+        801,
+        429,
+        1013
+      ],
+      "mount_path": "Body/Pelvis/BackThigh/BackCalf",
+      "rotation_ccw": -8,
+      "flip_x": false,
+      "bounds": [
+        -7.0,
+        -7.0,
+        14.0,
+        59.25
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackFoot",
+      "source_bounds": [
+        549,
+        897,
+        709,
+        989
+      ],
+      "mount_path": "Body/Pelvis/BackThigh/BackCalf/BackFoot",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -10.0,
+        -9.0,
+        33.0,
+        17.5
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontThigh",
+      "source_bounds": [
+        819,
+        814,
+        953,
+        1013
+      ],
+      "mount_path": "Body/Pelvis/FrontThigh",
+      "rotation_ccw": 20,
+      "flip_x": false,
+      "bounds": [
+        -8.0,
+        -8.0,
+        16.0,
+        59.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontCalf",
+      "source_bounds": [
+        1090,
+        802,
+        1193,
+        1013
+      ],
+      "mount_path": "Body/Pelvis/FrontThigh/FrontCalf",
+      "rotation_ccw": -8,
+      "flip_x": false,
+      "bounds": [
+        -7.0,
+        -7.0,
+        14.0,
+        59.25
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontFoot",
+      "source_bounds": [
+        44,
+        1099,
+        212,
+        1203
+      ],
+      "mount_path": "Body/Pelvis/FrontThigh/FrontCalf/FrontFoot",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -10.0,
+        -9.0,
+        33.0,
+        17.5
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Belt",
+      "source_bounds": [
+        296,
+        1061,
+        478,
+        1221
+      ],
+      "mount_path": "Body/Pelvis/Torso/Belt",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -17.0,
+        -3.0,
+        38.0,
+        15.0
+      ],
+      "review_only": false,
+      "crop": [
+        296,
+        1061,
+        478,
+        1125
+      ]
+    },
+    {
+      "name": "CrownBand",
+      "source_bounds": [
+        576,
+        1067,
+        687,
+        1161
+      ],
+      "mount_path": "Body/Pelvis/Torso/Shoulders/Head/CrownBand",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -14,
+        -21,
+        29,
+        17
+      ],
+      "review_only": false
+    }
+  ],
+  "live_parts": [
+    "EyeBack",
+    "EyeFront",
+    "CoreGlow",
+    "Core",
+    "CoreSpark",
+    "BladeFire",
+    "Aura",
+    "AuraCore",
+    "EnrageHornL",
+    "EnrageHornR",
+    "Flame0",
+    "Flame1",
+    "Flame2",
+    "Flame3",
+    "Flame4",
+    "Flame5",
+    "Flame6",
+    "Flame7",
+    "Flame8",
+    "Flame9",
+    "Flame10"
+  ],
+  "conditional_stock_paint": [
+    "CapeFoldA",
+    "CapeFoldB",
+    "Handle",
+    "Guard",
+    "Fuller",
+    "Face",
+    "Mouth",
+    "HornL0",
+    "HornL1",
+    "HornL2",
+    "HornR0",
+    "HornR1",
+    "HornR2",
+    "Cavity",
+    "Rib0",
+    "Rib1",
+    "Rib2",
+    "Rib3",
+    "Spine",
+    "Buckle",
+    "CrownSpike0",
+    "CrownSpike1",
+    "CrownSpike2",
+    "CrownSpike3",
+    "CrownSpike4",
+    "BackPauldronSpike0",
+    "BackPauldronSpike1",
+    "BackPauldronSpike2",
+    "BackPauldronTrim",
+    "FrontPauldronSpike0",
+    "FrontPauldronSpike1",
+    "FrontPauldronSpike2",
+    "FrontPauldronTrim"
+  ]
+}

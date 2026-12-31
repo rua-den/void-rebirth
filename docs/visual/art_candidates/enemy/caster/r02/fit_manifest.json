@@ -1,0 +1,364 @@
+{
+  "status": "REVIEW_ONLY",
+  "not_runtime": true,
+  "profile": "caster",
+  "source_sha256": "bca4d7d113332429da89149404e0df76ee76155718f60de5e1b18e949661b074",
+  "source_component_count": 17,
+  "packed_count": 14,
+  "atlas_size": [
+    768,
+    122
+  ],
+  "bake_scale": 3,
+  "source_scene": "res://game/presentation/enemies/scenes/spitter.tscn",
+  "parts": {
+    "BackThigh": [
+      4,
+      4,
+      27,
+      68,
+      -4.5,
+      -4.5,
+      9.0,
+      22.5
+    ],
+    "BackCalf": [
+      35,
+      4,
+      18,
+      63,
+      -3.0,
+      -3.0,
+      6.0,
+      21.0
+    ],
+    "BackFoot": [
+      57,
+      4,
+      54,
+      24,
+      -6.0,
+      -4.0,
+      18.0,
+      8.0
+    ],
+    "FrontThigh": [
+      115,
+      4,
+      27,
+      68,
+      -4.5,
+      -4.5,
+      9.0,
+      22.5
+    ],
+    "FrontCalf": [
+      146,
+      4,
+      18,
+      63,
+      -3.0,
+      -3.0,
+      6.0,
+      21.0
+    ],
+    "FrontFoot": [
+      168,
+      4,
+      54,
+      24,
+      -6.0,
+      -4.0,
+      18.0,
+      8.0
+    ],
+    "Torso": [
+      226,
+      4,
+      111,
+      90,
+      -16,
+      -24,
+      37,
+      30
+    ],
+    "Gland": [
+      341,
+      4,
+      96,
+      114,
+      -16,
+      -22,
+      32,
+      38
+    ],
+    "NeckSeg": [
+      441,
+      4,
+      36,
+      78,
+      -6,
+      -5,
+      12,
+      26
+    ],
+    "Head": [
+      481,
+      4,
+      105,
+      84,
+      -10,
+      -14,
+      35,
+      28
+    ],
+    "FrontArm": [
+      590,
+      4,
+      18,
+      42,
+      -3,
+      -3,
+      6,
+      14
+    ],
+    "FrontFore": [
+      612,
+      4,
+      21,
+      39,
+      -3,
+      -3,
+      7,
+      13
+    ],
+    "CasterRuneLeft": [
+      637,
+      4,
+      36,
+      84,
+      3.0,
+      -19.0,
+      12.0,
+      28.0
+    ],
+    "CasterRuneRight": [
+      677,
+      4,
+      36,
+      84,
+      3.0,
+      -19.0,
+      12.0,
+      28.0
+    ]
+  },
+  "alpha_threshold": 32,
+  "components": [
+    {
+      "mount": "BackThigh",
+      "source_bounds": [
+        90,
+        77,
+        220,
+        227
+      ],
+      "foreground_pixels": 12855,
+      "isolated_rgba_sha256": "a9550ea0f5b3ff949a41e9b01ea03ccc26c6b9028af6071833d6480292fe47e6",
+      "review_only": false
+    },
+    {
+      "mount": "BackCalf",
+      "source_bounds": [
+        386,
+        91,
+        507,
+        221
+      ],
+      "foreground_pixels": 8967,
+      "isolated_rgba_sha256": "eea05748227632e43ffcb6f61df21499297db0e14a7fe59d728d22f721efff2e",
+      "review_only": false
+    },
+    {
+      "mount": "BackFoot",
+      "source_bounds": [
+        661,
+        138,
+        813,
+        198
+      ],
+      "foreground_pixels": 6959,
+      "isolated_rgba_sha256": "c232e40da2c1e5390b5f25f20750be07b521a42da9fc9491f0d0142cb7808b19",
+      "review_only": false
+    },
+    {
+      "mount": "FrontThigh",
+      "source_bounds": [
+        950,
+        66,
+        1109,
+        234
+      ],
+      "foreground_pixels": 17082,
+      "isolated_rgba_sha256": "41a107828caa9d38ef5da09c0b0634f24c87e2e61db33a081e1ab080d1548ebc",
+      "review_only": false
+    },
+    {
+      "mount": "FrontCalf",
+      "source_bounds": [
+        1260,
+        89,
+        1366,
+        227
+      ],
+      "foreground_pixels": 9194,
+      "isolated_rgba_sha256": "fe67b7e1989f988d3e8fa68d28291a02b9b3c91cfc89ae0d5d1ce105c3b1f344",
+      "review_only": false
+    },
+    {
+      "mount": "FrontFoot",
+      "source_bounds": [
+        1544,
+        148,
+        1679,
+        214
+      ],
+      "foreground_pixels": 7065,
+      "isolated_rgba_sha256": "1842088810f501d4251a0cd1b8198df2d522e7712ec490690ca315273b62c4b7",
+      "review_only": false
+    },
+    {
+      "mount": "Torso",
+      "source_bounds": [
+        50,
+        349,
+        253,
+        549
+      ],
+      "foreground_pixels": 27167,
+      "isolated_rgba_sha256": "a1de9862fd553b88bbced1ab9f9bd9a1d2072817975426279638e3e543e5eb33",
+      "review_only": false
+    },
+    {
+      "mount": "Gland",
+      "source_bounds": [
+        364,
+        342,
+        538,
+        549
+      ],
+      "foreground_pixels": 24114,
+      "isolated_rgba_sha256": "5d0cda6f7b66c333280e7dea1dc7010e5cb74d9be98111f9215ffe0c65826973",
+      "review_only": false
+    },
+    {
+      "mount": "NeckSeg",
+      "source_bounds": [
+        688,
+        392,
+        792,
+        504
+      ],
+      "foreground_pixels": 5799,
+      "isolated_rgba_sha256": "f21e8147fb7abc5f719af2096511c052300a7b14e362a63e90cf26adee2cfc31",
+      "review_only": false
+    },
+    {
+      "mount": "Head",
+      "source_bounds": [
+        924,
+        354,
+        1133,
+        534
+      ],
+      "foreground_pixels": 23620,
+      "isolated_rgba_sha256": "065ad5db52fec2b038cb502b0b6ceee696fa37d5c78ec32d5f540ed035f245b6",
+      "review_only": false
+    },
+    {
+      "mount": "FrontArm",
+      "source_bounds": [
+        1274,
+        387,
+        1373,
+        497
+      ],
+      "foreground_pixels": 6611,
+      "isolated_rgba_sha256": "45d8274c98b62066b274c14b5eaae2d217008c0c9464af10ecd58170d7f43151",
+      "review_only": false
+    },
+    {
+      "mount": "FrontFore",
+      "source_bounds": [
+        1572,
+        403,
+        1675,
+        512
+      ],
+      "foreground_pixels": 5135,
+      "isolated_rgba_sha256": "410b5be52c2c9f74435462941a389aabdc35523ab9544b90128d5918a998dc0d",
+      "review_only": false
+    },
+    {
+      "mount": "CasterRuneLeft",
+      "source_bounds": [
+        110,
+        649,
+        194,
+        836
+      ],
+      "foreground_pixels": 7828,
+      "isolated_rgba_sha256": "36e444941efbf571d85caf87f1e95fa0a7549a9e4dd0387515d13af32ab8b492",
+      "review_only": false
+    },
+    {
+      "mount": "CasterRuneRight",
+      "source_bounds": [
+        401,
+        649,
+        486,
+        836
+      ],
+      "foreground_pixels": 7901,
+      "isolated_rgba_sha256": "1e9d06184b2453ce5191aadfb8548fd7a38d5cc89f7ec51ff6be83a7c4a083f6",
+      "review_only": false
+    },
+    {
+      "mount": "Quill0",
+      "source_bounds": [
+        725,
+        695,
+        760,
+        806
+      ],
+      "foreground_pixels": 2239,
+      "isolated_rgba_sha256": "62b638850e65d3bebeaa7328950adb940e3ef40d7fa1da456b49e639898cc247",
+      "review_only": true
+    },
+    {
+      "mount": "Quill1",
+      "source_bounds": [
+        1017,
+        676,
+        1058,
+        806
+      ],
+      "foreground_pixels": 2943,
+      "isolated_rgba_sha256": "0f6ecb0ae4ffa79e0e07466cb1d3584c34b18cc3aacccd5acdd99155eea3f385",
+      "review_only": true
+    },
+    {
+      "mount": "Quill2",
+      "source_bounds": [
+        1314,
+        685,
+        1347,
+        805
+      ],
+      "foreground_pixels": 2181,
+      "isolated_rgba_sha256": "c13ddaac8380d074f22321b077b24a0b00ca04346253886238c66dc418730051",
+      "review_only": true
+    }
+  ],
+  "preview_sha256": "9768fd66ef298b725abf16ebf83454212a9ca2d1b39a46441a690101b69ff560"
+}

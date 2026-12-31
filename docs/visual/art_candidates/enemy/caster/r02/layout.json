@@ -1,0 +1,357 @@
+{
+  "profile": "caster",
+  "source_commit": "70af609c12dec97e8c8a02366da880629cf5b18a",
+  "source_sha256": "bca4d7d113332429da89149404e0df76ee76155718f60de5e1b18e949661b074",
+  "source_size": [
+    1774,
+    887
+  ],
+  "host_scene": "res://game/presentation/enemies/scenes/spitter.tscn",
+  "status": "REVIEW_ONLY",
+  "description": "R02 targeted material revision accepted by source QA/Advisor; same native register, actual new alpha component boxes. R01 remains HOLD_MATERIAL and immutable. Three integrated gland quills intentionally excluded from separate mounts; live Eye and MouthGlow preserved.",
+  "alpha_threshold": 32,
+  "pixels_per_unit": 3,
+  "atlas_width": 768,
+  "gutter": 4,
+  "components": [
+    {
+      "name": "BackThigh",
+      "source_bounds": [
+        90,
+        77,
+        220,
+        227
+      ],
+      "mount_path": "Body/Pelvis/BackThigh",
+      "rotation_ccw": 10,
+      "flip_x": false,
+      "bounds": [
+        -4.5,
+        -4.5,
+        9.0,
+        22.5
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackCalf",
+      "source_bounds": [
+        386,
+        91,
+        507,
+        221
+      ],
+      "mount_path": "Body/Pelvis/BackThigh/BackCalf",
+      "rotation_ccw": -15,
+      "flip_x": false,
+      "bounds": [
+        -3.0,
+        -3.0,
+        6.0,
+        21.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "BackFoot",
+      "source_bounds": [
+        661,
+        138,
+        813,
+        198
+      ],
+      "mount_path": "Body/Pelvis/BackThigh/BackCalf/BackFoot",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -6.0,
+        -4.0,
+        18.0,
+        8.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontThigh",
+      "source_bounds": [
+        950,
+        66,
+        1109,
+        234
+      ],
+      "mount_path": "Body/Pelvis/FrontThigh",
+      "rotation_ccw": 20,
+      "flip_x": false,
+      "bounds": [
+        -4.5,
+        -4.5,
+        9.0,
+        22.5
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontCalf",
+      "source_bounds": [
+        1260,
+        89,
+        1366,
+        227
+      ],
+      "mount_path": "Body/Pelvis/FrontThigh/FrontCalf",
+      "rotation_ccw": 12,
+      "flip_x": false,
+      "bounds": [
+        -3.0,
+        -3.0,
+        6.0,
+        21.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontFoot",
+      "source_bounds": [
+        1544,
+        148,
+        1679,
+        214
+      ],
+      "mount_path": "Body/Pelvis/FrontThigh/FrontCalf/FrontFoot",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -6.0,
+        -4.0,
+        18.0,
+        8.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Torso",
+      "source_bounds": [
+        50,
+        349,
+        253,
+        549
+      ],
+      "mount_path": "Body/Pelvis/Torso",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -16,
+        -24,
+        37,
+        30
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Gland",
+      "source_bounds": [
+        364,
+        342,
+        538,
+        549
+      ],
+      "mount_path": "Body/Pelvis/Torso/Gland",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -16,
+        -22,
+        32,
+        38
+      ],
+      "review_only": false
+    },
+    {
+      "name": "NeckSeg",
+      "source_bounds": [
+        688,
+        392,
+        792,
+        504
+      ],
+      "mount_path": "Body/Pelvis/Torso/Neck/NeckSeg",
+      "rotation_ccw": 35,
+      "flip_x": false,
+      "bounds": [
+        -6,
+        -5,
+        12,
+        26
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Head",
+      "source_bounds": [
+        924,
+        354,
+        1133,
+        534
+      ],
+      "mount_path": "Body/Pelvis/Torso/Neck/Head",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -10,
+        -14,
+        35,
+        28
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontArm",
+      "source_bounds": [
+        1274,
+        387,
+        1373,
+        497
+      ],
+      "mount_path": "Body/Pelvis/Torso/FrontArm",
+      "rotation_ccw": 20,
+      "flip_x": false,
+      "bounds": [
+        -3,
+        -3,
+        6,
+        14
+      ],
+      "review_only": false
+    },
+    {
+      "name": "FrontFore",
+      "source_bounds": [
+        1572,
+        403,
+        1675,
+        512
+      ],
+      "mount_path": "Body/Pelvis/Torso/FrontArm/FrontFore",
+      "rotation_ccw": -20,
+      "flip_x": false,
+      "bounds": [
+        -3,
+        -3,
+        7,
+        13
+      ],
+      "review_only": false
+    },
+    {
+      "name": "CasterRuneLeft",
+      "source_bounds": [
+        110,
+        649,
+        194,
+        836
+      ],
+      "mount_path": "Body/Pelvis/Torso/Neck/Head/CasterRune/CasterRuneLeft",
+      "rotation_ccw": 0,
+      "flip_x": true,
+      "bounds": [
+        3.0,
+        -19.0,
+        12.0,
+        28.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "CasterRuneRight",
+      "source_bounds": [
+        401,
+        649,
+        486,
+        836
+      ],
+      "mount_path": "Body/Pelvis/Torso/Neck/Head/CasterRune/CasterRuneRight",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        3.0,
+        -19.0,
+        12.0,
+        28.0
+      ],
+      "review_only": false
+    },
+    {
+      "name": "Quill0",
+      "source_bounds": [
+        725,
+        695,
+        760,
+        806
+      ],
+      "mount_path": "Body/Pelvis/Torso/Gland/Quill0",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -5.0,
+        -11.0,
+        8.0,
+        12.0
+      ],
+      "review_only": true
+    },
+    {
+      "name": "Quill1",
+      "source_bounds": [
+        1017,
+        676,
+        1058,
+        806
+      ],
+      "mount_path": "Body/Pelvis/Torso/Gland/Quill1",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -4.0,
+        -11.0,
+        7.0,
+        12.0
+      ],
+      "review_only": true
+    },
+    {
+      "name": "Quill2",
+      "source_bounds": [
+        1314,
+        685,
+        1347,
+        805
+      ],
+      "mount_path": "Body/Pelvis/Torso/Gland/Quill2",
+      "rotation_ccw": 0,
+      "flip_x": false,
+      "bounds": [
+        -3.0,
+        -11.0,
+        6.0,
+        12.0
+      ],
+      "review_only": true
+    }
+  ],
+  "live_parts": [
+    "Eye",
+    "MouthGlow"
+  ],
+  "conditional_stock_paint": [
+    "GlandSpotA",
+    "GlandSpotB",
+    "GlandSpotC",
+    "Quill0",
+    "Quill1",
+    "Quill2",
+    "Belly",
+    "Snout",
+    "Mouth",
+    "Frill"
+  ]
+}
