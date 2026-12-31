@@ -100,6 +100,9 @@ No new skill ids. Each family already has a normal attack, a weapon active, a we
 ### V101-D99 Weapon active evolution (D19) (T)
 By mastery of the equipped family, on all 15 actives through one typed upgrade row: at mastery 40, all damage coefficients x1.15; at mastery 80, x1.30 and cooldown x0.85 (integers, floored). It covers direct, supplemental, chain and zone coefficients, is fixed when the action is accepted, and adds no damage path. No rank gate; mastery cap stays 80.
 
+### V101-D103 When evolution applies
+A mastery threshold crossed during an attempt applies from the next spawn or weapon-family swap. No mid-attempt rebind of actions.
+
 ### V101-D100 Tier IV and V gear (T)
 Tier IV: Lv.80, Rank II. Tier V: Lv.150, Rank III. Same tier compiler with flat rolls at 6.4x and 9.6x of Tier 1 (Tier III is 4.0x). Reuse Tier III visual and icon keys and salvage/enhance factors. Source: Area 08 drops and Rift Silver use the higher of the area tier and the character's rank tier. Lower tiers stay usable.
 
