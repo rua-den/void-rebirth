@@ -130,9 +130,11 @@ static func _abbey(rig: EnemyRig, id: StringName) -> void:
 			_poly(head,[Vector2(-22,-9),Vector2(-40,-26),Vector2(-20,-20),Vector2(-2,-13),Vector2(10,-6)],edge)
 			_poly(torso,[Vector2(-21,2),Vector2(-46,10),Vector2(-30,-2),Vector2(-48,-8),Vector2(-12,-11)],sea)
 		&"drowned_prior":
-			_poly(head,[Vector2(-16,-4),Vector2(-13,-24),Vector2(0,-37),Vector2(13,-23),Vector2(14,-4)],gold)
-			_poly(head,[Vector2(-10,-8),Vector2(0,-30),Vector2(9,-8)],slate)
-			_bell(torso,Vector2(26,0),1.05)
+			var mitre := _poly(head,[Vector2(-16,-4),Vector2(-13,-24),Vector2(0,-37),Vector2(13,-23),Vector2(14,-4)],gold)
+			mitre.name = "DrownedPriorMitre"
+			var inset := _poly(head,[Vector2(-10,-8),Vector2(0,-30),Vector2(9,-8)],slate)
+			inset.name = "DrownedPriorMitreInset"
+			_bell(torso, Vector2(26,0), 1.05, "DrownedPrior")
 		&"abbess_of_tides":
 			for side: float in [-1.0,1.0]:
 				var veil := _poly(head,[Vector2(-9,-11),Vector2(-23,-20),Vector2(-36,-15),Vector2(-41,28),Vector2(-33,49),Vector2(-24,19),Vector2(-19,27),Vector2(-17,-2)],sea)

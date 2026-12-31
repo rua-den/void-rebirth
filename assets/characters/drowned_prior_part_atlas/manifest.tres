@@ -1,0 +1,27 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://game/presentation/enemies/rig/grunt_part_atlas_manifest.gd" id="1_manifest"]
+
+[resource]
+script = ExtResource("1_manifest")
+version = 1
+source_scene = "res://game/presentation/enemies/scenes/shieldbearer.tscn"
+bake_scale = 1
+atlas_size = Vector2i(512, 756)
+parts = {
+"BackThigh": [4,4,78,115,-9,-5,15.6,23],
+"BackCalf": [86,4,65,120,-7,-5,13,24],
+"BackFoot": [155,4,68,60,-8,-7.2,13.6,12],
+"FrontThigh": [227,4,76,115,-9,-5,15.2,23],
+"FrontCalf": [307,4,62,120,-8,-5,12.4,24],
+"FrontFoot": [373,4,66,60,-9,-7.2,13.2,12],
+"Torso": [4,128,163,225,-18,-42,32.6,45],
+"Tabard": [171,128,70,150,-7,-3,14,30],
+"BackArm": [245,128,70,115,-8,-5,14,23],
+"BackFore": [319,128,56,100,-7,-4,11.2,20],
+"Pauldron": [379,128,88,155,-11,-12,17.6,31],
+"Head": [4,357,124,220,-12,-40,24.8,44],
+"ShieldArm": [132,357,59,140,-6,-5,11.8,28],
+"Slab": [195,357,185,395,-10,-41,37,79],
+"DrownedPriorBell": [384,357,107,145,-10,-14,21.4,29]
+}
