@@ -1,0 +1,85 @@
+{
+  "verdict": "GO_HOSTNAME_ONLY",
+  "candidate": "6b69b0b125d9f96fd287cffddb67297a042f3f5c",
+  "candidate_tree": "37485c251441d6590d09058a15b62a0195a9197d",
+  "base": "e0368f3aee934efcdffacf80011b4897797efd73",
+  "tested_synthetic_merge": "1771b1c8961c18a61763d14f79fe865a2e4d0f25",
+  "synthetic_file_changes": 0,
+  "canonical_run": "https://github.com/rua-den/void-rebirth/actions/runs/52918544542",
+  "canonical_status": "success",
+  "official_jobs": "4/4 success",
+  "raw_artifacts": [
+    {
+      "assertions": 46683,
+      "feature": "BLOCKED",
+      "id": 18310622546,
+      "negative_controls": 7,
+      "sha256": "sha256:01bf191ec8a910220b168db1848efb7d784275aa8027644c3f4bb478e611b501",
+      "suites": 33,
+      "targets": {
+        "V101_LOOP_AREA_VIEW": [
+          36,
+          730
+        ]
+      },
+      "tests": 747
+    },
+    {
+      "assertions": 64158,
+      "feature": "BLOCKED",
+      "id": 18309809531,
+      "negative_controls": 7,
+      "sha256": "sha256:db135a198afb2ba035b4581c2283bce24ada9fc623235f34e7536e177b1cd3a0",
+      "suites": 32,
+      "targets": {},
+      "tests": 797
+    },
+    {
+      "assertions": 38924,
+      "feature": "BLOCKED",
+      "id": 18310968341,
+      "negative_controls": 7,
+      "sha256": "sha256:16d9b51d433887a5aa8e9f5ca20056e2730beabb46f1290d0dae09401ee63d99",
+      "suites": 33,
+      "targets": {
+        "V04": [
+          75,
+          7760
+        ]
+      },
+      "tests": 684
+    },
+    {
+      "assertions": 59758,
+      "feature": "BLOCKED",
+      "id": 18310569030,
+      "negative_controls": 7,
+      "sha256": "sha256:d78b7de40a5bb22e67464b40cb83e4ac62e760b4cdf03419008300eab5751cc9",
+      "suites": 33,
+      "targets": {},
+      "tests": 738
+    }
+  ],
+  "totals": {
+    "suites": 131,
+    "tests": 2966,
+    "assertions": 209523,
+    "negative_controls": 28,
+    "V04": [
+      75,
+      7760
+    ],
+    "area_view": [
+      36,
+      730
+    ]
+  },
+  "prior_native_and_route_proof": {
+    "original_candidate": "3f71bff5170becda4aa8397bee9c9f016bd8e0f1",
+    "original_head_verified": true,
+    "comparison_to_final": "sole `.github/workflows/bootstrap.yml` exact timeout-minutes:10→15 replacement; all runtime, assets, tests and QA inputs byte-identical",
+    "transferred_by_runtime_equivalence": true,
+    "fresh_native_or_route_execution_on_new_SHA": false
+  },
+  "limits": "No newly generated or registered atlas, count remains 24/33, no physical Windows qualification or performance measurement; QA GO for hostname and CI envelope scope only."
+}
