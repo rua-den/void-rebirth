@@ -39,11 +39,12 @@ static func create(
 
 
 ## EXP needed to leave `level`. Returns -1 when the level is outside 1..max_level-1 (the cap
-## level has no threshold: exp is held at 0 there).
+## level has no threshold: exp is held at 0 there). V101-D90: flat above the curve's last level.
 func exp_to_next(level: int) -> int:
 	if level < 1 or level >= max_level:
 		return -1
-	return threshold_constant + threshold_linear * level + threshold_quadratic * level * level
+	var step := mini(level, RankRules.XP_CURVE_FLAT_LEVEL)
+	return threshold_constant + threshold_linear * step + threshold_quadratic * step * step
 
 
 func is_boss(enemy_id: StringName) -> bool:
@@ -70,7 +71,7 @@ func validate() -> ValidationResult:
 			var need: int = exp_to_next(level)
 			if need <= 0:
 				result.add(CODE_BAD_THRESHOLD, source, "thresholds[%d]" % level, "Threshold must be > 0.")
-			elif need <= previous:
+			elif need <= previous and level <= RankRules.XP_CURVE_FLAT_LEVEL:
 				result.add(
 					CODE_BAD_THRESHOLD, source, "thresholds[%d]" % level, "Thresholds must strictly increase."
 				)

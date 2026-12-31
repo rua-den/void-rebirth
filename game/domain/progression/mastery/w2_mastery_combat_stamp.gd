@@ -33,8 +33,9 @@ func equals(other: W2MasteryCombatStamp) -> bool:
 
 func valid_for(primary: EffectivePrimarySnapshot, character_level: int) -> bool:
 	return (primary != null and primary.family_id() == _family_id and V101ItemTemplate.supports_weapon_family(_family_id)
-		and character_level >= 1 and character_level <= V101WeaponMasteryRules.MAX_MASTERY_LEVEL
-		and _effective_level >= 0 and _effective_level <= character_level)
+		and character_level >= 1 and character_level <= RankRules.MAX_LEVEL
+		and _effective_level >= 0
+		and _effective_level <= mini(character_level, V101WeaponMasteryRules.MAX_MASTERY_LEVEL))
 
 
 func qualifies_for(definition: ActionDef) -> bool:

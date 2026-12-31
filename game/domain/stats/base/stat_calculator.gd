@@ -10,7 +10,7 @@ extends RefCounted
 
 const MIN_LEVEL: int = 1
 ## Closed Beta playable cap. This is a pilot numeric guard, not rank eligibility.
-const MAX_V101_LEVEL: int = 80
+const MAX_V101_LEVEL: int = RankRules.MAX_LEVEL
 ## Engineering safety cap: with bounded inputs this keeps sums/products inside int64.
 ## Never truncate rows; reject a payload exceeding the cap.
 const MAX_V101_CONTRIBUTIONS: int = 4096

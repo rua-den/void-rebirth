@@ -1,7 +1,7 @@
 class_name V101FirstAdvancement
 extends RefCounted
 ## V101-D02/03/04/05/15/16/31/32, C02. This stages a detached progression
-## candidate only. The authoritative application must bind the selected
+## candidate only; V101-D95 adds Rank II and III through `stage_rank_up`. The authoritative application must bind the selected
 ## character, use its last durable world, and publish against the same
 ## revision. No storage, rewards, equipment, or runtime commands are issued.
 
@@ -11,6 +11,9 @@ const CODE_SCOPE: StringName = &"invalid_first_advancement_scope"
 const CODE_FOUNDATION: StringName = &"durable_foundation_required"
 const CODE_PROFESSION: StringName = &"invalid_first_profession"
 const CODE_RESERVE_POLICY: StringName = &"invalid_rank1_reserve_policy"
+const CODE_GATE: StringName = &"advancement_requirement_missing"
+## V101-D95 (temporary tuning): banked EXP released by Rank II/III buys at most this many levels.
+const RANK_UP_RELEASE_LEVELS: int = 5
 
 
 class CharacterInput extends RefCounted:
@@ -52,7 +55,7 @@ class Plan extends RefCounted:
 		return _record.duplicate_record()
 
 	func allocation() -> AttributeAllocation:
-		return AttributeAllocation.restore(_record.level, AttributeAllocation.RANK_1, _allocation.earned(),
+		return AttributeAllocation.restore(_record.level, rank_id, _allocation.earned(),
 			_allocation.allocations(), _allocation.unspent(), ValidationResult.new())
 
 
@@ -190,10 +193,68 @@ static func stage(current: CharacterInput, completion: FoundationCompletion, pro
 			# The shared service calls capped overflow discarded. This caller
 			# subtracts only applied points; the unspent remainder stays banked.
 			released = result.applied
+	return _plan(current, profession, family, AttributeAllocation.RANK_1, record, ledger, released)
+
+
+## V101-D91/D92/D95: Rank II or III, one candidate for one save. The profession is kept, all
+## allocated points are refunded and banked EXP buys at most five levels; the rest stays banked.
+## `table` is the x100 table of the target rank (`ExpFixtureData.for_rank`). Grants levels and
+## attribute points only; skill points follow from the level.
+static func stage_rank_up(current: CharacterInput, facts: AdvancementGate.Facts,
+		table: LevelingTable, diag: ValidationResult) -> Plan:
+	if diag == null or not diag.is_valid():
+		return null
+	if (current == null or current._record == null or current._allocation == null
+			or RankRules.order(current._rank_id) < 1 or RankRules.next(current._rank_id) == &""
+			or current._record.level != RankRules.cap(current._rank_id) or current._record.exp_points != 0
+			or not V101ItemTemplate.valid_id(current._id) or not _safe(current._revision)
+			or not _safe(current._reserve_x100)):
+		_issue(diag, CODE_SCOPE, "character", "Only a current character at its rank cap can advance.")
+		return null
+	var target := RankRules.next(current._rank_id)
+	if (facts == null or facts.character_id != current._id or facts.rank_id != current._rank_id
+			or facts.level != current._record.level or facts.durable_revision <= 0
+			or facts.durable_revision > current._revision):
+		_issue(diag, CODE_SCOPE, "facts", "Gate facts must be durable for the selected character.")
+		return null
+	var unmet := AdvancementGate.missing(target, facts)
+	if not unmet.is_empty():
+		for requirement: StringName in unmet:
+			_issue(diag, CODE_GATE, String(requirement), "Advancement requirement not met.")
+		return null
+	if not _valid_policy(table, 0, diag, RankRules.cap(target)):
+		return null
+	var ledger := current._allocation.stage_rank_advancement(current._record.level, current._rank_id)
+	if ledger == null:
+		_issue(diag, CODE_SCOPE, "allocation", "Cannot stage the advancement refund.")
+		return null
+	var record := current._record.duplicate_record()
+	var budget := 0
+	for level: int in range(record.level, mini(record.level + RANK_UP_RELEASE_LEVELS, table.max_level)):
+		budget += table.exp_to_next(level)
+	var offered := mini(current._reserve_x100, budget)
+	var released := 0
+	if offered > 0:
+		var result := LevelingService.apply_exp(record, table, offered)
+		diag.merge(result.diagnostics)
+		if not result.accepted or not diag.is_valid():
+			return null
+		if result.levels_gained > 0 and not ledger.grant_levels(current._record.level, record.level, target):
+			_issue(diag, CODE_SCOPE, "allocation", "Reserve level transition cannot grant points.")
+			return null
+		released = result.applied
+	return _plan(current, current._class_id, _career_family(current._class_id), target, record,
+		ledger, released)
+
+
+static func _plan(current: CharacterInput, profession: StringName, family: StringName,
+		target: StringName, record: ProgressionRecord, ledger: AttributeAllocation,
+		released: int) -> Plan:
 	var out := Plan.new()
 	out.character_id = current._id
 	out.expected_revision = current._revision
 	out.class_id = profession
+	out.rank_id = target
 	out.career_family_id = family
 	out.refunded_points = current._allocation.earned() - current._allocation.unspent()
 	out.levels_from_reserve = record.level - current._record.level
@@ -214,14 +275,15 @@ static func _career_family(profession: StringName) -> StringName:
 ## Validate the existing table before using it; guard its polynomial from
 ## integer overflow first, including unusually large but authored thresholds.
 @warning_ignore("integer_division")
-static func _valid_policy(table: LevelingTable, limit: int, diag: ValidationResult) -> bool:
-	if (table == null or table.max_level != AttributeAllocation.RANK_1_CAP or not _safe(limit)
+static func _valid_policy(table: LevelingTable, limit: int, diag: ValidationResult,
+		cap: int = AttributeAllocation.RANK_1_CAP) -> bool:
+	if (table == null or table.max_level != cap or not _safe(limit)
 			or not _safe(table.threshold_constant) or not _safe(table.threshold_linear)
 			or not _safe(table.threshold_quadratic) or not _safe(table.exp_scale_pct_per_wave)
 			or not _valid_award_values(table.base_exp) or not _valid_award_values(table.boss_exp)):
-		_issue(diag, CODE_RESERVE_POLICY, "table", "Expected an exact Rank I table and bounded release allowance.")
+		_issue(diag, CODE_RESERVE_POLICY, "table", "Expected an exact target-rank table and bounded release allowance.")
 		return false
-	var last_threshold_level := AttributeAllocation.RANK_1_CAP - 1
+	var last_threshold_level := mini(cap - 1, RankRules.XP_CURVE_FLAT_LEVEL)
 	var budget := EXACT_MAX - table.threshold_constant
 	if table.threshold_linear > budget / last_threshold_level:
 		_issue(diag, CODE_RESERVE_POLICY, "thresholds", "Linear threshold exceeds the exact x100 domain.")

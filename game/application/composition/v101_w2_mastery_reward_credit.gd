@@ -10,7 +10,7 @@ static func reconcile(before: Dictionary, after: Dictionary, claims: Array[Dicti
 	var bank: Dictionary = before["mastery_by_family"].duplicate(true)
 	var rank := StringName(before["rank_id"])
 	var career: StringName = career_family(StringName(before.get("class_id", "base"))) \
-		if rank == AttributeAllocation.RANK_1 else &""
+		if RankRules.order(rank) >= 1 else &""
 	if (capture == null or session == null or step == null or player == null or not step.ran
 			or session.generation() != step.generation or session.attempt_id() != step.attempt_id
 			or player.generation != step.generation or player.actor_id <= 0
@@ -18,11 +18,11 @@ static func reconcile(before: Dictionary, after: Dictionary, claims: Array[Dicti
 			or StringName(after["character_id"]) != step.character_id
 			or int(before["attempt_counter"]) != step.attempt_id
 			or int(after["attempt_counter"]) != step.attempt_id
-			or (rank != AttributeAllocation.BASE and rank != AttributeAllocation.RANK_1)
+			or not RankRules.has(rank)
 			or StringName(after["rank_id"]) != rank):
 		return bank
 	var accepted := capture.entries()
-	var cap := AttributeAllocation.RANK_1_CAP if rank == AttributeAllocation.RANK_1 else AttributeAllocation.BASE_CAP
+	var cap := RankRules.cap(rank)
 	if not _matches_awarded_exp(before, after, claims, receipts, table, accepted, cap, facts):
 		return bank
 	for index: int in accepted.size():

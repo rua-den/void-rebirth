@@ -16,6 +16,9 @@ const Merchant := preload("res://game/application/composition/v101_merchant.gd")
 const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
 const _SALVAGE_WALLET_LIMIT: int = SaveWireNumbers.MAX_SAFE_INTEGER
 const CODE_LAST_PLAYABLE_WEAPON: StringName = &"salvage_last_playable_weapon"
+## Owner lock 04.1: five slots, each open from the start.
+const ROSTER_SLOTS := 5
+const CODE_ROSTER_FULL: StringName = &"roster_full"
 
 const _W2_REWARD_ROOT_WRITES: Array[String] = ["characters", "item_instances", "next_item_counter"]
 const _W2_REWARD_ROW_WRITES: Array[String] = ["level", "exp", "exp_reserve",
@@ -372,6 +375,31 @@ func select_character(id: StringName, expected_revision: int, safe_boundary: boo
 	if not saved.succeeded():
 		return false
 	_publish(candidate, _items, _revision + 1, true)
+	return true
+
+
+## Creates the next Base row with its one-time starters and selects it in one durable write.
+## A replayed or stale revision, a full roster or a failed save changes nothing; rows beyond the
+## five slots are kept and only block further creation.
+func create_character(expected_revision: int, safe_boundary: bool, run_seed: int,
+		diag: ValidationResult) -> bool:
+	_settle()
+	if not _check_menu(expected_revision, safe_boundary, diag):
+		return false
+	if _profile["characters"].size() >= ROSTER_SLOTS:
+		diag.add(CODE_ROSTER_FULL, "v101_profile_runtime", "characters", "All five character slots are in use.")
+		return false
+	var candidate := _profile.duplicate(true)
+	if not V101ProfileBootstrap.stage_base_character(candidate, run_seed, _catalog, _w2_playtest, diag):
+		return false
+	var owner := V101ItemWireCodec.decode(candidate, _catalog, diag)
+	if owner == null or not diag.is_valid():
+		return false
+	var saved := _store.save_snapshot(SaveSnapshot.create(_stamp(candidate)))
+	diag.merge(saved.diagnostics)
+	if not saved.succeeded():
+		return false
+	_publish(candidate, owner, _revision + 1, true)
 	return true
 
 
@@ -1277,7 +1305,9 @@ func menu_projection() -> Dictionary:
 		for slot: StringName in V101ItemTemplate.SLOT_ORDER:
 			if slots.has(slot):
 				gear[String(slot)] = _item_row(slots[slot])
-	return {"available_characters": roster, "inventory": pack, "equipment": gear,
+	# `roster_used` counts every stored row, also one this route cannot offer for selection.
+	return {"available_characters": roster, "roster_slot_limit": ROSTER_SLOTS, "roster_used": characters.size(),
+		"inventory": pack, "equipment": gear,
 		"equipment_slots": V101ItemTemplate.SLOT_ORDER.duplicate(),
 		"weapon_family": String(weapon_family()) if visible else ""}
 

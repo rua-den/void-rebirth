@@ -104,7 +104,7 @@ By mastery of the equipped family, on all 15 actives through one typed upgrade r
 Tier IV: Lv.80, Rank II. Tier V: Lv.150, Rank III. Same tier compiler with flat rolls at 6.4x and 9.6x of Tier 1 (Tier III is 4.0x). Reuse Tier III visual and icon keys and salvage/enhance factors. Source: Area 08 drops and Rift Silver use the higher of the area tier and the character's rank tier. Lower tiers stay usable.
 
 ### V101-D101 Save version 9
-Admits `rank_2`, `rank_3`, levels to 200 and tiers 4-5. No new character field. Version 8 loads without a rewrite until the next normal save; older builds reject version 9 and keep the file.
+Admits `rank_2`, `rank_3`, levels to 200 and tiers 4-5. No new character field. Version 8 loads without a rewrite until the next normal save; older builds reject version 9 and keep the file. The first version 9 write keeps the exact version 8 bytes once as `profile.v8.json`, which is never loaded or overwritten; if that copy fails, the write does not happen.
 
 ### V101-D102 Testing at high level
 No in-game cheat or launch flag. A generator in `tests/` writes throwaway user-data saves (Lv.79, Lv.80 ready, Lv.149, Lv.150 ready) through the real codec, for tests and owner playtest.

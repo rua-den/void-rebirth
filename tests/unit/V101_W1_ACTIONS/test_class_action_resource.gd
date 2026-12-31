@@ -69,7 +69,7 @@ func test_slot_cap_and_setup_validation() -> void:
 	assert_false(scheduler.register_class_actions(source, &"rank_1", ids, &"fixture_resource", 100, 30, 1, 60))
 	ids = [&"fixture_class_active", &"second"]
 	assert_false(scheduler.register_class_actions(source, &"base", ids, &"fixture_resource", 100, 30, 1, 60))
-	assert_false(scheduler.register_class_actions(source, &"rank_2", ids, &"fixture_resource", 100, 30, 1, 60))
+	assert_false(scheduler.register_class_actions(source, &"rank_4", ids, &"fixture_resource", 100, 30, 1, 60))
 	assert_false(scheduler.register_class_actions(source, &"rank_1", ids, &"fixture_resource", 100, 101, 1, 60))
 	assert_false(scheduler.register_class_actions(source, &"rank_1", ids, &"fixture_resource", 100, 30, 1, 0))
 	assert_false(_register(scheduler, ActorRef.create(2, 1)))

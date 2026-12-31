@@ -5,7 +5,6 @@ extends RefCounted
 ## No skill learning, permanent class state, independent clock or persistence here.
 ## Amount units are the registrant's; a ClassResourceRule pool uses hundredths (V101-D46).
 
-const MAX_RANK_1_SLOTS: int = 2
 const NOT_LOADED: StringName = &"class_action_not_loaded"
 const WRONG_RESOURCE: StringName = &"class_action_wrong_resource"
 const INSUFFICIENT_RESOURCE: StringName = &"class_action_insufficient_resource"
@@ -29,8 +28,8 @@ static func create(
 	capacity: int, initial: int, regen_amount: int, interval_ticks: int,
 	rule: ClassResourceRule = null
 ) -> ClassActionState:
-	# Base has no class-active slots; future ranks are not playable.
-	if rank_id != &"rank_1" or action_ids.size() > MAX_RANK_1_SLOTS:
+	# Base has no class-active slots (V101-D89).
+	if RankRules.class_slots(rank_id) == 0 or action_ids.size() > RankRules.class_slots(rank_id):
 		return null
 	if resource_id == &"" or capacity <= 0 or capacity > StatRegistry.MAX_VALUE:
 		return null

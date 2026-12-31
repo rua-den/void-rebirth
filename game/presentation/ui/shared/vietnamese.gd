@@ -1217,6 +1217,11 @@ Character %s · LV %02d|Nhân vật %s · CẤP %02d
 Close-range pursuit, strong defense.|Áp sát truy kích, phòng thủ vững.
 Long-range casting, steadfast at center.|Thi triển phép từ xa, trụ vững ở giữa.
 Character %s|Nhân vật %s
++ Slot %d|+ Ô %d
+Create a new Base character in this empty slot.|Tạo một nhân vật cơ bản mới vào ô trống này.
+Character created|Đã tạo nhân vật
+All five character slots are in use.|Cả năm ô nhân vật đã được dùng.
+Character was not created. Nothing changed.|Chưa tạo được nhân vật. Không có gì thay đổi.
 Mage|Pháp sư
 %s · RANK I|%s · BẬC I
 That chest is not waiting.|Rương này không còn chờ mở.

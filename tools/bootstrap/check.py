@@ -446,9 +446,9 @@ class Run:
                 raise ValueError("first-boot save copies disagree")
             row = profile["characters"]["char_1"]
             items = profile["item_instances"]
-            # W17 writes v8; compatibility with older reads is tested separately.
-            if type(profile["save_version"]) is not int or profile["save_version"] != 8:
-                raise ValueError("first-boot Base profile must be written as save version 8")
+            # V101-D101 writes v9; compatibility with older reads is tested separately.
+            if type(profile["save_version"]) is not int or profile["save_version"] != 9:
+                raise ValueError("first-boot Base profile must be written as save version 9")
             if (row["offline"] != {"version": 1, "windows": {}, "source": ""}
                     or row["rift"] != {"runs": 0, "best_floor": 0, "start": 0, "last_floor": 0, "pending": {}}):
                 raise ValueError("unexpected first-boot Farm or Rift history")

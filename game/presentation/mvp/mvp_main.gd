@@ -1802,6 +1802,9 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 
 ## Loadout, Stash and salvage rejections in player words. Other commands keep their code.
 func _rejection_text(command: StringName, reason: StringName) -> String:
+	if command == &"create_character":
+		return "All five character slots are in use." if reason == V101ProfileRuntime.CODE_ROSTER_FULL \
+			else "Character was not created. Nothing changed."
 	var verbs: Dictionary = {&"equip": "equip that item", &"unequip": "unequip that item",
 		&"deposit": "store that item", &"withdraw": "take that item", &"stash": "move that item",
 		&"discard": "discard that item", &"confirm_discard": "discard that item",
@@ -2302,10 +2305,13 @@ func _screen_actions() -> Dictionary:
 	var character := StringName(_last_model.get("selected_character_id", ""))
 	var live := _game.capture_live_wearables() if _inventory_open and revision >= 0 else Callable()
 	var choose: Callable = _game.select_character
+	var create := Callable()
 	if revision >= 0:
 		choose = func(id: StringName): _game.select_character_id(id, revision)
+		create = func(): _dispatch(func(): return _game.create_character(revision), "Character created")
 	return {
 		"select_character": choose,
+		"create_character": create,
 		"select_area": _game.select_area,
 		"start": func(): _dispatch(func(): return _game.start_run(revision), "Run started"),
 		"start_rift": func(floor_id: int): _dispatch(func(): return _game.start_rift(floor_id, revision), "Void Rift started"),

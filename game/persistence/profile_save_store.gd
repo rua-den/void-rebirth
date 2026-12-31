@@ -10,6 +10,8 @@ const UNSUPPORTED_NAME := "profile.unsupported.json"
 ## One-time byte copy of the last v2 save. Never loaded, rotated or overwritten.
 const V2_COPY_NAME := "profile.v2.json"
 const V2_COPY_TEMP_NAME := "profile.v2.json.tmp"
+const V8_COPY_NAME := "profile.v8.json"
+const V8_COPY_TEMP_NAME := "profile.v8.json.tmp"
 const _CONTENT_UNAVAILABLE: StringName = &"content_unavailable"
 const _PROGRESSION_UNITS_UNAVAILABLE: StringName = &"progression_units_unavailable"
 const _FIRST_LOOT_POLICY_UNAVAILABLE: StringName = &"first_loot_policy_unavailable"
@@ -402,25 +404,34 @@ func _checkpoint_candidate(data: Dictionary, prior_primary: VerifiedV101Primary,
 	return promoted
 
 
-## EXT-60: before a v4 write can rotate the v2 save away, keep its exact bytes.
-## The primary is preferred, else a valid v2 backup. False stops the write with
-## the primary and backup untouched.
+## EXT-60 and V101-D101: before a write can rotate a v2 or v8 save away, keep its
+## exact bytes. The primary is preferred, else a valid backup of that version.
+## False stops the write with the primary and backup untouched.
 func _retain_previous_version(primary: String, backup: String, inspections: Dictionary,
 		result: SaveResult) -> bool:
-	var copy := save_directory + V2_COPY_NAME
+	return (_retain_version(V101ProfileSaveCodec.PREVIOUS_SAVE_VERSION, V2_COPY_NAME, V2_COPY_TEMP_NAME,
+			primary, backup, inspections, result)
+		and _retain_version(V101ProfileSaveCodec.OFFLINE_VERSION, V8_COPY_NAME, V8_COPY_TEMP_NAME,
+			primary, backup, inspections, result))
+
+
+func _retain_version(version: int, copy_name: String, temp_name: String, primary: String, backup: String,
+		inspections: Dictionary, result: SaveResult) -> bool:
+	var tag := "v%d" % version
+	var copy := save_directory + copy_name
 	if FileAccess.file_exists(copy):
 		return true
 	var source := ""
 	for path: String in [primary, backup]:
 		var inspected: Dictionary = inspections.get(path, {})
-		if inspected.get("source_version", 0) == V101ProfileSaveCodec.PREVIOUS_SAVE_VERSION:
+		if inspected.get("source_version", 0) == version:
 			source = path
 			break
 	if source.is_empty():
 		return true
-	var temp := save_directory + V2_COPY_TEMP_NAME
-	if _interrupt("before_v2_copy"):
-		_io_failure(result, temp, "Injected interruption before the v2 copy.")
+	var temp := save_directory + temp_name
+	if _interrupt("before_%s_copy" % tag):
+		_io_failure(result, temp, "Injected interruption before the %s copy." % tag)
 		return false
 	var bytes := FileAccess.get_file_as_bytes(source)
 	var file := FileAccess.open(temp, FileAccess.WRITE) if not bytes.is_empty() else null
@@ -430,21 +441,21 @@ func _retain_previous_version(primary: String, backup: String, inspections: Dict
 	file.store_buffer(bytes)
 	file.flush()
 	file.close()
-	if _interrupt("after_v2_copy_write"):
-		_io_failure(result, temp, "Injected interruption after writing the v2 copy.")
+	if _interrupt("after_%s_copy_write" % tag):
+		_io_failure(result, temp, "Injected interruption after writing the %s copy." % tag)
 		return false
 	if FileAccess.get_file_as_bytes(temp) != bytes:
 		_io_failure(result, temp, "The copy of the previous save did not match; it was not replaced.")
 		return false
-	if _interrupt("after_v2_copy_verify"):
-		_io_failure(result, temp, "Injected interruption after verifying the v2 copy.")
+	if _interrupt("after_%s_copy_verify" % tag):
+		_io_failure(result, temp, "Injected interruption after verifying the %s copy." % tag)
 		return false
 	if (FileAccess.file_exists(copy) or DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),
 			ProjectSettings.globalize_path(copy)) != OK):
 		_io_failure(result, copy, "Unable to keep a copy of the previous save; it was not replaced.")
 		return false
-	if _interrupt("after_v2_copy"):
-		_io_failure(result, copy, "Injected interruption after keeping the v2 copy.")
+	if _interrupt("after_%s_copy" % tag):
+		_io_failure(result, copy, "Injected interruption after keeping the %s copy." % tag)
 		return false
 	return true
 
@@ -679,7 +690,7 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 	var upgradable: bool = (_wire_version == V101ProfileSaveCodec.SAVE_VERSION
 		and (version == V101ProfileSaveCodec.PREVIOUS_SAVE_VERSION or version == V101ProfileSaveCodec.LOOP_SAVE_VERSION
 			or version == V101ProfileSaveCodec.KNOWLEDGE_VERSION or version == V101ProfileSaveCodec.FRONTIER_VERSION
-			or version == V101ProfileSaveCodec.ECONOMY_VERSION))
+			or version == V101ProfileSaveCodec.ECONOMY_VERSION or version == V101ProfileSaveCodec.OFFLINE_VERSION))
 	if version != _wire_version and not upgradable:
 		var version_failure := ValidationResult.new()
 		version_failure.add(ValidationResult.CODE_OUT_OF_RANGE, "profile", source + ".save_version", "Older or unsupported save version is unclassified and retained.")

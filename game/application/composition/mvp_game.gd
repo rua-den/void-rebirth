@@ -676,10 +676,15 @@ func attach_clock(parent: Node) -> bool:
 	return true
 
 
-## ID-based selection for future roster UIs. The current class-button API stays compatible.
+## ID-based roster selection. The current class-button API stays compatible.
 func select_character_id(character_id: StringName, expected_revision: int = -1) -> Dictionary:
 	if _v101 == null:
 		return select_character(V1Roster.class_for_character(character_id))
+	# A synchronous run-start callback still sees MENU; it must not swap the run's owner.
+	return _run_lifecycle_command(_select_character_id.bind(character_id, expected_revision))
+
+
+func _select_character_id(character_id: StringName, expected_revision: int) -> Dictionary:
 	if not _require_initialized(&"select_character"):
 		return _last_rejection()
 	var old_character := _v101.selected_id()
@@ -688,6 +693,29 @@ func select_character_id(character_id: StringName, expected_revision: int = -1) 
 		return _v101_rejection(&"select_character", diag)
 	if _v101.selected_id() != old_character:
 		_farm_metrics.reset()
+	return _publish_selection()
+
+
+## Fills one empty roster slot with a new Base and selects it. No run starts.
+func create_character(expected_revision: int) -> Dictionary:
+	if _v101 == null:
+		return _reject(&"create_character", &"base_profile_required")
+	return _run_lifecycle_command(_create_character.bind(expected_revision))
+
+
+func _create_character(expected_revision: int) -> Dictionary:
+	if not _require_initialized(&"create_character"):
+		return _last_rejection()
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var diag := ValidationResult.new()
+	if not _v101.create_character(expected_revision, app_state == AppState.MENU, rng.randi(), diag):
+		return _v101_rejection(&"create_character", diag)
+	_farm_metrics.reset()
+	return _publish_selection()
+
+
+func _publish_selection() -> Dictionary:
 	_select_v101_area()
 	save_notice = ""
 	last_message = _v101_menu_notice()
