@@ -1,0 +1,154 @@
+{
+  "schema": "review-only source part bounds v1",
+  "image": "source.png",
+  "width": 1448,
+  "height": 1086,
+  "sha256": "c5fa03cf32261b241679496d1434ea5b78de021903c1ab26eb2e3b47cdf2a8d6",
+  "bounds_definition": "Major distinct connected component extents at alpha >=32, x1/y1 exclusive. No actual crop, scale, pivot, rotation or runtime admission; verify antialias margins and low-alpha specks before packing. Side IDs are proposed from reference-facing orientation, not fitted or independently verified.",
+  "parts": [
+    {
+      "id": "assembled_preview",
+      "mount_candidate": null,
+      "alpha32_bounds_xyxy_exclusive": [
+        131,
+        10,
+        264,
+        395
+      ],
+      "slot": null,
+      "use": "reference_only"
+    },
+    {
+      "id": "helmet_cap",
+      "mount_candidate": "helmet_center",
+      "alpha32_bounds_xyxy_exclusive": [
+        420,
+        70,
+        667,
+        327
+      ],
+      "slot": "helmet",
+      "use": "candidate_unfitted"
+    },
+    {
+      "id": "chest_shell",
+      "mount_candidate": "chest",
+      "alpha32_bounds_xyxy_exclusive": [
+        792,
+        81,
+        1023,
+        371
+      ],
+      "slot": "chest",
+      "use": "candidate_unfitted"
+    },
+    {
+      "id": "waist_band",
+      "mount_candidate": "waist",
+      "alpha32_bounds_xyxy_exclusive": [
+        1143,
+        183,
+        1386,
+        370
+      ],
+      "slot": "pants",
+      "use": "candidate_unfitted"
+    },
+    {
+      "id": "shoulder_l",
+      "mount_candidate": "shoulder_l",
+      "alpha32_bounds_xyxy_exclusive": [
+        106,
+        486,
+        259,
+        656
+      ],
+      "slot": "chest",
+      "use": "candidate_unfitted"
+    },
+    {
+      "id": "shoulder_r",
+      "mount_candidate": "shoulder_r",
+      "alpha32_bounds_xyxy_exclusive": [
+        448,
+        450,
+        649,
+        684
+      ],
+      "slot": "chest",
+      "use": "candidate_unfitted"
+    },
+    {
+      "id": "bracer_l",
+      "mount_candidate": "forearm_l",
+      "alpha32_bounds_xyxy_exclusive": [
+        856,
+        480,
+        975,
+        670
+      ],
+      "slot": "gloves",
+      "use": "candidate_unfitted"
+    },
+    {
+      "id": "bracer_r",
+      "mount_candidate": "forearm_r",
+      "alpha32_bounds_xyxy_exclusive": [
+        1182,
+        446,
+        1357,
+        680
+      ],
+      "slot": "gloves",
+      "use": "candidate_unfitted"
+    },
+    {
+      "id": "cuisse_l",
+      "mount_candidate": "leg_l",
+      "alpha32_bounds_xyxy_exclusive": [
+        133,
+        793,
+        239,
+        972
+      ],
+      "slot": "pants",
+      "use": "candidate_unfitted"
+    },
+    {
+      "id": "cuisse_r",
+      "mount_candidate": "leg_r",
+      "alpha32_bounds_xyxy_exclusive": [
+        473,
+        769,
+        630,
+        1015
+      ],
+      "slot": "pants",
+      "use": "candidate_unfitted"
+    },
+    {
+      "id": "boot_l",
+      "mount_candidate": "boot_l",
+      "alpha32_bounds_xyxy_exclusive": [
+        802,
+        857,
+        959,
+        993
+      ],
+      "slot": "boots",
+      "use": "candidate_unfitted"
+    },
+    {
+      "id": "boot_r",
+      "mount_candidate": "boot_r",
+      "alpha32_bounds_xyxy_exclusive": [
+        1168,
+        831,
+        1368,
+        1016
+      ],
+      "slot": "boots",
+      "use": "candidate_unfitted"
+    }
+  ]
+}
