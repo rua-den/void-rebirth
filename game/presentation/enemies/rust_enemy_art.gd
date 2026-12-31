@@ -35,9 +35,9 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 			part.color = part.color.lerp(IRON.lightened(part.color.v*0.30),0.75)
 	match id:
 		&"charger":
-			_poly(head,[Vector2(-18,-8),Vector2(1,-22),Vector2(39,-5),Vector2(16,1),Vector2(-15,1)],COPPER)
-			_disc(head,Vector2(4,-9),4,RIM)
-			_piston(torso,Vector2(-18,3),0.8)
+			_poly(head,[Vector2(-18,-8),Vector2(1,-22),Vector2(39,-5),Vector2(16,1),Vector2(-15,1)],COPPER).name = "ChargerLance"
+			_disc(head,Vector2(4,-9),4,RIM).name = "ChargerCore"
+			_piston(torso,Vector2(-18,3),0.8, "ChargerPiston")
 		&"riveter":
 			var arm := rig.find_child("FrontHand",true,false) as Node2D
 			if arm == null: arm = torso
