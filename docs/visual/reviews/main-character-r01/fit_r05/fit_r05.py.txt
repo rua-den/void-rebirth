@@ -1,0 +1,408 @@
+"""R05 source-derived articulated footwear visual audition, NOT native framebuffer.
+ Uses the exact stock headless reference solve and unchanged R04 artist-space projection.
+ A = R04 derived armor (rigid boot), B = approved new 13 source pieces, with two foot plates per boot.
+ Product scenes, runtime stock geometry, authority, art source are untouched.
+"""
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageFont
+import json, numpy as np, math, copy, hashlib,sys
+repo=Path(sys.argv[1]).resolve()
+r04=Path(sys.argv[2]).resolve()
+src=Path(sys.argv[3]).resolve()
+out=Path(sys.argv[4]).resolve();out.mkdir(parents=True,exist_ok=True)
+body_meta=json.loads((repo/'assets/characters/warrior_body_atlas/manifest.json').read_text())
+body=Image.open(repo/'assets/characters/warrior_body_atlas/fill_and_rim.png').convert('RGBA')
+pose_packet=json.loads((out/'pose_probe_run.json').read_text())
+baseline=pose_packet['rows'];assert pose_packet['run_duration']==.64 and len(baseline)==30
+assert pose_packet['engine']=='4.8-stable (official)' and 'v4.8.stable.official.6b1d9928d' in (out/'pose_probe_run.log').read_text()
+source_image=src/'source.png' if (src/'source.png').is_file() else src/'VOID-R01-compact-armor-sheet.png'
+art=Image.open(source_image).convert('RGBA')
+source=json.loads((src/'parts.json').read_text());assert art.size==tuple(source['size'])
+r04_meta=json.loads((r04/'fit_manifest.json').read_text())
+old={p['id']:p for p in r04_meta['parts']}
+old_atlas=Image.open(r04/'armor_r04_compact_coverage.png').convert('RGBA')
+LEG_FACTOR=.70; TORSO_FACTOR=.91; NECK_FACTOR=.79; HEAD_FACTOR=.92; ANKLE_GROUND_Y=-8.0; CAP_Y=88;MASK_Y=86
+def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+def arr(x):return np.asarray(x,dtype=float)
+
+def project(row):
+ p={k:arr(v) for k,v in row['pose'].items()};q={k:v.copy() for k,v in p.items()}
+ sign=-1 if row['left'] else 1; X=np.diag([sign,1])
+ def leg_y(y):return ANKLE_GROUND_Y+(y-ANKLE_GROUND_Y)*LEG_FACTOR
+ q['hip'][1]=leg_y(p['hip'][1]);q['neck']=q['hip']+(p['neck']-p['hip'])*TORSO_FACTOR
+ q['shoulder']=q['hip']+(p['shoulder']-p['hip'])*TORSO_FACTOR
+ q['head']=q['neck']+(p['head']-p['neck'])*NECK_FACTOR
+ for side in ('l','r'):
+  for name in ('knee',):
+   k=side+'_'+name;q[k][1]=leg_y(p[k][1])
+  # Preserve stock ankle, heel and toe positions including raised-foot trajectory; projected knees/hip differ.
+  for name in ('heel','toe','bare_tip'):
+   k=side+'_'+name;q[k]=q[side+'_ankle']+(p[k]-p[side+'_ankle'])
+  # Preserve original arm vectors and hand-grip pose; translate entire arm chain with its projected shoulder.
+  for name in ('elbow','wrist'):
+   k=side+'_'+name;q[k]=q['shoulder']+(p[k]-p['shoulder'])
+ mounts={}
+ for id,t in row['mounts'].items():
+  T=np.column_stack(t[:2]);actual_origin=arr(t[2]);u=X@actual_origin;v=u.copy();delta=0.0
+  if id=='vfx_feet':pass
+  elif id in ('waist',):v=q['hip']+(u-p['hip'])
+  elif id in ('chest','back_slot','vfx_body'):v=q['hip']+(u-p['hip'])*TORSO_FACTOR
+  elif id in ('helmet_center','head_slot'):v=q['head']+(u-p['head'])*HEAD_FACTOR
+  elif id.startswith('shoulder_') or id.startswith('forearm_') or id in ('main_hand','off_hand'):
+   v=u+(q['shoulder']-p['shoulder'])
+  elif id.startswith('leg_'):
+   side=id[-1];d0=p[side+'_knee']-p['hip'];d1=q[side+'_knee']-q['hip'];ratio=float(np.dot(u-p['hip'],d0)/np.dot(d0,d0))
+   v=q['hip']+ratio*d1
+   delta=math.atan2(d1[1],d1[0])-math.atan2(d0[1],d0[0])
+   R=np.array([[math.cos(delta),-math.sin(delta)],[math.sin(delta),math.cos(delta)]])
+   T=X@R@X@T
+  elif id.startswith('boot_'):
+   side=id[-1];v=u+(q[side+'_ankle']-p[side+'_ankle'])
+  else:raise ValueError(id)
+  mounts[id]=[T[:,0].tolist(),T[:,1].tolist(),(X@v).tolist()]
+ # Add review-only virtual segment mounts; these are NOT additional stock sockets or bones.
+ # Basis X perpendicular to Y (proximal to distal). Each segment length follows projected pose.
+ virtual={}
+ for side in ('l','r'):
+  for id,start,end in [('greave_'+side,q[side+'_knee'],q[side+'_ankle']),('upper_cuff_'+side,q['shoulder'],q[side+'_elbow'])]:
+   d=end-start;L=float(np.linalg.norm(d));Y=d/L;XX=np.array([Y[1],-Y[0]]);M=X@np.column_stack([XX,Y])
+   # Move greave a little distal of knee, stop before ankle overlap; upper cuffs cover arm beneath shoulder.
+   mid=start+d*(.49 if id.startswith('greave') else .55)
+   virtual[id]=[M[:,0].tolist(),M[:,1].tolist(),(X@mid).tolist()]
+ result=copy.deepcopy(row);result['virtual_review_only_mounts']=virtual
+ result['pose']={k:v.tolist() for k,v in q.items()};result['mounts']=mounts
+ # Rigid prop transform with the same basis/region/offset and same projected wrist socket.
+ # No independent fake adjustment: only the arm-chain translation.
+ delta=arr(mounts['main_hand'][2])-arr(row['mounts']['main_hand'][2])
+ result['weapon']['transform'][2]=(arr(row['weapon']['transform'][2])+delta).tolist()
+ result['weapon_tip']=(arr(row['weapon_tip'])+delta).tolist()
+ result['boot_slot_preview']='equipped; suppress distal body cap only for each equipped boot'
+ result['projected_artist_space']=True
+ result['baseline_bones_count']=result.pop('bones_count')
+ result.pop('wearables',None)
+ result['projection_note']='artist-space joints/mounts, not a new Godot Skeleton2D or actual equipped slot state'
+ assert result['weapon']['transform'][:2]==row['weapon']['transform'][:2]
+ assert result['weapon']['offset']==row['weapon']['offset'] and result['weapon']['region']==row['weapon']['region']
+ assert np.max(np.abs(arr(result['weapon']['transform'][2])-arr(mounts['main_hand'][2])))<.001
+ for side in ('l','r'):
+  assert np.max(np.abs((q[side+'_wrist']-q['shoulder'])-(p[side+'_wrist']-p['shoulder'])))<1e-8
+ return result
+
+def solid(im,col):
+ a=np.asarray(im);r=np.empty_like(a);r[:,:,:3]=col;r[:,:,3]=a[:,:,3];return Image.fromarray(r)
+
+def place(canvas,im,transform,offset,origin,scale):
+ M=np.column_stack(transform[:2]);t=arr(transform[2]);T=scale*M;shift=scale*(M@arr(offset)+t)+arr(origin)
+ corners=np.array([[0,0],[im.width,0],[0,im.height],[im.width,im.height]]);c=(T@corners.T).T+shift
+ x0,y0=np.maximum(np.floor(c.min(axis=0)-2).astype(int),0);x1,y1=np.minimum(np.ceil(c.max(axis=0)+2).astype(int),canvas.size)
+ if x1<=x0 or y1<=y0:return
+ inv=np.linalg.inv(T);delta=inv@([x0,y0]-shift)
+ data=(inv[0,0],inv[0,1],delta[0],inv[1,0],inv[1,1],delta[1])
+ layer=im.transform((int(x1-x0),int(y1-y0)),Image.Transform.AFFINE,data,resample=Image.Resampling.BICUBIC)
+ canvas.alpha_composite(layer,(int(x0),int(y0)))
+
+def body_trans(row,id):
+ p=row['pose'];nominal=next(t['length'] for t in body_meta['parts'] if t['id']==id)
+ if id=='head':s=e=p['head']
+ elif id=='torso':s,e=p['hip'],p['neck']
+ elif id=='neck':s,e=p['neck'],p['head']
+ else:
+  kind,side=id.rsplit('_',1)
+  if kind=='thigh':s,e=p['hip'],p[side+'_knee']
+  elif kind=='shin':s,e=p[side+'_knee'],p[side+'_bare_tip']
+  elif kind=='upper_arm':s,e=p['shoulder'],p[side+'_elbow']
+  elif kind=='forearm':s,e=p[side+'_elbow'],p[side+'_wrist']
+  else:s=e=p[side+'_wrist']
+ d=arr(e)-arr(s);theta=math.atan2(d[1],d[0])-math.pi/2 if nominal else 0
+ R=np.array([[math.cos(theta),-math.sin(theta)],[math.sin(theta),math.cos(theta)]])
+ X=np.diag([-1 if row['left'] else 1,1]);fac=HEAD_FACTOR if id=='head' and row.get('virtual_review_only_mounts') else 1;M=X@R@np.diag([fac,np.linalg.norm(d)/nominal if nominal else fac])
+ return [M[:,0].tolist(),M[:,1].tolist(),(X@arr(s)).tolist()]
+
+def body_part_img(id,rim,hide_boot_cap=False):
+ p=next(p for p in body_meta['parts'] if p['id']==id);x,y,w,h=p['rect'];yy=y+512 if rim else y
+ im=body.crop((x,yy,x+w,yy+h))
+ if id.startswith('shin') and hide_boot_cap:
+  a=np.asarray(im).copy();a[CAP_Y if hide_boot_cap==CAP_Y else MASK_Y:,:,:]=0;im=Image.fromarray(a,'RGBA')
+ return im
+
+def bounds_alpha(a):
+ ys,xs=np.nonzero(a>=32)
+ return [int(xs.min()),int(ys.min()),int(xs.max()+1),int(ys.max()+1)] if len(xs) else None
+
+def head_layer(row,scale=1.0,rim=False):
+ p=next(p for p in body_meta['parts'] if p['id']=='head');x,y,w,h=p['rect'];c=Image.new('RGBA',(800,700))
+ yy=y+512 if rim else y;place(c,body.crop((x,yy,x+w,yy+h)),body_trans(row,'head'),[-v for v in p['pivot']],(400,550),scale)
+ return np.asarray(c)[:,:,3]
+
+def shin_layer(row,side,cap='all',scale=1.0,boots=False):
+ c=Image.new('RGBA',(800,700));id='shin_'+side
+ p=next(p for p in body_meta['parts'] if p['id']==id)
+ for rim in (True,False):
+  im=body_part_img(id,rim,boots)
+  if cap=='distal':
+   a=np.asarray(im).copy();a[:CAP_Y,:,:]=0;im=Image.fromarray(a,'RGBA')
+  place(c,im,body_trans(row,id),[-v for v in p['pivot']],(400,550),scale)
+ return np.asarray(c)[:,:,3]
+
+def font(n,bold=False):return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans'+('-Bold' if bold else '')+'.ttf',n)
+assert sha(source_image)==source['sha256']=='b32a0a001f955af99255da9d4ffcefd4fba65bf985695e4f5644cb7ab881b326'
+assert sha(r04/'armor_r04_compact_coverage.png')==r04_meta['R04_material_atlas_sha256']
+rows=[project(p) for p in baseline]
+prev=json.loads((r04/'artist_space_projection.json').read_text())['rows']
+for a in prev:
+ b=next(b for b in rows if (a['clip'],a['sample_s'],a['left'])==(b['clip'],b['sample_s'],b['left']))
+ for key in ('pose','mounts','virtual_review_only_mounts','weapon','weapon_tip'):assert a[key]==b[key],key
+for stock,row in zip(baseline,rows):
+ for side in ('l','r'):
+  for part in ('ankle','heel','toe'):assert stock['pose'][side+'_'+part]==row['pose'][side+'_'+part]
+ assert len(row['mounts'])==17 and row['baseline_bones_count']==15
+(out/'artist_space_projection.json').write_text(json.dumps({'scope':'same R04 visual projection, 30 actual stock pose reference samples; not new skeleton','run_duration':pose_packet['run_duration'],'rows':rows},indent=2)+'\n')
+cut_old={p:old_atlas.crop((m['region'][0],m['region'][1],m['region'][0]+m['region'][2],m['region'][1]+m['region'][3])) for p,m in old.items()}
+sizes={'helmet_cap':(76,79),'chest_shell':(64,73),'waist_band':(46,38),'shoulder_l':(30,32),'shoulder_r':(35,33),'bracer_l':(25,44),'bracer_r':(29,46),'cuisse_l':(32,60),'cuisse_r':(35,62),'greave_l':(32,53),'greave_r':(35,53)}
+align={'bracer_l':20.0,'bracer_r':25.0,'cuisse_l':-10.0,'cuisse_r':-9.0,'greave_l':-1.0,'greave_r':-1.0}
+aliases={'helmet_shell':'helmet_cap','fauld':'waist_band'}
+new={};cut_new={};bootdefs={};atlas=Image.new('RGBA',(1280,1280));slot=0
+def save_part(id,im,record):
+ global slot
+ w,h=im.size;assert w<=310 and h<=310
+ x=(slot%4)*320+4;y=(slot//4)*320+4;slot+=1;assert slot<=16
+ atlas.paste(im,(x,y));record['region']=[x,y,w,h];new[id]=record;cut_new[id]=im
+def trim(im):
+ a=np.asarray(im);ys,xs=np.nonzero(a[:,:,3]>=8)
+ box=(max(0,int(xs.min())-1),max(0,int(ys.min())-1),min(im.width,int(xs.max())+2),min(im.height,int(ys.max())+2))
+ return im.crop(box),box
+for item in source['parts']:
+ if item['role']=='guide_only':continue
+ orig=item['id'];id=aliases.get(orig,orig)
+ x0,y0,x1,y1=item['bounds_xyxy'];box=(x0-2,y0-2,x1+2,y1+2)
+ im=art.crop(box);rotation=align.get(id,0.0)
+ # Rigid source prealignment for cutout only. Absolute original remains archived unchanged.
+ if rotation:im=im.rotate(rotation,resample=Image.Resampling.BICUBIC,expand=True)
+ im,trim_box=trim(im);w,h=im.size
+ if id.startswith('boot_'):
+  s=id[-1];aw,ah=w,h
+  # Split into overlapping heel/cuff and forefoot along the natural overlapping metal-panel region.
+  # The source is continuous. Cut areas overlap by ~16% width to keep the flexible sole closed.
+  arr0=np.asarray(im);yy,xx=np.indices((ah,aw));split=(.70-.43*(yy/ah-.55))*aw
+  heel_mask=np.clip((split+.085*aw-xx)+.5,0,1)
+  toe_mask=np.clip((xx-(split-.085*aw))+.5,0,1)
+  logical_h=34.0 if s=='l' else 36.0
+  ysole=max(np.nonzero(arr0[:,:,3]>=32)[0]);heel_x=.047*aw;toe_x=.955*aw
+  bootdefs[s]={'source_id':orig,'source_bbox':list(box),'aligned_trim_box':list(trim_box),'source_size':[aw,ah],'source_heel_anchor':[heel_x,float(ysole)],'source_toe_anchor':[toe_x,float(ysole)],'nominal_marker_separation':30.0,'scale':[30.0/(toe_x-heel_x),logical_h/ah],'split_seam_formula':'x/w=.70−.43*(y/h−.55) follows source distal plate diagonal; overlapping ±.085w','overlap_fraction':.17,'slot':'boots','mount':'boot_'+s,'art_status':'split source plate visual only; actual Godot two-piece binding not implemented'}
+  for typ,mask in [('heel',heel_mask),('toe',toe_mask)]:
+   a=arr0.copy();a[:,:,3]=np.rint(a[:,:,3].astype(float)*mask).astype(np.uint8);a[:,:,:3][a[:,:,3]==0]=0
+   im2,tbox=trim(Image.fromarray(a,'RGBA'))
+   p2=id+'_'+typ;anchor=np.array(bootdefs[s]['source_'+typ+'_anchor'])-np.array(tbox[:2])
+   save_part(p2,im2,{'id':p2,'source_id':orig,'slot':'boots','source_bbox':list(box),'source_pretrim':list(trim_box),'source_split_trim':list(tbox),'pivot':anchor.tolist(),'mount':'boot_'+s,'source_split_role':typ,'scale':bootdefs[s]['scale'],'fit_status':'review-only articulated part; independent heel/toe marker fit, existing boot mount remains unchanged'})
+  continue
+ oldrec=old[id];tw,th=sizes[id]
+ base_pivot=arr(oldrec['pivot'])/arr(oldrec['region'][2:])
+ pv=base_pivot*arr([w,h])
+ # New shell and collar centered on the stock head/torso. Face opening stays actual transparency.
+ if id=='helmet_cap':pv=arr([w*.60,h*.60])
+ if id=='chest_shell':pv=arr([w*.5,h*.50])
+ if id=='waist_band':pv=arr([w*.5,h*.24])
+ if id.startswith('shoulder_'):pv=arr([w*(.01 if id[-1]=='l' else 1.09),h*.02])
+ if id.startswith('bracer_'):pv=arr([w*.5,h*.70])
+ if id.startswith('cuisse_'):pv=arr([w*.5,h*.53])
+ if id.startswith('greave_'):pv=arr([w*.5,h*.55])
+ rec={'id':id,'source_id':orig,'slot':item['slot_candidate'],'mount':oldrec['mount'],'source_bbox':list(box),'source_pre_alignment_degrees':rotation,'source_trim':list(trim_box),'pivot':pv.tolist(),'rotation_degrees':oldrec['rotation_degrees'],'scale':[tw/w,th/h],'logical_size':[tw,th],'fit_status':'R05 source-derived review-only registration; no new slot/socket'}
+ save_part(id,im,rec)
+assert len(new)==15 and slot==15
+atlas.save(out/'armor_r05_fitted_parts.png')
+
+def standard_part(row,id,lane):
+ m=(old if lane=='A' else new)[id];im=(cut_old if lane=='A' else cut_new)[id]
+ t=row['mounts'].get(m['mount']) or row['virtual_review_only_mounts'][m['mount']]
+ theta=math.radians(m['rotation_degrees']);R=arr([[math.cos(theta),-math.sin(theta)],[math.sin(theta),math.cos(theta)]])
+ sc=list(m['scale'])
+ if m['mount'] in row.get('virtual_review_only_mounts',{}):
+  side=id[-1];p=row['pose'];d=(arr(p[side+'_ankle'])-arr(p[side+'_knee'])) if id.startswith('greave') else (arr(p[side+'_elbow'])-arr(p['shoulder']));L=float(np.linalg.norm(d));sc[1]=max(.1,(L+(10 if lane=='B' else 6) if id.startswith('greave') else L-3)/m['region'][3])
+ M=np.column_stack(t[:2])@R@np.diag(sc)
+ return im,[M[:,0].tolist(),M[:,1].tolist(),t[2]],[-v for v in m['pivot']]
+def bare_foot_markers(row,side):
+ p=row['pose'];return tuple(arr(p[side+'_'+k]) for k in ('ankle','heel','toe'))
+def smooth(x):
+ x=max(0.,min(1.,x));return x*x*(3-2*x)
+def boot_transform(row,side,role,rigid_control=False):
+ ankle,heel,toe=bare_foot_markers(row,side)
+ # Marker vector is the *observed stock pose* solved foot direction, not an authored new animation.
+ d=toe-heel;angle=math.atan2(d[1],d[0]);contact=smooth((toe[1]+12.)/4.) if angle>0 else 0.0
+ toe_angle=angle*(1-.87*contact) if angle>0 and not rigid_control else angle
+ pitch=angle if role=='heel' else toe_angle
+ p=new['boot_'+side+'_'+role];im=cut_new[p['id']]
+ # Both distinct rigid plates use a shared fixed scale; no hard plate stretching.
+ R=arr([[math.cos(pitch),-math.sin(pitch)],[math.sin(pitch),math.cos(pitch)]])
+ F=np.diag([-1 if row['left'] else 1,1]);M=F@R@np.diag(p['scale'])
+ marker=heel if role=='heel' else toe
+ origin=F@(marker+arr([0,8.]))
+ # The source boot's actual lowermost support relative to marker changes under rotation.
+ # Registration offset is vertical only, derived from alpha support; it never changes real solved markers.
+ # Clamp only the contact plate to exact physical support when its stock point is on floor;
+ # in flight no clamp unless alpha would otherwise cross the shared floor.
+ yy,xx=np.nonzero(np.asarray(im)[:,:,3]>=32);pts=np.column_stack([xx+.5,yy+.5])-arr(p['pivot'])
+ top=(pts@M.T)[:,1]+origin[1]
+ maxy=float(top.max())
+ artist_dy=.6-maxy if abs(marker[1]+8.)<.03 else min(0.,.6-maxy)
+ origin[1]+=artist_dy
+ tr=[M[:,0].tolist(),M[:,1].tolist(),origin.tolist()]
+ note={'ankle':ankle.tolist(),'heel':heel.tolist(),'toe':toe.tolist(),'stock_pitch_deg':math.degrees(angle),'heel_pitch_deg':math.degrees(angle),'toe_pitch_deg':math.degrees(toe_angle),'toe_flex_deg':math.degrees(angle-toe_angle),'toe_contact_weight':contact,'actual_stock_marker':marker.tolist(),'art_support_vertical_correction_logical':artist_dy,'analytic_max_y_before_correction':maxy,'artist_world_origin':origin.tolist()}
+ return (im,tr,[-v for v in p['pivot']]),note
+def part_spec(row,id,lane):
+ if lane=='B' and id.startswith('boot_') and id.rsplit('_',1)[1] in ('heel','toe'):
+  _,side,role=id.split('_');return boot_transform(row,side,role)[0]
+ return standard_part(row,id,lane)
+paint_order=['thigh_l','shin_l','upper_arm_l','forearm_l','hand_l','torso','neck','thigh_r','shin_r','upper_arm_r','forearm_r','hand_r','head']
+def char(canvas,row,lane,origin,scale,weapon=True,boots_equipped=True):
+ def part(id):
+  if not boots_equipped and (id.startswith('boot_') or id.startswith('greave_')):return
+  place(canvas,*part_spec(row,id,lane),origin,scale)
+ for rim in (True,False):
+  for id in paint_order:
+   if lane=='B' and id=='head':continue
+   p=next(p for p in body_meta['parts'] if p['id']==id)
+   im=body_part_img(id,rim,(CAP_Y if lane=='A' else MASK_Y) if boots_equipped else False);im=solid(im,[107,96,120] if rim else [41,41,47] if id.endswith('_l') else [23,23,28])
+   place(canvas,im,body_trans(row,id),[-v for v in p['pivot']],origin,scale)
+   if not rim and id=='hand_l':
+    if lane=='A':part('upper_cuff_l')
+    part('bracer_l');part('shoulder_l')
+ if lane=='A':
+  ids=('cuisse_l','greave_l','boot_l','chest_shell','waist_band','helmet_cap','cuisse_r','greave_r','boot_r','upper_cuff_r','bracer_r','shoulder_r')
+ else:
+  ids=('cuisse_l','greave_l','boot_l_heel','boot_l_toe','chest_shell','waist_band','cuisse_r','greave_r','boot_r_heel','boot_r_toe','bracer_r','shoulder_r')
+ for id in ids:part(id)
+ if lane=='B':
+  # Deliberate rear shoulder occlusion beneath solid head, then helmet shell topmost.
+  hp=next(p for p in body_meta['parts'] if p['id']=='head')
+  for rim in (True,False):
+   im=solid(body_part_img('head',rim),[107,96,120] if rim else [23,23,28])
+   place(canvas,im,body_trans(row,'head'),[-v for v in hp['pivot']],origin,scale)
+  part('helmet_cap')
+ if weapon:
+  w=row['weapon'];x,y,ww,h=map(int,w['region']);tex=Image.open(repo/w['atlas'].removeprefix('res://')).convert('RGBA').crop((x,y,x+ww,y+h))
+  place(canvas,tex,w['transform'],w['offset'],origin,scale)
+def layer(row,id,lane):
+ c=Image.new('RGBA',(800,700));place(c,*part_spec(row,id,lane),(400,550),1.0);return np.asarray(c)[:,:,3]
+def metrics(row):
+ m={'clip':row['clip'],'left':row['left'],'sample_s':row['sample_s'],'lanes':{}}
+ for lane in ('A','B'):
+  feet={}
+  for side in ('l','r'):
+   raw=shin_layer(row,side,'distal')
+   full_masked=shin_layer(row,side,'all',boots=CAP_Y if lane=='A' else MASK_Y)
+   greave=layer(row,'greave_'+side,lane)
+   if lane=='B':
+    heel=layer(row,'boot_'+side+'_heel',lane);toe=layer(row,'boot_'+side+'_toe',lane)
+    boot=np.maximum(heel,toe)
+    art_notes={p:boot_transform(row,side,p)[1] for p in ('heel','toe')}
+    overlap=int(np.count_nonzero((heel>=32)&(toe>=32)))
+   else:
+    boot=layer(row,'boot_'+side,lane);overlap=None;art_notes={}
+   cover=np.maximum(boot,greave);ys,xs=np.nonzero(boot>=32)
+   ankle,heel_p,toe_p=bare_foot_markers(row,side)
+   y_max=int(ys.max()-550)
+   feet[side]={'stock_ankle':ankle.tolist(),'stock_heel':heel_p.tolist(),'stock_toe':toe_p.tolist(),'stock_supported':bool(min(abs(heel_p[1]+8.),abs(toe_p[1]+8.))<.03),'boot_max_y_logical_relative_floor':y_max,'heel_toe_overlap_alpha32':overlap,'greave_boot_overlap_alpha32':int(np.count_nonzero((greave>=32)&(boot>=32))),'greave_cuisse_overlap_alpha32':int(np.count_nonzero((greave>=32)&(layer(row,'cuisse_'+side,lane)>=32))),'raw_cap_outside_boot_or_greave_alpha32':int(np.count_nonzero((raw>=32)&(cover<32))),'actual_equipped_shin_alpha32_on_old_cap_footprint_outside_clothing':int(np.count_nonzero((full_masked>=32)&(raw>=32)&(cover<32))),'actual_equipped_shin_alpha32_below_floor':int(np.count_nonzero(full_masked[551:]>=32)),'actual_art_support':art_notes,'raw_body_proximal_unchanged':bool(np.array_equal(np.asarray(body_part_img('shin_'+side,True,False))[:MASK_Y],np.asarray(body_part_img('shin_'+side,True,True))[:MASK_Y]))}
+  c=Image.new('RGBA',(800,700));char(c,row,lane,(400,550),.32,False)
+  bb=bounds_alpha(np.asarray(c)[:,:,3]);m['lanes'][lane]={'drawable_height_032':bb[3]-bb[1],'feet':feet}
+  if lane=='B':
+   h=head_layer(row)
+   helmet=layer(row,'helmet_cap',lane)
+   m['lanes'][lane]['shoulder_head_overlap']={id:[int(np.count_nonzero((layer(row,id,lane)>=32)&(h>=32))),int(np.count_nonzero((layer(row,id,lane)>=32)&(helmet>=32)))] for id in ('shoulder_l','shoulder_r')}
+   m['lanes'][lane]['wrist_alpha']={}
+   for side in ('l','r'):
+    hand='main_hand' if side=='r' else 'off_hand';x,y=row['mounts'][hand][2]
+    m['lanes'][lane]['wrist_alpha'][side]=int(layer(row,'bracer_'+side,lane)[round(y+550),round(x+400)])
+ return m
+measure=[metrics(r) for r in rows]
+manifest={'schema':'main-character-r05-source-articulated-boots-review-only-v1','source_commit':'33b79c217416afe870c0530634fa6c9128cbd467','source_sha256':source['sha256'],'source_parts_expected':13,'render_parts_count':15,'R04_commit':'5abfa6d87b7dccf305a3217e65ba5226b52a9829','R04_atlas_sha256':sha(r04/'armor_r04_compact_coverage.png'),'R05_atlas_sha256':sha(out/'armor_r05_fitted_parts.png'),'source_cutout_metadata_sha256':sha(src/'parts.json'),'headless_pose_sha256':sha(out/'pose_probe_run.json'),'projection':'R04 unchanged artist-space projected body; both A and B use exact same projected joints/mounts and weapon; original ankle/heel/toe exact','boot_policy':'separate stiff heel/cuff and toe plate with overlapping sole; stock heel-toe vector gives base pitch; toe contact derived smooth weight and positive push-off angle gives articulated toe plate; stock markers remain unchanged; vertical visual support correction from alpha shape only; no gameplay, native test, or new physics','body_mask_policy':{'stock_shin_local_y_threshold':MASK_Y,'old_cap_footprint_threshold':CAP_Y,'conditional':'only equipped boots/greave; remove distal cap fill/rim; source proximal unchanged and off restores original'},'boot_splits':bootdefs,'parts':list(new.values()),'measurements':measure,'shoulder_occlusion':'B draws both shoulders and torso before opaque stock head; source helmet shell drawn last. Geometric shoulder/head overlap during high-arm run phases remains recorded, rendered behind head, not physical fit approval.','status':'review-only art fit; native R05 NOT_RUN/HOLD'}
+(out/'fit_manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+for m in measure:
+ if m['left']:continue
+ print(m['clip'],round(m['sample_s'],4),[(s,m['lanes']['B']['feet'][s]['stock_supported'],m['lanes']['B']['feet'][s]['boot_max_y_logical_relative_floor'],m['lanes']['B']['feet'][s]['heel_toe_overlap_alpha32'],round(m['lanes']['B']['feet'][s]['actual_art_support']['toe']['toe_flex_deg'],1),round(m['lanes']['B']['feet'][s]['actual_art_support']['heel']['art_support_vertical_correction_logical'],2),round(m['lanes']['B']['feet'][s]['actual_art_support']['toe']['art_support_vertical_correction_logical'],2)) for s in ('l','r')], 'coverage',[m['lanes']['B']['feet'][s]['actual_equipped_shin_alpha32_on_old_cap_footprint_outside_clothing'] for s in ('l','r')], 'shoulder',m['lanes']['B']['shoulder_head_overlap'],'wrist',m['lanes']['B']['wrist_alpha'])
+
+def label_board(clip,sample_s):
+ im=Image.new('RGBA',(1920,1080),(15,18,25,255));d=ImageDraw.Draw(im)
+ d.text((30,20),'MAIN CHARACTER R05 • ARTICULATED BOOT AUDITION',font=font(30,True),fill='#f1edf0')
+ d.text((32,63),f'{clip} {sample_s:.3f}s | Same R04 compact artist-space body; R05 independently fitted new source parts. Offline—not native.',font=font(20),fill='#aab7c7')
+ for ri,left in enumerate((False,True)):
+  top=110+ri*462;d.text((31,top),'LEFT' if left else 'RIGHT',font=font(19,True),fill='#d6b17c')
+  row=next(p for p in rows if p['left']==left and p['clip']==clip and abs(p['sample_s']-sample_s)<1e-6)
+  m=next(p for p in measure if p['left']==left and p['clip']==clip and abs(p['sample_s']-sample_s)<1e-6)
+  for i,(lane,title) in enumerate([('A','A • R04 rigid shoe / prior material'),('B','B • R05 articulated shoe / new fitted material')]):
+   x=30+i*950;y=top+30;d.rounded_rectangle((x,y,x+920,y+415),radius=12,fill='#242832',outline='#4a5262',width=2)
+   d.text((x+16,y+10),title,font=font(22,True),fill='#e7e3dc')
+   d.line((x+24,y+346,x+898,y+346),fill='#566173')
+   char(im,row,lane,(x+(410 if left else 350),y+346),1.08)
+   d.rounded_rectangle((x+714,y+179,x+900,y+398),radius=8,fill='#181d27',outline='#505a67')
+   d.text((x+725,y+189),'0.32× / same floor',font=font(16,True),fill='#c6d0db')
+   d.text((x+725,y+213),f"H {m['lanes'][lane]['drawable_height_032']} px",font=font(15),fill='#aebac9')
+   d.line((x+726,y+374,x+888,y+374),fill='#46505a')
+   char(im,row,lane,(x+(826 if left else 785),y+374),.32)
+ d.text((32,1050),'Both A/B use same compact projection and stock actual pose reference; no new gameplay or native framebuffer claim.',font=font(17),fill='#afbac6')
+ im.convert('RGB').save(out/f'comparison-{clip}.png')
+for clip,s in [('idle',0.0),('run',.2),('slash_1',.225)]:label_board(clip,s)
+
+def closeup(row,lane,on,size=(304,270),scale=1.65):
+ w,h=size;c=Image.new('RGBA',(w,h),(36,40,50,255));d=ImageDraw.Draw(c)
+ # offset from the common world X=0 floor; enough to retain foot trajectory.
+ d.line((6,h-15,w-6,h-15),fill='#666e80')
+ char(c,row,lane,(w//2,h-15),scale,False,boots_equipped=on)
+ return c
+im=Image.new('RGBA',(1920,1080),(15,18,25,255));d=ImageDraw.Draw(im)
+d.text((30,18),'R05 • ARTICULATED FOOT, BOOTS ON / OFF',font=font(30,True),fill='#f1edf0')
+d.text((32,60),'A R04 rigid boot; B R05 heel/cuff + toe; B boots off. Same pose, same floor. Offline art preview.',font=font(20),fill='#aab7c7')
+for ri,(clip,s,left) in enumerate((('idle',0,False),('idle',0,True),('run',.2,False),('run',.2,True),('slash_1',.225,False),('slash_1',.225,True))):
+ y=108+(ri//2)*315;x=30+(ri%2)*950
+ d.text((x,y),clip.upper()+' • '+('LEFT' if left else 'RIGHT'),font=font(21,True),fill='#d6b17c')
+ row=next(p for p in rows if p['left']==left and p['clip']==clip and abs(p['sample_s']-s)<1e-6)
+ for i,(lane,on,title) in enumerate([('A',True,'R04 boots on'),('B',True,'R05 boots on'),('B',False,'R05 boots off')]):
+  xx=x+i*307;yy=y+30;d.rounded_rectangle((xx,yy,xx+294,yy+270),radius=8,fill='#242832',outline='#4a5262')
+  d.text((xx+8,yy+8),title,font=font(18,True),fill='#d7dfe7')
+  c=closeup(row,lane,on,(294,275),1.58)
+  im.alpha_composite(c.crop((0,45,294,275)),(xx,yy+40))
+im.convert('RGB').save(out/'foot-coverage-closeup.png')
+
+# 12 uniformly spaced actual pose phases + dedicated .2 comparison above. Same floor.
+for left in (False,True):
+ im=Image.new('RGBA',(1920,1440),(15,18,25,255));d=ImageDraw.Draw(im)
+ d.text((30,20),'R05 • FULL RUN CYCLE • '+('LEFT' if left else 'RIGHT'),font=font(30,True),fill='#f1edf0')
+ d.text((32,65),'12 actual headless stock samples from 0.64 second clip; A rigid R04, B articulated R05. Enlarged crops, offline.',font=font(20),fill='#aab7c7')
+ for j in range(12):
+  s=.64*j/12
+  row=next(p for p in rows if p['left']==left and p['clip']=='run' and abs(p['sample_s']-s)<1e-6)
+  m=next(p for p in measure if p['left']==left and p['clip']=='run' and abs(p['sample_s']-s)<1e-6)
+  x=25+(j%3)*630;y=111+(j//3)*327
+  d.rounded_rectangle((x,y,x+612,y+311),radius=10,fill='#242832',outline='#4a5262')
+  fl=[m['lanes']['B']['feet'][q]['actual_art_support']['toe']['toe_flex_deg'] for q in ('l','r')]
+  d.text((x+12,y+10),f'{j:02d} / {s:.3f}s | flex L {fl[0]:.1f}° / R {fl[1]:.1f}°',font=font(19,True),fill='#e3d7c6')
+  for k,(lane,title) in enumerate([('A','A • R04 rigid'),('B','B • R05 articulated')]):
+   xx=x+k*303+4;d.text((xx+10,y+39),title,font=font(17,True),fill='#aab7c7')
+   c=closeup(row,lane,True,(296,272),1.52);im.alpha_composite(c.crop((0,34,296,272)),(xx,y+63))
+ im.convert('RGB').save(out/('run-cycle-left.png' if left else 'run-cycle-right.png'))
+# Same source control at actual heel strike / toe-off, both facings, clipped within each review panel.
+im=Image.new('RGBA',(1920,1080),(15,18,25,255));d=ImageDraw.Draw(im)
+d.text((29,20),'R05 • HEEL STRIKE / TOE OFF — SAME SOURCE & ACTUAL POSE',font=font(30,True),fill='#f1edf0')
+d.text((31,63),'Rigid-angle control vs independent toe plate; exact stock markers, same art, same floor. Offline illustration.',font=font(20),fill='#aab7c7')
+for i,(sample_s,left) in enumerate([(0.,False),(.2,False),(0.,True),(.2,True)]):
+ side='r';y=107+(i//2)*461;x=28+(i%2)*950
+ row=next(p for p in rows if p['left']==left and p['clip']=='run' and abs(p['sample_s']-sample_s)<1e-6)
+ ankle,heel,toe=bare_foot_markers(row,side);F=np.diag([-1 if left else 1,1])
+ ankle,heel,toe=[F@v for v in (ankle,heel,toe)]
+ n=boot_transform(row,side,'toe')[1]
+ d.text((x,y),f'{"LEFT" if left else "RIGHT"} • {"HEEL STRIKE" if sample_s==0 else "TOE-OFF"} {sample_s:.3f}s | flex {n["toe_flex_deg"]:.1f}° (stock {n["stock_pitch_deg"]:.1f}° → toe {n["toe_pitch_deg"]:.1f}°)',font=font(18,True),fill='#e0c9a6')
+ for k,(rigid,title) in enumerate([(True,'Rigid toe-angle control'),(False,'R05 contact-driven toe plate')]):
+  xx=x+k*465;yy=y+32
+  d.rounded_rectangle((xx,yy,xx+452,yy+414),radius=10,fill='#242832',outline='#4a5262')
+  d.text((xx+12,yy+9),title,font=font(21,True),fill='#e7e3dc')
+  c=Image.new('RGBA',(430,345),(36,40,50,255));cd=ImageDraw.Draw(c)
+  origin=(215-4.2*ankle[0],322);scale=4.2
+  cd.line((0,origin[1],430,origin[1]),fill='#75808b',width=2)
+  place(c,*part_spec(row,'greave_'+side,'B'),origin,scale)
+  for typ in ('heel','toe'):place(c,*boot_transform(row,side,typ,rigid_control=rigid)[0],origin,scale)
+  for point,color,label in [(ankle,'#e4b675','A'),(heel,'#8bd6bf','H'),(toe,'#a4bfef','T')]:
+   px=origin[0]+scale*point[0];py=origin[1]+scale*point[1]
+   cd.ellipse((px-4,py-4,px+4,py+4),fill=color);cd.text((px+5,py-17),label,font=font(16,True),fill=color)
+  im.alpha_composite(c,(xx+11,yy+37))
+  d.text((xx+12,yy+388),'A ankle  •  H heel  •  T toe  |  shared floor',font=font(15),fill='#aab7c7')
+im.convert('RGB').save(out/'toe-off-detail.png')

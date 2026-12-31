@@ -1,0 +1,67 @@
+extends SceneTree
+const Rig := preload("res://game/presentation/characters/live/live_atlas_body.gd")
+const Library := preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_library.gd")
+func _initialize() -> void:
+	call_deferred("capture")
+func xy(v: Vector2) -> Array:
+	return [v.x,v.y]
+func xf(t: Transform2D) -> Array:
+	return [xy(t.x),xy(t.y),xy(t.origin)]
+func sprite_record(rig, sprite: Sprite2D) -> Dictionary:
+	var row := {"name": String(sprite.name), "offset": xy(sprite.offset), "transform": xf(rig.global_transform.affine_inverse()*sprite.global_transform), "z":sprite.z_index,"visible":sprite.visible}
+	if sprite.texture is AtlasTexture:
+		var at: AtlasTexture = sprite.texture
+		row["atlas"] = at.atlas.resource_path
+		row["region"] = [at.region.position.x,at.region.position.y,at.region.size.x,at.region.size.y]
+	return row
+func capture() -> void:
+	var library := Library.new()
+	if not library.load_library():
+		push_error("locked pose library unavailable")
+		quit(2);return
+	var rig := Rig.new()
+	root.add_child(rig)
+	await process_frame
+	var rows: Array = []
+	var run_duration := library.duration("run")
+	var trials: Array = [["idle",0.0],["run",0.2],["slash_1",0.225]]
+	for n in range(12):
+		var t := run_duration*float(n)/12.0
+		if absf(t-0.2)>0.00001:
+			trials.append(["run",t])
+	for full in [true]:
+		var gear_row := {"weapon":{"template_id":"weapon_warrior_t2_sword","slot_id":"weapon","tier":2,"weapon_family":"sword","quality":"bronze"}}
+		if full:
+			for slot in ["helmet","chest","pants","gloves","boots","necklace","ring"]:
+				gear_row[slot] = {"template_id":"w2_wear_t2_"+slot,"slot_id":slot,"tier":2,"weapon_family":"","quality":"bronze"}
+		var looks: Dictionary = GearDisplay.from_equipment(gear_row)
+		rig.apply_looks(looks)
+		for left in [false,true]:
+			rig.set_facing_left(left)
+			for trial in trials:
+				var sample: Dictionary = library.sample_pose(trial[0],trial[1])
+				rig.sample_equipment(sample,"sword",0.0)
+				await process_frame
+				var pose: Dictionary = {}
+				for k in rig._pose:
+					if rig._pose[k] is Vector2:
+						pose[k] = xy(rig._pose[k])
+				pose["r_bare_tip"] = xy(rig.bare_draw_tip("r"))
+				pose["l_bare_tip"] = xy(rig.bare_draw_tip("l"))
+				var mounts: Dictionary = {}
+				for id in rig.get_mount_ids():
+					mounts[id] = xf(rig.global_transform.affine_inverse()*rig.mount_node(id).global_transform)
+				var worn: Array = []
+				for slot in ["helmet","chest","pants","gloves","boots"]:
+					for s in rig.wearable_sprites(slot):
+						var rec := sprite_record(rig,s)
+						rec["slot"]=slot
+						worn.append(rec)
+				var weapon := rig.registered_weapon_sprite()
+				rows.append({"full":full,"left":left,"clip":trial[0],"sample_s":trial[1],"pose":pose,"mounts":mounts,"bones_count":rig._bones.size(),"weapon_tip":xy(rig.get_weapon_tip()),"wearables":worn,"weapon":sprite_record(rig,weapon) if weapon else {}})
+	var out: String = OS.get_cmdline_user_args()[0]
+	var f := FileAccess.open(out,FileAccess.WRITE)
+	f.store_string(JSON.stringify({"scope":"headless solved pose+sprite transform extraction; not framebuffer","engine":Engine.get_version_info().string,"run_duration":run_duration,"rows":rows},"  "))
+	f.close()
+	print("HEADLESS_POSE_REVIEW rows=",rows.size()," bone_count=",rig._bones.size()," mounts=",rig.get_mount_ids().size()," headless=",DisplayServer.get_name())
+	quit(0)
