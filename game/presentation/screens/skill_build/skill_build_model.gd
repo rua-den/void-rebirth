@@ -24,7 +24,7 @@ const STAT_NAMES: Dictionary = {&"physical_def": "Physical DEF", &"magic_def": "
 
 
 ## Returns `{valid, profession, profession_label, level, points, revision, core, notice,
-## branches: [{id, name, family_name, spent, skills}], loadout: [ordered skill IDs],
+## branches: [{id, name, family_name, spent, skills}], loadout: [ordered skill IDs], slot_count,
 ## respec: {cost, gold, reason, short, ask}}`; an empty respec `reason` means it can run.
 ## `valid` is false for Base and unknown professions (no branches).
 static func project(skill_build: Dictionary) -> Dictionary:
@@ -37,6 +37,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 		"rank_label": Progression.rank_label(StringName(skill_build.get("rank_id", AttributeAllocation.RANK_1))),
 		"revision": int(skill_build.get("revision", 0)), "core": "", "notice": "", "branches": [], "loadout": [],
 		"weapon_family": family,
+		"slot_count": SkillLoadoutRules.slot_count(StringName(skill_build.get("rank_id", AttributeAllocation.RANK_1))),
 		"respec": {"cost": 0, "gold": 0, "reason": "", "short": "", "ask": ""}}
 	if tree.is_empty():
 		out["notice"] = "Skills unlock with a Rank I profession."
@@ -51,7 +52,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 	var available: Dictionary = {}
 	for id: Variant in skill_build.get("available", []):
 		available[String(id)] = true
-	out["respec"] = _respec(skill_build, tree, learned)
+	out["respec"] = _respec(skill_build, tree, learned, out["slot_count"])
 	var context := {"tree": tree, "profession": profession, "level": out["level"],
 		"rank_id": StringName(skill_build.get("rank_id", AttributeAllocation.RANK_1)),
 		"known_capstones": skill_build.get("known_capstones", []), "skill_books": int(skill_build.get("skill_books", 0)),
@@ -76,7 +77,8 @@ static func project(skill_build: Dictionary) -> Dictionary:
 
 
 ## V101-D74: the reasons come in the transaction's order, nothing learned before gold.
-static func _respec(skill_build: Dictionary, tree: Array[SkillNodeDef], learned: Dictionary) -> Dictionary:
+static func _respec(skill_build: Dictionary, tree: Array[SkillNodeDef], learned: Dictionary,
+		slot_count: int) -> Dictionary:
 	var cost := int(skill_build.get("respec_cost", 0))
 	var gold := int(skill_build.get("gold", 0))
 	var reason := ""
@@ -87,8 +89,9 @@ static func _respec(skill_build: Dictionary, tree: Array[SkillNodeDef], learned:
 	elif gold < cost:
 		reason = "Needs %d gold, you have %d" % [cost, gold]
 		short = "Refund needs %d gold" % cost
-	var ask := "Refund %d learned skill%s (%d SP) and empty both slots? Costs %d of your %d gold." % [
-		learned.size(), "" if learned.size() == 1 else "s", SkillPointLedger.spent_for(tree, learned), cost, gold]
+	var ask := "Refund %d learned skill%s (%d SP) and empty %s? Costs %d of your %d gold." % [
+		learned.size(), "" if learned.size() == 1 else "s", SkillPointLedger.spent_for(tree, learned),
+		"all %d slots" % slot_count if slot_count > 2 else "both slots", cost, gold]
 	return {"cost": cost, "gold": gold, "reason": reason, "short": short, "ask": ask}
 
 

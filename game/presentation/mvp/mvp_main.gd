@@ -34,7 +34,6 @@ const FloorLootLayer = preload("res://game/presentation/hud/floor_loot_layer.gd"
 const NextGoalBanner = preload("res://game/presentation/hud/next_goal_banner.gd")
 const LoopToast = preload("res://game/presentation/hud/loop_toast.gd")
 const SkillBuildScreen = preload("res://game/presentation/screens/skill_build/skill_build_screen.gd")
-const ClassSkillStrip = preload("res://game/presentation/hud/class_skill_strip.gd")
 ## Menu rows breathe; combat rows stay close so the arena keeps its height.
 const _MENU_ROW_GAP: int = 28
 const _COMBAT_ROW_GAP: int = 8
@@ -2498,7 +2497,7 @@ func _open_rank_up() -> void:
 		var requested := _game.request_rank_up(StringName(status["character_id"]),
 			int(status["profile_revision"]))
 		if not requested.get("accepted", false):
-			_set_feedback("Cannot promote yet. Check the requirements.")
+			_set_feedback(_rank_up_refusal(requested["reason"]))
 			_refresh(_current_read_model(), true)
 			return
 		token = requested["action_id"]
@@ -2521,9 +2520,22 @@ func _finish_rank_up(token: int, confirm: bool) -> void:
 			_set_feedback("Promoted to %s. %d attribute points refunded." % [
 				RankMenu.rank_label(StringName(status["target_rank"])), int(status["refunded_points"])])
 		else:
-			_set_feedback("Could not save. Nothing changed.")
+			_set_feedback(_rank_up_refusal(result["reason"]))
+	elif confirm: # The character changed while the question was open.
+		_set_feedback(_rank_up_refusal(&"rank_up_stale"))
 	_refresh(_current_read_model())
 	call_deferred("_restore_focus", "OpenRankUp")
+
+
+## A refused promotion is not a failed write: only an unknown code is reported as a save problem.
+static func _rank_up_refusal(reason: StringName) -> String:
+	if reason == V101FirstAdvancement.CODE_GATE:
+		return "Cannot promote yet. Check the requirements."
+	if reason in [&"rank_up_stale", &"rank1_unavailable", &"menu_confirmation_pending",
+			ProfileSaveStore.CODE_V101_PRIOR_PRIMARY, V101FirstAdvancement.CODE_SCOPE,
+			V101ProfileItems.CODE_BOUNDARY, V101LoadoutTransaction.CODE_SCOPE]:
+		return "Promotion not applied: this request is out of date. Nothing changed."
+	return "Could not save. Nothing changed."
 
 
 ## The world cards' next wave and boss clears come from the committed profile rows (detached
@@ -2658,7 +2670,7 @@ func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
 		run_controls.size_flags_horizontal = Control.SIZE_SHRINK_END
 		run_controls.reparent(run_column)
 		_footer.add_child(run_column)
-		var strip := ClassSkillStrip.new() # Hidden without a class resource pool.
+		var strip := CombatHud.RankSkillStrip.new() # Hidden without a class resource pool.
 		run_column.add_child(strip)
 		_hud_controls["class_skill_strip"] = strip
 		var cluster_gap := Control.new()
@@ -2925,6 +2937,7 @@ func _update_dynamic_hud(model: Dictionary) -> void:
 
 ## The model's class rows are MvpGame.class_skill_status(); no second read at HUD cadence.
 func _update_class_skills(model: Dictionary) -> void:
-	var strip: ClassSkillStrip = _hud_controls.get("class_skill_strip")
+	var strip: CombatHud.RankSkillStrip = _hud_controls.get("class_skill_strip")
 	if strip != null:
-		strip.show_state(model.get("class_resource", {}), model.get("class_slots", []))
+		strip.show_ranked(model.get("class_resource", {}), model.get("class_slots", []),
+			RankRules.class_slots(StringName(model.get("rank_id", ""))))

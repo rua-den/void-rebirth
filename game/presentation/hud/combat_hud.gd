@@ -9,6 +9,31 @@ const SPEEDS: Array[int] = [1, 2, 4]
 const RETRY_ICON_EXTENT: int = 28
 const RENDER_FPS_UNAVAILABLE := "FPS —"
 
+
+## V101-D97: Rank II and III add their third and fourth tiles to the two of the class strip.
+class RankSkillStrip extends "res://game/presentation/hud/class_skill_strip.gd":
+	var _ranked_seen: Array = []
+
+	## `count` is the rank's class slot count. Safe to call every frame.
+	func show_ranked(class_resource: Dictionary, class_slots: Array, count: int) -> void:
+		show_state(class_resource, class_slots)
+		for index: int in range(tiles.size(), count):
+			var tile := Tile.new()
+			tile.name = "ClassSlot%d" % (index + 1)
+			add_child(tile)
+			tiles.append(tile)
+			_ranked_seen = []
+		var seen := [class_resource, class_slots]
+		if tiles.size() == SLOT_COUNT or seen == _ranked_seen:
+			return
+		_ranked_seen = seen.duplicate(true)
+		var amount := int(class_resource.get("amount_x100", 0))
+		var resource_name := String(class_resource.get("id", "")).capitalize()
+		for index: int in range(SLOT_COUNT, tiles.size()):
+			tiles[index].visible = not class_slots.is_empty()
+			tiles[index].show_view(_slot_view(index, class_slots, amount, resource_name))
+
+
 ## Read-only combat status, icon first. Top row: player plate (upper left), wave plate (upper centre),
 ## Pack plate (upper right). Run controls live in a compact bottom bar. Values are numbers beside an
 ## icon; names and explanations live in tooltips. The builder has no

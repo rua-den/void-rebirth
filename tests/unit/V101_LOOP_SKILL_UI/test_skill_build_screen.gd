@@ -922,3 +922,44 @@ func test_live_skill_labels_translate_once_and_keep_their_source_across_locale_c
 	assert_eq(screen.projection()["loadout"], ["warrior_war_cry"])
 	assert_eq(_applied, [])
 	TranslationServer.set_locale(previous)
+
+
+## A warrior at a higher rank, with the points its ledger would hold.
+func _ranked_build(rank: StringName, level: int, loadout: Array) -> Dictionary:
+	var spent := SkillPointLedger.spent_for(V101SkillCatalog.for_class(&"warrior"), LEARNED)
+	var build := Fixtures.build("warrior", level,
+		SkillPointLedger.earned_for(level, rank, []) - spent, LEARNED, loadout)
+	build["rank_id"] = String(rank)
+	return build
+
+
+func test_rank_two_and_three_show_edit_and_apply_their_slots_in_order() -> void:
+	var four: Array = ["warrior_rending_slash", "warrior_whirl", "warrior_war_cry", "warrior_earthsplitter"]
+	for row: Array in [[&"rank_2", 81, 3], [&"rank_3", 151, 4]]:
+		var count: int = row[2]
+		for size: Vector2i in SIZES:
+			_applied = []
+			var screen := await _open(_ranked_build(row[0], row[1], []), size)
+			assert_eq(_names(screen).filter(func(text: String) -> bool: return text.ends_with("Empty")).size(),
+				_names(screen).size(), str(size))
+			_press(screen, "EditLoadout")
+			for index: int in count:
+				_press(screen, "Card_%s" % four[index])
+				_press(screen, "SetSlot%d" % (index + 1))
+			await wait_frames(2)
+			for index: int in 4:
+				assert_eq((_find(screen, "SetSlot%d" % (index + 1)) as Button).is_visible_in_tree(), index < count,
+					"%s slot %d" % [row[0], index + 1])
+			assert_eq(screen.find_children("LockedSlot", "Label", true, false).filter(
+				func(label: Label) -> bool: return label.is_visible_in_tree()).size(), 4 - count)
+			assert_eq((_find(screen, "LoadoutHint") as Label).text,
+				"Drag or select a learned active, then choose a slot.")
+			assert_eq(_clipped(screen, size), [], "%s %s" % [row[0], size])
+			assert_lt((_find(screen, "Margin") as Control).size.y, size.y + 0.5)
+			_press(screen, "ApplyLoadout")
+			assert_eq(_applied, [[four.slice(0, count), 4]], "slot order is cast order")
+			screen.show_build(_ranked_build(row[0], row[1], four.slice(0, count)))
+			screen.finish_loadout_apply(true)
+			await wait_frames(2)
+			assert_eq(screen.projection()["loadout"], four.slice(0, count))
+			assert_eq(_clipped(screen, size), [], "%s %s saved" % [row[0], size])

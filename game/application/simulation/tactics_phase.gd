@@ -30,7 +30,7 @@ func run(scheduler: ActionScheduler, tick: int, source: Combatant, foes: Array[C
 		slots.weapon = weapon
 	var classes := scheduler.class_slots(actor)
 	for i in classes.size():
-		slots[Rules.SLOTS[i]] = definitions[classes[i]]
+		slots[Rules.CLASS_SLOTS[i]] = definitions[classes[i]]
 	var snap := {"hp": source.state.hp(), "max_hp": source.state.max_hp(),
 		"resource": scheduler.resource_amount(actor), "current": source.target.actor_id,
 		"reach": source.attack_range, "statuses": {} if statuses == null else statuses.describe(),

@@ -2,6 +2,9 @@ extends GutTest
 ## V101-D63: class slots auto-cast through the real typed host, scheduler and delivery. Every
 ## action, value and actor is synthetic; the shapes follow the wave 3 table.
 
+const Tactics = preload("res://game/application/simulation/tactics_phase.gd")
+const TacticsRules = preload("res://game/controllers/idle/tactics_rules.gd")
+
 const SLASH: StringName = &"slash"    # cone 90 degrees, 70
 const RING: StringName = &"ring"      # ring 40..110 on the caster
 const CRY: StringName = &"cry"        # self
@@ -486,3 +489,67 @@ func test_an_empty_pool_changes_no_trace() -> void:
 				event.actor.actor_id, event.other_actor.actor_id])
 	assert_eq(pooled, without)
 	assert_false(host._scheduler.has_class_slots(hero))
+
+
+## Four cone skills of 2000 rage each, `rank_3` slots, and the hero's starts over three seconds.
+func _four_slot_casts(rules: Variant) -> Array:
+	var skills: Array[ActionDef] = []
+	for id: StringName in [&"one", &"two", &"three", &"four"]:
+		var def := _slash()
+		def.action_id = id
+		def.cooldown_group = id
+		def.resource_cost = 2000
+		skills.append(def)
+	after_each()
+	_open_ranked(skills)
+	var tactics: Tactics = null if rules == null else Tactics.new({"auto": true,
+		"preference": "balanced", "custom_rules": rules})
+	assert_true(host.set_weapon_active_autocast(hero, func() -> bool: return true, tactics))
+	return _casts(180).map(func(entry: Array) -> StringName: return entry[1]).filter(
+		func(id: StringName) -> bool: return id != STRIKE)
+
+
+func _open_ranked(skills: Array[ActionDef]) -> void:
+	host = SimulationHost.new()
+	assert_true(host.start(1, ValidationResult.new(), 7, &"char_1", true))
+	var diag := ValidationResult.new()
+	var allocation := AttributeAllocation.restore(8, &"base", AttributeAllocation.earned_for(8, &"base"),
+		{&"str": 0, &"agi": 0, &"vit": 0, &"int": 0}, AttributeAllocation.earned_for(8, &"base"), diag)
+	var weapon := _action(WEAPON, ActionDef.WEAPON_ACTIVE)
+	weapon.cooldown_ticks = 1000
+	var actions: Array[ActionDef] = [_action(STRIKE, ActionDef.NORMAL), weapon]
+	var ids: Array[StringName] = []
+	for skill: ActionDef in skills:
+		actions.append(skill)
+		ids.append(skill.action_id)
+	hero = _spawn(Combatant.Team.PLAYER, Vector2.ZERO, actions,
+		V101W2BaseWeaponContent.resolve_equipped_passive(&"sword", allocation, diag).primary_snapshot())
+	_foe(Vector2(60, 0))
+	host.acquire_target(hero, TargetPolicy.any())
+	assert_true(host.register_class_actions(hero, &"rank_3", ids, &"rage", 10000, 10000, 0, 30))
+
+
+## V101-D97: slots 1 to 4 in order, then the weapon active, by the plain auto-cast and by the
+## tactics fallback alike.
+func test_four_slots_cast_in_slot_order_before_the_weapon() -> void:
+	for rules: Variant in [null, []]:
+		assert_eq(_four_slot_casts(rules), [&"one", &"two", &"three", &"four", WEAPON], str(rules))
+
+
+## A rule for slot 4 names it, and slot 3 no longer lands on the weapon key.
+func test_tactics_rules_name_the_third_and_fourth_slots() -> void:
+	var rows: Array = [{"id": "r1", "enabled": true, "when": [TacticsRules.clause("target_is", "any")],
+			"then": TacticsRules.clause("cast", "class_4")},
+		{"id": "r2", "enabled": true, "when": [TacticsRules.clause("slot_ready", "class_3")],
+			"then": TacticsRules.clause("cast", "class_3")}]
+	assert_true(TacticsRules.valid({"auto": true, "preference": "balanced", "custom_rules": rows}, true))
+	assert_eq(_four_slot_casts(rows), [&"four", &"three", &"one", &"two", WEAPON])
+
+
+func test_a_two_slot_rule_set_saved_before_slots_three_and_four_still_loads() -> void:
+	var saved := {"auto": true, "preference": "balanced", "custom_rules": [{"id": "r1", "enabled": true,
+		"when": [{"type": "slot_ready", "slot": "class_2"}], "then": {"type": "cast", "slot": "weapon"}}]}
+	assert_true(TacticsRules.valid(saved, true))
+	for profession: String in ["warrior", "archer", "wizard", "brawler", "assassin"]:
+		assert_true(TacticsRules.valid({"auto": true, "preference": "balanced",
+			"custom_rules": TacticsRules.defaults(profession)}, true), profession)

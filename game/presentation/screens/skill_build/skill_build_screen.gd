@@ -24,11 +24,18 @@ const CARD_PAD: float = 10.0
 const CARD_ICON_SIZE: float = 48.0
 const DETAIL_ICON_SIZE: float = 42.0
 const SLOT_ICON_SIZE: float = 34.0
+const AUTO_ORDER_HINTS: Dictionary = {
+	2: "Auto-cast order: slot 1, slot 2, weapon skill.",
+	3: "Auto-cast order: slot 1, slot 2, slot 3, weapon skill.",
+	4: "Auto-cast order: slot 1, slot 2, slot 3, slot 4, weapon skill.",
+}
 ## The detail text takes what the fixed blocks leave, never less than this, and scrolls beyond.
 const TEXT_MIN_HEIGHT: float = 56.0
 const SCROLL_STEP: int = 48
 const ACTION_HEIGHT: float = 44.0
 const CLEAR_HEIGHT: float = 36.0
+const COMPACT_SLOT_HEIGHT: float = 30.0
+const COMPACT_TEXT_HEIGHT: float = 48.0
 ## Refund and Cancel share this width at the row's end, so a second click lands on Cancel.
 const RESPEC_WIDTH: float = 260.0
 ## Learn turns into Rank up in place, so a double press must not buy two ranks. The same wait
@@ -65,6 +72,12 @@ var _diagram: Diagram
 var _upgrade: Button
 var _upgrade_reason: Label
 var _slot_buttons: Array[Button] = []
+var _slot_lines: Array[Control] = []
+## Teasers for the slots the rank does not have yet, in the order of slots 3 and 4.
+var _locked_slots: Array[Control] = []
+## Class slots of the shown rank (V101-D97).
+var _slot_count := 2
+var _loadout_pane: VBoxContainer
 var _loadout_hint: Label
 var _edit_status: Label
 var _weapon_caption: Label
@@ -459,7 +472,7 @@ func _build_detail() -> Control:
 func _build_loadout() -> PanelContainer:
 	var frame := _panel("LoadoutPane")
 	var pane := VBoxContainer.new()
-	pane.add_theme_constant_override("separation", 5)
+	_loadout_pane = pane
 	frame.add_child(pane)
 	var heading := HBoxContainer.new()
 	heading.add_theme_constant_override("separation", 8)
@@ -471,10 +484,11 @@ func _build_loadout() -> PanelContainer:
 	_edit_status.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT)
 	_loadout_hint = _wrapped(pane, "LoadoutHint", &"MutedLabel", 15)
 	_loadout_hint.custom_minimum_size.y = 32.0
-	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
+	for index: int in RankRules.class_slots(RankRules.RANK_3):
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 6)
 		pane.add_child(line)
+		_slot_lines.append(line)
 		var button := _widgets._button("", _press_slot.bind(index))
 		button.name = "SetSlot%d" % (index + 1)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -498,7 +512,6 @@ func _build_loadout() -> PanelContainer:
 		_slot_names.append(slot_name)
 		var clear := _widgets._button("Clear", _press_clear.bind(index))
 		clear.name = "ClearSlot%d" % (index + 1)
-		clear.tooltip_text = "Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1." if index == 0 else "Clear Slot 2."
 		clear.custom_minimum_size.y = CLEAR_HEIGHT
 		line.add_child(clear)
 		_clear_buttons.append(clear)
@@ -507,6 +520,7 @@ func _build_loadout() -> PanelContainer:
 	pane.add_child(future)
 	_locked_slot(future, "Slot 3 · Rank II")
 	_locked_slot(future, "Slot 4 · Rank III")
+	_locked_slots.assign(future.get_children())
 	pane.add_child(HSeparator.new())
 	var weapon := HBoxContainer.new()
 	weapon.add_theme_constant_override("separation", 8)
@@ -829,17 +843,32 @@ func _refresh_loadout() -> void:
 	var slots := _shown_slots()
 	var source := _dragged if _dragged != &"" else _picked
 	var level: int = _projection["level"]
+	_slot_count = clampi(_projection["slot_count"], 2, _slot_buttons.size())
+	for index: int in _locked_slots.size():
+		_locked_slots[index].visible = index + 2 >= _slot_count
+	_locked_slots[0].get_parent().visible = _slot_count < _slot_buttons.size()
+	# Three or four rows must still leave the screen inside 1280x720.
+	var compact := _slot_count > 2
+	_loadout_pane.add_theme_constant_override("separation", 2 if compact else 5)
+	_detail_scroll.custom_minimum_size.y = COMPACT_TEXT_HEIGHT if compact else TEXT_MIN_HEIGHT
+	for index: int in _slot_buttons.size():
+		for button: Button in [_slot_buttons[index], _clear_buttons[index]]:
+			button.custom_minimum_size.y = COMPACT_SLOT_HEIGHT if compact else CLEAR_HEIGHT
+		_slot_icons[index].custom_minimum_size = Vector2.ONE * (22.0 if compact else 28.0)
 	_edit_status.text = "Editing" if _editing else ""
 	if _editing:
 		_loadout_hint.text = "Drag or select a learned active, then choose a slot."
 	elif level == AttributeAllocation.BASE_CAP:
 		_loadout_hint.text = "Lv.30 → 31 · Learn your first active at Lv.31 for 1 SP."
 	else:
-		_loadout_hint.text = "Auto-cast order: slot 1, slot 2, weapon skill."
+		_loadout_hint.text = AUTO_ORDER_HINTS[_slot_count]
 	for index: int in _slot_buttons.size():
 		var id := StringName(slots[index]) if index < slots.size() else &""
 		var name_text: String = "Empty" if id == &"" else Model.skill_name(id)
 		var button := _slot_buttons[index]
+		var shown := index < _slot_count
+		_slot_lines[index].visible = shown
+		button.visible = shown # Focus wiring reads the button's own flag.
 		var valid := _valid_target(source, index)
 		var chosen := id != &"" and id == source
 		_slot_icons[index].texture = null if id == &"" else Glyphs.texture(id)
@@ -847,7 +876,8 @@ func _refresh_loadout() -> void:
 		button.accessibility_name = "Slot %d · %s" % [index + 1, name_text]
 		button.theme_type_variation = &"SelectedButton" if valid or chosen else &"Button"
 		Widgets.set_disabled(button, not _editing or _applying or not (valid or chosen or (source == &"" and id != &"")))
-		_clear_buttons[index].visible = _editing
+		_clear_buttons[index].visible = _editing and shown
+		_clear_buttons[index].tooltip_text = _clear_tip(index)
 		Widgets.set_disabled(_clear_buttons[index], not _editing or _applying or id == &"")
 	_edit_loadout.visible = not _editing
 	Widgets.set_disabled(_edit_loadout, not _projection["valid"] or _applying or _confirming)
@@ -866,6 +896,14 @@ func _refresh_loadout() -> void:
 		_weapon_caption.text = "Weapon skill · %s" % SkillFacts.family_name(family)
 		_weapon_name.text = String(weapon["tip"]).get_slice(" · ", 0)
 		_weapon_icon.texture = _widgets.icon(String(weapon["icon_id"]))
+
+
+func _clear_tip(index: int) -> String:
+	if _slot_count == 2:
+		return "Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1." if index == 0 else "Clear Slot 2."
+	if index == _slot_count - 1:
+		return "Clear Slot %d." % (index + 1)
+	return "Clear Slot %d. Later skills move up one slot." % (index + 1)
 
 
 func _refresh_respec() -> void:
@@ -1071,7 +1109,7 @@ func _pick(id: StringName) -> void:
 
 
 func _valid_target(id: StringName, index: int) -> bool:
-	return _can_pick(id) and index >= 0 and index < SkillLoadoutRules.RANK_1_SLOTS \
+	return _can_pick(id) and index >= 0 and index < _slot_count \
 		and index <= _draft.size() and _draft.find(String(id)) != index \
 		and (index < _draft.size() or not _draft.has(String(id)))
 
