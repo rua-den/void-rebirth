@@ -1,0 +1,17 @@
+{
+  "source_commit": "18f674130e7b843fe7030c55d6cb7bd643e7150a",
+  "source_tree": "5b62ff4a322451ec289924fa32f76afc1d23d559",
+  "archive_sha256": "25ee6d46db89da8ceb5601c514d5f234d5fd82b0aeafb912ee92f04daa42d968",
+  "native_pngs": 32,
+  "metrics": {
+    "motion_sha256": "c8e5cbc67ded99e966e7522b51005ff6074d1755f2b0aaf8b70bd3e2b244dbf4",
+    "samples": 660,
+    "changed_frames_per_cell": [
+      137,
+      137,
+      137,
+      137
+    ]
+  },
+  "status": "native exact PNG/crop/stock-R01 motion proof PASS"
+}

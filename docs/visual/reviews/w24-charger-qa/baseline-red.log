@@ -1,0 +1,303 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+ERROR: QA_CHARGER missing exact bound pixels: BackFoot
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:47)
+ERROR: QA_CHARGER missing exact bound pixels: FrontFoot
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:47)
+ERROR: QA_CHARGER missing exact bound pixels: Torso
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:47)
+ERROR: QA_CHARGER missing exact bound pixels: Head
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:47)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerLance
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:47)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerCore
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:47)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPiston
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:47)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPistonCap
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:47)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPistonRim
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:47)
+ERROR: QA_CHARGER body not a single full-character plane
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:35)
+       [2] _run (res://independent_w24_charger_mounts.gd:47)
+ERROR: QA_CHARGER missing exact bound pixels: BackFoot
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:50)
+ERROR: QA_CHARGER missing exact bound pixels: FrontFoot
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:50)
+ERROR: QA_CHARGER missing exact bound pixels: Torso
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:50)
+ERROR: QA_CHARGER missing exact bound pixels: Head
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:50)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerLance
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:50)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerCore
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:50)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPiston
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:50)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPistonCap
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:50)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPistonRim
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:50)
+ERROR: QA_CHARGER body not a single full-character plane
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:35)
+       [2] _run (res://independent_w24_charger_mounts.gd:50)
+ERROR: QA_CHARGER missing exact bound pixels: BackFoot
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:53)
+ERROR: QA_CHARGER missing exact bound pixels: FrontFoot
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:53)
+ERROR: QA_CHARGER missing exact bound pixels: Torso
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:53)
+ERROR: QA_CHARGER missing exact bound pixels: Head
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:53)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerLance
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:53)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerCore
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:53)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPiston
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:53)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPistonCap
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:53)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPistonRim
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:53)
+ERROR: QA_CHARGER body not a single full-character plane
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:35)
+       [2] _run (res://independent_w24_charger_mounts.gd:53)
+ERROR: QA_CHARGER missing exact bound pixels: BackFoot
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:58)
+ERROR: QA_CHARGER missing exact bound pixels: FrontFoot
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:58)
+ERROR: QA_CHARGER missing exact bound pixels: Torso
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:58)
+ERROR: QA_CHARGER missing exact bound pixels: Head
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:58)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerLance
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:58)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerCore
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:58)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPiston
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:58)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPistonCap
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:58)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPistonRim
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:58)
+ERROR: QA_CHARGER body not a single full-character plane
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:35)
+       [2] _run (res://independent_w24_charger_mounts.gd:58)
+ERROR: QA_CHARGER missing exact bound pixels: BackFoot
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:63)
+ERROR: QA_CHARGER missing exact bound pixels: FrontFoot
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:63)
+ERROR: QA_CHARGER missing exact bound pixels: Torso
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:63)
+ERROR: QA_CHARGER missing exact bound pixels: Head
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:63)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerLance
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:63)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerCore
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:63)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPiston
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:63)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPistonCap
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:63)
+ERROR: QA_CHARGER missing exact bound pixels: ChargerPistonRim
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:27)
+       [2] _run (res://independent_w24_charger_mounts.gd:63)
+ERROR: QA_CHARGER body not a single full-character plane
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] need (res://independent_w24_charger_mounts.gd:12)
+       [1] check_parts (res://independent_w24_charger_mounts.gd:35)
+       [2] _run (res://independent_w24_charger_mounts.gd:63)
+INDEPENDENT_W24_CHARGER_MOUNTS FAIL checks=203

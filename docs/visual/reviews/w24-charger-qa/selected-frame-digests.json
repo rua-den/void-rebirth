@@ -1,0 +1,37 @@
+{
+  "frames/r01_attack.png": {
+    "bytes": 136801,
+    "sha256": "a68cf256e899f9c4b2bfee7b021bec782fd3db7dd96608e17f00037180bb1c6c",
+    "zip_member": "clarity/00070.png"
+  },
+  "frames/r01_death.png": {
+    "bytes": 95905,
+    "sha256": "faa5c93562937570aba1dba6c9f56587e3ba6ab3fba92b13b44f2044dd675fc0",
+    "zip_member": "clarity/00134.png"
+  },
+  "frames/r01_final_fade.png": {
+    "bytes": 20832,
+    "sha256": "e9dc7c64122d3e8f42c64bf32650f25d553f66cd16318fb70f4bc04a55c95235",
+    "zip_member": "clarity/00164.png"
+  },
+  "frames/r01_idle.png": {
+    "bytes": 145914,
+    "sha256": "d8282f8354b053c923519c044b647de846a348b89097f3eeb9c0ccfe27c9bf31",
+    "zip_member": "clarity/00000.png"
+  },
+  "frames/r01_walk.png": {
+    "bytes": 157591,
+    "sha256": "bb8543577e2554e63f4bb5720f8a3582f8de1f8ceb262ea2776eea90d54450b6",
+    "zip_member": "clarity/00046.png"
+  },
+  "frames/stock_attack.png": {
+    "bytes": 92067,
+    "sha256": "87c8fd1d932c1fa6478d3e05adfce2e782cf24068b1594993a155f0ed0775ca8",
+    "zip_member": "stock/00070.png"
+  },
+  "frames/stock_idle.png": {
+    "bytes": 94182,
+    "sha256": "83f2caf611314af809187ca12b6ce3e3dac209ede8a6823975abc210dafe7805",
+    "zip_member": "stock/00000.png"
+  }
+}
