@@ -13,7 +13,9 @@ func test_base_rank_boundary_and_rank_1_rate() -> void:
 	assert_true(ledger.grant_levels(31, 80, &"rank_1"))
 	assert_eq(ledger.earned(), 495)
 	assert_false(ledger.grant_levels(80, 81, &"rank_1"))
-	assert_false(ledger.grant_levels(80, 81, &"rank_2"))
+	# V101-D89: the Rank II ledger continues from the same Level 80 entitlement.
+	assert_true(ledger.grant_levels(80, 81, &"rank_2"))
+	assert_eq(ledger.earned(), 505)
 
 
 func test_allocation_conserves_points_and_rejects_invalid_commands() -> void:

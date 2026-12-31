@@ -9,13 +9,17 @@ const AGI: StringName = &"agi"
 const VIT: StringName = &"vit"
 const INT: StringName = &"int"
 const IDS: Array[StringName] = [STR, AGI, VIT, INT]
-const BASE: StringName = &"base"
-const RANK_1: StringName = &"rank_1"
-const BASE_CAP: int = 30
-const RANK_1_CAP: int = 80
-const BASE_RATE: int = 5
-const RANK_1_RATE: int = 7
-const MAX_EARNED: int = (BASE_CAP - 1) * BASE_RATE + (RANK_1_CAP - BASE_CAP) * RANK_1_RATE
+## Aliases of RankRules (V101-D89), the only source of these numbers.
+const BASE: StringName = RankRules.BASE
+const RANK_1: StringName = RankRules.RANK_1
+const BASE_CAP: int = RankRules.BASE_CAP
+const RANK_1_CAP: int = RankRules.RANK_1_CAP
+const BASE_RATE: int = RankRules.BASE_POINTS
+const RANK_1_RATE: int = RankRules.RANK_1_POINTS
+## Entitlement at the highest level of the highest rank.
+const MAX_EARNED: int = (BASE_CAP - 1) * BASE_RATE + (RANK_1_CAP - BASE_CAP) * RANK_1_RATE \
+	+ (RankRules.RANK_2_CAP - RANK_1_CAP) * RankRules.RANK_2_POINTS \
+	+ (RankRules.RANK_3_CAP - RankRules.RANK_2_CAP) * RankRules.RANK_3_POINTS
 
 var _earned: int = 0
 var _allocations: Dictionary = {STR: 0, AGI: 0, VIT: 0, INT: 0}
@@ -23,11 +27,7 @@ var _allocations: Dictionary = {STR: 0, AGI: 0, VIT: 0, INT: 0}
 
 ## Fixture entitlement from legal level transitions; -1 for unplayable rank/level.
 static func earned_for(level: int, rank_id: StringName) -> int:
-	if rank_id == BASE and level >= 1 and level <= BASE_CAP:
-		return (level - 1) * BASE_RATE
-	if rank_id == RANK_1 and level >= BASE_CAP and level <= RANK_1_CAP:
-		return (BASE_CAP - 1) * BASE_RATE + (level - BASE_CAP) * RANK_1_RATE
-	return -1
+	return RankRules.earned_attribute_points(level, rank_id)
 
 
 ## Restores a detached ledger from already-decoded integer values, including the redundant
@@ -109,6 +109,19 @@ func grant_levels(old_level: int, new_level: int, rank_id: StringName) -> bool:
 func stage_first_advancement(level: int, current_rank: StringName, boss_defeated: bool) -> AttributeAllocation:
 	if current_rank != BASE or level != BASE_CAP or not boss_defeated or _earned != earned_for(level, BASE):
 		return null
+	return _refunded()
+
+
+## The same staged refund for Rank II and III (V101-D15/D95). The advancement owner checks
+## the gate; here the ledger only has to sit at the current rank's cap.
+func stage_rank_advancement(level: int, current_rank: StringName) -> AttributeAllocation:
+	if RankRules.order(current_rank) < 1 or RankRules.next(current_rank) == &"" \
+			or level != RankRules.cap(current_rank) or _earned != earned_for(level, current_rank):
+		return null
+	return _refunded()
+
+
+func _refunded() -> AttributeAllocation:
 	var refunded := AttributeAllocation.new()
 	refunded._earned = _earned
 	return refunded

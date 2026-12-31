@@ -102,7 +102,8 @@ func test_invalid_contribution_or_level_leaves_every_stat_unchanged() -> void:
 	assert_false(change.accepted)
 	assert_true(change.diagnostics.has_code(StatRegistry.CODE_UNKNOWN_STAT))
 	assert_eq([change.old_max_hp, change.new_max_hp, change.hp_before, change.hp_after], [100, 100, 70, 70])
-	assert_false(state.change_stat_inputs_v101(81, NO_TYPED).accepted)
+	# V101-D89: the typed level bound is the Rank III cap.
+	assert_false(state.change_stat_inputs_v101(201, NO_TYPED).accepted)
 	assert_eq(state.level(), 1)
 	assert_eq(state.hp(), 70)
 	assert_true(state.final_stats().equals(before))

@@ -2,14 +2,16 @@ class_name V101ProfileSaveCodec
 extends RefCounted
 ## C11 closed envelope. Ownership/roll validation delegates to
 ## V101ItemWireCodec, loop/collection blocks to V101LoopSaveBlocks. No repairs, file
-## I/O, gameplay mutation or derived stats. Decode upgrades v2, v4, v5 through v7 in memory
-## without writing a file. Only v8 is validated for writing.
+## I/O, gameplay mutation or derived stats. Decode upgrades v2, v4, v5 through v8 in memory
+## without writing a file. Only v9 is validated for writing.
 
 const Codex = preload("res://game/application/composition/v101_codex.gd")
 const TacticsRules = preload("res://game/controllers/idle/tactics_rules.gd")
 const Offline = preload("res://game/application/composition/v101_offline.gd")
 const Rift = preload("res://game/application/composition/v101_rift.gd")
-const SAVE_VERSION: int = 8
+## V101-D101: v9 admits Rank II/III, Levels to 200 and Tiers IV/V. No new character field.
+const SAVE_VERSION: int = 9
+const OFFLINE_VERSION: int = 8
 const ECONOMY_VERSION: int = 7
 const FRONTIER_VERSION: int = 6
 const KNOWLEDGE_VERSION: int = 5
@@ -89,14 +91,14 @@ static func decode(json_text: String, catalog: Dictionary,
 		return {"data": {}, "diagnostics": diag}
 	var normalized: Dictionary = SaveWireNumbers.normalize(parser.data)
 	var version: Variant = normalized.get("save_version")
-	var duplicate := _duplicate_protected_key(json_text, version in [KNOWLEDGE_VERSION, FRONTIER_VERSION, ECONOMY_VERSION, SAVE_VERSION])
+	var duplicate := _duplicate_protected_key(json_text, version in [KNOWLEDGE_VERSION, FRONTIER_VERSION, ECONOMY_VERSION, OFFLINE_VERSION, SAVE_VERSION])
 	if duplicate.has("wallet"):
 		_wallet_problem(diag, "wallet." + duplicate["wallet"], "Repeated wallet key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
 	if duplicate.has("protected"):
 		_problem(diag, duplicate["protected"], "Repeated protected key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
-	if not _nonnegative(version) or int(version) not in [PREVIOUS_SAVE_VERSION, LOOP_SAVE_VERSION, KNOWLEDGE_VERSION, FRONTIER_VERSION, ECONOMY_VERSION, SAVE_VERSION]:
+	if not _nonnegative(version) or int(version) not in [PREVIOUS_SAVE_VERSION, LOOP_SAVE_VERSION, KNOWLEDGE_VERSION, FRONTIER_VERSION, ECONOMY_VERSION, OFFLINE_VERSION, SAVE_VERSION]:
 		_problem(diag, "save_version", "Unsupported profile version.")
 		return {"data": {}, "diagnostics": diag}
 	var previous := int(version) == PREVIOUS_SAVE_VERSION
@@ -128,7 +130,7 @@ static func decode(json_text: String, catalog: Dictionary,
 				for row: Dictionary in normalized.characters.values():
 					row["economy"] = Codex.initial()
 					Codex.recover(row, items)
-			if int(version) < SAVE_VERSION:
+			if int(version) < OFFLINE_VERSION:
 				normalized["offline_clock"] = Offline.initial_clock()
 				for row: Dictionary in normalized.characters.values():
 					row["offline"] = Offline.initial()
@@ -178,7 +180,7 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary,
 		diag: ValidationResult, version: int, catalog: Dictionary) -> void:
 	var allow_known_legacy := version == PREVIOUS_SAVE_VERSION
 	var required := ROOT_FIELDS.duplicate()
-	if version >= SAVE_VERSION:
+	if version >= OFFLINE_VERSION:
 		required.append("offline_clock")
 		if not Offline.valid_clock(p.get("offline_clock")):
 			_problem(diag, "offline_clock", "Invalid clock or settlement receipt.")
@@ -208,7 +210,7 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary,
 		_problem(diag, "$", "Invalid character map or selection.")
 		return
 	var chars: Dictionary = p["characters"]
-	if version >= SAVE_VERSION and p.offline_clock.recipient != "" and not chars.has(p.offline_clock.recipient):
+	if version >= OFFLINE_VERSION and p.offline_clock.recipient != "" and not chars.has(p.offline_clock.recipient):
 		_problem(diag, "offline_clock", "Unknown settlement recipient.")
 		return
 	var last: String = p["last_character_id"]
@@ -226,7 +228,7 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary,
 		_validate_character(id, chars[id], skills, diag, has_first_loot, has_wallet, version)
 		if not diag.is_valid():
 			return
-		if version >= SAVE_VERSION and (not Offline.valid(chars[id].offline, chars[id].world_progress)
+		if version >= OFFLINE_VERSION and (not Offline.valid(chars[id].offline, chars[id].world_progress)
 				or not Rift.valid_row(chars[id], catalog)):
 			_problem(diag, id + ".repeat", "Invalid Farm or Rift history.")
 			return
@@ -460,7 +462,7 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 		fields.append(CAPSTONE_FIELD)
 	if version >= ECONOMY_VERSION:
 		fields.append("economy")
-	if version >= SAVE_VERSION:
+	if version >= OFFLINE_VERSION:
 		fields.append("offline")
 		fields.append("rift")
 	var expected_size := fields.size() + int(has_first_loot) + int(has_wallet)
@@ -482,10 +484,11 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 	var profession := StringName(r["class_id"])
 	var earned := AttributeAllocation.earned_for(level, rank)
 	if earned < 0 or not V101ItemTemplate.CLASSES.has(profession) \
-			or ((rank == &"base") != (profession == &"base")):
+			or ((rank == &"base") != (profession == &"base")) \
+			or (version < SAVE_VERSION and RankRules.order(rank) > RankRules.order(RankRules.RANK_1)):
 		_problem(diag, id, "Invalid class/rank/level combination.")
 		return
-	var cap := AttributeAllocation.BASE_CAP if rank == &"base" else AttributeAllocation.RANK_1_CAP
+	var cap := RankRules.cap(rank)
 	if level == cap and int(r["exp"]) != 0:
 		_problem(diag, id + ".exp", "At cap, EXP progress must be zero; reserve is separate.")
 		return
@@ -506,8 +509,8 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 		match version:
 			LOOP_SAVE_VERSION: world_ok = count >= 3 and count <= 6
 			KNOWLEDGE_VERSION: world_ok = count == 6
-			FRONTIER_VERSION, ECONOMY_VERSION, SAVE_VERSION: world_ok = count >= 7 and count <= AreaCatalog.populated_area_count()
-	if not world_ok or not _validate_tactics(r.get("tactical_rules"), version, rank == "rank_1"):
+			FRONTIER_VERSION, ECONOMY_VERSION, OFFLINE_VERSION, SAVE_VERSION: world_ok = count >= 7 and count <= AreaCatalog.populated_area_count()
+	if not world_ok or not _validate_tactics(r.get("tactical_rules"), version, RankRules.order(rank) >= 1):
 		_problem(diag, id, "Invalid world or tactical record.")
 		return
 	if not _validate_skills(r, profession, rank, skills): # Needs the validated world.

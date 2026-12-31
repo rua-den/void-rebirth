@@ -39,8 +39,7 @@ static func _promotion_ready(row: Dictionary, level: int) -> bool:
 
 static func _next_level(row: Dictionary, table: LevelingTable) -> Dictionary:
 	var level := int(row.get("level", 1))
-	var cap := AttributeAllocation.RANK_1_CAP if row.get("rank_id") == String(AttributeAllocation.RANK_1) \
-		else AttributeAllocation.BASE_CAP
+	var cap := RankRules.cap(StringName(row.get("rank_id", AttributeAllocation.BASE)))
 	var needed := table.exp_to_next(level)
 	if level >= cap or needed <= 0:
 		return {}

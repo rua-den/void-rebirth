@@ -98,8 +98,8 @@ func test_reject_invalid_profile_and_level_without_mutation() -> void:
 	assert_null(StatCalculator.calculate_v101(profile, 1, EMPTY, diag))
 	assert_true(diag.has_issue(ValidationResult.CODE_OUT_OF_RANGE, "base.attack_speed"))
 	diag = ValidationResult.new()
-	assert_null(StatCalculator.calculate_v101(_profile(), 81, EMPTY, diag))
-	assert_true(diag.has_issue(ValidationResult.CODE_OUT_OF_RANGE, "level"))
+	assert_null(StatCalculator.calculate_v101(_profile(), 201, EMPTY, diag))
+	assert_true(diag.has_issue(ValidationResult.CODE_OUT_OF_RANGE, "level")) # bound: V101-D89
 	profile = _profile()
 	profile.base.move_speed = INF
 	diag = ValidationResult.new()

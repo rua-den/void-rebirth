@@ -76,7 +76,7 @@ static func effective_level(bank_x100: int, character_level: int, rank_id: Strin
 	if not _valid_nonnegative(bank_x100) or AttributeAllocation.earned_for(character_level, rank_id) < 0:
 		return -1
 	var lower := 0
-	var upper := character_level
+	var upper := mini(character_level, MAX_MASTERY_LEVEL)
 	while lower < upper:
 		@warning_ignore("integer_division")
 		var middle: int = (lower + upper + 1) / 2
@@ -173,9 +173,9 @@ static func _validate_scope(scope: Scope, diag: ValidationResult) -> bool:
 			or not _valid_nonnegative(scope.attempt_id)
 			or AttributeAllocation.earned_for(scope.character_level, scope.rank_id) < 0
 			or (scope.rank_id == AttributeAllocation.BASE and scope.career_family_id != &"")
-			or (scope.rank_id == AttributeAllocation.RANK_1
+			or (RankRules.order(scope.rank_id) >= 1
 			and not V101ItemTemplate.TRIAL_FAMILIES.has(scope.career_family_id))):
-		_problem(diag, CODE_BAD_SCOPE, "scope", "Expected a valid Base/Rank I level and committed career context.")
+		_problem(diag, CODE_BAD_SCOPE, "scope", "Expected a valid rank level and committed career context.")
 		return false
 	return true
 
@@ -191,7 +191,7 @@ static func _validate_banks(scope: Scope, banks: Dictionary, diag: ValidationRes
 		if (seen.has(family) or not V101ItemTemplate.FAMILY_CLASSES.has(family)
 				or not _valid_nonnegative(banks[key])
 				or (not V101ItemTemplate.TRIAL_FAMILIES.has(family)
-				and (scope.rank_id != AttributeAllocation.RANK_1 or V101ItemTemplate.FAMILY_CLASSES[family] != profession))):
+				and (RankRules.order(scope.rank_id) < 1 or V101ItemTemplate.FAMILY_CLASSES[family] != profession))):
 			_problem(diag, CODE_BAD_BANK, String(family), "Invalid bank scope, duplicate identity, or unsafe integer.")
 			return false
 		seen[family] = true

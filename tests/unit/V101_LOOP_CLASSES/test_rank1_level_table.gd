@@ -42,7 +42,7 @@ func test_copy_keeps_label_and_awards_and_is_detached() -> void:
 
 
 func test_unknown_rank_missing_table_and_unbuilt_area_are_null() -> void:
-	for rank_id: StringName in [&"", &"rank_2", &"warrior"]:
+	for rank_id: StringName in [&"", &"rank_4", &"warrior"]:
 		assert_null(ExpFixtureData.for_rank(ExpFixtureData.w1_table(), rank_id))
 	assert_null(ExpFixtureData.for_rank(null, &"rank_1"))
 	assert_null(ExpFixtureData.area_table(&"area_09"))

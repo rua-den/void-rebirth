@@ -187,8 +187,8 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 	var candidate := profile.duplicate(true)
 	var row: Dictionary = candidate.get("characters", {}).get(String(selected), {})
 	var rank := StringName(row.get("rank_id", ""))
-	if rank != AttributeAllocation.BASE and rank != AttributeAllocation.RANK_1:
-		_problem(diag, "batch.selection", "Selected Base or Rank I record required.")
+	if not RankRules.has(rank):
+		_problem(diag, "batch.selection", "Selected record of a known rank required.")
 		return {}
 	if table.max_level != ExpFixtureData.for_rank(table, rank).max_level:
 		_problem(diag, "batch.table", "The leveling table must carry the record's rank cap.")
@@ -275,7 +275,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		else:
 			var group := V101W2EquipmentRewards.ELITE if elite else V101W2EquipmentRewards.group_for_enemy(enemy)
 			var profession := &""
-			if not first and area_id != &"area_01" and row.get("rank_id") == "rank_1":
+			if not first and area_id != &"area_01" and RankRules.order(rank) >= 1:
 				profession = StringName(row["class_id"])
 			equipment_offer = equipment_policy.roll(group, int(row["run_seed"]), key, first, profession)
 			if equipment_offer.error != &"" and equipment_offer.error != V101W2EquipmentRewards.ERROR_DRAW_EXHAUSTED:

@@ -37,7 +37,7 @@ class Staged extends RefCounted:
 ## `skill_id` is unused by clear_slot; `slot` by learn and rank_up; respec uses neither.
 static func stage(row: Dictionary, operation: StringName, skill_id: StringName = &"",
 		slot: int = -1) -> Staged:
-	if row.get("rank_id") != String(AttributeAllocation.RANK_1):
+	if not _ranked(row):
 		return _rejected(NOT_RANK_1)
 	var ledger := V101ProfileSaveCodec.skill_ledger(row, ValidationResult.new())
 	if ledger == null:
@@ -79,7 +79,7 @@ static func stage(row: Dictionary, operation: StringName, skill_id: StringName =
 ## Validate and replace all class slots together, in cast order. The caller owns the
 ## character, revision and menu checks and commits the detached row in one save.
 static func stage_loadout(row: Dictionary, ordered_slots: Array) -> Staged:
-	if row.get("rank_id") != String(AttributeAllocation.RANK_1):
+	if not _ranked(row):
 		return _rejected(NOT_RANK_1)
 	if not row.get("class_id") is String or not row.get("level") is int \
 			or not row.get("skill_points") is int or not row.get("world_progress") is Dictionary \
@@ -102,6 +102,11 @@ static func stage_loadout(row: Dictionary, ordered_slots: Array) -> Staged:
 	return out
 
 
+## Every rank from Rank I up has the class tree (V101-D89).
+static func _ranked(row: Dictionary) -> bool:
+	return RankRules.order(StringName(row.get("rank_id", ""))) >= 1
+
+
 ## V101-D74: the gold price of a respec at a character level.
 static func respec_cost(level: int) -> int:
 	return RESPEC_GOLD_PER_LEVEL * level
@@ -110,7 +115,7 @@ static func respec_cost(level: int) -> int:
 ## One first-learn credit per eligible boss cleared by this character. Durable clear proof
 ## and persistent knowledge are both part of the same saved row.
 static func skill_books(row: Dictionary) -> int:
-	if row.get("rank_id") != String(AttributeAllocation.RANK_1):
+	if not _ranked(row):
 		return 0
 	var earned := V101ProfileSaveCodec.skill_book_credits(row["world_progress"])
 	return maxi(0, earned - row.get(V101ProfileSaveCodec.CAPSTONE_FIELD, []).size())

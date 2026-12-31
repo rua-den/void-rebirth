@@ -72,9 +72,9 @@ static func claim(row: Dictionary, bounty_id: String, held_family: StringName, r
 	return events
 
 
-## Base and Rank I draw new cards (V101-D54).
+## Every known rank draws new cards (V101-D54/D89).
 static func draws_cards(row: Dictionary) -> bool:
-	return row.get("rank_id") in [String(AttributeAllocation.BASE), String(AttributeAllocation.RANK_1)]
+	return RankRules.has(StringName(row.get("rank_id", "")))
 
 
 ## Fills an empty board, redraws the spent places a read-only Rank I left behind and, for free, the
@@ -83,9 +83,10 @@ static func draws_cards(row: Dictionary) -> bool:
 static func refill(row: Dictionary, held_family: StringName, refinable: bool = false) -> bool:
 	var block: Dictionary = row["loop"]["bounties"]
 	var known := facts(row, held_family, refinable)
-	var rank1: bool = row.get("rank_id") == String(AttributeAllocation.RANK_1)
+	var rank := StringName(row.get("rank_id", ""))
+	var ranked := RankRules.order(rank) >= 1
 	var profession := StringName(row.get("class_id", ""))
-	if rank1 and not V101ItemTemplate.is_weapon_family_eligible(held_family, profession, AttributeAllocation.RANK_1):
+	if ranked and not V101ItemTemplate.is_weapon_family_eligible(held_family, profession, rank):
 		known["held_family"] = String(V101W2MasteryRewardCredit.career_family(profession))
 	if block["active"].is_empty():
 		if row.get("rank_id") == String(AttributeAllocation.BASE):
@@ -99,19 +100,19 @@ static func refill(row: Dictionary, held_family: StringName, refinable: bool = f
 	var changed := false
 	for index: int in block["active"].size():
 		var entry: Dictionary = block["active"][index]
-		if entry["template"] == BountyBoard.SPENT or (rank1 and _never_finishes(entry, profession)):
+		if entry["template"] == BountyBoard.SPENT or (ranked and _never_finishes(entry, profession, rank)):
 			block["active"][index] = BountyBoard.draw(block, known)
 			changed = true
 	return changed
 
 
-## Rank I redraws legacy Armory Trials and drills for families outside its profession.
-static func _never_finishes(entry: Dictionary, profession: StringName) -> bool:
+## A ranked character redraws legacy Armory Trials and drills for families outside its profession.
+static func _never_finishes(entry: Dictionary, profession: StringName, rank: StringName) -> bool:
 	if entry["state"] != "active":
 		return false
 	return entry["template"] == "armory_trial" \
 			or (entry["template"] == "mastery_drill" and not V101ItemTemplate.is_weapon_family_eligible(
-				StringName(entry["params"]["family"]), profession, AttributeAllocation.RANK_1))
+				StringName(entry["params"]["family"]), profession, rank))
 
 
 static func claimable(row: Dictionary) -> Array[String]:
@@ -156,7 +157,8 @@ static func open_chest(row: Dictionary, items: V101ProfileItems, character: Stri
 		return {}
 	var herald := chest_id == BountyBoard.FIRST_CLEAR_CHEST + "area_08"
 	var profession := &""
-	if chest_id.begins_with(BountyBoard.FIRST_CLEAR_CHEST) and clear_area != "area_01" and row.get("rank_id") == "rank_1":
+	if chest_id.begins_with(BountyBoard.FIRST_CLEAR_CHEST) and clear_area != "area_01" \
+			and RankRules.order(StringName(row.get("rank_id", ""))) >= 1:
 		profession = StringName(row["class_id"])
 	var offer := policy.offer_of_quality(V101W2EquipmentRewards.GOLD if herald else V101W2EquipmentRewards.SILVER,
 		"void_rebirth|chest|1|%d|%s" % [int(row["run_seed"]), chest_id], profession)

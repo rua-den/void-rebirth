@@ -82,7 +82,7 @@ static func offer(template: String, area: Dictionary, facts: Dictionary,
 		"prospector":
 			return _offer(scaled(DEFAULT_GOLD, MilestoneCatalog.AREA_MULT_BPS[band - 1]))
 		"armory_trial":
-			if _is_rank1(facts):
+			if _is_ranked(facts):
 				return {} # One career family: three families cannot be reached.
 			return _offer(ARMORY_KILLS * ARMORY_FAMILIES)
 		"skill_finisher":
@@ -91,7 +91,7 @@ static func offer(template: String, area: Dictionary, facts: Dictionary,
 			var needed := V101WeaponMasteryRules.threshold_x100(V101WeaponMasteryRules.SPLASH_MILESTONE_LEVEL)
 			for family: String in facts["mastery"]:
 				# A Rank I splash comes from its career weapon only; older banks are frozen.
-				if _is_rank1(facts) and family != String(facts.get("held_family", "")):
+				if _is_ranked(facts) and family != String(facts.get("held_family", "")):
 					continue
 				if int(facts["mastery"][family]) >= needed \
 						and int(facts["level"]) >= V101WeaponMasteryRules.SPLASH_MILESTONE_LEVEL:
@@ -123,8 +123,9 @@ static func _drill(facts: Dictionary) -> Dictionary:
 	return _offer(maxi(1, half), {"family": family})
 
 
-static func _is_rank1(facts: Dictionary) -> bool:
-	return String(facts.get("rank_id", "")) == String(AttributeAllocation.RANK_1)
+## Rank I and above (V101-D89).
+static func _is_ranked(facts: Dictionary) -> bool:
+	return RankRules.order(StringName(facts.get("rank_id", ""))) >= 1
 
 
 static func _offer(target: int, params: Dictionary = {}) -> Dictionary:

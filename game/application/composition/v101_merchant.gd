@@ -86,7 +86,7 @@ static func _rotate(row: Dictionary, character: StringName, catalog: Dictionary)
 		var definition := AreaCatalog.shared().find(area)
 		policy = V101W2EquipmentRewards.create_frontier_policy(area, catalog, diag,
 			definition.item_tier_at_wave(definition.boss_wave))
-	var profession := StringName(row.class_id) if row.rank_id == "rank_1" else &""
+	var profession := StringName(row.class_id) if RankRules.order(StringName(row.rank_id)) >= 1 else &""
 	var seen := {}
 	for slot: int in 4:
 		if slot == 2:

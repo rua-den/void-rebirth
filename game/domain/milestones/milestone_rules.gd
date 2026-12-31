@@ -29,7 +29,8 @@ static func transitions(before: Dictionary, after: Dictionary) -> Array[String]:
 			ids.append("ms.area_clear." + area)
 	if _foundation_ready(after) and not _foundation_ready(before):
 		ids.append("ms.foundation")
-	if before.get("rank_id") == "base" and after.get("rank_id") == String(AttributeAllocation.RANK_1):
+	if RankRules.order(StringName(before.get("rank_id", ""))) == 0 \
+			and RankRules.order(StringName(after.get("rank_id", ""))) >= 1:
 		ids.append("ms.rank1")
 	return ids
 
@@ -104,7 +105,7 @@ static func _held(row: Dictionary, parts: PackedStringArray) -> bool:
 		"foundation":
 			return _foundation_ready(row)
 		"rank1":
-			return row.get("rank_id") == String(AttributeAllocation.RANK_1)
+			return RankRules.order(StringName(row.get("rank_id", ""))) >= 1
 	return false
 
 
