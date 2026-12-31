@@ -4,6 +4,7 @@ extends PanelContainer
 
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const _UNAVAILABLE := "—"
+const ClassPicker = preload("res://game/presentation/screens/classes/class_picker.gd")
 var _values: Dictionary = {}
 var _captions: Dictionary = {}
 var _speed: Button
@@ -202,6 +203,13 @@ func _row(parent: VBoxContainer, widgets: Widgets, key: String, caption: String)
 	_values[key] = value
 
 
+## The names the menu uses: the hero, or the roster number; never the stored id.
+static func _character_name(id: String) -> String:
+	if id.is_empty():
+		return _UNAVAILABLE
+	return "Kane" if id == "char_1" else "Character %s" % id.trim_prefix("char_")
+
+
 func _put(key: String, value: String) -> void:
 	var label := _values[key] as Label
 	if label.text != value:
@@ -246,9 +254,11 @@ func update_model(model: Dictionary, feedback: String, pending: bool, can_restor
 			_explanation.text = "Lower the speed, then return to Normal to make room in the Pack."
 	elif live and model.get("run_mode") == "FARM" and int(model.get("pack_count", 0)) >= int(model.get("pack_limit", 1)):
 		_explanation.text = "Pack full. Drops stay on the floor."
-	_put("character", String(model.get("selected_character_id", _UNAVAILABLE)))
+	_put("character", _character_name(String(model.get("selected_character_id", ""))))
 	_put("level", str(model.get("level", _UNAVAILABLE)))
-	_put("class", String(model.get("class_id", _UNAVAILABLE)).capitalize())
+	var ranked := RankRules.order(StringName(String(model.get("rank_id", "")))) >= 1
+	_put("class", ClassPicker.label_of(String(model.get("class_id", "")), String(model.get("rank_id", "")),
+		String(model.get("profession", ""))) if ranked else String(model.get("class_id", _UNAVAILABLE)).capitalize())
 	_put("area", String(model.get("area_name", _UNAVAILABLE)) if live or terminal else _UNAVAILABLE)
 	_put("wave", "%d / %d" % [int(model.get("wave", 0)), int(model.get("wave_total", 0))] if live or terminal else _UNAVAILABLE)
 	_put("cycle", str(model.get("farm_cycle", 0)) if live or terminal else _UNAVAILABLE)

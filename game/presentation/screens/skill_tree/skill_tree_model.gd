@@ -70,7 +70,7 @@ static func gate_need(gate: Dictionary, boss: String) -> String:
 
 static func _gate(level: int, model: Dictionary) -> Dictionary:
 	var level_met: bool = level >= GATE_LEVEL
-	var promoted: bool = String(model.get("rank_id", "")) == String(AttributeAllocation.RANK_1)
+	var promoted: bool = RankRules.order(StringName(String(model.get("rank_id", "")))) >= 1
 	var foundation: StringName = &"unknown"
 	match String(model.get("foundation_state", "")):
 		"durable_clear": foundation = &"cleared"

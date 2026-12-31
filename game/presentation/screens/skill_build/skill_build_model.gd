@@ -34,6 +34,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 	var out := {"valid": not tree.is_empty(), "profession": profession,
 		"profession_label": Progression.profession_label(profession) if not tree.is_empty() else "No profession",
 		"level": int(skill_build.get("level", 0)), "points": int(skill_build.get("points", 0)),
+		"rank_label": Progression.rank_label(StringName(skill_build.get("rank_id", AttributeAllocation.RANK_1))),
 		"revision": int(skill_build.get("revision", 0)), "core": "", "notice": "", "branches": [], "loadout": [],
 		"weapon_family": family,
 		"respec": {"cost": 0, "gold": 0, "reason": "", "short": "", "ask": ""}}
@@ -52,6 +53,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 		available[String(id)] = true
 	out["respec"] = _respec(skill_build, tree, learned)
 	var context := {"tree": tree, "profession": profession, "level": out["level"],
+		"rank_id": StringName(skill_build.get("rank_id", AttributeAllocation.RANK_1)),
 		"known_capstones": skill_build.get("known_capstones", []), "skill_books": int(skill_build.get("skill_books", 0)),
 		"points": out["points"], "learned": learned, "available": available}
 	var ledger := _ledger(context)
@@ -109,13 +111,13 @@ static func _words(identifier: String) -> String:
 static func _ledger(context: Dictionary) -> SkillPointLedger:
 	var tree: Array[SkillNodeDef] = context["tree"]
 	var level: int = context["level"]
-	var by_level := SkillPointLedger.earned_for(level, AttributeAllocation.RANK_1, [])
+	var by_level := SkillPointLedger.earned_for(level, context["rank_id"], [])
 	if by_level < 0:
 		return null
 	var areas: int = int(context["points"]) + SkillPointLedger.spent_for(tree, context["learned"]) - by_level
 	if areas < 0 or areas > SkillPointLedger.BONUS_AREA_IDS.size():
 		return null
-	return SkillPointLedger.restore(tree, context["profession"], AttributeAllocation.RANK_1, level,
+	return SkillPointLedger.restore(tree, context["profession"], context["rank_id"], level,
 		SkillPointLedger.BONUS_AREA_IDS.slice(0, areas), context["learned"], context["points"],
 		ValidationResult.new(), context["known_capstones"])
 

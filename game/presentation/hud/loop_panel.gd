@@ -11,6 +11,8 @@ const Motion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 const STRIP_TOP: float = 112.0
 const STRIP_BUTTON_HEIGHT: float = 44.0
 
+## The strip showed, hid or moved; `bottom` is its lower edge on screen, 0 while hidden.
+signal strip_changed(bottom: float)
 signal settings_closed
 signal go_pressed(scope: Dictionary)
 signal stay_pressed(scope: Dictionary)
@@ -84,6 +86,10 @@ func place_strip(row: Rect2) -> void:
 	_holder.offset_bottom = row.end.y
 
 
+func _report_strip() -> void:
+	strip_changed.emit(_strip.get_global_rect().end.y if _strip.is_visible_in_tree() else 0.0)
+
+
 func close_settings() -> void:
 	if _card.visible:
 		_card.hide()
@@ -108,6 +114,9 @@ func _build_strip() -> void:
 	_strip.theme_type_variation = &"Toast"
 	_strip.visible = false
 	holder.add_child(_strip)
+	for moving: Control in [holder, _strip]:
+		moving.item_rect_changed.connect(_report_strip)
+	_strip.visibility_changed.connect(_report_strip)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	_strip.add_child(row)

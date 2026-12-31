@@ -57,6 +57,7 @@ const KillStreakModel = preload("res://game/presentation/hud/kill_streak_model.g
 const KillStreakView = preload("res://game/presentation/hud/kill_streak_view.gd")
 var _kill_streak := KillStreakModel.new()
 var _kill_streak_view: KillStreakView
+const KILL_STREAK_TOP := 132.0
 var _audio: AudioDirector
 var _audio_panel: AudioPanel
 var _display_prefs: AudioPrefs
@@ -657,7 +658,7 @@ func _build_shell() -> void:
 	_kill_streak_view.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_kill_streak_view.offset_left = -150.0
 	_kill_streak_view.offset_right = 150.0
-	_kill_streak_view.offset_top = 132.0
+	_kill_streak_view.offset_top = KILL_STREAK_TOP
 	_root = VBoxContainer.new()
 	_root.add_theme_constant_override("separation", 28)
 	margin.add_child(_root)
@@ -710,6 +711,9 @@ func _build_shell() -> void:
 	_loop_panel = LoopPanel.new()
 	_loop_panel.settings_closed.connect(_restore_after_rebuild.bind("OpenLoopSettings"))
 	_loop_panel.z_index = 420
+	# The Auto farm strip draws over that spot; the streak moves under it while it shows.
+	_loop_panel.strip_changed.connect(func(bottom: float) -> void:
+		_kill_streak_view.offset_top = maxf(KILL_STREAK_TOP, bottom + 6.0))
 	add_child(_loop_panel)
 	_hud_status.item_rect_changed.connect(func() -> void:
 		if not _simulation_active:
@@ -1461,9 +1465,10 @@ func _swap_menu_pack_in_place(model: Dictionary) -> bool:
 		return false
 	_last_model = model.duplicate(true)
 	_layout_signature = _make_layout_signature(model)
-	var rank_button := _content.find_child("OpenFirstAdvancement", true, false) as Button
-	if rank_button != null:
-		rank_button.visible = not wanted
+	for rank_name: String in ["OpenFirstAdvancement", "OpenRankUp"]:
+		var rank_button := _content.find_child(rank_name, true, false) as Button
+		if rank_button != null:
+			rank_button.visible = not wanted
 	if wanted:
 		_inventory_panel = _build_inventory_panel(model)
 		add_child(_pack_popup)
@@ -1522,7 +1527,7 @@ func _on_state_changed(model: Dictionary) -> void:
 	_last_model = model.duplicate(true)
 	var current_state: String = String(model.get("app_state", ""))
 	var current_character: String = String(model.get("selected_character_id", ""))
-	var current_rank_scope: Dictionary = model.get("w2_rank1_scope", {})
+	var current_rank_scope: Dictionary = model.get("w2_rank1_scope", model.get("rank_up", {}).get("scope", {}))
 	if not _rank_picker_scope.is_empty() and not RankMenu.matches_scope(current_rank_scope, _rank_picker_scope):
 		_reset_rank_picker()
 	if not _salvage_prompt.is_empty() and not _salvage_prompt_holds(model):
@@ -2472,6 +2477,53 @@ func _show_menu(model: Dictionary) -> void:
 		MenuScreen.style_rank_button(button, _widgets, model)
 		button.visible = not _menu_inventory_open
 		actions_column.add_child(button)
+	var rank_up: Dictionary = model.get("rank_up", {})
+	if _profile_ready and not rank_up.is_empty():
+		var promote := MenuScreen.add_rank_up(actions_column, _widgets, rank_up, _open_rank_up)
+		promote.visible = not _menu_inventory_open
+
+
+## Rank II and III (V101-D95). The checklist opens even when something is missing; a quote is
+## requested only when the promotion is allowed.
+func _open_rank_up() -> void:
+	if not _profile_ready or _menu_inventory_open or is_instance_valid(_rank_confirmation):
+		return
+	var status: Dictionary = _current_read_model().get("rank_up", {})
+	var opener := _content.find_child("OpenRankUp", true, false) as Button
+	if status.is_empty() or opener == null:
+		return
+	var rect := opener.get_global_rect()
+	var token := 0
+	if status.get("ready", false):
+		var requested := _game.request_rank_up(StringName(status["character_id"]),
+			int(status["profile_revision"]))
+		if not requested.get("accepted", false):
+			_set_feedback("Cannot promote yet. Check the requirements.")
+			_refresh(_current_read_model(), true)
+			return
+		token = requested["action_id"]
+	_rank_offer_id = token
+	_rank_picker_scope = (status["scope"] as Dictionary).duplicate()
+	_rank_confirmation = RankConfirmation.create_rank_up(status, rect,
+		_finish_rank_up.bind(token, true), _finish_rank_up.bind(token, false))
+	add_child(_rank_confirmation)
+
+
+func _finish_rank_up(token: int, confirm: bool) -> void:
+	if not is_instance_valid(_rank_confirmation) or token != _rank_offer_id:
+		return
+	var status: Dictionary = _current_read_model().get("rank_up", {})
+	var verified := RankMenu.matches_scope(_rank_picker_scope, status.get("scope", {}))
+	_reset_rank_picker(not confirm or not verified)
+	if confirm and verified and token > 0:
+		var result := _game.confirm_rank_up(token)
+		if result.get("accepted", false):
+			_set_feedback("Promoted to %s. %d attribute points refunded." % [
+				RankMenu.rank_label(StringName(status["target_rank"])), int(status["refunded_points"])])
+		else:
+			_set_feedback("Could not save. Nothing changed.")
+	_refresh(_current_read_model())
+	call_deferred("_restore_focus", "OpenRankUp")
 
 
 ## The world cards' next wave and boss clears come from the committed profile rows (detached

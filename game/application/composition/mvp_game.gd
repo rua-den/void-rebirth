@@ -481,8 +481,9 @@ func get_read_model() -> Dictionary:
 	var selected_area: AreaDefinition = world_catalog.find(selected_area_id)
 	var show_progress: bool = typed and _v101.has_selected_playable()
 	var levels := leveling_table
-	if show_progress and String(row.get("rank_id", "")) == String(AttributeAllocation.RANK_1):
-		levels = ExpFixtureData.for_rank(leveling_table, AttributeAllocation.RANK_1)
+	var rank_id := StringName(row.get("rank_id", ""))
+	if show_progress and RankRules.order(rank_id) >= 1:
+		levels = ExpFixtureData.for_rank(leveling_table, rank_id)
 	var level: int = (int(row.get("level", 1)) if show_progress else 1) if typed else _progression.level
 	var exp: int = (int(row.get("exp", 0)) if show_progress else 0) if typed else _progression.exp_points
 	var area_rows := _area_rows(unlocked, level)
@@ -536,6 +537,11 @@ func get_read_model() -> Dictionary:
 			model["profession"] = String(row.get("class_id", ""))
 			if _first_advancement_menu() and _v101.has_selected_base(): # A class is chosen once.
 				model["w2_rank1_scope"] = _first_advancement_scope()
+			elif _first_advancement_menu():
+				var rank_up := _v101.rank_up_status()
+				if not rank_up.is_empty():
+					rank_up["scope"] = _first_advancement_scope()
+					model["rank_up"] = rank_up
 		if app_state == AppState.MENU and _v101.uses_w2_reward_playtest() and _v101.has_selected_playable():
 			model["attribute_allocations"] = row["attribute_allocations"]
 			model["unspent_attribute_points"] = row["unspent_attribute_points"]
@@ -1463,6 +1469,48 @@ func _confirm_first_advancement(action_id: int) -> Dictionary:
 	return _accept()
 
 
+## Rank II and III (V101-D95). The quote shares the first-advancement slot, so the same menu
+## guards, scope clearing and `cancel_first_advancement` apply.
+func request_rank_up(character: StringName, revision: int) -> Dictionary:
+	return _run_lifecycle_command(_request_rank_up.bind(character, revision))
+
+
+func _request_rank_up(character: StringName, revision: int) -> Dictionary:
+	if not _first_advancement_menu():
+		return _reject(&"request_rank_up", &"rank1_unavailable")
+	if _rank1_confirmation != null or not _salvage_confirmation.is_empty():
+		return _reject(&"request_rank_up", &"menu_confirmation_pending")
+	var diag := ValidationResult.new()
+	var offer := _v101.prepare_rank_up(character, revision, true, diag)
+	if offer == null:
+		return _v101_rejection(&"request_rank_up", diag)
+	_rank1_action_id = _next_action()
+	_rank1_confirmation = offer
+	return {"action_id": _rank1_action_id, "accepted": true, "reason": &"confirmation_required",
+		"quote": offer.values()}
+
+
+func confirm_rank_up(action_id: int) -> Dictionary:
+	return _run_lifecycle_command(_confirm_rank_up.bind(action_id))
+
+
+func _confirm_rank_up(action_id: int) -> Dictionary:
+	if action_id <= 0 or action_id != _rank1_action_id or _rank1_confirmation == null:
+		return _reject(&"confirm_rank_up", &"rank_up_stale")
+	var offer := _rank1_confirmation
+	_clear_first_advancement()  # One command consumes this offer, including a refused write.
+	if not _first_advancement_menu():
+		return _reject(&"confirm_rank_up", &"rank_up_stale")
+	var diag := ValidationResult.new()
+	if not _v101.confirm_rank_up(offer, true, diag):
+		return _v101_rejection(&"confirm_rank_up", diag)
+	_select_v101_area()
+	save_notice = ""
+	last_message = _v101_menu_notice()
+	_publish_state()
+	return _accept()
+
+
 func _first_advancement_menu() -> bool:
 	return (_v101 != null and _initialized and not _v101_store_conflict and _v101.uses_reward_playtest_rank1()
 		and app_state == AppState.MENU and not _paused and not _pending_checkpoint
@@ -1824,7 +1872,8 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 		return _abort_attempt_start()
 	_run_character_id = spawn.character_id
 	_player = session.register_player(spawn, null, diagnostics)
-	if _player.is_none() or (paired != null and not paired.register_class_pool(session.host(), _player)):
+	if _player.is_none() or (paired != null and not paired.register_class_pool(session.host(), _player,
+			StringName(_v101.selected_row().get("rank_id", "")))):
 		return _abort_attempt_start()
 	if not _player_source_factory.is_valid():
 		return _abort_attempt_start()

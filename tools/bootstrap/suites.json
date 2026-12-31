@@ -1221,6 +1221,13 @@
       "scripts": [
         "tests/integration/V101_RANK23_SERVICES/test_rank23_services.gd"
       ]
+    },
+    {
+      "id": "V101_RANK23_PLAY",
+      "scripts": [
+        "tests/integration/V101_RANK23_PLAY/test_rank23_menu.gd",
+        "tests/integration/V101_RANK23_PLAY/test_rank23_play.gd"
+      ]
     }
   ]
 }

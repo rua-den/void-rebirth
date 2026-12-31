@@ -80,15 +80,17 @@ class BoundLoadout extends RefCounted:
 		return rule if rule.is_valid() else null
 
 	## The class resource pool and slots of the spawned actor, before its first tick. A class
-	## character has the pool even with no slotted skill; Base registers nothing.
-	func register_class_pool(host: SimulationHost, actor: ActorRef) -> bool:
+	## character has the pool even with no slotted skill; Base registers nothing. `rank_id` bounds
+	## the slot count (V101-D89).
+	func register_class_pool(host: SimulationHost, actor: ActorRef,
+			rank_id: StringName = AttributeAllocation.RANK_1) -> bool:
 		if not V101ClassCatalog.has_class(class_id):
 			return true
 		var rule := resource_rule()
 		var ids: Array[StringName] = []
 		for action: ActionDef in class_actions:
 			ids.append(action.action_id)
-		return rule != null and host.register_class_actions(actor, AttributeAllocation.RANK_1, ids,
+		return rule != null and host.register_class_actions(actor, rank_id, ids,
 			rule.resource_id, rule.capacity_x100, rule.initial_x100, rule.regen_x100,
 			rule.regen_interval_ticks, rule)
 
