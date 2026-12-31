@@ -1,0 +1,28 @@
+test_actual_lock_host_and_file_control (independent_hosted_controls.ExtraQA.test_actual_lock_host_and_file_control) ... ok
+test_expired_execution_budget_no_dispatch (independent_hosted_controls.ExtraQA.test_expired_execution_budget_no_dispatch) ... ok
+test_frozen_foreign_host_rejected_before_wait (independent_hosted_controls.ExtraQA.test_frozen_foreign_host_rejected_before_wait) ... ok
+test_host_changed_during_wait (independent_hosted_controls.ExtraQA.test_host_changed_during_wait) ... ok
+test_missing_leg_even_runner_return_zero_invalid (independent_hosted_controls.ExtraQA.test_missing_leg_even_runner_return_zero_invalid) ... ok
+test_missing_or_mismatched_gate (independent_hosted_controls.ExtraQA.test_missing_or_mismatched_gate) ... ok
+test_mock_foreign_result_receipt_invalidates (independent_hosted_controls.ExtraQA.test_mock_foreign_result_receipt_invalidates) ... ok
+test_mock_result_plan_digest_mismatch_invalid (independent_hosted_controls.ExtraQA.test_mock_result_plan_digest_mismatch_invalid) ... ok
+test_no_native_readiness_no_dispatch (independent_hosted_controls.ExtraQA.test_no_native_readiness_no_dispatch) ... ok
+test_once_only_mock_success (independent_hosted_controls.ExtraQA.test_once_only_mock_success) ... ok
+test_partial_failure_keeps_marker_without_retry (independent_hosted_controls.ExtraQA.test_partial_failure_keeps_marker_without_retry) ... ok
+test_preflight_source_changes_after_readiness (independent_hosted_controls.ExtraQA.test_preflight_source_changes_after_readiness) ... ok
+test_prep_lock_changed_during_wait (independent_hosted_controls.ExtraQA.test_prep_lock_changed_during_wait) ... ok
+test_real_seal_changed_intake (independent_hosted_controls.ExtraQA.test_real_seal_changed_intake) ... ok
+test_real_seal_changed_renderer (independent_hosted_controls.ExtraQA.test_real_seal_changed_renderer) ... ok
+test_real_seal_reconstruction_then_changed_scout (independent_hosted_controls.ExtraQA.test_real_seal_reconstruction_then_changed_scout) ... ok
+test_real_seal_stale_gate (independent_hosted_controls.ExtraQA.test_real_seal_stale_gate) ... ok
+test_receipt_modified_during_wait (independent_hosted_controls.ExtraQA.test_receipt_modified_during_wait) ... ok
+test_rehashed_plan_changed_threshold (independent_hosted_controls.ExtraQA.test_rehashed_plan_changed_threshold) ... ok
+test_rehashed_preflight_content_drift (independent_hosted_controls.ExtraQA.test_rehashed_preflight_content_drift) ... ok
+test_source_changed_during_wait (independent_hosted_controls.ExtraQA.test_source_changed_during_wait) ... ok
+test_timeout_group_cleanup_and_token_erasure (independent_hosted_controls.ExtraQA.test_timeout_group_cleanup_and_token_erasure) ... ok
+test_wrong_plan_digest_rejected (independent_hosted_controls.ExtraQA.test_wrong_plan_digest_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 0.026s
+
+OK
