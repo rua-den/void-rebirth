@@ -45,9 +45,40 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/r01-idle-proof"; mkdir -p "$out"
+          # Record the boundary even if an early dependency/checkout assertion fails.
+          printf 'preflight start: proof=%s baseline=%s dims=%s\n' "$CANDIDATE_SHA" "$BASE_SHA" "$DIMS" | tee -a "$out/preflight.log"
+          for arm in candidate baseline; do
+            printf '%s checkout=%s\n' "$arm" "$(git -C "$arm" rev-parse HEAD)" | tee -a "$out/preflight.log"
+          done
           test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
           test "$(git -C baseline rev-parse HEAD)" = "$BASE_SHA"
-          for tool in ffmpeg ffprobe xvfb-run; do command -v "$tool"; done
+          packages=()
+          for tool in ffmpeg ffprobe xvfb-run xauth; do
+            if path="$(command -v "$tool")"; then
+              printf 'preflight installed: %s=%s\n' "$tool" "$path" | tee -a "$out/preflight.log"
+            else
+              printf 'preflight missing: %s\n' "$tool" | tee -a "$out/preflight.log"
+            fi
+          done
+          # Official Ubuntu 24.04 runner packages only; no third-party media binary.
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then packages+=(ffmpeg); fi
+          if ! command -v xvfb-run >/dev/null; then packages+=(xvfb); fi
+          if ! command -v xauth >/dev/null; then packages+=(xauth); fi
+          if (("${#packages[@]}" > 0)); then
+            printf 'apt dependencies: %s\n' "${packages[*]}" | tee -a "$out/preflight.log"
+            sudo apt-get update 2>&1 | tee -a "$out/preflight.log"
+            sudo apt-get install -y --no-install-recommends "${packages[@]}" 2>&1 | tee -a "$out/preflight.log"
+          fi
+          for tool in ffmpeg ffprobe xvfb-run xauth; do
+            if ! path="$(command -v "$tool")"; then
+              printf 'preflight failed after installation: %s unavailable\n' "$tool" | tee -a "$out/preflight.log"
+              exit 1
+            fi
+            printf 'preflight verified: %s=%s\n' "$tool" "$path" | tee -a "$out/preflight.log"
+          done
+          ffmpeg -version > "$out/ffmpeg-version.txt" 2>&1
+          ffprobe -version > "$out/ffprobe-version.txt" 2>&1
+          printf 'R01_NATIVE_DEPENDENCIES PASS\n' | tee -a "$out/preflight.log"
           python - "$out" <<'PY_VERIFY_SOURCE'
           import hashlib,json,os,pathlib,subprocess,sys
           out=pathlib.Path(sys.argv[1])
