@@ -1,6 +1,6 @@
 # Void Rebirth Wiki
 
-**Play on [develop/v1.0.1](https://github.com/rua-den/void-rebirth/tree/develop/v1.0.1).** See the [integration status](../maintenance/FINAL_STATUS.md) for validation and open gates.
+**Play on [main](https://github.com/rua-den/void-rebirth/tree/main).** See the [integration status](../maintenance/FINAL_STATUS.md) for validation and open gates.
 
 Void Rebirth is a 2D idle-combat RPG. The **W2 playtest starts with one Base character, not a choice between Warrior and Mage**. Equip a weapon to decide how that character fights. Clear Area 01, save the best drops, and decide whether to keep farming or commit to a profession preview.
 

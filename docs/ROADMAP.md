@@ -30,7 +30,7 @@ The previous [W22–W25 planning-only brainstorm](https://github.com/rua-den/voi
 
 Status (2026-12-15): **V1 Foundation merged; architecture GO; development GO; public V1.0 release HOLD.** The owner approved [PR #1](https://github.com/rua-den/void-rebirth/pull/1) at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`; [post-merge CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed. The [acceptance ledger](MVP_ACCEPTANCE.md) owns evidence and blockers. The [feature index](features/INDEX.md) records implementation, not universal acceptance. The [original phase plan](https://github.com/rua-den/void-rebirth/blob/3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158/docs/ROADMAP.md) is historical.
 
-For historical W2 development, integration and owner playtest, start from `develop/v1.0.1` and record its exact SHA. See [current status](maintenance/FINAL_STATUS.md) and [agent instructions](../AGENTS.md). Branch and authorization statements below describe the foundation checkpoint.
+Current work starts from `main`; record its exact SHA. `develop/v1.0.1` is retired. See [current status](maintenance/FINAL_STATUS.md) and [agent instructions](../AGENTS.md). Branch and authorization statements below describe the foundation checkpoint.
 
 ## Foundation gates on 15 December
 

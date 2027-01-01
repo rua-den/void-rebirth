@@ -1,6 +1,6 @@
 # Independent review and multi-agent handoff V2
 
-For W2, fetch `develop/v1.0.1` and record the full starting SHA. Use this branch for integration and owner play. Keep the [foundation checkpoint](MVP_ACCEPTANCE.md) for release qualification. Public release remains on hold. Owner approval for new scope and same-SHA independent evidence remain required.
+Start from local `main` and record the full starting SHA. Use `main` for integration and owner play; only the owner pushes it. Keep the [foundation checkpoint](MVP_ACCEPTANCE.md) for release qualification. Public release remains on hold. Owner approval for new scope and same-SHA independent evidence remain required.
 
 Reuse local worktrees or the existing task branch through development, review and retries. Link artifacts to their tested SHA. After verification, integrate promptly within scope and assess temporary refs against the [recovery guide](maintenance/RECOVERY_GUIDE.md). Never discard unique work or a branch with an active dependency.
 
