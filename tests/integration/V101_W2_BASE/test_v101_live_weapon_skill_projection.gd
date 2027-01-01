@@ -207,8 +207,10 @@ func _cluster(main: Control) -> Dictionary:
 		var pixels := _view.get_stretch_transform() * node.get_global_rect()
 		assert_true(surface.encloses(pixels), "%s inside the target viewport: %s" % [node.name, pixels])
 	assert_true(root.get_parent() == main.get("_footer"), "Skills sit in the existing footer, not over the arena.")
-	return {"root": root, "button": button, "normal": root.find_child("SkillNormal", true, false),
-		"passive": root.find_child("SkillPassive", true, false)}
+	# V101-D111: the weapon's normal and passive tiles are not in combat; the Pack shows them.
+	assert_null(root.find_child("SkillNormal", true, false))
+	assert_null(root.find_child("SkillPassive", true, false))
+	return {"root": root, "button": button}
 
 
 func _exercise_cluster(width: int, height: int, run_lifecycle: bool) -> void:
@@ -238,8 +240,6 @@ func _exercise_cluster(width: int, height: int, run_lifecycle: bool) -> void:
 	assert_eq(int(button.view["state"]), SkillCooldownModel.State.READY)
 	assert_string_contains(button.tooltip_text, "Sword")
 	assert_string_contains(button.tooltip_text, "3s cooldown")
-	assert_false((cluster["normal"] as Control).number_text.is_empty(), "Normal tile shows its authored number.")
-	assert_false((cluster["passive"] as Control).number_text.is_empty(), "Passive tile shows its authored number.")
 	assert_eq(int(game.get_read_model().tick), int(before.tick), "Reading the cluster is not a combat action or timer.")
 	if not run_lifecycle:
 		for i: int in 20:
@@ -285,7 +285,7 @@ func _exercise_cluster(width: int, height: int, run_lifecycle: bool) -> void:
 		if swapped.is_empty():
 			return
 		assert_eq((swapped["button"] as Button).family(), swap[1], "The icon cluster follows the committed weapon.")
-		assert_string_contains((swapped["normal"] as Control).tooltip_text, String(swap[1]).capitalize())
+		assert_string_contains((swapped["button"] as Button).tooltip_text, String(swap[1]).capitalize())
 	var fresh := _refresh_now(main)
 	assert_gt(int(fresh.live_weapon_epoch), int(cooling.live_weapon_epoch))
 	var stale_scope: Dictionary = cooling.w2_panel_scope.duplicate()

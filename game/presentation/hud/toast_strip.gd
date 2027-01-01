@@ -2,12 +2,15 @@ extends Control
 ## Fixed-size toast slot. It never changes its own size or its neighbours' layout: reward chips sit in
 ## fixed slots and only fade in and out, and plain messages are one clipped line. `text_label`
 ## always carries the full plain text, even when the chips are what the player sees.
+## V101-D119: whatever the strip shows reads as one notice, on one plate.
 
 const Chips = preload("res://game/presentation/hud/toast_chips.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 
-const SLOT_WIDTH: Dictionary = {"exp": 124.0, "gold": 122.0, "cogs": 112.0, "item0": 46.0, "item1": 46.0, "more": 46.0, "warn": 168.0}
+## Narrow enough that the footer keeps the skill bar in the middle.
+const SLOT_WIDTH: Dictionary = {"exp": 112.0, "gold": 108.0, "cogs": 100.0, "item0": 44.0, "item1": 44.0, "more": 44.0, "warn": 150.0}
+const PLATE_PAD: Vector2 = Vector2(10.0, 6.0)
 const SLOT_GAP: float = 5.0
 const CHIP_HEIGHT: float = 34.0
 ## The footer plate behind the strip shows only for a plain text message; reward chips float.
@@ -17,8 +20,9 @@ const FADE_SECONDS: float = 0.45
 const CARD_SIZE: Vector2 = Vector2(440.0, 92.0)
 const CARD_LIFT: float = 14.0
 const CARD_ICON: float = 68.0
-## The steady "Pack full" note sits beside the card, above the strip.
-const LOSS_POSITION: Vector2 = Vector2(452.0, -48.0)
+## The steady lost-item note sits just above the strip, or above the card while that is up; never
+## beside it, where the skill bar is.
+const LOSS_POSITION: Vector2 = Vector2(0.0, -52.0)
 ## Room for the longest note.
 const LOSS_EXTENT: Vector2 = Vector2(540.0, 48.0)
 
@@ -38,6 +42,7 @@ var _loss: PanelContainer
 var _loss_label: Label
 var _loss_single: bool = false
 var _card_warned: bool = false
+var _plate_box: Panel
 
 
 static func slot_total_width() -> float:
@@ -49,7 +54,9 @@ static func slot_total_width() -> float:
 
 ## Where the card and the note float, relative to the strip. Arena click targets stay out.
 static func floating_rects() -> Array[Rect2]:
-	return [Rect2(Vector2(0.0, -(CARD_SIZE.y + CARD_LIFT)), CARD_SIZE), Rect2(LOSS_POSITION, LOSS_EXTENT)]
+	var lift := CARD_SIZE.y + CARD_LIFT
+	return [Rect2(Vector2(0.0, -lift), CARD_SIZE),
+		Rect2(LOSS_POSITION - Vector2(0.0, lift), LOSS_EXTENT + Vector2(0.0, lift))]
 
 
 ## The reward slots by default; another strip (the loop toast) passes its own slots and widths.
@@ -64,6 +71,12 @@ func _init(slot_names: PackedStringArray = Chips.SLOTS, widths: Dictionary = SLO
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_plate_box = Panel.new()
+	_plate_box.name = "ToastPlate"
+	_plate_box.add_theme_stylebox_override(&"panel", _notice_box())
+	_plate_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate_box.visible = false
+	add_child(_plate_box)
 	_chips_root = HBoxContainer.new()
 	_chips_root.name = "ToastChips"
 	_chips_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -94,15 +107,91 @@ func set_pack_loss(text: String, single: bool) -> void:
 	if _loss_label.text != text:
 		_loss_label.text = text
 	_place_loss_note()
+	_place_plate()
 
 
 func _process(_delta: float) -> void:
 	_place_loss_note()
+	_place_plate() # Follows the fade of what it carries.
 
 
 func _place_loss_note() -> void:
-	var carded := _card.visible and _card_warned and _card.modulate.a > 0.05
+	var up := _card.visible and _card.modulate.a > 0.05
+	var carded := up and _card_warned
 	_loss.visible = not _loss_label.text.is_empty() and not (_loss_single and carded)
+	_loss.position = LOSS_POSITION - Vector2(0.0, CARD_SIZE.y + CARD_LIFT if up else 0.0)
+
+
+## One plate behind everything shown, so chips, card and note are one notice. A lone card, note or
+## line of text keeps its own frame.
+func _place_plate() -> void:
+	var areas: Array[Rect2] = []
+	var alpha := 0.0
+	var right := 0.0
+	var x := 0.0
+	for slot: String in _slot_names:
+		var panel := _slots[slot]["panel"] as Control
+		if not panel.visible:
+			continue # The loop toast gives a hidden slot's room to its title.
+		var width := maxf(panel.custom_minimum_size.x, panel.get_combined_minimum_size().x)
+		if panel.modulate.a > 0.5:
+			right = x + width
+		x += width + SLOT_GAP
+	var several := false
+	if _mode == &"chips" and right > 0.0 and _chips_root.modulate.a > 0.02:
+		areas.append(Rect2(0.0, 0.0, right, CHIP_HEIGHT))
+		alpha = _chips_root.modulate.a
+		several = true
+	if _card.visible and _card.modulate.a > 0.02:
+		areas.append(Rect2(_card.position, CARD_SIZE))
+		alpha = maxf(alpha, _card.modulate.a)
+	if _loss.visible:
+		areas.append(Rect2(_loss.position, _loss.get_combined_minimum_size()))
+		alpha = 1.0
+		if _mode == &"text":
+			areas.append(Rect2(0.0, 0.0, size.x, CHIP_HEIGHT))
+	var shown := several or areas.size() >= 2
+	_plate_box.visible = shown
+	if _mode == &"text":
+		_set_plate(0.0 if shown else PLATE_ALPHA)
+	if not shown:
+		return
+	var area := areas[0]
+	for other: Rect2 in areas:
+		area = area.merge(other)
+	_plate_box.position = area.position - PLATE_PAD
+	_plate_box.size = area.size + PLATE_PAD * 2.0
+	_plate_box.modulate.a = alpha
+
+
+static func _notice_box() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(VoidTokens.PANEL, 0.94)
+	box.border_color = VoidTokens.PANEL_EDGE
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(10)
+	return box
+
+
+## A chip inside the plate has no frame of its own.
+static func _chip_box() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = VoidTokens.PANEL
+	box.set_corner_radius_all(6)
+	box.set_content_margin_all(3.0)
+	return box
+
+
+## 0 nothing, 1 rewards (chips or the found-item card), 2 the standing lost note, 4 a message or a
+## warning: a refused or lost
+## drop must be read.
+func notice_rank() -> int:
+	var carded := _card.visible and _card.modulate.a > 0.05
+	if (carded and _card_warned) or _mode == &"text":
+		return 4
+	if _loss.visible:
+		return 2 # It stays for as long as items are gone, so it waits for the short notices.
+	return 1 if carded or (_mode == &"chips" and _chips_root.modulate.a > 0.05) else 0
 
 
 func _make_loss_note() -> void:
@@ -177,7 +266,7 @@ func show_chips(chips: Dictionary, plain: String, hold_seconds: float) -> void:
 		if chip.has("frame"):
 			panel.add_theme_stylebox_override(&"panel", _framed(chip["frame"]))
 		else:
-			panel.remove_theme_stylebox_override(&"panel")
+			panel.add_theme_stylebox_override(&"panel", _chip_box())
 		icon.visible = icon.texture != null
 		var label: Label = entry["label"]
 		if label.text != String(chip.get("text", "")):
@@ -186,6 +275,8 @@ func show_chips(chips: Dictionary, plain: String, hold_seconds: float) -> void:
 		label.add_theme_color_override("font_color", chip.get("tint", VoidTokens.INK))
 		panel.modulate.a = 1.0
 	_restart_fade(hold_seconds)
+	_place_loss_note()
+	_place_plate()
 
 
 ## Quality frame with slim content margins: the shared nine-patch would otherwise
@@ -207,6 +298,8 @@ func show_text(text: String, tooltip: String = "") -> void:
 		text_label.text = text
 	tooltip_text = tooltip if not tooltip.is_empty() else text
 	_mode = &"text" if not text.is_empty() else &"empty"
+	_place_loss_note()
+	_place_plate()
 
 
 func clear() -> void:
@@ -219,6 +312,7 @@ func _make_slot(slot: String) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = "Slot_" + slot
 	panel.theme_type_variation = &"Chip"
+	panel.add_theme_stylebox_override(&"panel", _chip_box())
 	panel.custom_minimum_size = Vector2(float(_widths[slot]), CHIP_HEIGHT)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

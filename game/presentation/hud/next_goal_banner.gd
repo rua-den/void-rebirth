@@ -1,6 +1,8 @@
 extends PanelContainer
 ## The goal chip: an icon, a short heading with its estimate, one line of detail and a chest badge
 ## while a bounty waits in the menu. Built once and rewritten in place; hidden without a goal.
+## In a fight it is a notice: up for a few seconds when the goal or its progress changes
+## (V101-D113). The menu keeps it.
 
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 
@@ -8,8 +10,14 @@ const WIDTH: float = 520.0
 const ICON_EXTENT: float = 30.0
 const TITLE_SIZE: int = VoidTokens.FONT_SMALL + 1
 const DETAIL_SIZE: int = VoidTokens.FONT_BODY
+const FIGHT_SECONDS: float = 3.0
+## Progress is announced in tenths of the goal; a farm moves the raw count with every kill.
+const PROGRESS_STEPS: float = 10.0
 
 var goal_id: String = ""
+## Fight seconds this goal still has on screen.
+var seconds_left: float = 0.0
+var _announced: String = ""
 var _icon: TextureRect
 var _title: Label
 var _detail: Label
@@ -84,6 +92,41 @@ func show_goal(view: Dictionary) -> void:
 	_badge.visible = view["badge"]
 	_menu_hint.visible = _badge.visible
 	tooltip_text = view["tooltip"]
+
+
+## Starts the fight timer when `view` or its progress differs from what was last announced.
+func announce(view: Dictionary, model: Dictionary) -> void:
+	var key := "" if view.is_empty() else progress_key(view, model)
+	if key == _announced:
+		return
+	_announced = key
+	seconds_left = FIGHT_SECONDS if not key.is_empty() else 0.0
+
+
+## The next fight announces its goal again.
+func forget() -> void:
+	_announced = ""
+	seconds_left = 0.0
+
+
+## Goal, claim badge and how far along it is. Counted goals move in tenths; others when their
+## line of text changes.
+static func progress_key(view: Dictionary, model: Dictionary) -> String:
+	var done := -1.0
+	var facts: Dictionary = model.get("goal_facts", {})
+	match String(view.get("kind", "")):
+		"bounty":
+			var best: Dictionary = model.get("loop_goals", {}).get("best_bounty", {})
+			if not best.is_empty():
+				done = float(best["progress"]) / maxf(1.0, float(best["target"]))
+		"mastery":
+			var mastery: Dictionary = facts.get("mastery", {})
+			if not mastery.is_empty():
+				done = float(mastery["points_x100"]) / maxf(1.0, float(mastery["target_x100"]))
+		"level":
+			done = float(model.get("exp", 0)) / maxf(1.0, float(model.get("exp_to_next", 1)))
+	var progress := str(view.get("detail", "")) if done < 0.0 else str(int(done * PROGRESS_STEPS))
+	return "%s|%s|%s" % [view.get("id", ""), view.get("badge", false), progress]
 
 
 func _glyph(node_name: String, extent: float) -> TextureRect:

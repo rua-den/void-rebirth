@@ -318,7 +318,7 @@ func test_localized_combat_plates_and_mastered_codex_percentages() -> void:
 	assert_true(tr(page_text).contains("Tiền tuyến"))
 	assert_eq(tr(page_text).count("%"), 2)
 	assert_eq(tr("Hasted Grunt"), "Lính nhanh nhẹn")
-	assert_eq(tr("Pack full: Sword on the floor"), "Túi đầy, Kiếm ở trên sân")
+	assert_eq(tr("PACK  50 / 50  ·  +3 on floor"), "%s  ·  +3 trên sân" % tr("PACK  50 / 50"))
 	assert_eq(tr("Pack full: Sword lost"), "Túi đầy, mất Kiếm")
 	assert_eq(tr("LAMENT · SHELTER INSIDE"), "AI OÁN · NẤP BÊN TRONG")
 	assert_eq(tr("area_02"), "area_02")

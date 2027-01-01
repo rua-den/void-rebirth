@@ -72,7 +72,7 @@ func _init() -> void:
 
 ## Mirrors the floor rows (oldest first). Returns how many shown drops a full floor pushed out:
 ## a pickup always leaves the floor below its cap, so only the cap can remove one from a full floor.
-func update(rows: Array, shown: bool, pack_full: bool) -> int:
+func update(rows: Array, shown: bool, _pack_full: bool) -> int:
 	var present: Dictionary = {}
 	for row: Dictionary in rows:
 		present[int(row["floor_id"])] = true
@@ -95,7 +95,7 @@ func update(rows: Array, shown: bool, pack_full: bool) -> int:
 			add_child(_tags[id])
 	_rows = rows.duplicate()
 	visible = shown and not rows.is_empty()
-	var caption := "PICK UP ALL (%d)%s" % [rows.size(), "  ·  PACK FULL" if pack_full else ""]
+	var caption := "PICK UP ALL (%d)" % rows.size()
 	if _all.text != caption:
 		_all.text = caption
 	_arrange()

@@ -129,8 +129,9 @@ func test_archer_runs_without_a_class_action_if_both_slots_are_empty() -> void:
 	assert_eq([tiles[0].view["state"], tiles[1].view["state"]], [&"empty", &"empty"])
 
 
-## The run footer with the strip: everything on the canvas, no plate over another. The design
-## canvas is the same 1920x1080 at every window size of this stretch mode.
+## The run footer (V101-D119): the skill bar with the class strip in it and the utility row with
+## settings in it, both on the canvas and apart. The design canvas is the same 1920x1080 at every
+## window size of this stretch mode.
 func test_the_run_footer_holds_the_strip_on_the_canvas() -> void:
 	if not _guard():
 		return
@@ -142,15 +143,12 @@ func test_the_run_footer_holds_the_strip_on_the_canvas() -> void:
 	await _settle()
 	var canvas := Rect2(Vector2.ZERO, Vector2(DESIGN))
 	var parts: Array = []
-	for node_name: String in ["RunControls", "ClassSkillStrip", "SkillCluster", "OpenLoopSettings"]:
+	for node_name: String in ["RunControls", "SkillCluster"]:
 		var part := _control(node_name)
 		assert_not_null(part, node_name)
 		if part == null:
 			return
 		var area := part.get_global_rect()
-		if node_name == "RunControls":
-			area = area.grow_individual(Widgets.PANEL_BLEED.x, Widgets.PANEL_BLEED.y,
-				Widgets.PANEL_BLEED.x, Widgets.PANEL_BLEED.y)
 		assert_true(canvas.encloses(area), "%s %s" % [node_name, area])
 		for other: Array in parts:
 			assert_false(area.intersects(other[1]), "%s over %s" % [node_name, other[0]])
@@ -158,6 +156,13 @@ func test_the_run_footer_holds_the_strip_on_the_canvas() -> void:
 	var toast: Control = _main.get("_status_toast")
 	for other: Array in parts:
 		assert_false(toast.get_global_rect().intersects(other[1]), "toast under " + other[0])
+	for row: Array in [["SkillCluster", "ClassSkillStrip"], ["RunControls", "OpenLoopSettings"]]:
+		var inner := _control(row[1])
+		assert_not_null(inner, row[1])
+		if inner != null:
+			assert_true(_control(row[0]).get_global_rect().grow(0.5).encloses(inner.get_global_rect()), row[1] + " in " + row[0])
+	assert_gte(_control("SkillCluster").get_global_rect().position.y, 940.0, "top of the bar")
+	assert_almost_eq(_control("SkillCluster").get_global_rect().get_center().x, canvas.get_center().x, 2.0, "centred")
 
 
 func test_base_keeps_the_preview_and_has_no_strip() -> void:

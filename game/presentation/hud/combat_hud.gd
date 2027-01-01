@@ -3,67 +3,32 @@ const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Classes = preload("res://game/presentation/screens/classes/class_picker.gd")
 const ProgressTrack = preload("res://game/presentation/hud/progress_track.gd")
 const Plate = preload("res://game/presentation/hud/hud_plate.gd")
+const Cluster = preload("res://game/presentation/hud/skill_cluster.gd")
+const LoopView = preload("res://game/presentation/hud/loop_view_model.gd")
 
 const BOSS_ID: String = "hollow_warden"
 const SPEEDS: Array[int] = [1, 2, 4]
 const RETRY_ICON_EXTENT: int = 28
 const RENDER_FPS_UNAVAILABLE := "FPS —"
+## Utility buttons (V101-D119): one row, 44 px or more; bigger on a touch screen or a 720p window.
+const UTILITY_SIZE := Vector2(56.0, 56.0)
+const UTILITY_COMPACT_SIZE := Vector2(72.0, 72.0)
+## The centre plate never changes size: the title line, then the track, boss bar or nothing.
+const CENTRE_SIZE := Vector2(500.0, 52.0)
 
 
-## V101-D97: with three or four class slots the strip's tiles become a two by two grid of compact
-## ones, so the footer keeps the width it has at Rank I.
+## V101-D97: a higher rank has three or four class slots, each one more square in the skill bar.
 class RankSkillStrip extends "res://game/presentation/hud/class_skill_strip.gd":
-	const COMPACT_SIZE := Vector2(148.0, 46.0)
-
-	class CompactTile extends Tile:
-		func _init() -> void:
-			super()
-			custom_minimum_size = COMPACT_SIZE
-
-		func _set_title(source: String) -> void:
-			var font := get_theme_default_font()
-			var title := tr(source)
-			_title.clear()
-			_title.add_string(title, font, _fit(font, title, 16, COMPACT_SIZE.x - 48.0, 13))
-
-		func _set_cost(source: String) -> void:
-			_cost_text = tr(source)
-			_cost_size = _fit(get_theme_default_font(), _cost_text, 15, COMPACT_SIZE.x - 48.0, 13)
-
-		## Name over one status line: the cost (red when unaffordable), "Waiting" or "Empty".
-		func _draw() -> void:
-			if view.is_empty():
-				return
-			var state: StringName = view["state"]
-			draw_style_box(Style.tile_plate(&"active" if state == READY else &"normal"),
-				Rect2(Vector2.ZERO, size))
-			var font := get_theme_default_font()
-			_title.width = size.x - 48.0
-			_title.draw(get_canvas_item(), Vector2(43.0, 3.0),
-				VoidTokens.INK_MUTED if state == EMPTY else VoidTokens.INK)
-			if icon != null:
-				draw_texture_rect(icon, Rect2(5.0, 6.0, 34.0, 34.0), false,
-					Color.WHITE if state == READY else INACTIVE_ICON)
-			var line := _cost_text
-			var color := VoidTokens.GOLD_BRIGHT if state == READY else VoidTokens.INK_MUTED
-			if state == EMPTY or state == WAITING:
-				line = tr(view["detail"])
-			elif not view["affordable"]:
-				color = VoidTokens.DANGER
-			draw_string(font, Vector2(43.0, 38.0), line, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48.0,
-				_cost_size if line == _cost_text else 15, color)
-			if state == COOLDOWN:
-				var track := Rect2(8.0, size.y - 6.0, size.x - 16.0, 3.0)
-				draw_rect(track, Style.TRACK_EMPTY)
-				track.size.x *= view["fraction"]
-				draw_rect(track, COOLDOWN_FILL)
-
 	var _ranked_seen: Array = []
 
 	## `count` is the rank's class slot count. Safe to call every frame.
 	func show_ranked(class_resource: Dictionary, class_slots: Array, count: int) -> void:
-		if count > SLOT_COUNT and tiles.size() < count:
-			_use_grid(count)
+		if tiles.size() < count:
+			while tiles.size() < count:
+				_add_tile(tiles.size())
+			# The new squares are blank: fill every one again.
+			_seen_resource = {}
+			_ranked_seen = []
 		show_state(class_resource, class_slots)
 		var seen := [class_resource, class_slots]
 		if tiles.size() == SLOT_COUNT or seen == _ranked_seen:
@@ -72,30 +37,21 @@ class RankSkillStrip extends "res://game/presentation/hud/class_skill_strip.gd":
 		var amount := int(class_resource.get("amount_x100", 0))
 		var resource_name := String(class_resource.get("id", "")).capitalize()
 		for index: int in range(SLOT_COUNT, tiles.size()):
-			tiles[index].visible = not class_slots.is_empty()
 			tiles[index].show_view(_slot_view(index, class_slots, amount, resource_name))
 
-	func _use_grid(count: int) -> void:
-		for tile: Tile in tiles:
-			remove_child(tile)
-			tile.queue_free()
-		tiles.clear()
-		var grid := GridContainer.new()
-		grid.name = "ClassSlotGrid"
-		grid.columns = 2
-		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		grid.add_theme_constant_override("h_separation", 4)
-		grid.add_theme_constant_override("v_separation", 4)
-		add_child(grid)
-		for index: int in count:
-			var tile := CompactTile.new()
-			tile.name = "ClassSlot%d" % (index + 1)
-			grid.add_child(tile)
-			tiles.append(tile)
-		# The new tiles are blank: let the next frame fill them.
-		_seen_resource = {}
-		_seen_slots = []
-		_ranked_seen = []
+
+## The glyph of the simulation button; the icon set has none for it.
+class ChartGlyph extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		var base := size * 0.5 + Vector2(-13.0, 12.0)
+		var heights: Array[float] = [10.0, 17.0, 24.0]
+		for index: int in heights.size():
+			draw_rect(Rect2(base + Vector2(index * 10.0, -heights[index]), Vector2(6.0, heights[index])),
+				VoidTokens.INK)
 
 
 ## Read-only combat status, icon first. Top row: player plate (upper left), wave plate (upper centre),
@@ -103,11 +59,11 @@ class RankSkillStrip extends "res://game/presentation/hud/class_skill_strip.gd":
 ## icon; names and explanations live in tooltips. The builder has no
 ## facade reference; `update` pushes new values into the same nodes, so a tick never rebuilds the
 ## tree and never disturbs focus or scroll.
-static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable, render_fps_text: String = RENDER_FPS_UNAVAILABLE, carried: Dictionary = {}) -> Dictionary:
+static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable, render_fps_text: String = RENDER_FPS_UNAVAILABLE, carried: Dictionary = {}, go: Callable = Callable()) -> Dictionary:
 	var controls: Dictionary = {}
 	var class_id: String = String(model.get("class_id", "warrior"))
 
-	# --- Left: portrait, name and level (stats inline), HP, EXP ---------------------------------
+	# --- Left: portrait, name and level, HP, EXP (attack and defence are in the Pack, D111) -----
 	var player_plate := Plate.new()
 	player_plate.name = "PlayerPlate"
 	# Both side plates expand by the same amount, which keeps the wave plate centred, while the
@@ -172,48 +128,46 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	exp_bar.tooltip_text = "Experience"
 	player_plate.add_child(exp_bar)
 
-	# Stats last, in a compact 2x2 block beside the bars.
-	var stat_values := {}
-	if model.get("w2_playtest") == true:
-		var stat_grid := GridContainer.new()
-		stat_grid.name = "CombatStats"
-		stat_grid.columns = 2
-		stat_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		player_row.add_child(stat_grid)
-		# The bars already show the current and maximum HP.
-		stat_values = widgets.build_stat_chips(stat_grid, model.get("stats", {}), false, true, true)
-		stat_grid.add_theme_constant_override("h_separation", 4)
-		stat_grid.add_theme_constant_override("v_separation", 4)
-		var stats := widgets.hud_button("STATS", "", func(): pass)
-		stats.name = "ToggleCombatStats"
-		stats.custom_minimum_size = Vector2(104, 72)
-		stats.toggle_mode = true
-		stats.tooltip_text = "Show or hide attack and defence"
-		stats.toggled.connect(func(on: bool) -> void: stat_grid.visible = on)
-		player_row.add_child(stats)
-		_watch_size(stats, func(compact: bool) -> void:
-			stats.visible = compact
-			stat_grid.visible = not compact or stats.button_pressed
-			info.custom_minimum_size.x = 360 if compact else 340
-			player_hp_label.add_theme_font_size_override("font_size", 28 if compact else 22)
-		)
+	_watch_size(player_hp_label, func(compact: bool) -> void:
+		info.custom_minimum_size.x = 360 if compact else 340
+		player_hp_label.add_theme_font_size_override("font_size", 28 if compact else 22)
+	)
 
 	# --- Centre: area, wave, hostiles, one slot for the track or the boss bar -------------------
 	var wave_plate := Plate.new()
 	wave_plate.name = "WavePlate"
-	wave_plate.custom_minimum_size.x = 560.0
-	wave_plate.add_theme_constant_override("separation", 3)
+	wave_plate.custom_minimum_size = CENTRE_SIZE
+	wave_plate.alignment = BoxContainer.ALIGNMENT_CENTER
+	wave_plate.add_theme_constant_override("separation", 2)
 	content.add_child(wave_plate)
 	var title_row := HBoxContainer.new()
 	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_row.custom_minimum_size.y = 28.0
 	title_row.add_theme_constant_override("separation", 14)
 	wave_plate.add_child(title_row)
-	var area_label := widgets.styled_label(String(model.get("area_name", "THE HOLLOW REACH")).to_upper(), &"EyebrowLabel")
+	# Area and wave share a line; with the way onward beside them they stack, so all fit.
+	var identity := BoxContainer.new()
+	identity.name = "AreaWave"
+	identity.alignment = BoxContainer.ALIGNMENT_CENTER
+	identity.add_theme_constant_override("separation", 14)
+	title_row.add_child(identity)
+	var area_label := widgets.styled_label(_area_text(model), &"EyebrowLabel")
+	area_label.name = "AreaTitle"
 	area_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	area_label.add_theme_font_size_override("font_size", 17)
-	title_row.add_child(area_label)
+	area_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	identity.add_child(area_label)
+	# A boss cue takes the area name's place, so a long one never grows the plate.
+	var boss_warning_label := widgets.styled_label("", &"BossLabel")
+	boss_warning_label.name = "BossWarning"
+	boss_warning_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	boss_warning_label.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
+	boss_warning_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	boss_warning_label.visible = false
+	identity.add_child(boss_warning_label)
 	var wave_label := widgets.styled_label(_wave_text(model), &"HeadingLabel")
-	title_row.add_child(wave_label)
+	wave_label.add_theme_font_size_override("font_size", 20)
+	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	identity.add_child(wave_label)
 	var state_chip := widgets.chip("", &"Chip")
 	state_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(state_chip)
@@ -228,25 +182,31 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var hostiles_label := widgets.styled_label("", &"ValueLabel")
 	hostiles_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hostiles_row.add_child(hostiles_label)
+	# The farm's way onward sits in the plate instead of a strip of its own (D119). Its height
+	# is inside the plate's fixed one, and it takes the track's place while shown.
+	var go_button := widgets.hud_button("GO", "", func() -> void:
+		if go.is_valid():
+			go.call())
+	go_button.name = "FarmGo"
+	go_button.custom_minimum_size.y = 44.0
+	go_button.visible = false
+	title_row.add_child(go_button)
 	# The track and the boss bar share one fixed slot, so the boss arriving never grows the plate.
 	var slot := VBoxContainer.new()
-	slot.custom_minimum_size.y = 52.0
+	slot.name = "TrackSlot"
+	slot.custom_minimum_size.y = 22.0
 	slot.alignment = BoxContainer.ALIGNMENT_CENTER
 	wave_plate.add_child(slot)
 	var wave_track: Control = ProgressTrack.new()
 	wave_track.name = "WaveTrack"
 	slot.add_child(wave_track)
-	# Status cues get their own reserved line: a long localized mechanic
-	# must not compete with the boss name or the health bar for width.
-	var boss_stack := VBoxContainer.new()
-	boss_stack.add_theme_constant_override("separation", 0)
-	slot.add_child(boss_stack)
 	var boss_box := HBoxContainer.new()
 	boss_box.add_theme_constant_override("separation", 8)
 	boss_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	boss_stack.add_child(boss_box)
+	slot.add_child(boss_box)
 	boss_box.add_child(widgets.icon_rect("boss", 20.0))
 	var boss_hp_label := widgets.styled_label("", &"BossLabel")
+	boss_hp_label.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
 	boss_box.add_child(boss_hp_label)
 	var boss_hp_bar := widgets._bar(0.0, VoidTokens.DANGER, 12.0)
 	boss_hp_bar.name = "BossHpBar"
@@ -254,11 +214,6 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	boss_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	boss_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	boss_box.add_child(boss_hp_bar)
-	var boss_warning_label := widgets.styled_label("", &"BossLabel")
-	boss_warning_label.name = "BossWarning"
-	boss_warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_warning_label.custom_minimum_size.y = 23.0
-	boss_stack.add_child(boss_warning_label)
 
 	# --- Right: FPS (quiet), wallet, Pack -------------------------------------------------------
 	var side_plate := Plate.new()
@@ -299,11 +254,12 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		"boss_hp_label": boss_hp_label, "boss_hp_bar": boss_hp_bar, "hostiles_label": hostiles_label,
 		"hostiles_icon": hostiles_icon,
 		"inventory_toggle_button": inventory_toggle_button, "level_chip": level_chip, "wave_label": wave_label,
-		"wave_track": wave_track, "state_chip": state_chip, "boss_box": boss_stack,
-		"boss_warning_label": boss_warning_label,
+		"wave_track": wave_track, "state_chip": state_chip, "boss_box": boss_box,
+		"boss_warning_label": boss_warning_label, "area_label": area_label, "go_button": go_button,
+		"identity": identity, "hostiles_row": hostiles_row, "track_slot": slot,
 		"portrait_frame": frame, "portrait_family": StringName(model.get("weapon_family", "")),
-		"render_fps": render_fps, "stat_values": stat_values,
-		"player_plate": player_plate, "wave_plate": wave_plate,
+		"render_fps": render_fps,
+		"player_plate": player_plate, "wave_plate": wave_plate, "side_plate": side_plate,
 		"wallet_row": wallet_row, "wallet_gold": wallet_row.find_child("GoldValue", true, false),
 		"wallet_cogs": wallet_row.find_child("CogsValue", true, false),
 	}
@@ -404,17 +360,23 @@ static func _update_hud_portrait(model: Dictionary, controls: Dictionary) -> voi
 	frame.add_child(_hud_portrait(model, String(model.get("class_id", "base"))))
 
 
-## Compact bottom run bar. Adds the new button nodes to `controls` so `update` can reuse them.
+## The one utility row, bottom right (V101-D119). The shell adds auto run and settings with
+## `add_utility`; the exit stays the last button, away from the speed button. Adds the new button
+## nodes to `controls` so `update` can reuse them.
 static func build_controls(content: HBoxContainer, model: Dictionary, widgets: Widgets, commands: Dictionary, controls: Dictionary = {}) -> Dictionary:
 	var typed: bool = bool(model.get("v101", false))
 	var speed: Callable = commands["speed"]
-	var bar := widgets._panel()
+	var bar := PanelContainer.new()
 	bar.name = "RunControls"
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_theme_stylebox_override("panel", Cluster.chrome_box())
+	bar.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	bar.size_flags_vertical = Control.SIZE_SHRINK_END
 	content.add_child(bar)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.name = "UtilityRow"
+	row.add_theme_constant_override("separation", 8)
 	bar.add_child(row)
+	controls["utility_row"] = row
 	var failed: bool = String(model.get("app_state", "")) == "FAILED"
 	if failed:
 		var retry := widgets._button("RETRY", commands["retry"], true)
@@ -424,11 +386,11 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		retry.add_theme_constant_override("icon_max_width", RETRY_ICON_EXTENT)
 		retry.tooltip_text = "Retry this wave"
 		row.add_child(retry)
-		var back := _exit_button(widgets, commands, typed, true)
+		var leave := _exit_button(widgets, commands, typed, true)
+		row.add_child(leave)
+		controls["exit_button"] = leave
 		if typed:
-			_place_detached_exit(content, back)
-		else:
-			row.add_child(back)
+			_size_utility(leave)
 		controls["retry_button"] = retry
 		return controls
 	if not typed:
@@ -448,42 +410,46 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		row.add_child(resume)
 	var cycle := widgets.hud_button("", "speed", func(): pass)
 	cycle.name = "CycleSpeed"
-	cycle.custom_minimum_size = Vector2(112, 52)
-	cycle.add_theme_constant_override("icon_max_width", 24)
+	cycle.add_theme_constant_override("icon_max_width", 20)
 	cycle.pressed.connect(func(): speed.call(int(cycle.get_meta("next_scale"))))
 	row.add_child(cycle)
+	_size_utility(cycle)
+	_watch_size(cycle, func(compact: bool) -> void:
+		cycle.add_theme_font_size_override("font_size", 26 if compact else 20)
+	)
 	var simulate: Callable = commands.get("simulate", Callable())
 	if typed and simulate.is_valid() and model.get("w2_reward_mode") == "approved_trial":
-		var entry := widgets.hud_button("Simulation", "speed", simulate)
+		var entry := widgets.hud_button("", "", simulate)
 		entry.name = "EnterSimulation"
-		entry.custom_minimum_size = Vector2(160, 52)
-		entry.add_theme_constant_override("icon_max_width", 24)
+		entry.tooltip_text = "Simulation"
+		entry.add_child(ChartGlyph.new())
 		row.add_child(entry)
+		_size_utility(entry)
 	var back := _exit_button(widgets, commands, typed, false)
+	row.add_child(back)
+	controls["exit_button"] = back
 	if typed:
-		# Keep the save-and-return action away from repeated speed taps. The run
-		# plate must remain last so the class strip can wrap it in RunColumn.
-		_place_detached_exit(content, back)
-		_watch_size(cycle, func(compact: bool) -> void:
-			cycle.custom_minimum_size = Vector2(146, 84) if compact else Vector2(112, 52)
-			cycle.add_theme_font_size_override("font_size", 30 if compact else 22)
-		)
-	else:
-		row.add_child(back)
+		_size_utility(back)
 	controls["speed_button"] = cycle
 	_show_speed(cycle, model)
 	return controls
 
 
-## Keep the exit target in exactly the same left slot in combat and defeat.
-static func _place_detached_exit(content: HBoxContainer, back: Button) -> void:
-	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var exit_slot := CenterContainer.new()
-	exit_slot.add_child(back)
-	content.add_child(exit_slot)
-	content.move_child(exit_slot, 0)
-	_watch_size(back, func(compact: bool) -> void:
-		back.custom_minimum_size = Vector2(92, 84) if compact else Vector2(64, 56)
+## Adds a button to the utility row, before the exit.
+static func add_utility(controls: Dictionary, button: Button) -> void:
+	var row: HBoxContainer = controls["utility_row"]
+	row.add_child(button)
+	var back: Button = controls.get("exit_button")
+	if back != null and back.get_parent() == row:
+		row.move_child(back, -1)
+	button.theme_type_variation = &"HudButton"
+	_size_utility(button)
+
+
+static func _size_utility(button: Button) -> void:
+	button.custom_minimum_size = UTILITY_SIZE
+	_watch_size(button, func(compact: bool) -> void:
+		button.custom_minimum_size = UTILITY_COMPACT_SIZE if compact else UTILITY_SIZE
 	)
 
 
@@ -524,7 +490,6 @@ static func _exit_button(widgets: Widgets, commands: Dictionary, typed: bool, de
 static func update(model: Dictionary, controls: Dictionary, menu_inventory_button: Button, inventory_open: bool, menu_inventory_open: bool) -> void:
 	_update_hud_portrait(model, controls)
 	_update_wallet(model, controls)
-	Widgets.update_stat_chips(controls.get("stat_values", {}), model.get("stats", {}))
 	# Every block below runs only when its inputs changed since the previous call: no string
 	# formatting, style box or theme override is touched on an unchanged tick.
 	var seen: Dictionary = controls.get("_seen", {})
@@ -622,9 +587,7 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	elif boss_present and boss.get("overheat_bonus_ready", false):
 		warning = (warning + " · " if not warning.is_empty() else "") + "VENT +1s"
 	if _changed(seen, "boss_name", [boss_id, enraged, warning]) and boss_hp_label != null:
-		var cues := warning.to_upper()
-		if enraged:
-			cues += ("  ·  " if not cues.is_empty() else "") + "ENRAGED"
+		var cues := _boss_cues(warning, enraged)
 		boss_hp_label.text = _boss_name(boss).to_upper()
 		if boss_warning_label != null:
 			boss_warning_label.text = cues
@@ -643,7 +606,8 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	var phase := String(model.get("run_phase", ""))
 	if state_chip != null and _changed(seen, "chip", [app_state, phase, bool(model.get("presentation_paused", false)), area_cleared(model), bool(model.get("farm_pack_hold", false))]):
 		_update_state_chip(state_chip, model)
-	var pack_key := [model.get("inventory", []).size(), Widgets.pack_capacity(model), inventory_open, menu_inventory_open,
+	_update_centre(model, controls, boss_present, warning, enraged)
+	var pack_key := [model.get("inventory", []).size(), Widgets.pack_capacity(model), _floor_waiting(model), inventory_open, menu_inventory_open,
 		menu_inventory_button.get_instance_id() if menu_inventory_button != null else 0]
 	if _changed(seen, "pack", pack_key):
 		if inventory_toggle_button != null:
@@ -669,6 +633,56 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 		pause_button.icon = Widgets.icon("play" if paused else "pause")
 	if speed_button != null and _changed(seen, "speed", int(model.get("time_scale", 1))):
 		_show_speed(speed_button, model)
+
+
+## The centre plate's title line and slot: a boss cue, the farm's advice or way onward, or the
+## area name. "Auto farm" is said by the wave title alone.
+static func _update_centre(model: Dictionary, controls: Dictionary, boss_present: bool, warning: String, enraged: bool) -> void:
+	var area_label: Label = controls.get("area_label")
+	if area_label == null:
+		return
+	var seen: Dictionary = controls["_seen"]
+	var cues := _boss_cues(warning, enraged) if boss_present else ""
+	var note := ""
+	var go := ""
+	if not boss_present and String(model.get("loop", {}).get("mode", "")) == "FARM":
+		var status := LoopView.status(model)
+		if status["visible"]:
+			go = String(status["go"])
+			if bool(model["loop"].get("go_requested", false)):
+				note = String(status["text"])
+			elif go.is_empty() and String(model["loop"].get("hint_id", "")) == "get_stronger":
+				note = "Get stronger, then push on"
+	var chip: PanelContainer = controls.get("state_chip")
+	var chipped := chip != null and chip.visible
+	var area := _area_text(model)
+	# The intermission chip already says what "next wave" says in the hostile count's place.
+	var resting := chipped and String(model.get("run_phase", "")) == "INTERMISSION"
+	if not _changed(seen, "centre", [cues, note, go, resting, area, boss_present]):
+		return
+	var warning_label: Label = controls.get("boss_warning_label")
+	warning_label.visible = not cues.is_empty()
+	area_label.text = note if not note.is_empty() else area
+	area_label.visible = cues.is_empty()
+	var identity: BoxContainer = controls.get("identity")
+	identity.vertical = not go.is_empty()
+	identity.add_theme_constant_override("separation", 0 if identity.vertical else 14)
+	(controls.get("hostiles_row") as Control).visible = not boss_present and not resting
+	var go_button: Button = controls.get("go_button")
+	go_button.text = go
+	go_button.visible = not go.is_empty()
+	(controls.get("track_slot") as Control).visible = go.is_empty()
+
+
+static func _area_text(model: Dictionary) -> String:
+	return String(model.get("area_name", "THE HOLLOW REACH")).to_upper()
+
+
+static func _boss_cues(warning: String, enraged: bool) -> String:
+	var cues := warning.to_upper()
+	if enraged:
+		cues += ("  ·  " if not cues.is_empty() else "") + "ENRAGED"
+	return cues
 
 
 ## True (and remembers `value`) when it differs from the last value stored under `key`.
@@ -763,9 +777,18 @@ static func _wave_text(model: Dictionary) -> String:
 	return "WAVE %02d / %02d" % [int(model.get("wave", 1)), maxi(1, int(model.get("wave_total", 30)))]
 
 
-## Pack fill as numbers only; the chest icon and the tooltip carry the name.
+## Pack fill as numbers only; the chest icon and the tooltip carry the name. A full Pack is said
+## here and nowhere else, with what waits on the floor (V101-D112).
 static func pack_button_text(model: Dictionary) -> String:
-	return "PACK  " + pack_count_text(model)
+	var waiting := _floor_waiting(model)
+	var text := "PACK  " + pack_count_text(model)
+	return text if waiting == 0 else "%s  ·  +%d on floor" % [text, waiting]
+
+
+static func _floor_waiting(model: Dictionary) -> int:
+	if model.get("inventory", []).size() < Widgets.pack_capacity(model):
+		return 0
+	return model.get("floor_loot", []).size()
 
 
 static func pack_count_text(model: Dictionary) -> String:

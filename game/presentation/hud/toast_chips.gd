@@ -155,13 +155,14 @@ func release_loss(now_msec: int) -> bool:
 	return true
 
 
+## The steady note, only for what is gone. A drop waiting on the floor is not written out
+## (V101-D112): the red Pack button carries "full" and the floor count.
 func pack_loss_text() -> String:
 	if _full_count == 0:
 		return ""
 	if not _floor_kept:
 		return "Pack full  ·  %d %s lost" % [_full_count, "item" if _full_count == 1 else "items"]
-	var waiting := "Pack full  ·  %d on the floor" % (_floor_count if _floor_count > 0 else _full_count)
-	return waiting if _pushed_out == 0 else "%s  ·  %d oldest lost" % [waiting, _pushed_out]
+	return "" if _pushed_out == 0 else "%s  ·  %d oldest lost" % ["Pack full", _pushed_out]
 
 
 ## Attach the committed quality of already announced items, read from Pack rows.
@@ -262,7 +263,7 @@ func plain_text() -> String:
 		parts.append(_warn_text(_warn))
 	if _wallet_max:
 		parts.append(_warn_text(WARN_WALLET))
-	if _full_count > 0:
+	if not pack_loss_text().is_empty():
 		parts.append(pack_loss_text())
 	return "  ·  ".join(parts)
 

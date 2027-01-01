@@ -229,16 +229,18 @@ func test_banner_offers_go_and_stay_and_the_chip_after_it() -> void:
 	assert_eq(status.text, "Hollow Marsh is open  ·  advancing in 10 s")
 	assert_eq(go.text, "GO TO HOLLOW MARSH")
 	assert_true(go.visible and stay.visible)
-	stay.pressed.emit()
-	refresh.call()
-	assert_eq(status.text, "Auto farm")
-	assert_true(go.visible and not stay.visible, "The goal chip keeps GO.")
-	go.pressed.emit()
-	refresh.call()
-	assert_eq(status.text, "Advancing to Hollow Marsh after this farm cycle")
-	assert_false(go.visible)
 	panel.update(game.get_read_model(), true)
 	assert_false((panel.find_child("LoopStrip", true, false) as Control).visible, "Hidden under the Pack.")
+	refresh.call()
+	stay.pressed.emit()
+	refresh.call()
+	# V101-D119: the farm's status and its way onward moved to the centre plate.
+	assert_false((panel.find_child("LoopStrip", true, false) as Control).visible, "No strip while farming.")
+	var farm := ViewModel.status(game.get_read_model())
+	assert_eq([farm.text, farm.go], ["Auto farm", "GO TO HOLLOW MARSH"])
+	assert_true(game.loop_go(game.get_read_model()["loop"]["scope"]).accepted)
+	farm = ViewModel.status(game.get_read_model())
+	assert_eq([farm.text, farm.go], ["Advancing to Hollow Marsh after this farm cycle", ""])
 
 
 ## A death with the combat Pack open closes it, so the countdown and CANCEL stay in view.

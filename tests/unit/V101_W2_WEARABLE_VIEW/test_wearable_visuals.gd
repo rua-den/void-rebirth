@@ -140,7 +140,10 @@ func test_drop_chip_uses_exact_art_quality_and_readable_name() -> void:
 	model.clear()
 	model.push_reward(10000, 100, 100, {"id": "item_10", "family": "sword", "name": "Sword"}, 0, 0)
 	strip.call("show_chips", model.view(10001), model.plain_text(), 1.0)
-	assert_false(panel.has_theme_stylebox_override(&"panel"), "stale tint is cleared")
+	var plain := panel.get_theme_stylebox(&"panel") as StyleBoxFlat
+	assert_not_null(plain)
+	if plain != null:
+		assert_eq(plain.get_border_width_min(), 0, "stale tint is cleared: a chip has no frame of its own")
 
 
 func test_legacy_row_without_quality_does_not_restart_the_toast() -> void:

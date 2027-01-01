@@ -114,6 +114,13 @@ func _feed(facts: Dictionary, board: Dictionary, over: Dictionary = {}) -> void:
 	await _settle()
 
 
+## A plain conquest: the loop has nothing to say.
+func _quiet() -> Dictionary:
+	var quiet := _banner()
+	quiet["loop"].merge({"mode": "CONQUEST", "go_available": false}, true)
+	return quiet
+
+
 ## The widest notice strip of the loop, for the overlap checks.
 func _banner(ticks: int = 180) -> Dictionary:
 	return {"loop": {"mode": "ADVANCE_BANNER", "target_name": "Hollow Marsh", "banner_ticks_left": ticks,
@@ -150,11 +157,23 @@ func test_each_goal_kind_fits_the_status_row_at_both_resolutions() -> void:
 	for pixels: Vector2i in SIZES:
 		await _resize(pixels)
 		for title: String in cases:
-			for ticks: int in [180, 600]: # "3 s" and the wider "10 s".
-				await _feed(cases[title][0], cases[title][1], _banner(ticks))
-				var at := "%s %s %d" % [pixels, title, ticks]
-				assert_eq(_chip_text()[0], title, at)
-				await _assert_clear_layout(at)
+			var at := "%s %s" % [pixels, title]
+			_toast().call("reset")
+			var quiet := _quiet()
+			quiet["last_message"] = ""
+			await _feed(cases[title][0], cases[title][1], quiet)
+			assert_eq(_chip_text()[0], title, at)
+			_assert_in_row("chip", _rect("NextGoal"), at)
+			await _assert_one_notice(at)
+		for ticks: int in [180, 600]: # "3 s" and the wider "10 s".
+			var at := "%s offer %d" % [pixels, ticks]
+			_toast().call("reset")
+			await _feed(cases["LEVEL 12"][0], cases["LEVEL 12"][1], _banner(ticks))
+			_assert_in_row("strip", _rect("LoopStrip"), at)
+			assert_null(_node("NextGoal"), at + ": the offer is the one notice")
+	var quiet := _quiet()
+	quiet["last_message"] = ""
+	await _feed(cases["LEVEL 12"][0], cases["LEVEL 12"][1], quiet)
 	var chip := _node("NextGoal")
 	var panel := (chip.get_theme_stylebox("panel") as StyleBoxFlat).bg_color
 	for label_name: String in ["GoalTitle", "GoalDetail"]:
@@ -162,25 +181,31 @@ func test_each_goal_kind_fits_the_status_row_at_both_resolutions() -> void:
 		assert_gte(_contrast(label.get_theme_color("font_color"), panel), 4.5, label_name)
 
 
-## Chip and toast inside the status row, clear of the strip, the plates and the fight zone.
-func _assert_clear_layout(at: String) -> void:
-	_toast().call("reset")
+## Inside the status row, clear of the plates and the fight zone.
+func _assert_in_row(what: String, rect: Rect2, at: String) -> void:
+	var row := _rect("HudStatusRow")
+	assert_eq(row.size.y, 60.0, at + ": the row does not grow into the arena")
+	assert_true(row.grow(0.5).encloses(rect), "%s: %s %s in row %s" % [at, what, rect, row])
+	var fight: Rect2 = (_main.get("_content") as Control).get_global_rect()
+	assert_false(fight.intersects(rect), "%s: %s over the fight zone" % [at, what])
+	for id: String in ["PlayerPlate", "WavePlate", "InventoryPlate"]:
+		assert_false(_rect(id).intersects(rect), "%s: %s over %s" % [at, what, id])
+
+
+## V101-D119: a claim toast takes the goal chip's turn, and the chip comes back after it.
+func _assert_one_notice(at: String) -> void:
 	_main.call("_on_event", {"type": "milestone_unlocked", "id": "ms.x", "label": "Commit a Rank I profession",
 		"reward": {"gold": 1500, "cogs": 250, "sp": 0, "title": ""}})
 	await wait_process_frames(2)
+	_main.call("_arbitrate_notices", 0.0)
 	_main.call("_update_loop_toast")
-	var row := _rect("HudStatusRow")
-	assert_eq(row.size.y, 60.0, at + ": the row does not grow into the arena")
-	var chip := _rect("NextGoal")
-	var toast := _toast().get_global_rect()
-	var strip := _rect("LoopStrip")
-	var fight: Rect2 = (_main.get("_content") as Control).get_global_rect()
-	for pair: Array in [["chip", chip], ["toast", toast]]:
-		assert_true(row.grow(0.5).encloses(pair[1]), "%s: %s %s in row %s" % [at, pair[0], pair[1], row])
-		assert_false(strip.intersects(pair[1]), "%s: %s %s clear of the strip %s" % [at, pair[0], pair[1], strip])
-		assert_false(fight.intersects(pair[1]), "%s: %s over the fight zone" % [at, pair[0]])
-		for id: String in ["PlayerPlate", "WavePlate", "InventoryPlate"]:
-			assert_false(_rect(id).intersects(pair[1]), "%s: %s over %s" % [at, pair[0], id])
+	await wait_process_frames(1)
+	assert_true(_toast().visible, at)
+	assert_null(_node("NextGoal"), at + ": one notice")
+	_assert_in_row("toast", _toast().get_global_rect(), at)
+	_toast().call("reset")
+	_main.call("_arbitrate_notices", 0.0)
+	assert_not_null(_node("NextGoal"), at + ": the chip is back")
 
 
 ## Clipped labels keep the toast's size fixed, so every text it can be given has to fit.

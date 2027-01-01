@@ -270,34 +270,75 @@ func test_feedback_ids_are_humanized() -> void:
 	status.free()
 
 
-func test_w2_hud_updates_attacks_and_defenses_in_place() -> void:
+## V101-D111: the fight shows what is watched. Attack and defence are read in the Pack.
+func test_the_player_plate_carries_no_stat_chips() -> void:
 	var model := Fx.combat_model({
 		"v101": true, "w2_playtest": true,
 		"stats": {"physical_atk": 33, "magic_atk": 12, "physical_def": 19, "magic_def": 8},
 	})
 	var built: Dictionary = await _build(model, false)
 	var host: Control = built["host"]
+	assert_null(host.find_child("CombatStats", true, false))
+	assert_null(host.find_child("ToggleCombatStats", true, false))
+	assert_false((built["controls"] as Dictionary).has("stat_values"))
+
+
+func _farm_model(overrides: Dictionary) -> Dictionary:
+	var loop := {"mode": "FARM", "retry_farm": false, "retry_ticks_left": 0, "death_streak": 0,
+		"banner_ticks_left": 0, "go_requested": false, "go_available": false, "target_name": "Hollow Marsh",
+		"hint_id": "", "settings": {"retry_limit": 2, "auto_advance": true}}
+	loop.merge(overrides, true)
+	return Fx.combat_model({"run_mode": "FARM", "farm_cycle": 2, "loop": loop})
+
+
+## V101-D119: the centre plate holds the area, the farm's advice and its way onward. "Auto farm" is
+## said by the wave title alone, and no state changes the plate's size.
+func test_the_centre_plate_carries_the_farm_and_keeps_its_size() -> void:
+	var model := _farm_model({})
+	var built: Dictionary = await _build(model)
 	var controls: Dictionary = built["controls"]
-	var row := host.find_child("CombatStats", true, false) as GridContainer
-	assert_not_null(row)
-	if row == null:
-		return
-	assert_eq(row.get_child_count(), 4, "HP is shown in the existing bar, not duplicated.")
-	var before := _node_ids(row)
-	var labels: Dictionary = controls["stat_values"]
-	assert_eq((labels["physical_atk"] as Label).text, "33")
-	assert_eq((labels["magic_atk"] as Label).text, "12")
-	assert_eq((labels["physical_def"] as Label).text, "19")
-	assert_eq((labels["magic_def"] as Label).text, "8")
-	model["stats"]["physical_atk"] = 12
-	model["stats"]["magic_atk"] = 44
-	model["stats"]["magic_def"] = 11
+	var plate: Control = controls["wave_plate"]
+	var area: Label = controls["area_label"]
+	var go: Button = controls["go_button"]
+	var slot: Control = controls["track_slot"]
+	var plain := plate.size
+	assert_eq([area.visible, area.text, go.visible, slot.visible], [true, "THE HOLLOW REACH", false, true])
+	Hud.update(_farm_model({"go_available": true}), controls, null, false, false)
+	await wait_process_frames(2)
+	assert_eq([area.visible, go.visible, go.text, slot.visible], [true, true, "GO TO HOLLOW MARSH", false])
+	assert_true((controls["identity"] as BoxContainer).vertical, "area over wave beside the button")
+	assert_lte(plate.size.x, 520.0, "the plate keeps its width")
+	assert_gte(go.size.y, 44.0, "a full-size target")
+	assert_eq(plate.size, plain, "offering the next area never grows the plate")
+	Hud.update(_farm_model({"hint_id": "get_stronger"}), controls, null, false, false)
+	assert_eq([area.visible, area.text, go.visible], [true, "Get stronger, then push on", false])
+	Hud.update(_farm_model({"go_requested": true}), controls, null, false, false)
+	assert_eq([area.text, go.visible, slot.visible], ["Advancing to Hollow Marsh after this farm cycle", false, true])
+	for label: Node in plate.find_children("*", "Label", true, false):
+		assert_false((label as Label).text.contains("Auto farm"), "said once, by the wave title")
+	var boss := _farm_model({})
+	boss["boss"] = {"present": true, "hp": 300, "max_hp": 600, "enraged": true}
 	Hud.update(model, controls, null, false, false)
-	assert_eq(_node_ids(row), before, "A committed stat change does not rebuild the HUD.")
-	assert_eq((labels["physical_atk"] as Label).text, "12")
-	assert_eq((labels["magic_atk"] as Label).text, "44")
-	assert_eq((labels["physical_def"] as Label).text, "19")
-	assert_eq((labels["magic_def"] as Label).text, "11")
+	await wait_process_frames(2)
+	Hud.update(boss, controls, null, false, false)
+	await wait_process_frames(2)
+	assert_eq([area.visible, (controls["boss_warning_label"] as Label).visible], [false, true], "the cue takes the area's place")
+	assert_eq(plate.size.y, plain.y, "the boss arriving never grows the plate")
+
+
+## V101-D112: a full Pack is said once, on the Pack button, with what waits on the floor.
+func test_a_full_pack_button_carries_the_floor_count() -> void:
+	var rows: Array = []
+	for index: int in Widgets.pack_capacity({}):
+		rows.append({"item_instance_id": "filler_%d" % index})
+	var model := Fx.combat_model({"inventory": rows, "floor_loot": [{}, {}, {}]})
+	var full := "PACK  %d / %d" % [rows.size(), rows.size()]
+	assert_eq(Hud.pack_button_text(model), full + "  ·  +3 on floor")
+	model["floor_loot"] = []
+	assert_eq(Hud.pack_button_text(model), full)
+	model["floor_loot"] = [{}]
+	model["inventory"] = rows.slice(1)
+	assert_eq(Hud.pack_button_text(model), "PACK  %d / %d" % [rows.size() - 1, rows.size()])
 
 
 ## UIB-04: the change-only update path still follows every model change (boss on, off, on; HP after

@@ -674,7 +674,7 @@ Reach Lv.%d  (%d level)|Đạt cấp %d  (còn %d cấp)
 %d CHESTS WAITING|CÓ %d RƯƠNG CHỜ MỞ
 Pack full  ·  %d item lost|Túi đầy  ·  Mất %d món
 Pack full  ·  %d items lost|Túi đầy  ·  Mất %d món
-Pack full  ·  %d on the floor|Túi đầy  ·  %d món trên sân
++%d on floor|+%d trên sân
 %s  ·  %d oldest lost|%s  ·  Mất %d món cũ nhất
 %s, lost|Đã mất %s
 +%d more items|Thêm %d món
@@ -757,6 +757,7 @@ Speed %d×  ·  Switch to %d×|Tốc độ %d×  ·  Chuyển sang %d×
 Auto-paused|Tự tạm dừng
 Floor|Tầng
 Auto farm|Tự cày
+Auto run settings|Cài đặt tự chạy
 New area|Khu vực mới
 Enter|Vào
 %d points to spend|Còn %d điểm chưa dùng
@@ -1771,7 +1772,6 @@ Drowned Prior|Tu sĩ chết đuối
 Iron Bailiff|Chấp pháp sắt
 Briar Hart|Hươu gai
 Rift Keeper|Kẻ giữ khe nứt
-Pack full: %s on the floor|Túi đầy, %s ở trên sân
 Pack full: %s lost|Túi đầy, mất %s
 FOUND %s|NHẶT ĐƯỢC %s
 INVENTORY FULL — %s ON THE FLOOR|TÚI ĐẦY — %s TRÊN SÂN
