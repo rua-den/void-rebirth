@@ -20,6 +20,7 @@ const TWO_FORM_BOSSES: Array[StringName] = [&"hollow_warden", &"mire_matron", &"
 ## QA launch options that force one look for every enemy.
 const FORCED_LOOK_FLAGS: Array[String] = ["--stock-actor-art", "--enemy-clarity", "--r01-enemy-motion", "--r01-actor-art"]
 const EliteMark := preload("res://game/presentation/enemies/elite_mark.gd")
+const BossCatalog := preload("res://game/presentation/enemies/boss_catalog.gd")
 
 class Bars extends Node2D:
 	var layer: EnemyLayer
@@ -442,13 +443,20 @@ func view_for(actor_ref: ActorRef) -> EnemyView:
 	return _live(actor_ref.generation, actor_ref.actor_id)
 
 
-## Bar rectangles in layer space, nudged upward until no two bars overlap.
+## Bar rectangles in layer space, nudged upward until no two bars overlap. V101-D118: an ordinary
+## enemy shows one only once damaged; elites, minibosses and rifts always; a boss never, since the
+## HUD plate owns its health.
 func bar_layout() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	var keys: Array = _views.keys()
 	keys.sort()
 	for key: int in keys:
 		var view: EnemyView = _views[key]
+		if BossCatalog.is_boss(view.profile_id):
+			continue
+		var nameplate := AreaCatalog.miniboss_display_name(view.profile_id)
+		if view.hp_fraction >= 1.0 and view.elite_affix == &"" and nameplate.is_empty() and not _summon_due.has(key):
+			continue
 		var w: float = view.bar_width()
 		var anchor: Vector2 = view.hp_bar_anchor()
 		var item := {"rect": Rect2(anchor.x - w * 0.5, anchor.y - BAR_HEIGHT, w, BAR_HEIGHT), "fraction": view.hp_fraction}
@@ -462,10 +470,8 @@ func bar_layout() -> Array[Dictionary]:
 			if due >= 0:
 				var seconds := ceili(float(maxi(0, due - _snapshot_tick)) / CombatConstants.TICK_RATE)
 				item["label"] = "Break the rift · %ds" % seconds
-		else:
-			var nameplate := AreaCatalog.miniboss_display_name(view.profile_id)
-			if not nameplate.is_empty():
-				item["label"] = nameplate
+		elif not nameplate.is_empty():
+			item["label"] = nameplate
 		if item.has("label"):
 			item["label"] = tr(item["label"])
 		items.append(item)

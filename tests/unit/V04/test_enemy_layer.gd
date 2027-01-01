@@ -268,6 +268,25 @@ func test_overlapping_enemies_get_non_overlapping_readable_bars() -> void:
 	assert_almost_eq(fractions[11], 0.87, 0.001)
 
 
+## V101-D118: health is shown on the enemies that need it, and the HUD owns the boss bar.
+func test_bars_wait_for_damage_except_elites_minibosses_and_rifts() -> void:
+	var layer: EnemyLayer = _layer()
+	var elite := Support.actor(2, &"grunt", Vector2(200, 0), 100, 100)
+	elite.elite_affix = EliteAffixes.HASTED
+	var actors := _acts([Support.actor(1, &"grunt", Vector2.ZERO, 100, 100), elite,
+		Support.actor(3, &"coal_warden", Vector2(400, 0), 100, 100),
+		Support.actor(4, &"encounter_rift", Vector2(600, 0), 100, 100),
+		Support.actor(5, &"hollow_warden", Vector2(800, 0), 40, 100),
+		Support.actor(6, &"quarry_colossus", Vector2(1000, 0), 40, 100)])
+	layer.render(Support.snapshot(actors, 1))
+	var shown: Array = layer.bar_layout().map(func(item: Dictionary) -> float: return (item["rect"] as Rect2).get_center().x)
+	assert_eq(shown, [200.0, 400.0, 600.0], "elite, miniboss and rift; no untouched grunt, no boss")
+	actors[0].actor = ActorSnapshot.create(ActorRef.create(GEN, 1), &"grunt", &"", Vector2.ZERO, 99, 100, 0.0)
+	layer.render(Support.snapshot(actors, 2))
+	assert_eq(layer.bar_layout().size(), 4, "one point of damage is enough")
+	assert_almost_eq(float(layer.bar_layout()[0]["fraction"]), 0.99, 0.001)
+
+
 func test_clock_propagates_to_existing_and_new_views() -> void:
 	var layer: EnemyLayer = _layer()
 	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2.ZERO)]), 1))

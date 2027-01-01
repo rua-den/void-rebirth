@@ -254,6 +254,31 @@ func test_click_on_a_floor_item_picks_it_up_after_a_one_click_bronze_salvage() -
 	assert_string_contains(_feedback(), "Picked up ")
 
 
+## V101-D118: the art is painted in the arena under the actors, on the spot of its click target.
+func test_the_floor_art_lies_under_the_actors_on_its_click_target() -> void:
+	if not _guard():
+		return
+	await _launch(SIZES[1])
+	await _drop_to(3)
+	var arena := _main.get("_arena_view") as ArenaView
+	var art := arena.ground_item_slot().get_node("FloorLootArt") as Node2D
+	var items: Array = art.get("items")
+	assert_eq(items.size(), 3)
+	for item: Dictionary in items:
+		var tag := _tag({"floor_id": item["floor_id"]})
+		assert_null(tag.icon, "The tag above the actors paints nothing.")
+		assert_almost_eq(art.get_global_transform() * (item["centre"] as Vector2),
+			tag.get_global_rect().get_center(), Vector2.ONE * 0.5)
+		assert_not_null(item["art"])
+	var layer := _main.get("_floor_loot") as FloorLootLayer
+	layer.set_show_drops(false)
+	assert_eq((art.get("items") as Array).size(), 0, "Show floor items off hides the art too.")
+	layer.set_show_drops(true)
+	assert_eq((art.get("items") as Array).size(), 3)
+	layer.update([], true, false)
+	assert_eq((art.get("items") as Array).size(), 0, "Nothing is left painted on the floor.")
+
+
 func test_pick_up_all_takes_what_fits_and_tags_stay_clear_of_the_hud_at_1080() -> void:
 	if not _guard():
 		return

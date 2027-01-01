@@ -771,7 +771,7 @@ func test_reward_labels_of_a_player_at_the_top_edge_stay_below_the_ceiling() -> 
 		"loot_status": "admitted", "loot_template_id": "w1_cap"})
 	var fx := view.fx_layer()
 	var labels := fx.live_effects().filter(func(row: Dictionary) -> bool: return not String(row["text"]).is_empty())
-	assert_eq(labels.size(), 2)
+	assert_eq(labels.size(), 1, "the loot name; V101-D118 floats no EXP")
 	for row: Dictionary in labels:
 		assert_gte((row["pos"] as Vector2).y, fx.text_ceiling - 0.5, String(row["text"]))
 

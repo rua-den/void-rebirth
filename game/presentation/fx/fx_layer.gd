@@ -14,14 +14,15 @@ extends Node2D
 ## is accepted either way: last_known is exactly what lets a removed victim still burst.
 ##
 ## Published-event contract (MvpGame._publish_event), keys relied on:
-##   enemy_reward : type, attempt_id, session_generation, character_id, spawn_id, exp (int),
-##                  exp_scale (optional typed denomination), loot_status, loot_template_id
+##   enemy_reward : type, attempt_id, session_generation, character_id, spawn_id, loot_status,
+##                  loot_template_id, loot_floor_id (present when the drop stayed on the floor).
+##                  Its EXP is not floated (V101-D118); the HUD chips total it.
 ##   boss_enraged : type, attempt_id, session_generation, character_id, event_id
 ##   level_up     : PROPOSAL, not emitted by MvpGame today. type, attempt_id, session_generation,
 ##                  character_id, level (int, optional). Integration may publish it or call
 ##                  apply_reward with a locally built dictionary.
 ## These carry no positions; the caller passes an anchor, else the layer falls back to the last
-## anchor seen in combat rows for the bound player (EXP, loot, level-up) or boss (enrage).
+## anchor seen in combat rows for the bound player (loot, level-up) or boss (enrage).
 
 signal hit_flash_requested(actor_id: int, color: Color, intensity: float, duration: float)
 signal shake_requested(amplitude: float, duration: float)
@@ -30,7 +31,6 @@ const CRIT_COLOR := Color(1.0, 0.47, 0.74)
 const BURN_COLOR := Color(0.96, 0.58, 0.35)
 const ActiveSkillArt = preload("res://game/presentation/fx/active_skill_art.gd")
 const SkillFx = preload("res://game/presentation/fx/skill/skill_fx_layer.gd")
-const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const EliteMark = preload("res://game/presentation/enemies/elite_mark.gd")
 const ELITE_DEATH_TTL: float = 1.2
@@ -88,6 +88,9 @@ const _TIER: Dictionary = {
 
 ## Floating numbers show formula damage for legacy, or applied damage for typed. False hides all.
 var show_numbers: bool = true
+## Height above the player's feet that its health bar reaches; 0 when there is none. The bar
+## draws over numbers, so a number on the player starts above it.
+var player_bar_top: float = 0.0
 
 var _pool: Array[FxEffect] = []
 var _glow: Node2D = Node2D.new()
@@ -1106,6 +1109,8 @@ func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, s
 	# Health bars draw over everything here, so a number starts just above its target's bar.
 	var lift: float = clampf(float(_heights.get(target_id, 0.0)) * (1.0 - CHEST_FRACTION) + 18.0, 26.0, 120.0)
 	var base: Vector2 = at + Vector2(0.0, -lift)
+	if target_id == _player_id and player_bar_top > 0.0:
+		base.y = at.y - _lift(target_id, int(row.get("generation", 0))).y - player_bar_top - 4.0
 	var number: FxEffect = _spawn(FxEffect.Kind.NUMBER, base)
 	if number != null:
 		number.text = str(int(raw))
@@ -1188,19 +1193,13 @@ func _spawn_death(row: Dictionary) -> void:
 
 func _spawn_reward(event: Dictionary, ground: Vector2) -> int:
 	var spawned: int = 0
-	# Keep both labels below the ceiling, moving them as a pair so they never stack.
+	# Keep the label below the ceiling.
 	ground.y += maxf(0.0, text_ceiling - (ground.y - _player_top() - 38.0))
-	var exp_amount: int = int(event.get("exp", 0))
-	if exp_amount > 0:
-		var exp_text: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -_player_top() - 10.0))
-		if exp_text != null:
-			exp_text.text = "+%s EXP" % Widgets.progression_points(
-				exp_amount, int(event.get("exp_scale", 1)))
-			exp_text.color = VoidTokens.EXP_BLUE
-			spawned += 1
 	var status: String = String(event.get("loot_status", ""))
 	var item: String = humanize(String(event.get("loot_template_id", "")))
-	if (status == "admitted" or status == "rejected") and not bool(event.get("loot_quiet", false)):
+	# V101-D112: a drop that stayed on the floor is visible there; only a lost one is announced.
+	var waiting: bool = status == "rejected" and event.has("loot_floor_id")
+	if (status == "admitted" or status == "rejected") and not waiting and not bool(event.get("loot_quiet", false)):
 		var loot: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -_player_top() - 38.0))
 		if loot != null:
 			if status == "admitted":
@@ -1209,7 +1208,7 @@ func _spawn_reward(event: Dictionary, ground: Vector2) -> int:
 				loot.accent = VoidTokens.GOLD
 				loot.variant = 1
 			else:
-				loot.text = "Pack full: %s %s" % [item, "on the floor" if event.has("loot_floor_id") else "lost"]
+				loot.text = "Pack full: %s lost" % item
 				loot.color = VoidTokens.DANGER
 			spawned += 1
 	return spawned

@@ -831,8 +831,7 @@ func test_real_menu_and_brute_reward_toast_show_fractional_points_without_rescal
 	if not brute_toasts.is_empty():
 		assert_true(brute_toasts[0].begins_with("EXP +1.5  "),
 			"Display one and a half points, not raw 150 or an integer floor.")
-	assert_has(floating_xp, "+1.5 EXP", "Existing pooled combat text: " + str(floating_xp))
-	assert_false(floating_xp.has("+150 EXP"), "No raw-cent label in the arena.")
+	assert_eq(floating_xp, [] as Array[String], "V101-D118: no per-kill EXP text in the arena.")
 	assert_true(game.stop_run().accepted)
 
 

@@ -400,8 +400,7 @@ static func _centered(canvas: CanvasItem, font: Font, at: Vector2, text: String,
 		return
 	canvas.draw_set_transform(at, 0.0, Vector2(scale, scale))
 	if plate > 0.0:
-		# Dark pill behind the glyphs keeps light digits readable on pale hit glows and keeps
-		# dark-red ones readable on the stone floor and the dark HUD edge.
+		# Dark pill behind the glyphs keeps words and critical digits readable on pale hit glows.
 		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x * 0.5 + 9.0
 		var h: float = float(size)
 		var rect := Rect2(-w, -h * 0.82, w * 2.0, h * 1.08)
@@ -424,7 +423,9 @@ static func _number(canvas: CanvasItem, e: FxEffect, font: Font) -> void:
 	var life: float = p * e.ttl
 	var pop: float = 1.0 + 0.35 * (1.0 - ease_out(minf(1.0, life / 0.12)))
 	var color: Color = e.color.lightened(0.18)
-	_centered(canvas, font, number_position(e), e.text, FONT_NUMBER, with_alpha(color, fade_out(p, 0.6)), pop * e.size, 1.0)
+	# V101-D118: ordinary damage is outlined digits only; a critical keeps the dark plate.
+	var plate: float = 1.0 if e.color == FxLayer.CRIT_COLOR else 0.0
+	_centered(canvas, font, number_position(e), e.text, FONT_NUMBER, with_alpha(color, fade_out(p, 0.6)), pop * e.size, plate)
 
 
 static func _text(canvas: CanvasItem, e: FxEffect, font: Font) -> void:
