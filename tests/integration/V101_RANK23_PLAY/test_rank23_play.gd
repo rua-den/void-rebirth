@@ -236,6 +236,45 @@ func test_rank_three_takes_the_same_path() -> void:
 	assert_eq(_reopen()._v101.snapshot(), accepted)
 
 
+## Wave 5 proof in one route: promote at Lv.150, fill the fourth slot, earn Lv.151 in combat
+## and reload.
+func test_rank_three_fills_four_slots_earns_level_151_and_reloads() -> void:
+	if not _guard():
+		return
+	var game := _edit(_fixture(&"lv150_ready"), func(row: Dictionary) -> void: row["exp_reserve"] = 0)
+	_promote(game)
+	assert_eq(int(game._v101.selected_row()["level"]), 150)
+	var table := ExpFixtureData.for_rank(ExpFixtureData.w1_table(), &"rank_3")
+	game = _edit(game, func(row: Dictionary) -> void:
+		_learn_every_active(row)
+		row["exp"] = table.exp_to_next(150) - 1)
+	var order: Array = game._v101.selected_row()["learned_skills"].keys().filter(
+		func(id: String) -> bool: return V101SkillCatalog.find(StringName(id)).kind == SkillNodeDef.ACTIVE)
+	order.sort()
+	order = order.slice(0, 4)
+	var scope := {"character_id": String(HERO), "profile_revision": game._v101.revision()}
+	assert_true(game.apply_skill_loadout(order, scope).accepted, game.last_message)
+	assert_true(game.select_area(&"area_01").accepted, game.last_message)
+	assert_true(game.start_run(game._v101.revision()).accepted, game.last_message)
+	game.clock().set_process(false)
+	assert_eq(game.class_skill_status()["class_slots"].size(), 4)
+	var cast := {}
+	for ignored: int in 7200:
+		for slot: Dictionary in game.class_skill_status().get("class_slots", []):
+			if int(slot["cooldown_remaining"]) > 0:
+				cast[String(slot["skill_id"])] = true
+		if (int(game._v101.selected_row()["level"]) >= 151 and cast.size() == 4) or game.step() == null:
+			break
+	assert_eq(cast.size(), 4, "every slot casts: %s" % [cast.keys()])
+	assert_true(game.return_to_menu().accepted, game.last_message)
+	var accepted := game._v101.snapshot()
+	game = _reopen()
+	assert_eq(game._v101.snapshot(), accepted)
+	var row := game._v101.selected_row()
+	assert_eq([row["rank_id"], row["level"], Array(row["skill_loadout"])], ["rank_3", 151, order])
+	assert_eq([row["earned_attribute_points"], row["unspent_attribute_points"]], [1205, 1205])
+
+
 ## A Rank II save that already holds three slots spawns with all three.
 func test_a_third_slotted_skill_does_not_block_a_rank_two_start() -> void:
 	if not _guard():
