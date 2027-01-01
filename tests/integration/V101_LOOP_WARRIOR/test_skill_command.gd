@@ -23,6 +23,7 @@ func test_the_build_read_model_and_the_four_operations() -> void:
 	assert_eq(game.get_read_model()["skill_build"], {"profession": "warrior", "rank_id": "rank_1", "level": 60, "points": 30,
 		"learned": {}, "loadout": [], "available": live, "revision": game._v101.revision(),
 		"character_id": String(HERO), "weapon_family": "sword",
+		"mastery_by_family": game._v101.snapshot()["characters"][String(HERO)]["mastery_by_family"],
 		"known_capstones": [], "skill_books": 0, "respec_cost": 3000, "gold": 500})
 	_ok(game, &"learn", &"warrior_war_cry")
 	_ok(game, &"rank_up", &"warrior_war_cry")

@@ -2,7 +2,22 @@
 
 Resume at the first section. Older sections are history.
 
-## Rank II promotion is playable in `main` (2027-01-01 06:15). Start here
+## Waves 2 and 3 merged (2027-01-01 07:40). Start here
+
+In `main`: Rank II and III use 3 and 4 class slots, the next-goal chip names the rank-up (Rank I now gets the chip too), and every weapon active evolves at mastery 40 and 80 (V101-D99, D103: from the next spawn or family swap).
+
+| Check | SHA | Result |
+|---|---|---|
+| Full gate, first 103 suites | `98455309` | PASS up to `V101_LOOP_WARRIOR`, one outdated oracle |
+| Remaining suites, smoke, negative controls | `7f5e9afa` (one test line later) | PASS |
+| Reviewer | `98455309` | No must-fix |
+
+NOT_RUN: rendered gate (F00-AC04), owner playtest, iGPU.
+
+**Next step:** wave 4 (Tier IV and V gear) is on `task/rank23-wave4`, reviewed, waiting for its full gate. Then wave 5 (Rank III proof and pacing).
+
+
+## Rank II promotion is playable in `main` (2027-01-01 06:15)
 
 Slice 1D is merged: a Lv.80 character sees each missing requirement, promotes to Rank II, gets attribute points refunded and levels past 80; Rank III uses the same path. The three M1 playtest defects are fixed. Owner direction and wave 1 details are in the next section.
 
