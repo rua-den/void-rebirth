@@ -14,6 +14,8 @@ Resume at the first section. Older sections are history.
 - UI review and mockup: `docs/visual/reviews/ui-ux-2027-01-01-r2/` (`ceca3c47`).
 - Skill design, 30 Rank II/III skills: `docs/v1.0.1/RANK_II_III_SKILLS.md`, V101-D123 to D133 (`897212be`). Design only.
 
+**First job on resume (owner, 2027-01-01 22:00): review the Rank II/III plan and detail it, before any skill code.** Advisor checks `docs/v1.0.1/RANK_II_III_PLAN.md` together with `RANK_II_III_SKILLS.md` with actual calculations: XP and hours per level band, attribute points and skill points against the 144 SP tree, class slots and resource income against the ultimates and `auto_reserve`, damage of the 30 new skills against today's actives, enemy and gate numbers (Rank III floor 20, Gear Score G2/G3, Class Fragments), and gear supply for Tier IV/V. Each claim is marked computed, read from code, or not measured. Then write one detailed plan (verdict, changed numbers, waves, acceptance) and fix the design doc to match. Start S1 only when the verdict is OK.
+
 **Not done (all agents stopped, no test process of ours left running):**
 
 | Job | Worktree under `void-rebirth-wt/`, branch | State | Next step |
