@@ -5,6 +5,7 @@ const Evaluator = preload("res://game/controllers/idle/tactics_evaluator.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
 const Skills = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
+const Strip = preload("res://game/presentation/hud/class_skill_strip.gd")
 const Theme_ = preload("res://assets/ui/theme/void_theme.tres")
 
 var _widgets: Widgets
@@ -14,6 +15,8 @@ var _profession: String
 var _slots := {}
 ## Class slots on screen: two at least, more when the rank or the saved build has them.
 var _class_count := 2
+## Class slots the rank has opened; a slot past these is locked, not merely empty.
+var _open_count := 0
 var _counts: Dictionary
 var _apply: Callable
 var _panel: VBoxContainer
@@ -35,8 +38,8 @@ func setup(model: Dictionary, widgets: Widgets, apply: Callable) -> void:
 	_slots.weapon = String(model.get("weapon_family", ""))
 	for i in info.slots.size():
 		_slots[Rules.CLASS_SLOTS[i]] = String(info.slots[i])
-	_class_count = clampi(maxi(RankRules.class_slots(StringName(model.get("rank_id", ""))), info.slots.size()),
-		2, Rules.CLASS_SLOTS.size())
+	_open_count = RankRules.class_slots(StringName(model.get("rank_id", "")))
+	_class_count = clampi(maxi(_open_count, info.slots.size()), 2, Rules.CLASS_SLOTS.size())
 	var shade := ColorRect.new()
 	shade.color = Color("090d19f5")
 	shade.theme = Theme_
@@ -94,12 +97,15 @@ func _refresh() -> void:
 	var slots := _line()
 	for slot: String in ["weapon"] + Rules.CLASS_SLOTS.slice(0, _class_count):
 		var id: String = _slots.get(slot, "")
-		var icon := _widgets.icon_rect("lock" if id == "" or slot != "weapon" else "weapon_" + id, 40.0)
-		slots.add_child(icon)
 		var caption := "Inactive · Empty slot" if id == "" else id.capitalize()
-		if id != "" and slot != "weapon":
-			icon.texture = Glyphs.texture(StringName(id))
-			caption = Skills.skill_name(StringName(id))
+		if id == "" and slot != "weapon" and Rules.CLASS_SLOTS.find(slot) < _open_count:
+			slots.add_child(_empty_slot())
+		else:
+			var icon := _widgets.icon_rect("lock" if id == "" or slot != "weapon" else "weapon_" + id, 40.0)
+			slots.add_child(icon)
+			if id != "" and slot != "weapon":
+				icon.texture = Glyphs.texture(StringName(id))
+				caption = Skills.skill_name(StringName(id))
 		# With three or four class slots one line each is too narrow: name under slot.
 		var label := _label(slots, slot.capitalize() + ("   /   " if _class_count == 2 else "\n") + caption)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -129,6 +135,16 @@ func _refresh() -> void:
 		_label(footer, " ").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_button(footer, "Cancel", queue_free)
 		_button(footer, "Apply and save", _commit, true)
+
+
+## The HUD's empty class slot (a "+" square), at the size of the icons beside it.
+func _empty_slot() -> Control:
+	var tile := Strip.Tile.new()
+	tile.name = "EmptyClassSlot"
+	tile.view = {"state": Strip.EMPTY}
+	tile.custom_minimum_size = Vector2(40.0, 40.0)
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tile
 
 
 func _row(i: int) -> void:

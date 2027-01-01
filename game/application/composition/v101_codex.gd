@@ -86,7 +86,9 @@ static func project(row: Dictionary, owner: V101ProfileItems, catalog: Dictionar
 		var area := AreaCatalog.shared().find(area_id)
 		if area == null or not area.populated:
 			continue
-		var boss := area.boss_display_name if data.kills.has(String(area.boss_id)) else "Undiscovered"
+		# V101-D121: a recorded clear names the boss too. Read only: no kill count or enemy page.
+		var boss := area.boss_display_name if (data.kills.has(String(area.boss_id))
+			or row.world_progress.areas[String(area_id)].cleared) else "Undiscovered"
 		var bands := PackedStringArray()
 		var seen_tiers := {}
 		for wave: int in range(1, area.final_wave + 1):

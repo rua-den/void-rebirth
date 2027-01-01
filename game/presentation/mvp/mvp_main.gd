@@ -1357,7 +1357,7 @@ func _build_presentation(model: Dictionary) -> void:
 	# In a fight these join the one utility row (V101-D119); the menu keeps them in its footer.
 	var utility: bool = mode != "MENU" and _hud_controls.has("utility_row")
 	if model.has("loop") and _loop_panel != null:
-		var settings_button: Button = _widgets.icon_button("retry", "Auto run settings", _loop_panel.toggle_settings, 24.0) \
+		var settings_button: Button = _widgets.icon_button("auto_run", "Auto run settings", _loop_panel.toggle_settings, 24.0) \
 			if utility else _widgets._button("AUTO RUN", _loop_panel.toggle_settings)
 		settings_button.name = "OpenLoopSettings"
 		settings_button.tooltip_text = "Auto run settings"

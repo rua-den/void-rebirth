@@ -20,6 +20,10 @@ const _BAR_GAP: float = 4.0
 const _PLAYER_RIG_SCALE: float = 2.0
 ## Above the bodies, loot, effects and enemy bars (EnemyLayer draws those at 200).
 const _HERO_BAR_Z: int = 201
+## How far the ground ring reaches below the feet; a bar under the hero starts past it.
+const _RING_DEPTH: float = GroundRing.RADIUS * GroundRing.SQUASH + GroundRing.WIDTH * 0.5
+## Screen pixels the raised bar must clear a boss body by before it returns, so it cannot flicker.
+const _BAR_RETURN_MARGIN: float = 12.0
 # Real-time visual queue only: never feeds back to simulation or rewards.
 const LIVE_CONTACT_QUEUE_CAP: int = 6
 const LIVE_CONTACT_MAX_WAIT: float = 0.45
@@ -56,6 +60,7 @@ var _fx_layer := FxLayer.new()
 var _ground_ring := GroundRing.new()
 var _ground_items := Node2D.new()
 var _hero_bar := HeroBar.new()
+var _hero_bar_below: bool = false
 var _boss_rim := BossRim.new()
 var _camera_kick := CameraKick.new()
 var _weapon_trail := WeaponTrail.new()
@@ -263,10 +268,15 @@ func _place_player_markers() -> void:
 	_boss_rim.visible = false
 	_hero_bar.visible = shown
 	if not shown:
+		_hero_bar_below = false
 		return
 	var at := _presented_position(_player_snapshot)
 	var height := maxf(70.0 * _PLAYER_RIG_SCALE, _player_rig.visual_height())
-	_hero_bar.position = at + Vector2(0.0, -height - _BAR_GAP)
+	var pixel := 1.0 / maxf(scale.x, 0.01)
+	var overhead := at + Vector2(0.0, -height - _BAR_GAP)
+	_hero_bar_below = _crosses_boss(overhead, pixel)
+	_hero_bar.position = (at + Vector2(0.0, _RING_DEPTH + _BAR_GAP + (HeroBar.SIZE.y + 3.0) * pixel)
+		if _hero_bar_below else overhead)
 	# The bar and its edge, in arena units, so incoming numbers can start above them.
 	_fx_layer.player_bar_top = height + _BAR_GAP + (HeroBar.SIZE.y + 3.0) / maxf(scale.x, 0.01)
 	var actor := _player_snapshot.actor
@@ -279,6 +289,17 @@ func _place_player_markers() -> void:
 	_fx_layer.follow_area_cues(at)
 	if _boss_snapshot != null:
 		_boss_rim.visible = at.distance_to(_presented_position(_boss_snapshot)) <= _boss_snapshot.radius + _RIM_MARGIN
+
+
+## Whether the overhead bar would lie across the boss body, where it reads as the boss's health.
+## `bottom` is the bar's bottom centre; `pixel` is one screen pixel in arena units.
+func _crosses_boss(bottom: Vector2, pixel: float) -> bool:
+	var boss: EnemyView = null if _boss_snapshot == null else _enemy_layer.view_for(_boss_snapshot.actor.actor)
+	if boss == null:
+		return false
+	var bar := Rect2(bottom - Vector2(HeroBar.SIZE.x * 0.5 + 3.0, HeroBar.SIZE.y + 3.0) * pixel,
+		(HeroBar.SIZE + Vector2(6.0, 6.0)) * pixel)
+	return boss.body_rect().intersects(bar.grow(_BAR_RETURN_MARGIN * pixel) if _hero_bar_below else bar)
 
 
 ## Blend completed positions inside the frame. Spawn and lifecycle boundaries snap immediately.

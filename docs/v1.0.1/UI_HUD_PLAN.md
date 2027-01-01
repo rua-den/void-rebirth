@@ -92,5 +92,10 @@ Owner files: `hud/combat_hud.gd`, `skill_cluster.gd`, `class_skill_strip.gd`, `s
 **Later, each its own issue:** M3 (Codex boss not discovered, likely bug) and M11 (missing wave number) as bug fixes; Pack screen (M6, M7); shared shell (M8); menu, tactics, bounties, settings, rank-up polish (M1, M2, M4, M5, M9, M10, M13); whole-number EXP (M12); merging tiny incoming hits (C8); dimming scenery (C10, with the arena work).
 **Never under this plan:** auto-salvage on a full Pack, changing the boss camera fit, new HUD layout settings.
 
+### V101-D121 Codex boss name and the hero bar beside a boss (2027-01-01)
+Decided by the Advisor under the owner's delegation; the owner may revise it.
+- **Codex area page:** for the selected character, the boss is named if a kill of that boss is counted or the area is recorded as cleared; otherwise "Undiscovered". Read only: a clear writes no kill entry, shows no kill count, adds no boss enemy page and changes no title, milestone or bounty. Saves whose clear is older than the kill counter therefore show the name.
+- **Hero bar:** while the overhead bar would lie across a boss body it is drawn under the hero's feet, and it returns once it clears the body by 12 px. Size and layering stay as in D118.
+
 ## Order and review
 Part A now. U1 now; U2 once Part A and the stuck-effect fix are merged; then U3. One writer per file, independent review per wave, affected suites per edit and one full gate before merging the UI work to `main`.

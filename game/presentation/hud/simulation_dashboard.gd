@@ -237,7 +237,10 @@ func update_model(model: Dictionary, feedback: String, pending: bool, can_restor
 	_status.text = ("DEFEATED" if terminal else ("PAUSED" if paused else "RUNNING") if live
 		else "MENU" if state == "MENU" else "Unknown")
 	_mode.text = String(model.get("run_mode", "")) if live or terminal else ""
-	_phase.text = String(model.get("run_phase", "")) if live or terminal else ""
+	var phase := String(model.get("run_phase", "")) if live or terminal else ""
+	# The wave phase is named by its number; the bare word said nothing.
+	_phase.text = "WAVE %02d / %02d" % [int(model.get("wave", 0)), int(model.get("wave_total", 0))] \
+		if phase == "WAVE" else phase
 	_speed.text = "%d×" % int(model.get("time_scale", 1))
 	_speed.disabled = pending or not live
 	_resume.visible = live and state == "PAUSED"
