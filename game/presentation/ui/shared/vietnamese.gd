@@ -633,6 +633,8 @@ You have|bạn có
 Defeat Gearwright for a Skill Book|Hạ Thợ Máy để nhận sách kỹ năng
 Capstone|Tuyệt kỹ
 s cooldown| giây hồi chiêu
+Evolved at mastery 40: +15% damage|Tiến hóa ở độ thành thạo 40: +15% sát thương
+Evolved at mastery 80: +30% damage, -15% cooldown|Tiến hóa ở độ thành thạo 80: +30% sát thương, -15% hồi chiêu
 Learn it before slotting|Học trước khi gán vào ô
 Passives are always on once learned|Nội tại luôn có hiệu lực sau khi học
 First|Trước

@@ -4,6 +4,9 @@ extends GutTest
 
 const Facts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 
+const Cluster = preload("res://game/presentation/hud/skill_cluster.gd")
+const Vietnamese = preload("res://game/presentation/ui/shared/vietnamese.gd")
+
 const HERO: StringName = &"char_1"
 const ATK: int = 1000
 ## mastery level -> [damage bps, cooldown bps], written from the decision, not read from the row.
@@ -76,6 +79,31 @@ func test_the_skill_facts_give_the_evolved_values_for_a_passed_mastery() -> void
 	assert_string_contains(second["tip"], "93.18%")
 	assert_string_contains(second["tip"], "Evolved at mastery 80: +30% damage, -15% cooldown")
 	assert_eq(int(second["cooldown_ticks"]), 229)
+
+
+func test_the_player_sees_the_evolution_at_the_bound_mastery(params = use_parameters([[39, 270, ""],
+		[40, 270, "Evolved at mastery 40: +15% damage"], [80, 229, "Evolved at mastery 80: +30% damage, -15% cooldown"]])) -> void:
+	var mastery: int = params[0]
+	var line: String = params[2]
+	var model := {"mastery_by_family": {"rod": V101WeaponMasteryRules.threshold_x100(mastery)}, "level": 80, "rank_id": "rank_1"}
+	assert_eq(Facts.mastery_level(model, &"rod"), mastery)
+	var host := SimulationHost.new()
+	assert_true(host.start(1, ValidationResult.new(), 23, HERO, true))
+	var diag := ValidationResult.new()
+	var spawn := _bound(&"rod", mastery).player_spawn(HERO, 80, Vector2.ZERO)
+	var status := host.equipped_weapon_active_status(host.register_actor(spawn, diag))
+	assert_true(diag.is_valid(), diag.summary())
+	# The ring total and the tooltip step come from the bound action, not from the profile.
+	assert_eq([status.cooldown_ticks, status.mastery_level], [params[1], mastery])
+	host.stop()
+	var tip := Cluster.active_tooltip(&"rod", {"state": Cluster.Model.State.READY}, mastery)
+	assert_eq("\n".join(tip.split("\n").slice(1)), line)
+	assert_true(tip.get_slice("\n", 0).ends_with("  [%s]" % Cluster.KEY_NAME), tip)
+	var prior := TranslationServer.get_locale()
+	Vietnamese.apply(1)
+	if not line.is_empty():
+		assert_true(tr(tip).get_slice("\n", 1).begins_with("Tiến hóa ở độ thành thạo %d:" % mastery), tr(tip))
+	TranslationServer.set_locale(prior)
 
 
 func test_a_weapon_swap_keeps_the_accepted_values() -> void:

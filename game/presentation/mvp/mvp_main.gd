@@ -2705,9 +2705,12 @@ func _update_w2_active(model: Dictionary) -> void:
 	if button == null or _skill_cooldown == null:
 		return
 	var family := StringName(model.get("weapon_family", ""))
-	if _skill_controls.get("family") != family:
-		SkillCluster.set_family(_skill_controls, family)
 	var status: Dictionary = model.get("w2_weapon_active", {})
+	# The level the running action was bound at (V101-D103); kept while paused hides the status.
+	var mastery := int(status.get("mastery_level",
+		_skill_controls.get("mastery_level", 0) if _skill_controls.get("family") == family else 0))
+	if _skill_controls.get("family") != family or _skill_controls.get("mastery_level") != mastery:
+		SkillCluster.set_family(_skill_controls, family, mastery)
 	var ticks := int(status.get("remaining_ticks", 0))
 	if _skill_queued and not status.is_empty() and not bool(status.get("queued", false)):
 		# No longer pending: a running cooldown means it started, otherwise it was dropped.
@@ -2720,15 +2723,16 @@ func _update_w2_active(model: Dictionary) -> void:
 	if ready != _trace_skill_ready:
 		_trace_skill_ready = ready
 		PlaytestTrace.event("weapon_active_ready", {"ready": ready, "remaining_ticks": ticks, "family": String(status.get("family", "")), "action": String(status.get("action_id", ""))})
-	var authored: int = int(SkillFacts.for_family(family)["active"]["cooldown_ticks"])
+	var authored: int = int(status.get("cooldown_ticks",
+		SkillFacts.for_family(family, mastery)["active"]["cooldown_ticks"]))
 	var view := _skill_cooldown.observe(status, family, authored)
 	var running: bool = not bool(model.get("paused", false)) and not bool(model.get("presentation_paused", false))
 	var rate: float = float(SkillCooldownModel.TICKS_PER_SECOND * maxi(1, int(model.get("time_scale", 1)))) if running else 0.0
 	var seconds_text := String(view.get("seconds_text", ""))
-	var tip_key := "%s|%s|%s" % [family, str(view["state"]), seconds_text]
+	var tip_key := "%s|%d|%s|%s" % [family, mastery, str(view["state"]), seconds_text]
 	if tip_key != _skill_tip_key:
 		_skill_tip_key = tip_key
-		_skill_tip_text = SkillCluster.active_tooltip(family, view)
+		_skill_tip_text = SkillCluster.active_tooltip(family, view, mastery)
 	button.call("apply_view", view, _skill_tip_text, rate)
 	button.call("set_shortcut_blocked", _inventory_open or _menu_inventory_open)
 	var state_name := SkillCooldownModel.state_name(view["state"])

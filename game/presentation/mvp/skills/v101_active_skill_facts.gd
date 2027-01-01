@@ -29,6 +29,16 @@ static func for_family(family: StringName, mastery_level: int = 0) -> Dictionary
 	return facts
 
 
+## Effective mastery level of `family` in a read model carrying `mastery_by_family`, `level` and
+## `rank_id`; 0 when it carries no bank.
+static func mastery_level(read_model: Dictionary, family: StringName) -> int:
+	var banks: Variant = read_model.get("mastery_by_family")
+	if not banks is Dictionary:
+		return 0
+	return maxi(0, V101WeaponMasteryRules.effective_level(int((banks as Dictionary).get(String(family), 0)),
+		int(read_model.get("level", 0)), StringName(read_model.get("rank_id", "base"))))
+
+
 static func clear_cache() -> void:
 	_cache.clear()
 

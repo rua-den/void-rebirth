@@ -490,6 +490,7 @@ func skill_build() -> Dictionary:
 		"known_capstones": row["known_capstones"], "skill_books": SkillLoadoutTransaction.skill_books(row),
 		"available": SkillLoadoutTransaction.available(_skill_tree(StringName(row["class_id"]))),
 		"character_id": String(selected_id()), "weapon_family": String(weapon_family()),
+		"mastery_by_family": row["mastery_by_family"].duplicate(),
 		"revision": _revision,
 		"respec_cost": SkillLoadoutTransaction.respec_cost(int(row["level"])),
 		"gold": int(row["wallet"]["gold"])}

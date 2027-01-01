@@ -663,7 +663,7 @@ static func _equipped_weapon_row(widgets: Widgets, model: Dictionary) -> Control
 	weapon_name.name = "WeaponName"
 	row.add_child(weapon_name)
 	if V101ItemTemplate.supports_weapon_family(family):
-		var facts := SkillFacts.for_family(family)
+		var facts := SkillFacts.for_family(family, SkillFacts.mastery_level(model, family))
 		for role: StringName in [&"normal", &"active", &"passive"]:
 			var entry: Dictionary = facts[String(role)]
 			var tile: Control = SkillTile.new()

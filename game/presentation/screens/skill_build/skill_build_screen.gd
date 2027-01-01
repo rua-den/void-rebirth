@@ -534,6 +534,7 @@ func _build_loadout() -> PanelContainer:
 	_weapon_caption.add_theme_font_size_override("font_size", 14)
 	_weapon_name = _label(weapon_text, "WeaponActive", &"BodyLabel")
 	_weapon_name.add_theme_font_size_override("font_size", 17)
+	_weapon_name.mouse_filter = Control.MOUSE_FILTER_PASS
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
 	pane.add_child(actions)
@@ -891,8 +892,10 @@ func _refresh_loadout() -> void:
 	_weapon_caption.text = "Weapon skill"
 	_weapon_name.text = "No weapon equipped"
 	_weapon_icon.texture = null
+	_weapon_name.tooltip_text = ""
 	if family != &"":
-		var weapon: Dictionary = SkillFacts.for_family(family).active
+		var weapon: Dictionary = SkillFacts.for_family(family, SkillFacts.mastery_level(_build_model, family)).active
+		_weapon_name.tooltip_text = String(weapon["tip"])
 		_weapon_caption.text = "Weapon skill · %s" % SkillFacts.family_name(family)
 		_weapon_name.text = String(weapon["tip"]).get_slice(" · ", 0)
 		_weapon_icon.texture = _widgets.icon(String(weapon["icon_id"]))
