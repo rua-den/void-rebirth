@@ -28,7 +28,7 @@ const SHARE_FIELDS := {
 	"state": ["from", "to", "wave", "level"],
 	"wave": ["wave", "of", "mode", "area", "family"],
 	"boss": ["present", "wave"],
-	"display": ["enemy_motion", "floor_items", "show_fps", "kill_streak", "reduced_effects"],
+	"display": ["floor_items", "show_fps", "kill_streak", "reduced_effects"],
 	"weapon_active_request": ["accepted", "reason", "button_state"],
 	"weapon_active_ready": ["ready", "remaining_ticks", "family", "action"],
 	"skill_button": ["from", "to", "family", "remaining_ticks", "total_ticks"],

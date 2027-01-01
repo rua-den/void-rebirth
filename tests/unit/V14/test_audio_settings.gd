@@ -2,6 +2,7 @@ extends GutTest
 ## V14 settings card: preferences file, card behaviour and the one-per-run victory fanfare.
 
 const AudioPanel = preload("res://game/presentation/hud/audio_panel.gd")
+const Enemies = preload("res://tests/unit/V04/enemy_test_support.gd")
 const PATH: String = "user://test_v14_audio_settings.cfg"
 
 var _a: AudioDirector
@@ -174,11 +175,11 @@ func test_keyboard_focus_moves_within_the_card_and_arrows_change_the_slider() ->
 	_panel.open()
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"))
 	var seen: Array[String] = []
-	for step: int in 18:
+	for step: int in 16:
 		var owner := get_viewport().gui_get_focus_owner()
 		seen.append(String(owner.name))
 		owner.find_valid_focus_neighbor(SIDE_BOTTOM).grab_focus()
-	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "enemy_motion", "enemy_clarity", "floor_items", "show_fps", "kill_streak",
+	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "floor_items", "show_fps", "kill_streak",
 		"stop_on_full_pack", "AutoPickup", "loot_grade", "loot_tier", "loot_slot", "ResetLoot", "AudioClose", "language"] as Array[String])
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"), "wraps")
 	var press := InputEventKey.new()
@@ -218,21 +219,20 @@ func test_victory_fanfare_plays_for_the_first_boss_kill_of_a_run_only() -> void:
 	assert_eq(_a.ambient_state()["stinger"], &"victory", "next run")
 
 
-func test_high_detail_enemies_default_on_and_upgrade_old_settings() -> void:
-	assert_true(AudioPrefs.load_from(PATH).enemy_clarity)
+func test_enemy_art_has_no_setting_and_old_saved_choices_are_ignored() -> void:
 	_panel.open()
-	assert_true((_panel.find_child("enemy_clarity", true, false) as Button).button_pressed)
+	for key: String in ["enemy_motion", "enemy_clarity"]:
+		assert_null(_panel.find_child(key, true, false), key)
+	for label: Node in _panel.find_children("*", "Label", true, false):
+		assert_false("R01" in (label as Label).text or "High-detail" in (label as Label).text)
 	_panel.close()
-	for old: String in ["", "enemy_clarity=false", "enemy_clarity=true", "enemy_clarity_v2=bad"]:
-		_write("[display]\nlanguage=1\n" + old + "\nenemy_motion=true\n")
-		var prefs := AudioPrefs.load_from(PATH)
-		assert_true(prefs.enemy_clarity, old)
-		prefs.enemy_clarity = false
-		assert_eq(prefs.save(), OK)
-		var saved := AudioPrefs.load_from(PATH)
-		assert_false(saved.enemy_clarity)
-		assert_true(saved.enemy_motion)
-		assert_eq(saved.language, 1)
+	_write("[display]\nlanguage=1\nenemy_motion=true\nenemy_clarity=false\nenemy_clarity_v2=false\n")
+	var prefs := AudioPrefs.load_from(PATH)
+	assert_eq(prefs.language, 1, "the rest of an old file still loads")
+	assert_null(prefs.get("enemy_motion"))
+	assert_null(prefs.get("enemy_clarity"))
+	assert_eq(prefs.save(), OK)
+	assert_false(FileAccess.get_file_as_string(PATH).contains("enemy_"))
 
 
 func test_display_options_persist_independently() -> void:
@@ -245,8 +245,6 @@ func test_display_options_persist_independently() -> void:
 		assert_eq(AudioPrefs.load_from(PATH).get(key), not was_on)
 	_panel.close()
 	var saved := AudioPrefs.load_from(PATH)
-	assert_true(saved.enemy_motion)
-	assert_false(saved.enemy_clarity)
 	assert_false(saved.floor_items)
 	assert_true(saved.show_fps)
 	assert_false(saved.kill_streak)
@@ -390,17 +388,26 @@ func test_vi_runtime_combat_tips_and_bounty_controls_round_trip() -> void:
 
 
 
-func test_enemy_clarity_copy_translates_without_stale_roster_list() -> void:
-	var language = preload("res://game/presentation/ui/shared/vietnamese.gd")
-	var panel = preload("res://game/presentation/hud/audio_panel.gd")
-	var row: Array = panel.DISPLAY_ROWS[1]
-	assert_eq(row[0], "enemy_clarity")
-	var prior := TranslationServer.get_locale()
-	language.apply(1)
-	assert_eq(tr(row[2]), "Hiển thị hình rõ nét hơn cho quái được hỗ trợ, kể cả khi bật hoạt ảnh mới.")
-	language.apply(0)
-	assert_eq(tr(row[2]), "Use sharper artwork for supported enemies, even with new animations on.")
-	TranslationServer.set_locale(prior)
+func test_the_shell_passes_the_stage_wave_before_it_draws_and_rift_stays_painted() -> void:
+	var shell: Node = load("res://game/presentation/mvp/mvp_main.tscn").instantiate()
+	shell.set_script(load("res://tests/support/v101_mvp_scene_fixture.gd"))
+	assert_true(bool(shell.call("inject_fixture",
+		ProfileSaveStore.create("user://v14_two_forms_%d" % Time.get_ticks_usec()), null)))
+	shell.set("audio_prefs_path", PATH)
+	add_child_autofree(shell)
+	var game: MvpGame = shell.get("_game")
+	var layer: EnemyLayer = (shell.get("_arena_view") as ArenaView).enemy_layer()
+	var actors: Array[CombatantSnapshot] = []
+	# [stage wave, run mode, expects R01]
+	var cases: Array = [[10, "CONQUEST", false], [11, "CONQUEST", true], [15, "FARM", true], [15, "RIFT", false]]
+	for i in cases.size():
+		game.director.run.wave = cases[i][0]
+		shell.set("_last_model", {"run_mode": cases[i][1]})
+		actors.append(Enemies.actor(i + 1, &"grunt", Vector2(i * 100, 0), 100))
+		shell.call("_on_simulation_advanced", Enemies.snapshot(actors, i + 1))
+		var view := layer.view_for(ActorRef.create(Enemies.GEN, i + 1))
+		assert_eq(view.has_node("R01Art"), cases[i][2], "%s wave %d" % [cases[i][1], cases[i][0]])
+		assert_eq(view.has_node("GruntClarity"), not cases[i][2], "painted otherwise")
 
 
 func test_away_summary_shows_four_hour_cap_in_live_both_languages() -> void:

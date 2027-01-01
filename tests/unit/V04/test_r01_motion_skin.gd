@@ -323,3 +323,166 @@ func test_clarity_toggle_keeps_pose_and_separates_exact_profiles() -> void:
 	assert_false(stag_blade.has_part_atlas())
 	assert_false(splitter_claw.has_part_atlas())
 	assert_false(charger.rig().has_meta(&"_brute_original_paint"))
+
+
+# --- V101-D106 to D110: the two forms ---------------------------------------------------------
+const ORDINARY: Array[StringName] = [&"grunt", &"swarmer", &"brute", &"spitter", &"shieldbearer"]
+
+
+func _two_forms(wave: int) -> EnemyLayer:
+	var layer := EnemyLayer.new()
+	add_child_autofree(layer)
+	layer.set_process(false)
+	layer.use_two_forms()
+	layer.set_stage_wave(wave)
+	return layer
+
+
+func _rendered(layer: EnemyLayer, id: int) -> EnemyView:
+	var view := layer.view_for(ActorRef.create(Support.GEN, id))
+	view.set_process(false)
+	return view
+
+
+func _roster(ids: Array[StringName], hp: int = 100) -> Array[CombatantSnapshot]:
+	var actors: Array[CombatantSnapshot] = []
+	for i in ids.size():
+		actors.append(Support.actor(i + 1, ids[i], Vector2(i * 200, 100), hp))
+	return actors
+
+
+func _assert_painted(view: EnemyView) -> void:
+	var label := String(view.profile_id)
+	assert_null(view.get_node_or_null("R01Art"), label)
+	assert_true(view.has_node("GruntClarity") or view.rig().parts().any(func(part: EnemyPart) -> bool:
+		return part.has_part_atlas()), "%s is painted, not stock" % label)
+
+
+func _assert_r01(view: EnemyView) -> void:
+	var label := String(view.profile_id)
+	assert_not_null(view.get_node_or_null("R01Art") as AnimatedSprite2D, label)
+	assert_false(view.rig().visible, label)
+	assert_false(view.has_node("GruntClarity"), label)
+
+
+func test_ordinary_enemies_are_painted_up_to_wave_10_and_animated_from_wave_11() -> void:
+	# Farm plays wave 15 or 20; Rift has no stage wave.
+	for wave: int in [0, 1, 10, 11, 15, 20]:
+		var layer := _two_forms(wave)
+		layer.render(Support.snapshot(_roster(ORDINARY)))
+		for i in ORDINARY.size():
+			if wave >= 11:
+				_assert_r01(_rendered(layer, i + 1))
+			else:
+				_assert_painted(_rendered(layer, i + 1))
+
+
+func test_enemies_without_a_set_stay_painted_on_late_waves() -> void:
+	var layer := _two_forms(20)
+	layer.render(Support.snapshot(_roster([&"splitter_child", &"charger", &"ember_khan"])))
+	for i in 3:
+		_assert_painted(_rendered(layer, i + 1))
+
+
+func test_a_living_ordinary_enemy_keeps_the_look_it_spawned_with() -> void:
+	var layer := _two_forms(10)
+	var actors := _roster([&"grunt"])
+	layer.render(Support.snapshot(actors))
+	var painted := _rendered(layer, 1)
+	layer.set_stage_wave(11)
+	actors.append(Support.actor(2, &"grunt", Vector2(200, 100), 100))
+	layer.render(Support.snapshot(actors, 2))
+	var animated := _rendered(layer, 2)
+	_assert_painted(painted)
+	_assert_r01(animated)
+	# Neither half HP nor a later wave number changes either of them.
+	layer.set_stage_wave(1)
+	actors[0] = Support.actor(1, &"grunt", Vector2(100, 100), 10)
+	actors[1] = Support.actor(2, &"grunt", Vector2(200, 100), 10)
+	layer.render(Support.snapshot(actors, 3))
+	_assert_painted(painted)
+	_assert_r01(animated)
+	# An elite and a summoned add follow the same wave rule.
+	var elite := Support.actor(3, &"brute", Vector2(300, 100))
+	elite.elite_affix = &"armored"
+	actors.append(elite)
+	layer.set_stage_wave(11)
+	layer.render(Support.snapshot(actors, 4))
+	_assert_r01(_rendered(layer, 3))
+
+
+func test_each_boss_changes_form_once_at_half_hp_on_any_wave() -> void:
+	for id: StringName in EnemyLayer.TWO_FORM_BOSSES:
+		for wave: int in [0, 30]:
+			var layer := _two_forms(wave)
+			layer.render(Support.snapshot(_roster([id], 100)))
+			var view := _rendered(layer, 1)
+			_assert_painted(view)
+			layer.render(Support.snapshot(_roster([id], 51), 2))
+			_assert_painted(view)
+			assert_false(view.burst_playing(), String(id))
+			layer.render(Support.snapshot(_roster([id], 50), 3))
+			_assert_r01(view)
+			assert_true(view.burst_playing(), String(id))
+			view.advance(1.0)
+			assert_false(view.burst_playing(), String(id))
+			var art := view.get_node("R01Art")
+			for step: Array in [[20, 4], [80, 5], [40, 6]]:
+				layer.render(Support.snapshot(_roster([id], step[0]), step[1]))
+				assert_eq(view.get_node("R01Art"), art, "one change only: " + String(id))
+				assert_false(view.burst_playing(), "one burst only: " + String(id))
+			# A retry is a new generation: the boss starts painted again.
+			var retry: Array[CombatantSnapshot] = [Support.actor(1, id, Vector2(0, 100), 100, 100, Support.GEN + 1)]
+			layer.render(Support.snapshot(retry, 1, Support.GEN + 1))
+			_assert_painted(layer.view_for(ActorRef.create(Support.GEN + 1, 1)))
+
+
+func test_a_boss_first_shown_below_half_hp_is_animated_without_a_burst() -> void:
+	for id: StringName in EnemyLayer.TWO_FORM_BOSSES:
+		var layer := _two_forms(30)
+		layer.render(Support.snapshot(_roster([id], 30)))
+		var view := _rendered(layer, 1)
+		_assert_r01(view)
+		assert_false(view.burst_playing(), String(id))
+
+
+func test_the_warden_enrage_and_form_change_share_one_burst() -> void:
+	var layer := _two_forms(30)
+	layer.render(Support.snapshot(_roster([&"hollow_warden"], 60)))
+	var view := _rendered(layer, 1)
+	# The run publishes the enrage during the step, before its snapshot is drawn.
+	layer.set_boss_enraged(true)
+	view.advance(0.1)
+	layer.render(Support.snapshot(_roster([&"hollow_warden"], 50), 2))
+	view.advance(0.0)
+	_assert_r01(view)
+	assert_eq((view.get_node("R01Art") as AnimatedSprite2D).animation, &"enrage")
+	view.advance(0.81)
+	assert_false(view.burst_playing(), "the running burst was not restarted")
+
+
+func test_the_eight_sets_load_when_the_layer_starts() -> void:
+	Motion._scenes.clear()
+	Motion._gear.clear()
+	_two_forms(1)
+	for id: StringName in Motion.IDS:
+		assert_true(Motion._scenes.has(id), String(id))
+	assert_eq(Motion._gear.size(), Motion.PROP_IDS.size())
+
+
+func test_a_set_that_fails_to_load_is_painted_never_stock() -> void:
+	var before := Motion._failed.duplicate()
+	Motion._failed[&"grunt"] = true
+	Motion._failed[&"mire_matron"] = true
+	var layer := _two_forms(11)
+	var actors: Array[CombatantSnapshot] = [Support.actor(1, &"grunt", Vector2.ZERO, 100),
+		Support.actor(2, &"mire_matron", Vector2(200, 0), 100)]
+	layer.render(Support.snapshot(actors))
+	_assert_painted(_rendered(layer, 1))
+	actors[1] = Support.actor(2, &"mire_matron", Vector2(200, 0), 40)
+	layer.render(Support.snapshot(actors, 2))
+	var matron := _rendered(layer, 2)
+	_assert_painted(matron)
+	assert_false(matron.burst_playing(), "no change of form to announce")
+	_assert_painted(_actor(&"grunt"))
+	Motion._failed = before
