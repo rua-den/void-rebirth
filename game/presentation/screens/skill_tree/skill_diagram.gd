@@ -23,6 +23,15 @@ func _init(widgets: Widgets) -> void:
 	clip_contents = true
 
 
+## Whether the skill, or the active a capstone upgrades, has a footprint on the ground.
+static func has_area(id: StringName) -> bool:
+	var node := V101SkillCatalog.find(id) if id != &"" else null
+	if node == null:
+		return false
+	var source := node.capstone_target_skill_id if node.kind == SkillNodeDef.CAPSTONE else id
+	return not (V101SkillCombatCatalog.definition(source).get("shape", {}) as Dictionary).is_empty()
+
+
 func preview(id: StringName, learned: Dictionary = {}) -> void:
 	var node := V101SkillCatalog.find(id) if id != &"" else null
 	visible = node != null
@@ -72,10 +81,11 @@ func _draw() -> void:
 	if size.y < 64 or _icon == null:
 		return
 	var h := minf(size.y - 6, 170.0)
-	var panel := Rect2(0, (size.y - h) * 0.5, size.x, h)
+	# Right under the text; spare height stays below.
+	var panel := Rect2(0, 0, size.x, h)
 	draw_rect(panel, Color("#0a111d"))
 	draw_line(panel.position, panel.position + Vector2(size.x, 0), Color(_color, 0.45))
-	var mid := size * 0.5
+	var mid := panel.get_center()
 	var r := minf(h * 0.37, size.x * 0.19)
 	var kind: int = _shape.get("kind", -1)
 	var forward := kind in [ImpactShape.Kind.LINE, ImpactShape.Kind.CONE]

@@ -571,8 +571,8 @@ Gate met|Đủ điều kiện
 Progress unknown|Chưa có tiến độ
 Your progress toward the gate|Tiến độ mở khóa
 Rank|Bậc
-Rank up|Nâng bậc
-Next rank|Bậc tiếp
+Rank up|Tăng mức
+Next rank|Mức tiếp
 Cast Speed|Tốc độ thi triển
 Cooldown Reduction|Giảm hồi chiêu
 Physical DEF and Magic DEF|Thủ vật lý và kháng phép
@@ -624,7 +624,7 @@ Rank I|Bậc I
 Skill points|Điểm kỹ năng
 Core passive|Nội tại
 Always on|Luôn có hiệu lực
-Skill points can be refunded for gold in the menu|Dùng vàng để hoàn điểm trong trình đơn
+Skill points can be refunded for gold in the menu|Bạn có thể trả vàng để lấy lại điểm kỹ năng
 Nothing to refund|Chưa có điểm để hoàn
 SP spent|điểm đã dùng
 Needs Lv|Cần cấp
@@ -1416,14 +1416,14 @@ Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1.|Gỡ chiêu ở ô 1. 
 Clear Slot 2.|Gỡ chiêu ở ô 2.
 Skill points: %d|Điểm kỹ năng: %d
 Core passive, always on: %s|Nội tại luôn có hiệu lực: %s
-Rank %d/%d|Bậc %d/%d
-Rank %d of %d|Bậc %d trên %d
+Rank %d/%d|Mức %d/%d
+Rank %d of %d|Mức %d trên %d
 Rank I · Lv.%d|Bậc I · Cấp %d
 No skill selected|Chưa chọn kỹ năng
 Refund all · %d gold|Hoàn toàn bộ điểm · %d vàng
 Refund for %d gold|Hoàn điểm với %d vàng
 Not available yet|Chưa mở
-Max rank|Đã đạt bậc tối đa
+Max rank|Đã đạt mức tối đa
 Skill data cannot be read|Không đọc được dữ liệu kỹ năng
 No profession|Chưa chọn nghề
 Skills unlock with a Rank I profession.|Chọn nghề bậc I để mở kỹ năng.
@@ -1436,9 +1436,9 @@ Refund %d learned skill (%d SP) and empty both slots? Costs %d of your %d gold.|
 Defeat Weeping Stag for a Skill Book|Hạ Hươu Than Khóc để nhận sách kỹ năng
 Defeat Herald of the Void for a Skill Book|Hạ Sứ Giả Hư Không để nhận sách kỹ năng
 Learn: %d SP|Học: %d điểm
-Rank up: %d SP|Tăng bậc: %d điểm
+Rank up: %d SP|Tăng mức: %d điểm
 Learn (%d SP)|Học (%d điểm)
-Rank up (%d SP)|Tăng bậc (%d điểm)
+Rank up (%d SP)|Tăng mức (%d điểm)
 Already in Slot %d|Đã gán vào ô %d
 Only active skills use a slot|Chỉ gán được kỹ năng chủ động
 Fill Slot 1 first|Gán chiêu vào ô 1 trước
@@ -1462,8 +1462,24 @@ Traverse up to %d distinct targets.|Lướt qua tối đa %d mục tiêu khác n
 %s splash to %d others within %d|Gây %s sát thương lan cho %d mục tiêu khác trong phạm vi %d
 Final stun %s|Đòn cuối gây choáng %s
 +%s cooldown|Tăng thời gian hồi thêm %s
-Rank %d: %s|Bậc %d: %s
-Next rank: %s|Bậc kế: %s
+Rank %d: %s|Mức %d: %s
+Next rank: %s|Mức kế: %s
+Max rank reached|Đã đạt mức tối đa
+Can learn|Học được
+Can raise|Tăng được
+In a slot|Đã gắn ô
+Requires|Yêu cầu
+Requires %s|Cần học %s
+%d points|%d điểm
+%d/%d points|%d/%d điểm
+Needs %d SP|Cần %d điểm
+Needs a Skill Book|Cần sách kỹ năng
+Equip slot %d|Gắn ô %d
+In slot %d|Ở ô %d
+Equip %d|Gắn ô %d
+In %d|Ở ô %d
+Replaces %s|Thay %s
+Swaps with %s|Đổi chỗ với %s
 Attack speed bonus|Tốc độ đánh cộng thêm
 +%s to the first hit of your next normal|+%s cho đòn đầu của lần đánh thường kế tiếp
 Stun for %s every %d landed normal attacks|Gây choáng %s sau mỗi %d đòn thường trúng đích

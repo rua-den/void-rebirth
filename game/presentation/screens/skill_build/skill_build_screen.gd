@@ -19,11 +19,21 @@ const LOCK_ICON = preload("res://assets/ui/icons/icon_lock.svg")
 
 const LAYER_NAME: String = "SkillBuildLayer"
 const DETAIL_WIDTH: float = 400.0
-const CARD_HEIGHT: float = 75.0
-const CARD_PAD: float = 10.0
-const CARD_ICON_SIZE: float = 48.0
-const DETAIL_ICON_SIZE: float = 42.0
 const SLOT_ICON_SIZE: float = 34.0
+## Screens this tall (the 1920x1080 design size) get the large tree; shorter ones the compact one.
+const TALL_HEIGHT: float = 900.0
+## Tree metrics as [compact, tall].
+const CARD_HEIGHT: Array = [96.0, 150.0]
+const CARD_ICON_SIZE: Array = [72.0, 96.0]
+const DETAIL_ICON_SIZE: Array = [36.0, 56.0]
+const NAME_FONT: Array = [16, 20]
+const LINE_FONT: Array = [15, 17]
+const GATE_WIDTH: Array = [76.0, 112.0]
+## Space between the columns; the capstone connector runs through it.
+const GUTTER: Array = [12, 20]
+## A wider tree leaves the side pane at DETAIL_WIDTH on a short screen.
+const TREE_STRETCH: Array = [3.0, 1.8]
+const CARD_PAD: float = 12.0
 const AUTO_ORDER_HINTS: Dictionary = {
 	2: "Auto-cast order: slot 1, slot 2, weapon skill.",
 	3: "Auto-cast order: slot 1, slot 2, slot 3, weapon skill.",
@@ -33,9 +43,10 @@ const AUTO_ORDER_HINTS: Dictionary = {
 const TEXT_MIN_HEIGHT: float = 56.0
 const SCROLL_STEP: int = 48
 const ACTION_HEIGHT: float = 44.0
+const COMPACT_ACTION_HEIGHT: float = 38.0
 const CLEAR_HEIGHT: float = 36.0
 const COMPACT_SLOT_HEIGHT: float = 30.0
-const COMPACT_TEXT_HEIGHT: float = 48.0
+const COMPACT_TEXT_HEIGHT: float = 40.0
 ## Refund and Cancel share this width at the row's end, so a second click lands on Cancel.
 const RESPEC_WIDTH: float = 260.0
 ## Learn turns into Rank up in place, so a double press must not buy two ranks. The same wait
@@ -58,10 +69,18 @@ var _notice: Label
 var _core: Label
 var _core_row: HBoxContainer
 var _core_icon: TextureRect
-var _columns: HBoxContainer
+var _columns: VBoxContainer
 var _cards: Dictionary = {} # skill id -> Button
 var _grid: Array = [] # branch columns of card buttons
 var _branch_heads: Dictionary = {}
+var _gate_cells: Array[Dictionary] = [] # one per tier row
+var _tier_rows: Array[HBoxContainer] = []
+var _card_styles: Dictionary = {} # "<state>" and "<state>_selected" -> StyleBoxFlat
+var _branch_panel: PanelContainer
+var _equip_row: HBoxContainer
+var _equip_buttons: Array[Button] = []
+## An Apply that came from an Equip button, not from the loadout draft.
+var _quick := false
 var _detail_name: Label
 var _detail_icon: TextureRect
 var _detail_scroll: ScrollContainer
@@ -140,8 +159,10 @@ func _ready() -> void:
 	theme = Theme_
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_card_styles()
 	_build_frame()
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
+	resized.connect(_size_tree)
 	show_build(_build_model)
 	_focus_default.call_deferred()
 
@@ -200,10 +221,15 @@ func finish_loadout_apply(accepted: bool) -> void:
 	if not _applying:
 		return
 	_applying = false
+	var quick := _quick
+	_quick = false
 	if accepted:
 		_reset_draft()
 	_refresh()
-	_restore_action_focus()
+	if quick:
+		_focus_default()
+	else:
+		_restore_action_focus()
 
 
 ## A line for the owner to say why a command was refused. It stays until `show_build` carries
@@ -269,8 +295,8 @@ func _input(event: InputEvent) -> void:
 		_cancel_respec()
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	if focused != null and (focused == _detail_scroll or focused == _upgrade or focused == _respec or focused == _edit_loadout) \
-			and _cards.has(_selected):
+	if focused != null and (focused == _detail_scroll or focused == _upgrade or focused == _respec or focused == _edit_loadout
+			or focused in _equip_row.get_children()) and _cards.has(_selected):
 		(_cards[_selected] as Button).grab_focus()
 	else:
 		close()
@@ -364,23 +390,23 @@ func _build_frame() -> void:
 	body.add_theme_constant_override("separation", 16)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
-	var branch_panel := _panel("SkillTreePane")
-	branch_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	branch_panel.size_flags_stretch_ratio = 1.8
-	body.add_child(branch_panel)
+	_branch_panel = _panel("SkillTreePane")
+	_branch_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(_branch_panel)
 	var tree := VBoxContainer.new()
-	tree.add_theme_constant_override("separation", 8)
-	branch_panel.add_child(tree)
+	tree.add_theme_constant_override("separation", 6)
+	_branch_panel.add_child(tree)
 	var tree_heading := HBoxContainer.new()
+	tree_heading.add_theme_constant_override("separation", 12)
 	tree.add_child(tree_heading)
-	_label(tree_heading, "TreeHeading", &"HeadingLabel").text = "Skill Tree"
+	tree_heading.add_child(_build_legend())
 	_title = _label(tree_heading, "Subject", &"BodyLabel")
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_columns = HBoxContainer.new()
+	_columns = VBoxContainer.new()
 	_columns.name = "Branches"
-	_columns.add_theme_constant_override("separation", 12)
 	_columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_columns.draw.connect(_draw_tree)
 	tree.add_child(_columns)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size.x = DETAIL_WIDTH
@@ -416,8 +442,12 @@ func _build_notes() -> Control:
 	_respec_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_respec_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_respec_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_respec_note.add_theme_color_override("font_color", VoidTokens.HP_LOW)
 	_respec = _respec_button(row, "Respec", "", _press_respec)
+	var off := _box(Color(VoidTokens.PANEL_EDGE, 0.55), 1, Color(0, 0, 0, 0))
+	off.content_margin_left = 14
+	off.content_margin_right = 14
+	_respec.add_theme_stylebox_override("disabled", off)
+	_respec.add_theme_color_override("font_disabled_color", VoidTokens.INK_DISABLED)
 	_respec_confirm = _respec_button(row, "ConfirmRespec", "", _press_confirm_respec)
 	_respec_cancel = _respec_button(row, "CancelRespec", "Cancel", _cancel_respec)
 	_respec.custom_minimum_size.x = RESPEC_WIDTH
@@ -455,10 +485,21 @@ func _build_detail() -> Control:
 	var heading := HBoxContainer.new()
 	heading.add_theme_constant_override("separation", 10)
 	pane.add_child(heading)
-	_detail_icon = _skill_icon("DetailIcon", DETAIL_ICON_SIZE)
+	_detail_icon = _skill_icon("DetailIcon", DETAIL_ICON_SIZE[1])
 	heading.add_child(_detail_icon)
 	_detail_name = _label(heading, "SkillName", &"HeadingLabel")
 	pane.add_child(_build_detail_text())
+	_equip_row = HBoxContainer.new()
+	_equip_row.name = "EquipRow"
+	_equip_row.add_theme_constant_override("separation", 4)
+	pane.add_child(_equip_row)
+	for index: int in RankRules.class_slots(RankRules.RANK_3):
+		var equip := _widgets._button("", _press_equip.bind(index))
+		equip.name = "EquipSlot%d" % (index + 1)
+		equip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		equip.add_theme_font_size_override("font_size", 16)
+		_equip_row.add_child(equip)
+		_equip_buttons.append(equip)
 	_upgrade = _widgets._button("", _press_upgrade, true)
 	_upgrade.name = "Upgrade"
 	_upgrade.add_theme_font_size_override("font_size", 20)
@@ -556,28 +597,17 @@ func _build_loadout() -> PanelContainer:
 
 
 func _locked_slot(parent: HBoxContainer, caption: String) -> void:
-	var slot := PanelContainer.new()
-	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var border := StyleBoxFlat.new()
-	border.bg_color = VoidTokens.STONE_DEEP
-	border.border_color = VoidTokens.PANEL_EDGE
-	border.set_border_width_all(1)
-	border.set_corner_radius_all(5)
-	border.set_content_margin_all(3)
-	slot.add_theme_stylebox_override("panel", border)
-	parent.add_child(slot)
 	var content := HBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
-	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slot.add_child(content)
-	var icon := _skill_icon("LockIcon", 16.0)
+	content.tooltip_text = "Locked"
+	parent.add_child(content)
+	var icon := _skill_icon("LockIcon", 14.0)
 	icon.texture = LOCK_ICON
+	icon.modulate = VoidTokens.INK_MUTED
 	content.add_child(icon)
 	var text := _label(content, "LockedSlot", &"MutedLabel")
 	text.text = caption
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.add_theme_font_size_override("font_size", 14)
-	slot.tooltip_text = "Locked"
 
 
 ## Kind and effect of the selected skill in a bounded area, so no text can grow the screen.
@@ -641,98 +671,303 @@ func _on_detail_input(event: InputEvent) -> void:
 		next.grab_focus()
 
 
+## A branch head row, then one row per tier: its gate and one node per branch.
 func _build_columns() -> void:
 	for child: Node in _columns.get_children():
 		child.free()
 	_cards.clear()
 	_grid.clear()
 	_branch_heads.clear()
+	_gate_cells.clear()
+	_tier_rows.clear()
 	var tree := V101SkillCatalog.for_class(_projection["profession"])
 	_core_icon.texture = null if tree.is_empty() else Glyphs.texture(tree[0].skill_id)
 	_core_icon.visible = _core_icon.texture != null
+	if _projection["branches"].is_empty():
+		return
+	var head := _tree_row("BranchHeads")
+	var caption := _label(head, "GateHeading", &"MutedLabel")
+	caption.text = "Requires"
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	for branch: Dictionary in _projection["branches"]:
 		var column := VBoxContainer.new()
 		column.name = "Branch_%s" % branch["id"]
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		column.add_theme_constant_override("separation", 8)
-		_columns.add_child(column)
+		column.add_theme_constant_override("separation", 2)
+		head.add_child(column)
 		_widgets.section_header(column, "%s  ·  %s" % [String(branch["name"]).to_upper(), branch["family_name"]])
 		_branch_heads[branch["id"]] = _label(column, "BranchSpent", &"MutedLabel")
-		var cards: Array[Button] = []
-		for skill: Dictionary in branch["skills"]:
+		_grid.append([])
+	var gates: Array = _projection["gates"]
+	for index: int in gates.size():
+		var row := _tree_row("Tier_%d" % (index + 1))
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_tier_rows.append(row)
+		_gate_cells.append(_gate_cell(row, index + 1))
+		for column: int in _projection["branches"].size():
+			var skill: Dictionary = _projection["branches"][column]["skills"][index]
 			var card := _card(skill["id"])
-			card.draw.connect(_draw_progress.bind(card, skill["id"], not cards.is_empty()))
-			card.resized.connect(_fit_card.bind(card))
-			column.add_child(card)
-			cards.append(card)
-		_grid.append(cards)
+			row.add_child(card)
+			_grid[column].append(card)
+	_size_tree()
+
+
+func _tree_row(row_name: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = row_name
+	_columns.add_child(row)
+	return row
+
+
+func _gate_cell(row: HBoxContainer, tier: int) -> Dictionary:
+	var cell := VBoxContainer.new()
+	cell.name = "Gate_%d" % tier
+	cell.alignment = BoxContainer.ALIGNMENT_CENTER
+	cell.add_theme_constant_override("separation", 4)
+	row.add_child(cell)
+	var chip := PanelContainer.new()
+	chip.name = "GateChip_%d" % tier
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.add_child(chip)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 3)
+	chip.add_child(line)
+	var lock := _skill_icon("GateLock_%d" % tier, 14.0)
+	lock.texture = LOCK_ICON
+	lock.modulate = VoidTokens.DANGER
+	line.add_child(lock)
+	var level := _label(line, "GateLevel_%d" % tier, &"BodyLabel")
+	var points := _label(cell, "GatePoints_%d" % tier, &"MutedLabel")
+	points.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return {"cell": cell, "chip": chip, "lock": lock, "level": level, "points": points}
 
 
 func _card(skill_id: StringName) -> Button:
 	var card := _widgets._button("", _press_card.bind(skill_id))
 	card.name = "Card_%s" % skill_id
 	card.theme_type_variation = &"Button"
-	card.custom_minimum_size = Vector2(0.0, CARD_HEIGHT)
-	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.focus_entered.connect(select.bind(skill_id))
 	card.set_drag_forwarding(_drag_card.bind(skill_id), Callable(), Callable())
-	var icon := _skill_icon("SkillIcon", CARD_ICON_SIZE)
+	card.add_theme_stylebox_override("focus", _card_styles["focus"])
+	var icon := _skill_icon("SkillIcon", CARD_ICON_SIZE[0])
 	icon.texture = Glyphs.texture(skill_id)
-	icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	icon.position.x = CARD_PAD
 	card.add_child(icon)
 	icon.visible = icon.texture != null
 	var lines := VBoxContainer.new()
 	lines.name = "Lines"
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	lines.add_theme_constant_override("separation", 2)
+	lines.add_theme_constant_override("separation", 0)
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(CARD_PAD))
-	if icon.visible:
-		lines.offset_left += CARD_ICON_SIZE + CARD_PAD
+	lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lines.offset_right = -CARD_PAD
 	card.add_child(lines)
-	for key: String in ["Name", "Rank", "Status"]:
-		var line := _label(lines, key, &"BodyLabel" if key == "Name" else &"MutedLabel")
-		line.add_theme_font_size_override("font_size", 17 if key == "Name" else 15)
-		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_wrapped(lines, "Name", &"BodyLabel", NAME_FONT[0])
+	_wrapped(lines, "Rank", &"MutedLabel", LINE_FONT[0])
+	var pips := Control.new()
+	pips.name = "Pips"
+	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pips.custom_minimum_size.y = 10.0
+	pips.draw.connect(_draw_pips.bind(pips, skill_id))
+	lines.add_child(pips)
+	_wrapped(lines, "Status", &"MutedLabel", LINE_FONT[0])
+	# Above the icon, so the state marks are never painted over.
+	var marks := Control.new()
+	marks.name = "Marks"
+	marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	marks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	marks.draw.connect(_draw_marks.bind(marks, skill_id))
+	card.add_child(marks)
+	card.resized.connect(_fit_card.bind(card))
+	card.item_rect_changed.connect(_columns.queue_redraw)
 	_cards[skill_id] = card
 	return card
 
 
-## Full names and gates stay in the tooltip and detail pane when cards have to truncate.
+func _size_tree() -> void:
+	var tall := 1 if size.y >= TALL_HEIGHT else 0
+	_branch_panel.size_flags_stretch_ratio = TREE_STRETCH[tall]
+	_columns.add_theme_constant_override("separation", 6 if tall == 1 else 4)
+	for row: Node in _columns.get_children():
+		(row as HBoxContainer).add_theme_constant_override("separation", GUTTER[tall])
+		(row.get_child(0) as Control).custom_minimum_size.x = GATE_WIDTH[tall]
+	for gate: Dictionary in _gate_cells:
+		(gate["level"] as Label).add_theme_font_size_override("font_size", NAME_FONT[tall] - 1)
+		(gate["points"] as Label).add_theme_font_size_override("font_size", LINE_FONT[tall] - 1)
+	for id: StringName in _cards:
+		var card: Button = _cards[id]
+		card.custom_minimum_size.y = CARD_HEIGHT[tall]
+		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER if tall == 1 else Control.SIZE_EXPAND_FILL
+		(card.get_node("Lines/Name") as Label).add_theme_font_size_override("font_size", NAME_FONT[tall])
+		for line: String in ["Lines/Rank", "Lines/Status"]:
+			(card.get_node(line) as Label).add_theme_font_size_override("font_size", LINE_FONT[tall])
+		_fit_card(card)
+
+
+## Full names and gates stay in the tooltip and detail pane.
 func _fit_card(card: Button) -> void:
 	var icon := card.get_node("SkillIcon") as TextureRect
-	var extent := clampf(minf(card.size.x * 0.24, card.size.y - 26.0), CARD_ICON_SIZE, 56.0)
+	var extent: float = CARD_ICON_SIZE[1 if size.y >= TALL_HEIGHT else 0]
+	icon.custom_minimum_size = Vector2.ONE * extent
 	icon.size = Vector2.ONE * extent
-	icon.position = Vector2(CARD_PAD + 4, (card.size.y - extent) * 0.5 - 5)
-	(card.get_node("Lines") as Control).offset_left = icon.position.x + extent + CARD_PAD + 4
+	icon.position = Vector2(CARD_PAD, (card.size.y - extent) * 0.5)
+	(card.get_node("Lines") as Control).offset_left = CARD_PAD + extent + CARD_PAD * 0.75
+	(card.get_node("Marks") as Control).queue_redraw()
 
 
-## Branch rails denote shared SP, not an invented prerequisite between sibling cards.
-func _draw_progress(card: Button, id: StringName, connected: bool) -> void:
+func _box(border: Color, width: int, fill: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = border
+	box.set_border_width_all(width)
+	box.set_corner_radius_all(VoidTokens.RADIUS_CONTROL)
+	return box
+
+
+## The border says the state; selection only lightens the fill.
+func _build_card_styles() -> void:
+	for row: Array in [["learnable", VoidTokens.GOLD_BRIGHT, 3, Color("2b2618")],
+			["learned", VoidTokens.HP_GOOD, 3, Color("162620")],
+			["locked", VoidTokens.PANEL_EDGE, 1, Color("10151d")]]:
+		_card_styles[row[0]] = _box(row[1], row[2], row[3])
+		_card_styles[row[0] + "_selected"] = _box(row[1], row[2], (row[3] as Color).lightened(0.12))
+	var ring := _box(Color(VoidTokens.INK, 0.85), 2, Color(0, 0, 0, 0))
+	ring.draw_center = false
+	ring.set_expand_margin_all(5)
+	_card_styles["focus"] = ring
+
+
+## Tier bands, then the only connectors: a capstone to the active it upgrades. Solid once that
+## active is learned, dashed until then.
+func _draw_tree() -> void:
+	for index: int in _tier_rows.size():
+		var row := _tier_rows[index]
+		if index % 2 == 0:
+			_columns.draw_rect(Rect2(0, row.position.y, _columns.size.x, row.size.y), Color(1, 1, 1, 0.03))
+		_columns.draw_line(Vector2(0, row.position.y), Vector2(_columns.size.x, row.position.y),
+			Color(1, 1, 1, 0.08), 1.0)
+	var gutter: float = GUTTER[1 if size.y >= TALL_HEIGHT else 0]
+	var origin := _columns.global_position
+	for id: StringName in _cards:
+		var target: StringName = _skills.get(id, {}).get("target_id", &"")
+		if target == &"" or not _cards.has(target):
+			continue
+		var from: Button = _cards[target]
+		var to: Button = _cards[id]
+		var start := from.global_position - origin + Vector2(0, from.size.y * 0.5)
+		var end := to.global_position - origin + Vector2(0, to.size.y * 0.5)
+		var rail := minf(start.x, end.x) - gutter * 0.5
+		var points := PackedVector2Array([start, Vector2(rail, start.y), Vector2(rail, end.y), end])
+		var met: bool = _skills[id]["target_met"]
+		var color := VoidTokens.HP_GOOD if met else VoidTokens.INK_MUTED
+		if met:
+			_columns.draw_polyline(points, color, 3.0)
+		else:
+			for step: int in points.size() - 1:
+				_columns.draw_dashed_line(points[step], points[step + 1], color, 3.0, 7.0)
+		var head := gutter * 0.5
+		_columns.draw_colored_polygon(PackedVector2Array([end + Vector2(2, 0), end + Vector2(-head, -head * 0.7),
+			end + Vector2(-head, head * 0.7)]), color)
+
+
+## The state marks a node carries: `locked`, `equipped`, `learnable`, `raise`.
+func marks_of(id: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var skill: Dictionary = _skills.get(id, {})
+	if skill.is_empty():
+		return out
+	if skill["state"] == &"locked":
+		out.append(&"locked")
+	if _shown_slots().has(String(id)):
+		out.append(&"equipped")
+	if skill["state"] == &"learnable":
+		out.append(&"learnable")
+	elif skill["state"] == &"learned" and skill["can_upgrade"]:
+		out.append(&"raise")
+	return out
+
+
+func _draw_marks(marks: Control, id: StringName) -> void:
+	if not _skills.has(id):
+		return
+	var icon := marks.get_parent().get_node("SkillIcon") as TextureRect
+	var area := Rect2(icon.position, icon.size)
+	var radius := area.size.x * 0.17
+	var corner := Vector2(area.end.x - radius * 0.35, area.position.y + radius * 0.35)
+	for kind: StringName in marks_of(id):
+		match kind:
+			&"locked": _draw_mark(marks, kind, area.get_center(), radius * 1.35)
+			&"equipped": _draw_mark(marks, kind, area.position + Vector2.ONE * radius * 0.35, radius,
+				_shown_slots().find(String(id)) + 1)
+			_: _draw_mark(marks, kind, corner, radius)
+	if _selected == id or _picked == id:
+		marks.draw_rect(Rect2(marks.size.x - 7, 10, 4, marks.size.y - 20), VoidTokens.INK)
+
+
+## One shape per state, so a greyscale picture still tells them apart. The legend uses the same.
+func _draw_mark(canvas: Control, kind: StringName, at: Vector2, radius: float, number: int = 0) -> void:
+	var dark := VoidTokens.STONE_DEEP
+	match kind:
+		&"learnable": # A filled disc with a plus.
+			canvas.draw_circle(at, radius + 1.5, dark)
+			canvas.draw_circle(at, radius, VoidTokens.GOLD_BRIGHT)
+			canvas.draw_rect(Rect2(at - Vector2(radius * 0.6, radius * 0.16), Vector2(radius * 1.2, radius * 0.32)), dark)
+			canvas.draw_rect(Rect2(at - Vector2(radius * 0.16, radius * 0.6), Vector2(radius * 0.32, radius * 1.2)), dark)
+		&"raise": # A dark disc with a chevron: learned and can go higher.
+			canvas.draw_circle(at, radius + 1.5, VoidTokens.GOLD_BRIGHT)
+			canvas.draw_circle(at, radius, dark)
+			canvas.draw_polyline(PackedVector2Array([at + Vector2(-radius, radius) * 0.5, at + Vector2(0, -radius * 0.45),
+				at + Vector2(radius, radius) * 0.5]), VoidTokens.GOLD_BRIGHT, maxf(2.0, radius * 0.28))
+		&"equipped": # A square with the slot number.
+			var plate := Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+			canvas.draw_rect(plate.grow(1.5), dark)
+			canvas.draw_rect(plate, VoidTokens.INK)
+			var font := canvas.get_theme_default_font()
+			var points := int(radius * 1.6)
+			canvas.draw_string(font, Vector2(plate.position.x, at.y + points * 0.36), str(number),
+				HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, points, dark)
+		&"learned": # Filled rank pips.
+			for step: int in 3:
+				canvas.draw_rect(Rect2(at.x - radius + step * radius * 0.72, at.y - radius * 0.35,
+					radius * 0.56, radius * 0.7), VoidTokens.HP_GOOD)
+		&"locked": # A lock on a dark disc, over a dimmed icon.
+			canvas.draw_circle(at, radius, Color(dark, 0.9))
+			canvas.draw_arc(at, radius, 0.0, TAU, 32, VoidTokens.INK_MUTED, 1.5, true)
+			canvas.draw_texture_rect(LOCK_ICON, Rect2(at - Vector2.ONE * radius * 0.7, Vector2.ONE * radius * 1.4),
+				false, VoidTokens.INK)
+
+
+func _draw_pips(pips: Control, id: StringName) -> void:
 	if not _skills.has(id):
 		return
 	var skill: Dictionary = _skills[id]
-	var icon := card.get_node("SkillIcon") as TextureRect
-	var center := icon.position + icon.size * 0.5
-	var learned: bool = skill.rank > 0
-	var color := VoidTokens.GOLD_BRIGHT if skill.can_upgrade else (
-		VoidTokens.HP_GOOD if learned else VoidTokens.INK_DISABLED)
-	var left := icon.position.x
-	var top := icon.position.y + icon.size.y + 6.0
-	if connected:
-		card.draw_line(Vector2(center.x, -8), Vector2(center.x, 0), color, 2)
-		var jewel := Vector2(center.x, -4)
-		card.draw_colored_polygon(PackedVector2Array([jewel + Vector2.UP * 4, jewel + Vector2.RIGHT * 4,
-			jewel + Vector2.DOWN * 4, jewel + Vector2.LEFT * 4]), color)
-	var pitch: float = icon.size.x / float(skill.max_rank)
-	for i: int in skill.max_rank:
-		var rect := Rect2(left + i * pitch + 1, top, pitch - 2, 4)
-		card.draw_rect(rect, VoidTokens.HP_GOOD if i < skill.rank else VoidTokens.PANEL_EDGE)
-		if skill.can_upgrade and i == skill.rank:
-			card.draw_rect(rect, VoidTokens.GOLD_BRIGHT, false, 1.5)
-	if _selected == id or _picked == id:
-		card.draw_rect(Rect2(0, 8, 4, card.size.y - 16), VoidTokens.GOLD_BRIGHT)
+	var width := minf(16.0, (pips.size.x - 4.0 * 3.0) / 5.0)
+	for step: int in skill["max_rank"]:
+		# Solid blocks: a 1 px outline loses edges when a 1280x720 window scales the canvas down.
+		pips.draw_rect(Rect2(step * (width + 3.0), 1.0, width, 8.0),
+			VoidTokens.HP_GOOD if step < skill["rank"] else Color(VoidTokens.INK_DISABLED, 0.45))
+
+
+func _build_legend() -> Control:
+	var legend := HBoxContainer.new()
+	legend.name = "Legend"
+	legend.add_theme_constant_override("separation", 10)
+	for row: Array in [[&"learnable", "Can learn"], [&"raise", "Can raise"], [&"learned", "Learned"],
+			[&"equipped", "In a slot"], [&"locked", "Locked"]]:
+		var item := HBoxContainer.new()
+		item.add_theme_constant_override("separation", 4)
+		legend.add_child(item)
+		var mark := Control.new()
+		mark.custom_minimum_size = Vector2(20, 20)
+		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.draw.connect(func() -> void: _draw_mark(mark, row[0], mark.size * 0.5, 8.0, 1))
+		item.add_child(mark)
+		var label := _label(item, "Legend_%s" % row[0], &"MutedLabel")
+		label.text = row[1]
+	return legend
 
 
 func _skill_icon(node_name: String, extent: float) -> TextureRect:
@@ -777,6 +1012,8 @@ func _refresh() -> void:
 		(_branch_heads[branch["id"]] as Label).text = Model.INVALID_TEXT if spent < 0 else "%d SP spent" % spent
 		for skill: Dictionary in branch["skills"]:
 			_refresh_card(skill)
+	_refresh_gates()
+	_columns.queue_redraw()
 	_refresh_detail()
 	_refresh_respec()
 	_refresh_loadout()
@@ -785,28 +1022,54 @@ func _refresh() -> void:
 
 func _refresh_card(skill: Dictionary) -> void:
 	var card: Button = _cards[skill["id"]]
-	var selected: bool = skill["id"] == _selected
-	card.theme_type_variation = &"SelectedButton" if selected else &"Button"
-	var locked: bool = not skill.can_upgrade and skill.rank == 0
+	var state: StringName = skill["state"]
+	var style: StyleBox = _card_styles["%s%s" % [state, "_selected" if skill["id"] == _selected else ""]]
+	for slot_name: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		card.add_theme_stylebox_override(slot_name, style)
+	var locked := state == &"locked"
 	var icon := card.get_node("SkillIcon") as TextureRect
-	icon.modulate = Color(0.62, 0.67, 0.75) if locked else Color.WHITE
+	icon.modulate = Color(1, 1, 1, 0.4) if locked else Color.WHITE
 	var title := card.get_node("Lines/Name") as Label
 	title.text = skill["name"]
 	title.add_theme_color_override("font_color", VoidTokens.INK_MUTED if locked else VoidTokens.INK)
 	card.tooltip_text = "%s\n%s" % [skill.name, skill.effect if not skill.effect.is_empty() else skill.status]
-	card.queue_redraw()
-	var rank: String = "Rank %d/%d" % [skill["rank"], skill["max_rank"]]
-	var slot_index := _shown_slots().find(String(skill["id"]))
-	if slot_index >= 0:
-		rank += " · Slot %d" % (slot_index + 1)
-	else:
-		rank += " · %s" % String(skill["kind"]).capitalize()
-	(card.get_node("Lines/Rank") as Label).text = rank
+	var learned := state == &"learned"
+	var rank := card.get_node("Lines/Rank") as Label
+	rank.visible = learned
+	rank.text = "Rank %d/%d" % [skill["rank"], skill["max_rank"]]
+	var pips := card.get_node("Lines/Pips") as Control
+	pips.visible = learned
+	pips.queue_redraw()
 	var status: Label = card.get_node("Lines/Status")
-	status.text = skill["status"]
+	status.text = "" if learned else (String(skill["status"]) if state == &"learnable" else String(skill["note"]))
+	status.visible = not status.text.is_empty()
 	status.add_theme_color_override("font_color",
-		VoidTokens.GOLD_BRIGHT if skill["can_upgrade"] else (
-			VoidTokens.HP_GOOD if skill.rank == skill.max_rank else VoidTokens.INK_MUTED))
+		VoidTokens.GOLD_BRIGHT if state == &"learnable" else VoidTokens.INK_MUTED)
+	(card.get_node("Marks") as Control).queue_redraw()
+
+
+## V101-D117: an unmet level is boxed, locked and coloured, not only coloured.
+func _refresh_gates() -> void:
+	var gates: Array = _projection["gates"]
+	for index: int in mini(gates.size(), _gate_cells.size()):
+		var gate: Dictionary = gates[index]
+		var cell: Dictionary = _gate_cells[index]
+		var unmet: bool = _projection["level"] < gate["level"]
+		var box := _box(VoidTokens.DANGER, 2 if unmet else 0, Color(0, 0, 0, 0))
+		box.content_margin_left = 5
+		box.content_margin_right = 5
+		box.content_margin_top = 2
+		box.content_margin_bottom = 2
+		(cell["chip"] as PanelContainer).add_theme_stylebox_override("panel", box)
+		(cell["lock"] as TextureRect).visible = unmet
+		var level := cell["level"] as Label
+		level.text = "Lv.%d" % gate["level"]
+		level.add_theme_color_override("font_color", VoidTokens.DANGER if unmet else VoidTokens.INK)
+		var points := cell["points"] as Label
+		points.visible = gate["points"] > 0
+		points.text = "%d points" % gate["points"]
+		(cell["cell"] as Control).tooltip_text = "" if gate["points"] == 0 \
+			else "Needs %d SP spent in this branch" % gate["points"]
 
 
 func _refresh_detail() -> void:
@@ -821,16 +1084,28 @@ func _refresh_detail() -> void:
 		_detail_kind.text += " · Learned"
 	var effect := "" if empty else String(skill["effect"])
 	var lines := effect.split("\n")
-	_comparison.text = ""
+	var next := ""
 	for i in lines.size():
 		if lines[i].begins_with("Next rank: "):
-			_comparison.text = lines[i]
+			next = lines[i]
 			lines.remove_at(i)
 			break
-	_comparison.visible = not _comparison.text.is_empty()
+	# The next rank is always said (V101-D117): before learning it is the whole first line.
+	var unlearned: bool = not effect.is_empty() and skill["rank"] == 0
+	if unlearned:
+		next = "Next rank: %s" % lines[0].trim_prefix("Rank 1: ")
+		lines.remove_at(0)
+	elif next.is_empty() and not effect.is_empty() and skill["rank"] >= skill["max_rank"]:
+		next = "Max rank reached"
+	_comparison.text = next
+	_comparison.visible = not next.is_empty()
 	_detail_effect.text = "\n".join(lines)
 	_detail_effect.visible = not _detail_effect.text.is_empty()
-	_diagram.preview(_selected if not effect.is_empty() else &"", _build_model.get("learned", {}))
+	# Current before next; without a current value the next rank leads.
+	_comparison.get_parent().move_child(_comparison, 1 if unlearned else 2)
+	# V101-D117: a skill without an area gets no preview box.
+	_diagram.preview(_selected if not effect.is_empty() and Diagram.has_area(_selected) else &"",
+		_build_model.get("learned", {}))
 	var can: bool = not empty and skill["can_upgrade"]
 	var verb := "Learn" if empty or skill["rank"] == 0 else "Rank up"
 	_upgrade.text = "%s (%d SP)" % [verb, skill["cost"]] if not empty and skill["cost"] > 0 else verb
@@ -838,6 +1113,42 @@ func _refresh_detail() -> void:
 	_upgrade_reason.text = "" if empty else String(skill["reason"])
 	_upgrade_reason.visible = not _upgrade_reason.text.is_empty()
 
+
+## V101-D117: one button per unlocked class slot for a learned active. Each press is one Apply
+## of the saved loadout with that change, under the same slot rule as the draft.
+func _refresh_equip() -> void:
+	var tall := size.y >= TALL_HEIGHT
+	var shown: bool = not _editing and bool(_skills.get(_selected, {}).get("can_slot", false))
+	var loadout: Array = _projection["loadout"]
+	var at := loadout.find(String(_selected))
+	var short := _slot_count > 2 and not tall
+	_equip_row.visible = shown
+	for index: int in _equip_buttons.size():
+		var button := _equip_buttons[index]
+		button.visible = shown and index < _slot_count
+		button.custom_minimum_size.y = ACTION_HEIGHT if tall else COMPACT_ACTION_HEIGHT
+		var here := at == index
+		button.text = ("In %d" if short else "In slot %d") % (index + 1) if here \
+			else ("Equip %d" if short else "Equip slot %d") % (index + 1)
+		var fits := _fits(loadout, _selected, index)
+		var tip := ""
+		if here or (not fits and at >= 0 and index == loadout.size()):
+			tip = "Already in Slot %d" % (at + 1)
+		elif not fits:
+			tip = "Fill Slot %d first" % (loadout.size() + 1)
+		elif index < loadout.size():
+			tip = ("Swaps with %s" if at >= 0 else "Replaces %s") % Model.skill_name(StringName(loadout[index]))
+		button.tooltip_text = tip
+		button.theme_type_variation = &"PrimaryButton" if at < 0 and index == loadout.size() else &"Button"
+		var off: bool = not fits or _applying or _confirming or not _projection["valid"]
+		Widgets.set_disabled(button, off)
+		# The slot the skill is already in stays green: it is a state, not a refusal.
+		if here:
+			button.add_theme_stylebox_override("disabled", _card_styles["learned"])
+			button.add_theme_color_override("font_disabled_color", VoidTokens.HP_GOOD)
+		else:
+			button.remove_theme_stylebox_override("disabled")
+			button.remove_theme_color_override("font_disabled_color")
 
 
 func _refresh_loadout() -> void:
@@ -849,13 +1160,17 @@ func _refresh_loadout() -> void:
 		_locked_slots[index].visible = index + 2 >= _slot_count
 	_locked_slots[0].get_parent().visible = _slot_count < _slot_buttons.size()
 	# Three or four rows must still leave the screen inside 1280x720.
-	var compact := _slot_count > 2
+	var tall := size.y >= TALL_HEIGHT
+	var compact := _slot_count > 2 or not tall
+	_detail_icon.custom_minimum_size = Vector2.ONE * float(DETAIL_ICON_SIZE[1 if tall else 0])
+	_upgrade.custom_minimum_size.y = ACTION_HEIGHT if tall else COMPACT_ACTION_HEIGHT
 	_loadout_pane.add_theme_constant_override("separation", 2 if compact else 5)
 	_detail_scroll.custom_minimum_size.y = COMPACT_TEXT_HEIGHT if compact else TEXT_MIN_HEIGHT
 	for index: int in _slot_buttons.size():
 		for button: Button in [_slot_buttons[index], _clear_buttons[index]]:
 			button.custom_minimum_size.y = COMPACT_SLOT_HEIGHT if compact else CLEAR_HEIGHT
 		_slot_icons[index].custom_minimum_size = Vector2.ONE * (22.0 if compact else 28.0)
+	_loadout_hint.custom_minimum_size.y = 0.0 if compact else 32.0
 	_edit_status.text = "Editing" if _editing else ""
 	if _editing:
 		_loadout_hint.text = "Drag or select a learned active, then choose a slot."
@@ -888,6 +1203,7 @@ func _refresh_loadout() -> void:
 	Widgets.set_disabled(_apply_loadout, _applying or _draft == _projection["loadout"])
 	for button: Button in _navigation:
 		Widgets.set_disabled(button, _applying or (_editing and _draft != _projection["loadout"]))
+	_refresh_equip()
 	var family: StringName = _projection["weapon_family"]
 	_weapon_caption.text = "Weapon skill"
 	_weapon_name.text = "No weapon equipped"
@@ -917,6 +1233,7 @@ func _refresh_respec() -> void:
 	_confirming = _confirming and shown and reason.is_empty()
 	_core_row.visible = not _confirming and not _core.text.is_empty() # The question takes its room.
 	_respec_note.text = String(respec["ask"]) if _confirming else Model.REFUND_NOTE
+	_respec_note.add_theme_color_override("font_color", VoidTokens.HP_LOW if _confirming else VoidTokens.INK_MUTED)
 	_respec.visible = shown and not _confirming
 	# A disabled button says why on its face.
 	_respec.text = "Refund all · %d gold" % respec["cost"] if reason.is_empty() else String(respec["short"])
@@ -939,7 +1256,8 @@ func _wire_focus() -> void:
 	var actions: Array[Control] = []
 	if _detail_scroll.focus_mode != Control.FOCUS_NONE:
 		actions.append(_detail_scroll)
-	for button: Button in [_upgrade] + _slot_buttons + _clear_buttons + [_edit_loadout, _cancel_loadout, _apply_loadout]:
+	for button: Button in _equip_buttons + [_upgrade] + _slot_buttons + _clear_buttons \
+			+ [_edit_loadout, _cancel_loadout, _apply_loadout]:
 		if button.visible and not button.disabled:
 			actions.append(button)
 	for button: Button in [_respec, _respec_confirm, _respec_cancel] + _navigation:
@@ -973,6 +1291,12 @@ func _wire_focus() -> void:
 		_neighbor(here, SIDE_BOTTOM, here if index == actions.size() - 1 else actions[index + 1])
 		_neighbor(here, SIDE_LEFT, card)
 		_neighbor(here, SIDE_RIGHT, here)
+		# The Equip buttons sit in one row.
+		if here.get_parent() == _equip_row:
+			if index > 0 and actions[index - 1].get_parent() == _equip_row:
+				_neighbor(here, SIDE_LEFT, actions[index - 1])
+			if index < actions.size() - 1 and actions[index + 1].get_parent() == _equip_row:
+				_neighbor(here, SIDE_RIGHT, actions[index + 1])
 	_neighbor(_close, SIDE_TOP, _close)
 	_neighbor(_close, SIDE_BOTTOM, actions[0] if not actions.is_empty() else card)
 	_neighbor(_close, SIDE_LEFT, card)
@@ -993,8 +1317,8 @@ func _press_card(skill_id: StringName) -> void:
 				_slot_buttons[index].grab_focus()
 				break
 		return
-	for button: Button in [_upgrade, _edit_loadout]:
-		if not button.disabled:
+	for button: Button in [_upgrade] + _equip_buttons + [_edit_loadout]:
+		if button.is_visible_in_tree() and not button.disabled:
 			button.grab_focus()
 			return
 
@@ -1111,27 +1435,50 @@ func _pick(id: StringName) -> void:
 	_refresh()
 
 
+## The slot rule: no gap, and no second copy. Placing a slotted skill elsewhere swaps.
+func _fits(slots: Array, id: StringName, index: int) -> bool:
+	return index >= 0 and index < _slot_count and index <= slots.size() and slots.find(String(id)) != index \
+		and (index < slots.size() or not slots.has(String(id)))
+
+
+static func _placed(slots: Array, id: StringName, index: int) -> Array:
+	var out := slots.duplicate()
+	var wire := String(id)
+	var source := out.find(wire)
+	if index == out.size():
+		out.append(wire)
+	else:
+		if source >= 0:
+			out[source] = out[index]
+		out[index] = wire
+	return out
+
+
 func _valid_target(id: StringName, index: int) -> bool:
-	return _can_pick(id) and index >= 0 and index < _slot_count \
-		and index <= _draft.size() and _draft.find(String(id)) != index \
-		and (index < _draft.size() or not _draft.has(String(id)))
+	return _can_pick(id) and _fits(_draft, id, index)
 
 
 func _place(id: StringName, index: int) -> void:
 	if not _valid_target(id, index):
 		return
-	var wire := String(id)
-	var source := _draft.find(wire)
-	if index == _draft.size():
-		_draft.append(wire)
-	else:
-		if source >= 0:
-			_draft[source] = _draft[index]
-		_draft[index] = wire
+	_draft = _placed(_draft, id, index)
 	_picked = &""
 	_dragged = &""
 	_refresh()
 	_slot_buttons[index].grab_focus()
+
+
+func _press_equip(index: int) -> void:
+	if _editing or _applying or _confirming or not _projection["valid"] \
+			or not bool(_skills.get(_selected, {}).get("can_slot", false)) \
+			or not _fits(_projection["loadout"], _selected, index):
+		return
+	var wanted := _placed(_projection["loadout"], _selected, index)
+	show_notice("")
+	_applying = true
+	_quick = true
+	_refresh()
+	loadout_apply.emit(wanted, int(_projection["revision"]))
 
 
 func _press_slot(index: int) -> void:
@@ -1171,7 +1518,7 @@ func _start_skill_drag(origin: Control, id: StringName) -> Variant:
 	_dragged = id
 	_picked = &""
 	_refresh_loadout()
-	var preview := _skill_icon("DraggedSkill", CARD_ICON_SIZE)
+	var preview := _skill_icon("DraggedSkill", CARD_ICON_SIZE[0])
 	preview.texture = Glyphs.texture(id)
 	origin.set_drag_preview(preview)
 	return {"owner": get_instance_id(), "generation": _draft_generation, "id": id}
