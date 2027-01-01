@@ -9,9 +9,9 @@ window.BOARD_STATUS = {
      detail: "Đã vào main. Quái thường có bản R01 dùng dạng đó từ đợt 11 (gồm cả farm). Hollow Warden, Mire Matron, Quarry Colossus đổi dạng khi còn 50% máu, kể cả trong Rift. Chờ bạn chơi thử xem hai dạng có đủ khác nhau không."},
     {id: "ui-u1", status: "ok", title: "U1 · Skill build dễ đọc (V101-D117)",
      detail: "Đã vào main. 4 trạng thái rõ ràng, hiện đủ điều kiện mở, bỏ đường nối giả, gắn skill 1 lần bấm. Chờ bạn nhìn thử."},
-    {id: "ui-u2", status: "doing", title: "U2 · Arena dễ đọc (V101-D118)",
+    {id: "ui-u2", status: "ok", title: "U2 · Arena dễ đọc (V101-D118)",
      detail: "Đồ rơi nằm dưới nhân vật, bớt chữ nổi, thanh máu rõ hơn. Bạn đã duyệt plan."},
-    {id: "ui-u3", status: "plan", title: "U3 · Gọn HUD (V101-D119)",
+    {id: "ui-u3", status: "doing", title: "U3 · Gọn HUD (V101-D119)",
      detail: "Khoảng 17 khung còn 5, Túi đầy chỉ báo một chỗ. Bạn đã duyệt plan."},
     {id: "ui-later", status: "fix", title: "Bug nhỏ thấy trong ảnh (để sau)",
      detail: "Codex ghi trùm khu 1 'chưa khám phá' dù menu ghi đã hạ. Màn Mô phỏng có chữ ĐỢT không kèm số. Ô kỹ năng trống hiện icon ổ khoá trong Chiến thuật."}
