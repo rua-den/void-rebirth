@@ -4,6 +4,8 @@ extends RefCounted
 enum Mode { COMMAND_LINE, STOCK, STILL, MOTION }
 
 const ROOT := "res://assets/review/r01/motion/"
+const Smooth := preload("res://game/presentation/review/r01/r01_smooth_phase.gd")
+const PROFILE_META := &"r01_motion_profile"
 const IDS: Array[StringName] = [
 	&"grunt", &"swarmer", &"brute", &"spitter", &"shieldbearer",
 	&"hollow_warden", &"mire_matron", &"quarry_colossus",
@@ -81,6 +83,7 @@ static func create(id: StringName) -> AnimatedSprite2D:
 		_scenes[id] = scene
 	if _gear.has(id):
 		sprite.call("set_attachments", _gear[id])
+	sprite.set_meta(PROFILE_META, id)
 	sprite.name = "R01Art"
 	sprite.stop()
 	return sprite
@@ -92,12 +95,15 @@ static func _fail(id: StringName, reason: String) -> void:
 
 
 static func _validate(id: StringName, folder: String, sprite: AnimatedSprite2D) -> String:
-	if sprite == null or sprite.centered or not sprite.offset.is_finite() or sprite.get_child_count() != 0:
+	if sprite == null or sprite.centered or not sprite.offset.is_finite() or sprite.get_child_count() != 0 or sprite.offset != Smooth.OFFSETS.get(id):
 		return "invalid candidate scene root or feet pivot"
 	if sprite.animation != &"idle" or sprite.frame != 0 or not sprite.autoplay.is_empty():
 		return "invalid initial candidate pose"
 	var frames := sprite.sprite_frames
 	var expected := BODY_CLIPS.duplicate()
+	var smooth_clips: Dictionary = Smooth.CLIPS.get(id, {})
+	for clip: StringName in smooth_clips:
+		expected[clip] = smooth_clips[clip]["keys"].size()
 	if id in WINDUP_IDS:
 		expected[&"windup"] = 2
 	if id == &"hollow_warden":
@@ -111,17 +117,27 @@ static func _validate(id: StringName, folder: String, sprite: AnimatedSprite2D) 
 		var keys: Array[String] = []
 		for i in frames.get_frame_count(clip):
 			var cell := frames.get_frame_texture(clip, i) as AtlasTexture
-			if cell == null or cell.atlas == null or cell.atlas.resource_path != folder.path_join("atlas.png"):
+			if cell == null or cell.atlas == null or not cell.filter_clip:
 				return "missing body atlas cell for %s/%d" % [clip, i]
-			var rect := Rect2(Vector2.ZERO, cell.atlas.get_size())
+			if cell.margin != Rect2():
+				return "invalid body atlas margin for %s/%d" % [clip, i]
+			var extra := cell.atlas.resource_path == folder.path_join("motion_extra.png")
+			if not extra and cell.atlas.resource_path != folder.path_join("atlas.png"):
+				return "unregistered body atlas page for %s/%d" % [clip, i]
+			var page_size: Vector2 = Smooth.EXTRA_SIZE[id] if extra else Smooth.ORIGINAL_SIZE[id]
+			if cell.atlas.get_size() != page_size:
+				return "invalid body atlas page size for %s/%d" % [clip, i]
+			var rect := Rect2(Vector2.ZERO, page_size)
 			if not cell.region.has_area() or not rect.encloses(cell.region):
 				return "out-of-bounds atlas cell for %s/%d" % [clip, i]
-			var key := _body_key(id, cell.region)
+			var key := _body_key(id, cell.region, extra)
 			if key.is_empty():
 				return "invalid body key for %s/%d" % [clip, i]
 			keys.append(key)
-		if keys != _expected_keys(clip):
+		if keys != _expected_keys(clip, id):
 			return "unexpected body key order for %s" % clip
+		if smooth_clips.has(clip) and not _valid_phase_weights(frames, clip, smooth_clips[clip]):
+			return "invalid normalized phase weights for %s" % clip
 		body_keys[String(clip)] = keys
 	var driver: Script = sprite.get_script()
 	if id not in PROP_IDS:
@@ -139,12 +155,16 @@ static func _validate(id: StringName, folder: String, sprite: AnimatedSprite2D) 
 	return ""
 
 
-static func _body_key(id: StringName, region: Rect2) -> String:
+static func _body_key(id: StringName, region: Rect2, extra: bool = false) -> String:
 	var width: int = CELL_WIDTH[id]
 	var cell := region.position / float(width)
-	if region.size != Vector2(width, width) or cell != cell.floor() or cell.x >= 4.0:
+	var columns: int = int(Smooth.EXTRA_SIZE[id].x / float(width)) if extra else 4
+	if region.size != Vector2(width, width) or cell != cell.floor() or cell.x < 0.0 or cell.y < 0.0 or cell.x >= float(columns):
 		return ""
-	var index := int(cell.y) * 4 + int(cell.x)
+	var index := int(cell.y) * columns + int(cell.x)
+	if extra:
+		var keys: Array = Smooth.EXTRA_KEYS[id]
+		return keys[index] if index >= 0 and index < keys.size() else ""
 	if index >= 0 and index < CELL_KEYS.size():
 		return CELL_KEYS[index]
 	if index == CELL_KEYS.size():
@@ -155,7 +175,10 @@ static func _body_key(id: StringName, region: Rect2) -> String:
 	return ""
 
 
-static func _expected_keys(clip: StringName) -> Array:
+static func _expected_keys(clip: StringName, id: StringName = &"") -> Array:
+	var clips: Dictionary = Smooth.CLIPS.get(id, {})
+	if clips.has(clip):
+		return clips[clip]["keys"]
 	match clip:
 		&"idle": return CELL_KEYS.slice(0, 2)
 		&"walk": return CELL_KEYS.slice(2, 6)
@@ -164,6 +187,40 @@ static func _expected_keys(clip: StringName) -> Array:
 		&"death": return ["idle_a", "death_a", "death_b"]
 		&"windup", &"enrage": return ["idle_a", String(clip)]
 	return []
+
+
+## SpriteFrames metadata documents the reviewed explicit normalized phases.
+## Presentation still selects by the existing clocks, never an independent player.
+static func _valid_phase_weights(frames: SpriteFrames, clip: StringName, entry: Dictionary) -> bool:
+	var starts: Array = entry["starts"]
+	var count := frames.get_frame_count(clip)
+	var duration: float = entry["duration"]
+	if starts.size() != count or count == 0 or not is_equal_approx(float(starts[0]), 0.0) or duration <= 0.0:
+		return false
+	if frames.get_animation_loop(clip) != (clip == &"idle" or clip == &"walk"):
+		return false
+	var speed := frames.get_animation_speed(clip)
+	if not is_finite(speed) or not is_equal_approx(speed, float(count) / duration):
+		return false
+	for i: int in count:
+		var start: float = starts[i]
+		var end: float = starts[i + 1] if i + 1 < count else 1.0
+		var weight := (end - start) * float(count)
+		var actual := frames.get_frame_duration(clip, i)
+		if not is_finite(start) or not is_finite(end) or start < 0.0 or end > 1.0 or end <= start or not is_finite(actual) or not is_equal_approx(actual, weight):
+			return false
+	return true
+
+
+static func _phase_frame(id: StringName, clip: StringName, phase: float, fallback: int) -> int:
+	var clips: Dictionary = Smooth.CLIPS.get(id, {})
+	if not clips.has(clip):
+		return fallback
+	var starts: Array = clips[clip]["starts"]
+	for i: int in range(starts.size() - 1, -1, -1):
+		if phase >= float(starts[i]):
+			return i
+	return 0
 
 
 ## Validate every map entry and preload its prop before mounting any part of the actor.
@@ -220,11 +277,13 @@ static func _valid_number(value: Variant) -> bool:
 
 
 static func apply(s: AnimatedSprite2D, idle_phase: float, stride_phase: float, moving: float, attack: float, hurt: float, burst: float, death: float, windup: float, preparing: bool) -> void:
+	var id: StringName = s.get_meta(PROFILE_META, &"")
 	var clip: StringName = &"idle"
-	var frame: int = int(fposmod(idle_phase, 1.0) * 2.0)
+	var idle := fposmod(idle_phase, 1.0)
+	var frame: int = _phase_frame(id, clip, idle, int(idle * 2.0))
 	if death >= 0.0:
 		clip = &"death"
-		frame = 0 if death < 0.10 else (1 if death < 0.52 else 2)
+		frame = _phase_frame(id, clip, death, 0 if death < 0.10 else (1 if death < 0.52 else 2))
 	elif burst >= 0.0 and s.sprite_frames.has_animation(&"enrage"):
 		clip = &"enrage"
 		frame = 0 if burst < 0.10 else 1
@@ -244,7 +303,8 @@ static func apply(s: AnimatedSprite2D, idle_phase: float, stride_phase: float, m
 		frame = 0
 	elif moving > 0.15:
 		clip = &"walk"
-		frame = mini(3, int(fposmod(stride_phase, 1.0) * 4.0))
+		var stride := fposmod(stride_phase, 1.0)
+		frame = _phase_frame(id, clip, stride, mini(3, int(stride * 4.0)))
 	if s.animation == clip and s.frame == frame:
 		return
 	s.animation = clip

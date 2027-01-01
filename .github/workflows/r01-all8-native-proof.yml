@@ -1,0 +1,719 @@
+# DRAFT NOT_RUN: reviewed runtime commit/tree and exact changed paths must
+# be pinned in native-source-pin.json before any dispatch.
+name: R01 all8 temporary native proof
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/r01-all8-native-proof.yml'
+      - 'tools/visual/r01_review/native-source-pin.json'
+      - 'tools/visual/r01_review/check_all8_native.gd'
+permissions:
+  contents: read
+concurrency:
+  group: r01-all8-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PROOF_SHA: ${{ github.event.pull_request.head.sha }}
+  BASE_SHA: c4dd1be1b8c3762e1a5defb8c02f702cc7b22d20
+  LIBGL_ALWAYS_SOFTWARE: '1'
+jobs:
+  test-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.PROOF_SHA }}
+          fetch-depth: 0
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Exact trees and GUT phase/authority gate
+        run: bash candidate/tools/visual/r01_review/run_all8_native.sh test
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: r01-all8-phase-authority-tests
+          path: |
+            ${{ runner.temp }}/r01-all8-proof/source-verification.json
+            ${{ runner.temp }}/r01-all8-proof/*-gut/*.log
+            ${{ runner.temp }}/r01-all8-proof/*-gut/*.xml
+            ${{ runner.temp }}/r01-all8-proof/*-gut/receipt.json
+          if-no-files-found: warn
+  screen:
+    needs: test-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    outputs:
+      seed: ${{ steps.fixture.outputs.seed }}
+      spread: ${{ steps.fixture.outputs.spread }}
+      fixture_lock: ${{ steps.fixture.outputs.fixture_lock }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.PROOF_SHA }}
+          fetch-depth: 0
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Freeze first baseline legal unmasked Colossus witness
+        id: fixture
+        run: bash candidate/tools/visual/r01_review/run_all8_native.sh screen
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: r01-all8-baseline-route-screen-diagnostic
+          path: |
+            ${{ runner.temp }}/r01-all8-proof/screen/attempts.jsonl
+            ${{ runner.temp }}/r01-all8-proof/screen/fixture-*
+            ${{ runner.temp }}/r01-all8-proof/screen/attempt-*/run.log
+            ${{ runner.temp }}/r01-all8-proof/screen/attempt-*/exit
+            ${{ runner.temp }}/r01-all8-proof/screen/attempt-*/route-action-track.jsonl
+            ${{ runner.temp }}/r01-all8-proof/screen/attempt-*/route-final.json
+            ${{ runner.temp }}/r01-all8-proof/screen/attempt-*/route-visual.json
+            ${{ runner.temp }}/r01-all8-proof/screen/attempt-*/result.json
+            ${{ runner.temp }}/r01-all8-proof/source-verification.json
+          if-no-files-found: warn
+  native-fhd:
+    needs: screen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      DIMS: 1920x1080
+      COLOSSUS_SEED: ${{ needs.screen.outputs.seed }}
+      COLOSSUS_SPREAD: ${{ needs.screen.outputs.spread }}
+      COLOSSUS_FIXTURE_LOCK: ${{ needs.screen.outputs.fixture_lock }}
+    outputs:
+      grunt: ${{ steps.native.outputs.grunt_route_digest }}
+      colossus: ${{ steps.native.outputs.quarry_colossus_route_digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.PROOF_SHA }}
+          fetch-depth: 0
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Real native both arms all8 and legal route parity
+        id: native
+        run: bash candidate/tools/visual/r01_review/run_all8_native.sh native
+      - name: Preserve bounded evidence without importing source trees
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p upload
+          root="$RUNNER_TEMP/r01-all8-proof"
+          for arm in baseline candidate; do
+            for source in "$root/$arm/stage"/* "$root/$arm/grunt-route" "$root/$arm/colossus-route"; do
+              if [[ -d "$source/bundles" ]]; then
+                actor="$(basename "$source")"
+                mkdir -p "upload/$arm/$actor"
+                cp "$source/bundles/"* "upload/$arm/$actor/"
+              fi
+            done
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: r01-all8-1920x1080-summary
+          path: |
+            ${{ runner.temp }}/r01-all8-proof/source-verification.json
+            ${{ runner.temp }}/r01-all8-proof/comparison.json
+            ${{ runner.temp }}/r01-all8-proof/fixture-lock.json
+            ${{ runner.temp }}/r01-all8-proof/*-import.log
+            ${{ runner.temp }}/r01-all8-proof/engine-sha256.txt
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/grunt/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-grunt-p0
+          path: upload/baseline/grunt/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/grunt/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-grunt-p1
+          path: upload/baseline/grunt/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/quarry_colossus/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-quarry_colossus-p0
+          path: upload/baseline/quarry_colossus/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/quarry_colossus/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-quarry_colossus-p1
+          path: upload/baseline/quarry_colossus/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/hollow_warden/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-hollow_warden-p0
+          path: upload/baseline/hollow_warden/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/hollow_warden/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-hollow_warden-p1
+          path: upload/baseline/hollow_warden/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/mire_matron/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-mire_matron-p0
+          path: upload/baseline/mire_matron/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/mire_matron/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-mire_matron-p1
+          path: upload/baseline/mire_matron/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/shieldbearer/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-shieldbearer-p0
+          path: upload/baseline/shieldbearer/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/shieldbearer/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-shieldbearer-p1
+          path: upload/baseline/shieldbearer/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/brute/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-brute-p0
+          path: upload/baseline/brute/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/brute/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-brute-p1
+          path: upload/baseline/brute/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/spitter/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-spitter-p0
+          path: upload/baseline/spitter/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/spitter/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-spitter-p1
+          path: upload/baseline/spitter/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/swarmer/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-swarmer-p0
+          path: upload/baseline/swarmer/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/swarmer/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-swarmer-p1
+          path: upload/baseline/swarmer/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/grunt-route/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-grunt-route-p0
+          path: upload/baseline/grunt-route/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/grunt-route/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-grunt-route-p1
+          path: upload/baseline/grunt-route/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/colossus-route/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-colossus-route-p0
+          path: upload/baseline/colossus-route/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/colossus-route/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-baseline-colossus-route-p1
+          path: upload/baseline/colossus-route/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/grunt/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-grunt-p0
+          path: upload/candidate/grunt/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/grunt/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-grunt-p1
+          path: upload/candidate/grunt/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/quarry_colossus/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-quarry_colossus-p0
+          path: upload/candidate/quarry_colossus/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/quarry_colossus/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-quarry_colossus-p1
+          path: upload/candidate/quarry_colossus/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/hollow_warden/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-hollow_warden-p0
+          path: upload/candidate/hollow_warden/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/hollow_warden/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-hollow_warden-p1
+          path: upload/candidate/hollow_warden/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/mire_matron/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-mire_matron-p0
+          path: upload/candidate/mire_matron/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/mire_matron/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-mire_matron-p1
+          path: upload/candidate/mire_matron/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/shieldbearer/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-shieldbearer-p0
+          path: upload/candidate/shieldbearer/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/shieldbearer/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-shieldbearer-p1
+          path: upload/candidate/shieldbearer/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/brute/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-brute-p0
+          path: upload/candidate/brute/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/brute/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-brute-p1
+          path: upload/candidate/brute/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/spitter/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-spitter-p0
+          path: upload/candidate/spitter/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/spitter/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-spitter-p1
+          path: upload/candidate/spitter/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/swarmer/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-swarmer-p0
+          path: upload/candidate/swarmer/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/swarmer/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-swarmer-p1
+          path: upload/candidate/swarmer/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/grunt-route/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-grunt-route-p0
+          path: upload/candidate/grunt-route/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/grunt-route/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-grunt-route-p1
+          path: upload/candidate/grunt-route/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/colossus-route/part-0.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-colossus-route-p0
+          path: upload/candidate/colossus-route/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/colossus-route/part-1.zip') != ''
+        with:
+          name: r01-all8-1920x1080-candidate-colossus-route-p1
+          path: upload/candidate/colossus-route/part-1.zip
+          if-no-files-found: error
+      - name: Check evidence overflow (no silent partial upload)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find upload -name 'part-[2-9].zip' | grep -q .; then
+            echo "Partial evidence exceeds two bounded parts; workflow remains failed."
+            exit 1
+          fi
+  native-720:
+    needs: screen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      DIMS: 1280x720
+      COLOSSUS_SEED: ${{ needs.screen.outputs.seed }}
+      COLOSSUS_SPREAD: ${{ needs.screen.outputs.spread }}
+      COLOSSUS_FIXTURE_LOCK: ${{ needs.screen.outputs.fixture_lock }}
+    outputs:
+      grunt: ${{ steps.native.outputs.grunt_route_digest }}
+      colossus: ${{ steps.native.outputs.quarry_colossus_route_digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.PROOF_SHA }}
+          fetch-depth: 0
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Real native both arms all8 and legal route parity
+        id: native
+        run: bash candidate/tools/visual/r01_review/run_all8_native.sh native
+      - name: Preserve bounded evidence without importing source trees
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p upload
+          root="$RUNNER_TEMP/r01-all8-proof"
+          for arm in baseline candidate; do
+            for source in "$root/$arm/stage"/* "$root/$arm/grunt-route" "$root/$arm/colossus-route"; do
+              if [[ -d "$source/bundles" ]]; then
+                actor="$(basename "$source")"
+                mkdir -p "upload/$arm/$actor"
+                cp "$source/bundles/"* "upload/$arm/$actor/"
+              fi
+            done
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: r01-all8-1280x720-summary
+          path: |
+            ${{ runner.temp }}/r01-all8-proof/source-verification.json
+            ${{ runner.temp }}/r01-all8-proof/comparison.json
+            ${{ runner.temp }}/r01-all8-proof/fixture-lock.json
+            ${{ runner.temp }}/r01-all8-proof/*-import.log
+            ${{ runner.temp }}/r01-all8-proof/engine-sha256.txt
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/grunt/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-grunt-p0
+          path: upload/baseline/grunt/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/grunt/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-grunt-p1
+          path: upload/baseline/grunt/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/quarry_colossus/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-quarry_colossus-p0
+          path: upload/baseline/quarry_colossus/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/quarry_colossus/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-quarry_colossus-p1
+          path: upload/baseline/quarry_colossus/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/hollow_warden/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-hollow_warden-p0
+          path: upload/baseline/hollow_warden/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/hollow_warden/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-hollow_warden-p1
+          path: upload/baseline/hollow_warden/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/mire_matron/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-mire_matron-p0
+          path: upload/baseline/mire_matron/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/mire_matron/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-mire_matron-p1
+          path: upload/baseline/mire_matron/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/shieldbearer/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-shieldbearer-p0
+          path: upload/baseline/shieldbearer/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/shieldbearer/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-shieldbearer-p1
+          path: upload/baseline/shieldbearer/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/brute/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-brute-p0
+          path: upload/baseline/brute/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/brute/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-brute-p1
+          path: upload/baseline/brute/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/spitter/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-spitter-p0
+          path: upload/baseline/spitter/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/spitter/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-spitter-p1
+          path: upload/baseline/spitter/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/swarmer/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-swarmer-p0
+          path: upload/baseline/swarmer/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/swarmer/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-swarmer-p1
+          path: upload/baseline/swarmer/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/grunt-route/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-grunt-route-p0
+          path: upload/baseline/grunt-route/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/grunt-route/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-grunt-route-p1
+          path: upload/baseline/grunt-route/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/colossus-route/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-colossus-route-p0
+          path: upload/baseline/colossus-route/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/baseline/colossus-route/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-baseline-colossus-route-p1
+          path: upload/baseline/colossus-route/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/grunt/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-grunt-p0
+          path: upload/candidate/grunt/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/grunt/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-grunt-p1
+          path: upload/candidate/grunt/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/quarry_colossus/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-quarry_colossus-p0
+          path: upload/candidate/quarry_colossus/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/quarry_colossus/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-quarry_colossus-p1
+          path: upload/candidate/quarry_colossus/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/hollow_warden/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-hollow_warden-p0
+          path: upload/candidate/hollow_warden/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/hollow_warden/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-hollow_warden-p1
+          path: upload/candidate/hollow_warden/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/mire_matron/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-mire_matron-p0
+          path: upload/candidate/mire_matron/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/mire_matron/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-mire_matron-p1
+          path: upload/candidate/mire_matron/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/shieldbearer/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-shieldbearer-p0
+          path: upload/candidate/shieldbearer/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/shieldbearer/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-shieldbearer-p1
+          path: upload/candidate/shieldbearer/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/brute/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-brute-p0
+          path: upload/candidate/brute/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/brute/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-brute-p1
+          path: upload/candidate/brute/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/spitter/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-spitter-p0
+          path: upload/candidate/spitter/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/spitter/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-spitter-p1
+          path: upload/candidate/spitter/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/swarmer/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-swarmer-p0
+          path: upload/candidate/swarmer/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/swarmer/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-swarmer-p1
+          path: upload/candidate/swarmer/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/grunt-route/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-grunt-route-p0
+          path: upload/candidate/grunt-route/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/grunt-route/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-grunt-route-p1
+          path: upload/candidate/grunt-route/part-1.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/colossus-route/part-0.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-colossus-route-p0
+          path: upload/candidate/colossus-route/part-0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('upload/candidate/colossus-route/part-1.zip') != ''
+        with:
+          name: r01-all8-1280x720-candidate-colossus-route-p1
+          path: upload/candidate/colossus-route/part-1.zip
+          if-no-files-found: error
+      - name: Check evidence overflow (no silent partial upload)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find upload -name 'part-[2-9].zip' | grep -q .; then
+            echo "Partial evidence exceeds two bounded parts; workflow remains failed."
+            exit 1
+          fi
+  cross-resolution-authority:
+    needs: [native-fhd, native-720]
+    runs-on: ubuntu-24.04
+    env:
+      G_FHD: ${{ needs.native-fhd.outputs.grunt }}
+      G_HD: ${{ needs.native-720.outputs.grunt }}
+      C_FHD: ${{ needs.native-fhd.outputs.colossus }}
+      C_HD: ${{ needs.native-720.outputs.colossus }}
+    steps:
+      - name: Strict legal witness and selected authority cross-resolution parity
+        run: |
+          set -euo pipefail
+          test -n "$G_FHD" && test -n "$C_FHD"
+          test "$G_FHD" = "$G_HD"
+          test "$C_FHD" = "$C_HD"
+          echo "R01_ALL8_CROSS_RESOLUTION_AUTHORITY PASS"

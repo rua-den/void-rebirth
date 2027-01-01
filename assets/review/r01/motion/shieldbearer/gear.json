@@ -153,6 +153,76 @@
             0.8488,
             0.1412
           ]
+        },
+        "idle_10": {
+          "position": [
+            33.176,
+            -34.862
+          ],
+          "angle_deg": 3.8
+        },
+        "idle_23": {
+          "position": [
+            33.157,
+            -34.782
+          ],
+          "angle_deg": 3.54
+        },
+        "idle_39": {
+          "position": [
+            33.135,
+            -34.684
+          ],
+          "angle_deg": 3.22
+        },
+        "idle_50": {
+          "position": [
+            33.119,
+            -34.617
+          ],
+          "angle_deg": 3.0
+        },
+        "idle_77": {
+          "position": [
+            33.081,
+            -34.452
+          ],
+          "angle_deg": 2.46
+        },
+        "idle_91": {
+          "position": [
+            33.061,
+            -34.366
+          ],
+          "angle_deg": 2.18
+        },
+        "walk_ab": {
+          "position": [
+            35.19,
+            -40.49
+          ],
+          "angle_deg": 5.5
+        },
+        "walk_bc": {
+          "position": [
+            33.2,
+            -37.5
+          ],
+          "angle_deg": 4.0
+        },
+        "walk_cd": {
+          "position": [
+            32.03,
+            -42.93
+          ],
+          "angle_deg": 1.5
+        },
+        "walk_da": {
+          "position": [
+            34.032,
+            -40.697
+          ],
+          "angle_deg": 3.0
         }
       }
     },
@@ -307,6 +377,76 @@
             0.0878,
             0.6215
           ]
+        },
+        "idle_10": {
+          "position": [
+            -24.116,
+            -27.934
+          ],
+          "angle_deg": -9.0
+        },
+        "idle_23": {
+          "position": [
+            -24.252,
+            -28.28
+          ],
+          "angle_deg": -9.0
+        },
+        "idle_39": {
+          "position": [
+            -24.418,
+            -28.707
+          ],
+          "angle_deg": -9.0
+        },
+        "idle_50": {
+          "position": [
+            -26,
+            -29
+          ],
+          "angle_deg": -9.0
+        },
+        "idle_77": {
+          "position": [
+            -25.8,
+            -30
+          ],
+          "angle_deg": -9.0
+        },
+        "idle_91": {
+          "position": [
+            -26,
+            -30
+          ],
+          "angle_deg": -9.0
+        },
+        "walk_ab": {
+          "position": [
+            -32.7,
+            -32.56
+          ],
+          "angle_deg": -10.5
+        },
+        "walk_bc": {
+          "position": [
+            -32.1,
+            -29.1
+          ],
+          "angle_deg": -10.0
+        },
+        "walk_cd": {
+          "position": [
+            -32.42,
+            -34.16
+          ],
+          "angle_deg": -9.5
+        },
+        "walk_da": {
+          "position": [
+            -31.751,
+            -31.483
+          ],
+          "angle_deg": -10.0
         }
       }
     }
@@ -314,13 +454,29 @@
   "clip_to_keys": {
     "idle": [
       "idle_a",
-      "idle_b"
+      "idle_10",
+      "idle_23",
+      "idle_39",
+      "idle_50",
+      "idle_77",
+      "idle_91",
+      "idle_b",
+      "idle_91",
+      "idle_77",
+      "idle_50",
+      "idle_39",
+      "idle_23",
+      "idle_10"
     ],
     "walk": [
       "walk_a",
+      "walk_ab",
       "walk_b",
+      "walk_bc",
       "walk_c",
-      "walk_d"
+      "walk_cd",
+      "walk_d",
+      "walk_da"
     ],
     "attack": [
       "attack_load",

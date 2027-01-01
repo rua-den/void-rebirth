@@ -1,0 +1,74 @@
+{
+  "artifact_id": "18422849802",
+  "artifact_tree_sha256": "c131ea84a25d43fba53f7e4e786158d5a08f0787362c3c8ddab7afa175e00f4d",
+  "decision": "ACCEPT",
+  "gates": {
+    "full": {
+      "errors": 0,
+      "executed": 3137,
+      "failed": 0,
+      "file": "full.json",
+      "proof": "4d18b8dd7a97c315c90fe093d32ee77e278cc9c8",
+      "reviewed": "b61838c686585b3e646e9a664f2c9786f5b95939",
+      "sha256": "5a4dd86ec392f8af02eb7e174280046fdd710944a0d48584a1d705f13bd4b902",
+      "suite": "Full",
+      "synthetic_merge": {
+        "proof": "4d18b8dd7a97c315c90fe093d32ee77e278cc9c8",
+        "proof_patch": {
+          "file": "proof-only.patch",
+          "sha256": "713e63697a82700e2058985cc237b5b5d20076c38fe3452bf950a8797f8c70eb"
+        },
+        "review_receipt": {
+          "file": "ci-tree-review.txt",
+          "sha256": "c5590c53203d8e2c7f2386e2a1619d3367ef01c88a234e8cf6ede1e7493e2e2e"
+        },
+        "reviewed": "b61838c686585b3e646e9a664f2c9786f5b95939",
+        "sha": "c7a40711bab9545092fe636d583cfc2baffaa376",
+        "tree": "cd83199add6b6dc5d3f61fd3c2b3a4554cad686b"
+      },
+      "tested_sha": "c7a40711bab9545092fe636d583cfc2baffaa376",
+      "verdict": "PASS"
+    },
+    "native": {
+      "file": "native-verifier.log",
+      "proof": "4d18b8dd7a97c315c90fe093d32ee77e278cc9c8",
+      "reviewed": "b61838c686585b3e646e9a664f2c9786f5b95939",
+      "sha256": "846095e89988310fa90525f99c2015e6538ab13de66af6d84fdaf5dc62de8b0f",
+      "verdict": "PASS"
+    },
+    "visual": {
+      "file": "visual-review.txt",
+      "inspected_native_frames": 64,
+      "proof": "4d18b8dd7a97c315c90fe093d32ee77e278cc9c8",
+      "reviewed": "b61838c686585b3e646e9a664f2c9786f5b95939",
+      "sha256": "cd4b3ae61d3fd74f7a23e5df9b4a3c6dd3b22f544085320702b885239036415f",
+      "verdict": "PASS"
+    }
+  },
+  "kind": "w12",
+  "parent_html_sha256": "e230b9ea65f97bc9dbefe2047015f2f4f3b229df4246c9cd4553130ea6d10b9d",
+  "parent_manifest_sha256": "75ea40c790b4c74c0e7fb68c884597b076d734aab0c0123af71fb4edeb89275f",
+  "production": "b61838c686585b3e646e9a664f2c9786f5b95939",
+  "proof": "4d18b8dd7a97c315c90fe093d32ee77e278cc9c8",
+  "published": {
+    "file": "main.txt",
+    "receipt_provenance": "Exact row transcribed from OC verified publication report; OC must affirm",
+    "ref": "refs/heads/main",
+    "sha": "b61838c686585b3e646e9a664f2c9786f5b95939",
+    "sha256": "c0226d2921a073abc643a0398d73e455ec1852bc2f74676d44ff39c797273f12"
+  },
+  "reviewed": "b61838c686585b3e646e9a664f2c9786f5b95939",
+  "run_id": "53195075116",
+  "schema": "void-studio/oc-release-v1",
+  "supporting_receipts": [
+    {
+      "file": "independent-test.md",
+      "sha256": "e7f258b6bd4221af0e21a7965fe28680899f0e8dc853c4474b2cd3df266f4a6a"
+    },
+    {
+      "file": "idle.json",
+      "sha256": "6ee20a6ebbc713bc00748a5382f32b124eb09d5ccf152dd1c669692fd93ab4ec"
+    }
+  ],
+  "version": "2027.01.02-v1.2"
+}

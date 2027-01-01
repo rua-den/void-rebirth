@@ -142,6 +142,108 @@
             0.9231,
             0.6011
           ]
+        },
+        "idle_in01": {
+          "position": [
+            14.5,
+            -27
+          ],
+          "angle_deg": 0.0
+        },
+        "idle_in02": {
+          "position": [
+            17,
+            -31.5
+          ],
+          "angle_deg": 0.0
+        },
+        "idle_in03": {
+          "position": [
+            18.5,
+            -32
+          ],
+          "angle_deg": 0.0
+        },
+        "idle_in04": {
+          "position": [
+            19.5,
+            -31.5
+          ],
+          "angle_deg": 0.0
+        },
+        "idle_in06": {
+          "position": [
+            19,
+            -32
+          ],
+          "angle_deg": 0.0
+        },
+        "idle_in07": {
+          "position": [
+            18.5,
+            -35
+          ],
+          "angle_deg": 0.0
+        },
+        "idle_in08": {
+          "position": [
+            18.5,
+            -33.5
+          ],
+          "angle_deg": 0.0
+        },
+        "idle_in09": {
+          "position": [
+            19,
+            -35
+          ],
+          "angle_deg": 0.0
+        },
+        "walk_inab": {
+          "position": [
+            25.2215,
+            -33.147
+          ],
+          "angle_deg": 0.5
+        },
+        "walk_inbc": {
+          "position": [
+            30.302,
+            -35.943
+          ],
+          "angle_deg": -4.0
+        },
+        "walk_incd": {
+          "position": [
+            27.695999999999998,
+            -32.028
+          ],
+          "angle_deg": -0.5
+        },
+        "walk_inda": {
+          "position": [
+            22.6155,
+            -29.232
+          ],
+          "angle_deg": 4.0
+        },
+        "death_inab": {
+          "position": [
+            9.557,
+            -8.9635
+          ],
+          "angle_deg": 41.0
+        },
+        "idle_mid": {
+          "position": [
+            17.5,
+            -29.5
+          ],
+          "angle_deg": 0,
+          "marked_uv": [
+            0.568359375,
+            0.673828125
+          ]
         }
       }
     }
@@ -149,13 +251,35 @@
   "clip_to_keys": {
     "idle": [
       "idle_a",
-      "idle_b"
+      "idle_in01",
+      "idle_in02",
+      "idle_in03",
+      "idle_in04",
+      "idle_mid",
+      "idle_in06",
+      "idle_in07",
+      "idle_in08",
+      "idle_in09",
+      "idle_b",
+      "idle_in09",
+      "idle_in08",
+      "idle_in07",
+      "idle_in06",
+      "idle_mid",
+      "idle_in04",
+      "idle_in03",
+      "idle_in02",
+      "idle_in01"
     ],
     "walk": [
       "walk_a",
+      "walk_inab",
       "walk_b",
+      "walk_inbc",
       "walk_c",
-      "walk_d"
+      "walk_incd",
+      "walk_d",
+      "walk_inda"
     ],
     "attack": [
       "attack_load",
@@ -170,6 +294,7 @@
     "death": [
       "idle_a",
       "death_a",
+      "death_inab",
       "death_b"
     ]
   }
