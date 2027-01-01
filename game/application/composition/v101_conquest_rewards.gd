@@ -12,8 +12,9 @@ class Pilot extends RefCounted:
 	var _w2_equipment: V101W2EquipmentRewards.Policy
 	var _frontier_equipment: Dictionary = {}
 
-	func equipment_for(area: AreaDefinition, wave: int) -> V101W2EquipmentRewards.Policy:
-		var tier := area.item_tier_at_wave(wave)
+	## `rank_id` raises Area 08's tier (V101-D100); empty keeps the area's own.
+	func equipment_for(area: AreaDefinition, wave: int, rank_id: StringName = &"") -> V101W2EquipmentRewards.Policy:
+		var tier := V101W2EquipmentRewards.drop_tier(area.id, area.item_tier_at_wave(wave), rank_id)
 		if tier == 1:
 			return _w2_equipment
 		var policies: Dictionary = _frontier_equipment.get(area.id, {})
@@ -93,7 +94,9 @@ static func create_w2_equipment_pilot(catalog: Dictionary,
 		for index: int in range(3, AreaCatalog.populated_area_count()):
 			var area := AreaCatalog.AREA_IDS[index]
 			var policies := {}
-			for tier: int in ([2, 3] if area == &"area_06" else [3] if index >= 6 else [2]):
+			var tiers: Array = [2, 3] if area == &"area_06" else [3, 4, 5] if area == &"area_08" \
+				else [3] if index >= 6 else [2]
+			for tier: int in tiers:
 				var frontier := V101W2EquipmentRewards.create_frontier_policy(area, catalog, diag, tier)
 				if frontier == null:
 					return null
@@ -236,7 +239,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		if equipment_policy != null and area_id != &"area_01":
 			var area := AreaCatalog.shared().find(area_id)
 			if area != null:
-				equipment_policy = pilot.equipment_for(area, int(claim.get("wave", wave)))
+				equipment_policy = pilot.equipment_for(area, int(claim.get("wave", wave)), rank)
 			if area == null or equipment_policy == null:
 				_problem(diag, "batch.loot", "No equipment policy for the area's active tier.")
 				return {}

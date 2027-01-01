@@ -114,10 +114,12 @@ func cap() -> int:
 	return {&"bronze": 5, &"silver": 8, &"gold": 10}.get(_quality_id, 0)
 
 
+## (Gold, Cogs). Tier IV and V reuse the Tier III factors (V101-D100).
 static func price(tier: int, level: int) -> Vector2i:
-	if tier < 1 or tier > 3 or level < 1 or level > 10:
+	if tier < 1 or tier > 5 or level < 1 or level > 10:
 		return Vector2i.ZERO
-	return Vector2i([0, 20, 50, 60][tier] * level * level, [0, 12, 36, 84][tier] * level)
+	var step := mini(tier, 3)
+	return Vector2i([0, 20, 50, 60][step] * level * level, [0, 12, 36, 84][step] * level)
 
 
 @warning_ignore("integer_division")

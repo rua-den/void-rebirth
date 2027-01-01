@@ -956,7 +956,9 @@ func _supports_weapon(id: StringName, character_row: Dictionary = {}) -> bool:
 		or template_id == V101CinderEquipmentContent.template_id(family) \
 		or template_id == V101AbbeyEquipmentContent.template_id(family) \
 		or template_id == V101RustEquipmentContent.template_id(family, false, 2) \
-		or template_id == V101RustEquipmentContent.template_id(family, false, 3)
+		or template_id == V101RustEquipmentContent.template_id(family, false, 3) \
+		or template_id == V101RustEquipmentContent.template_id(family, false, 4) \
+		or template_id == V101RustEquipmentContent.template_id(family, false, 5)
 
 
 ## Called by the selected live actor's trusted phase-0 transaction. Use the

@@ -90,7 +90,8 @@ static func project(row: Dictionary, owner: V101ProfileItems, catalog: Dictionar
 		var bands := PackedStringArray()
 		var seen_tiers := {}
 		for wave: int in range(1, area.final_wave + 1):
-			var tier := area.item_tier_at_wave(wave)
+			var tier := V101W2EquipmentRewards.drop_tier(area_id, area.item_tier_at_wave(wave),
+				StringName(row.get("rank_id", "")))
 			if seen_tiers.has(tier):
 				continue
 			seen_tiers[tier] = true

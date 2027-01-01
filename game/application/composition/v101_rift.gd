@@ -42,12 +42,19 @@ static func valid_row(row: Dictionary, catalog: Dictionary) -> bool:
 			return false
 	if state.pending.is_empty():
 		return true
-	var expected := silver(row, catalog, int(state.last_floor))
+	# A waiting offer may predate a promotion, so any tier up to the current one is its own.
+	for tier: int in range(3, silver_tier(row, catalog) + 1):
+		if _matches(state.pending, silver(row, catalog, int(state.last_floor), tier)):
+			return true
+	return false
+
+
+static func _matches(pending: Dictionary, expected: Dictionary) -> bool:
 	# Godot JSON reads integers back as floats.
-	if state.pending.size() != expected.size() or state.pending.get("template_id") != expected.get("template_id"):
+	if pending.size() != expected.size() or pending.get("template_id") != expected.get("template_id"):
 		return false
 	for key: String in ["main", "affixes"]:
-		var rows: Variant = state.pending.get(key)
+		var rows: Variant = pending.get(key)
 		if not rows is Array or rows.size() != expected[key].size():
 			return false
 		for i: int in rows.size():
@@ -112,8 +119,17 @@ static func legal(row: Dictionary, floor_id: int) -> bool:
 		and floor_id % 10 == 1 and floor_id <= row.rift.best_floor + 1 and representable(row, floor_id)
 
 
-static func silver(row: Dictionary, catalog: Dictionary, floor_id: int) -> Dictionary:
-	var policy := V101W2EquipmentRewards.create_frontier_policy(&"area_08", catalog, ValidationResult.new(), 3)
+## The tier a new Rift Silver has (V101-D100). A catalog that does not author the rank's
+## tier still pays Area 08's own.
+static func silver_tier(row: Dictionary, catalog: Dictionary) -> int:
+	var tier := V101W2EquipmentRewards.drop_tier(&"area_08", 3, StringName(row.get("rank_id", "")))
+	return tier if catalog.has(V101RustEquipmentContent.template_id(&"sword", false, tier)) else 3
+
+
+## `tier` 0 means the character's current one.
+static func silver(row: Dictionary, catalog: Dictionary, floor_id: int, tier: int = 0) -> Dictionary:
+	var policy := V101W2EquipmentRewards.create_frontier_policy(&"area_08", catalog, ValidationResult.new(),
+		tier if tier > 0 else silver_tier(row, catalog))
 	if policy == null:
 		return {}
 	var prefix := "%d|%d|%d|0" % [_seed(row, "silver"), int(row.rift.runs), floor_id]

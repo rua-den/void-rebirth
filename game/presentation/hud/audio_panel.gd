@@ -235,7 +235,7 @@ func _build() -> void:
 	filters.add_theme_constant_override("separation", 10)
 	column.add_child(filters)
 	_choice(filters, "loot_grade", ["All qualities", "Silver +", "Gold"])
-	_choice(filters, "loot_tier", ["All tiers", "Tier II +", "Tier III"])
+	_choice(filters, "loot_tier", ["All tiers", "Tier II +", "Tier III +"])
 	_choice(filters, "loot_slot", ["All slots", "Weapon", "Helmet", "Chest", "Pants", "Gloves", "Boots", "Necklace", "Ring"])
 	var reset := _widgets.hud_button("RESET", "", _reset_filters)
 	reset.name = "ResetLoot"

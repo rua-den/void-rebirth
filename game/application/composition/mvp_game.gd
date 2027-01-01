@@ -2674,13 +2674,13 @@ func _settle_rift_floor() -> bool:
 		return false
 	var row := _v101.selected_row()
 	if not row.rift.pending.is_empty():
-		_end_rift("Pack full. Make space to claim your Tier III Silver.")
+		_end_rift("Pack full. Make space to claim your Silver gear.")
 		return false
 	if not Rift.representable(row, floor_id + 1):
 		_end_rift("Floor %d saved. Next floor exceeds combat limits." % floor_id)
 		return false
 	last_message = "Floor %d cleared  ·  +%d cogs%s" % [floor_id, Rift.cogs(floor_id),
-		"  ·  Tier III Silver" if floor_id % 10 == 0 else ""]
+		"  ·  Silver gear" if floor_id % 10 == 0 else ""]
 	return true
 
 

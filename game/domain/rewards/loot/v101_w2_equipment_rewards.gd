@@ -247,6 +247,14 @@ static func frontier_favored_slots(area: StringName) -> Array[StringName]:
 	return []
 
 
+## V101-D100: Area 08 (its drops and Rift Silver) pays the higher of the area's tier and the
+## top tier of the character's rank. Every other area keeps its own.
+static func drop_tier(area: StringName, area_tier: int, rank_id: StringName) -> int:
+	if area != &"area_08":
+		return area_tier
+	return maxi(area_tier, RankRules.top_gear_tier(rank_id))
+
+
 static func create_frontier_policy(area: StringName, catalog: Dictionary,
 		diag: ValidationResult, tier: int = 2) -> Policy:
 	if diag == null or not diag.is_valid():
@@ -266,8 +274,11 @@ static func create_frontier_policy(area: StringName, catalog: Dictionary,
 				return null
 			slots = V101RustEquipmentContent.slot_weights()
 		&"area_07", &"area_08":
-			if tier != 3:
-				_problem(diag, String(area), "Canopy and Threshold bind Tier III only.")
+			if area == &"area_07" and tier != 3:
+				_problem(diag, String(area), "Canopy binds Tier III only.")
+				return null
+			if tier not in [3, 4, 5]:
+				_problem(diag, String(area), "Threshold binds Tier III to V only.")
 				return null
 			slots = V101TierTwoEquipmentContent.slot_weights(frontier_favored_slots(area))
 		_:
@@ -406,7 +417,7 @@ static func _quality_weights(group: StringName) -> Array[int]:
 static func _validate_template(template: V101ItemTemplate, id: StringName, family: StringName,
 		diag: ValidationResult, tier: int) -> bool:
 	var frontier := tier > 1
-	var expected_rank := &"rank_1" if frontier else &"base"
+	var expected_rank := V101TierTwoEquipmentContent.floor_rank(tier)
 	var expected_class: StringName = V101ItemTemplate.FAMILY_CLASSES[family] if frontier else &"base"
 	if (template.template_id != id or template.roll_schema_version != V101ItemTemplate.ROLL_SCHEMA_V2
 			or template.slot_id != &"weapon" or template.weapon_family_id != family
@@ -437,7 +448,7 @@ static func _validate_wearable(template: V101ItemTemplate, id: StringName, slot:
 			or template.category != &"equipment" or template.slot_id != slot
 			or template.weapon_family_id != &""
 			or template.tier != tier
-			or template.min_class_rank != (&"rank_1" if frontier else &"base")
+			or template.min_class_rank != V101TierTwoEquipmentContent.floor_rank(tier)
 			or template.min_character_level != V101TierTwoEquipmentContent.floor_level(tier)
 			or template.class_eligibility.size() != classes.size()
 			or template.allowed_quality_ids.size() != _QUALITY_IDS.size()

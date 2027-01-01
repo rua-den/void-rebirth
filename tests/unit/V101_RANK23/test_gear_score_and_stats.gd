@@ -53,34 +53,14 @@ func test_g2_is_nine_tenths_of_the_lowest_tier_three_bronze_set() -> void:
 	assert_eq(GearScore.G2, lowest * 9 / 10)
 
 
-## Tier IV content is wave 4; D100 gives its rolls as 6.4x of Tier I, applied here directly.
 func test_g3_is_the_same_rule_over_tier_four() -> void:
 	var diag := ValidationResult.new()
-	var rows := V101TierTwoEquipmentContent.compile(_stock(diag), diag, "w2_fixture_t3_",
-		V101TierTwoEquipmentContent.TIER_THREE)
-	var tier_one: Array = []
-	var stock := _stock(diag)
-	for item: V101ItemTemplate in rows:
-		var key := StringName(String(item.template_id).trim_prefix("w2_fixture_t3_"))
-		var family := item.weapon_family_id
-		if item.slot_id == &"weapon":
-			var source := V101W2TrialWeaponDefinitions.schema2_template_id(family
-				if V101ItemTemplate.TRIAL_FAMILIES.has(family) else _trial_of(family))
-			var copy: V101ItemTemplate = stock[source].duplicate_template()
-			copy.weapon_family_id = family
-			tier_one.append(copy)
-		else:
-			tier_one.append(stock[V101W2WearableContent.template_id(&"gloves" if key == &"wear_gloves" else key)])
-	var lowest := _lowest(tier_one, 64)
+	var rows := V101RustEquipmentContent.compile(_stock(diag), diag, 4)
+	assert_true(diag.is_valid())
+	# The lowest of the five professions, so every one of them reaches G3 at minimum rolls.
+	var lowest := _lowest(rows, 0)
 	assert_eq(lowest, 306)
 	assert_eq(GearScore.G3, lowest * 9 / 10)
-
-
-func _trial_of(family: StringName) -> StringName:
-	for trial: StringName in V101ItemTemplate.TRIAL_FAMILIES:
-		if V101ItemTemplate.FAMILY_CLASSES[trial] == V101ItemTemplate.FAMILY_CLASSES[family]:
-			return trial
-	return &""
 
 
 func _stats(class_id: StringName, attribute: StringName, level: int, rank: StringName) -> StatBlock:
