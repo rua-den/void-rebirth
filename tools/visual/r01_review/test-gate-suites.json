@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "suites": [
+    {
+      "id": "V04",
+      "scripts": [
+        "tests/unit/V04/test_enemy_layer.gd",
+        "tests/unit/V04/test_w24_remaining_mount_contract.gd",
+        "tests/unit/V04/test_enemy_view.gd",
+        "tests/scenarios/V04/test_preview_smoke.gd",
+        "tests/unit/V04/test_enemy_scenes.gd",
+        "tests/unit/V04/test_enemy_lod.gd",
+        "tests/unit/V04/test_r01_motion_skin.gd",
+        "tests/unit/V04/test_r01_smooth_registration.gd"
+      ],
+      "required_cases": {
+        "tests/unit/V04/test_r01_smooth_registration.gd": [
+          "test_exact_reviewed_pages_preserve_old_binary_and_registered_frame_rects",
+          "test_every_reviewed_phase_boundary_uses_exact_cell_and_prop_with_no_equal_index_resampling",
+          "test_cue_priority_retains_exact_old_attack_windup_hurt_and_terminal_cells",
+          "test_validator_rejects_wrong_page_wrong_region_repeated_cell_and_wrong_phase_weights",
+          "test_validator_rejects_nonzero_margin_on_registered_cell"
+        ]
+      }
+    },
+    {
+      "id": "V101_W2_BASE_WEAPON_CONTENT",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_locked_weapon_content.gd",
+        "tests/integration/V101_W2_BASE/test_trial_roll_schema_identity.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_EQUIPMENT_REWARDS",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_w2_equipment_rewards.gd",
+        "tests/integration/V101_W2_BASE/test_v101_w2_trial_reward_content.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_AUTOSKILL",
+      "scripts": [
+        "tests/integration/V101_LOOP_AUTOSKILL/test_queued_press.gd",
+        "tests/unit/V101_LOOP_AUTOSKILL/test_auto_skill_policy.gd",
+        "tests/integration/V101_LOOP_AUTOSKILL/test_auto_skill_game_path.gd",
+        "tests/unit/V101_LOOP_AUTOSKILL/test_class_auto_cast_policy.gd",
+        "tests/integration/V101_LOOP_AUTOSKILL/test_class_auto_cast_host.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_AREA_VIEW",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_area_identity.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_area_visuals.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_boss_fight_presentation.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_colossus_fight.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_run_boundary_area.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_sim_timing.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_telegraphs.gd"
+      ],
+      "required_cases": {
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_colossus_fight.gd": [
+          "test_quarry_atlas_uses_the_same_rig_and_windup_in_both_facings",
+          "test_slam_position_and_guard_arc_through_exposed"
+        ]
+      }
+    }
+  ]
+}

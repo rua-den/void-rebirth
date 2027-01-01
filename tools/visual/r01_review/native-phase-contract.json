@@ -1,0 +1,5289 @@
+{
+  "schema": 1,
+  "base_sha": "c4dd1be1b8c3762e1a5defb8c02f702cc7b22d20",
+  "source_stage_receipt_sha256": "631c97a6c9acbffad99ffb3500a737dfa62ba73e9f55b30a9974c74e6af6cf7e",
+  "arms": {
+    "baseline": {
+      "grunt": {
+        "original_sha256": "87603c7183c6890aef6c4867ccc9502326d4048b76d92da7d0c622a6e37ed02d",
+        "offset": [
+          -128.0,
+          -202.0
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              512,
+              256,
+              256
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              512,
+              256,
+              256
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_b"
+            ],
+            "duration": 2.4,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.5
+            ]
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_b",
+              "walk_c",
+              "walk_d"
+            ],
+            "duration": 1.0,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.25,
+              0.5,
+              0.75
+            ]
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.5,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 0.8,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          }
+        },
+        "props": {
+          "grunt-cleaver": {
+            "source_grip": [
+              110,
+              166
+            ],
+            "native_scale": 0.15833333333333333,
+            "behind": true,
+            "frames": {
+              "attack_contact": {
+                "position": [
+                  50.195,
+                  -37.424
+                ],
+                "angle_deg": 14
+              },
+              "attack_load": {
+                "position": [
+                  18.429,
+                  -26.23
+                ],
+                "angle_deg": -72
+              },
+              "attack_settle": {
+                "position": [
+                  5.398,
+                  -26.929
+                ],
+                "angle_deg": 37
+              },
+              "death_a": {
+                "position": [
+                  15.636,
+                  -11.475
+                ],
+                "angle_deg": 64
+              },
+              "death_b": {
+                "position": [
+                  3.478,
+                  -6.452
+                ],
+                "angle_deg": 18
+              },
+              "hurt": {
+                "position": [
+                  7.741,
+                  -54.344
+                ],
+                "angle_deg": -35
+              },
+              "idle_a": {
+                "position": [
+                  12.834,
+                  -21.459
+                ],
+                "angle_deg": 0
+              },
+              "idle_b": {
+                "position": [
+                  19.947,
+                  -34.306
+                ],
+                "angle_deg": 0
+              },
+              "walk_a": {
+                "position": [
+                  20.693,
+                  -26.95
+                ],
+                "angle_deg": 4
+              },
+              "walk_b": {
+                "position": [
+                  29.75,
+                  -39.344
+                ],
+                "angle_deg": -3
+              },
+              "walk_c": {
+                "position": [
+                  30.854,
+                  -32.542
+                ],
+                "angle_deg": -5
+              },
+              "walk_d": {
+                "position": [
+                  24.538,
+                  -31.514
+                ],
+                "angle_deg": 4
+              }
+            }
+          }
+        }
+      },
+      "quarry_colossus": {
+        "original_sha256": "9ed588b90a126453b4de2ba7677b9bd196155ecb82b325148488a8c4c4597a98",
+        "offset": [
+          -256.0,
+          -404.0
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              512,
+              512,
+              512
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1024,
+              512,
+              512
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              1024,
+              512,
+              512
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              1024,
+              512,
+              512
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              1024,
+              512,
+              512
+            ]
+          },
+          "windup": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1536,
+              512,
+              512
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_b"
+            ],
+            "duration": 2.4,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.5
+            ]
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_b",
+              "walk_c",
+              "walk_d"
+            ],
+            "duration": 1.0,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.25,
+              0.5,
+              0.75
+            ]
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.7000000000000001,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 1.8000000000000003,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          },
+          "windup": {
+            "keys": [
+              "idle_a",
+              "windup"
+            ],
+            "duration": 1.0,
+            "loop": false
+          }
+        },
+        "props": {}
+      },
+      "hollow_warden": {
+        "original_sha256": "a5246fe009b418e0ecc009be471d7814a0a1336af40a6466ad1f521636f006c8",
+        "offset": [
+          -256,
+          -404
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              512,
+              512,
+              512
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1024,
+              512,
+              512
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              1024,
+              512,
+              512
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              1024,
+              512,
+              512
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              1024,
+              512,
+              512
+            ]
+          },
+          "enrage": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1536,
+              512,
+              512
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_b"
+            ],
+            "duration": 2.4,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.5
+            ]
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_b",
+              "walk_c",
+              "walk_d"
+            ],
+            "duration": 1.0,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.25,
+              0.5,
+              0.75
+            ]
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.95,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 1.6,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          },
+          "enrage": {
+            "keys": [
+              "idle_a",
+              "enrage"
+            ],
+            "duration": 0.8999999999999999,
+            "loop": false
+          }
+        },
+        "props": {
+          "hollow_warden-sword": {
+            "source_grip": [
+              65,
+              64
+            ],
+            "native_scale": 0.275,
+            "behind": true,
+            "frames": {
+              "attack_contact": {
+                "position": [
+                  124.224,
+                  -114.514
+                ],
+                "angle_deg": -28
+              },
+              "attack_load": {
+                "position": [
+                  -40.063,
+                  -123.148
+                ],
+                "angle_deg": -135
+              },
+              "attack_settle": {
+                "position": [
+                  20.717,
+                  -88.393
+                ],
+                "angle_deg": -18
+              },
+              "death_a": {
+                "position": [
+                  1.971,
+                  -42.515
+                ],
+                "angle_deg": -18
+              },
+              "death_b": {
+                "position": [
+                  57.829,
+                  -16.657
+                ],
+                "angle_deg": -23
+              },
+              "enrage": {
+                "position": [
+                  -25.054,
+                  -98.343
+                ],
+                "angle_deg": -37
+              },
+              "hurt": {
+                "position": [
+                  18.123,
+                  -78.852
+                ],
+                "angle_deg": -23
+              },
+              "idle_a": {
+                "position": [
+                  -13.185,
+                  -60.9
+                ],
+                "angle_deg": -25
+              },
+              "idle_b": {
+                "position": [
+                  0.434,
+                  -79.863
+                ],
+                "angle_deg": -19
+              },
+              "walk_a": {
+                "position": [
+                  22.8,
+                  -81.9
+                ],
+                "angle_deg": -13
+              },
+              "walk_b": {
+                "position": [
+                  -25.7,
+                  -68.743
+                ],
+                "angle_deg": -23
+              },
+              "walk_c": {
+                "position": [
+                  67.869,
+                  -91.038
+                ],
+                "angle_deg": -21
+              },
+              "walk_d": {
+                "position": [
+                  -9.638,
+                  -72.126
+                ],
+                "angle_deg": -31
+              }
+            }
+          }
+        }
+      },
+      "mire_matron": {
+        "original_sha256": "3474ba30d187d67d87c67dfd72c703eb175ecaa01030885aab6e125fdda9d2ca",
+        "offset": [
+          -192,
+          -303
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              768,
+              384,
+              384
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              768,
+              384,
+              384
+            ]
+          },
+          "windup": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1152,
+              384,
+              384
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_b"
+            ],
+            "duration": 2.4,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.5
+            ]
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_b",
+              "walk_c",
+              "walk_d"
+            ],
+            "duration": 1.0,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.25,
+              0.5,
+              0.75
+            ]
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.6,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 1.6,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          },
+          "windup": {
+            "keys": [
+              "idle_a",
+              "windup"
+            ],
+            "duration": 0.75,
+            "loop": false
+          }
+        },
+        "props": {}
+      },
+      "shieldbearer": {
+        "original_sha256": "4899aa919f7a49a956d63d703844298a812c89825079e95242cb79ea5e6b4925",
+        "offset": [
+          -192,
+          -303
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              768,
+              384,
+              384
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              768,
+              384,
+              384
+            ]
+          },
+          "windup": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1152,
+              384,
+              384
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_b"
+            ],
+            "duration": 2.4,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.5
+            ]
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_b",
+              "walk_c",
+              "walk_d"
+            ],
+            "duration": 1.0,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.25,
+              0.5,
+              0.75
+            ]
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.46,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 0.95,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          },
+          "windup": {
+            "keys": [
+              "idle_a",
+              "windup"
+            ],
+            "duration": 0.34,
+            "loop": false
+          }
+        },
+        "props": {
+          "shieldbearer-shield": {
+            "source_grip": [
+              102,
+              278
+            ],
+            "native_scale": 0.225,
+            "behind": false,
+            "frames": {
+              "attack_contact": {
+                "position": [
+                  52.463,
+                  -48.667
+                ],
+                "angle_deg": 16
+              },
+              "attack_load": {
+                "position": [
+                  39.527,
+                  -36.971
+                ],
+                "angle_deg": -16
+              },
+              "attack_settle": {
+                "position": [
+                  32.23,
+                  -32.809
+                ],
+                "angle_deg": 3
+              },
+              "death_a": {
+                "position": [
+                  32.304,
+                  -14.918
+                ],
+                "angle_deg": 44
+              },
+              "death_b": {
+                "position": [
+                  45.063,
+                  -8.043
+                ],
+                "angle_deg": 83
+              },
+              "hurt": {
+                "position": [
+                  33.271,
+                  -57.131
+                ],
+                "angle_deg": -21
+              },
+              "idle_a": {
+                "position": [
+                  33.19,
+                  -34.923
+                ],
+                "angle_deg": 4
+              },
+              "idle_b": {
+                "position": [
+                  33.048,
+                  -34.311
+                ],
+                "angle_deg": 2
+              },
+              "walk_a": {
+                "position": [
+                  37.326,
+                  -34.705
+                ],
+                "angle_deg": 8
+              },
+              "walk_b": {
+                "position": [
+                  39.045,
+                  -42.268
+                ],
+                "angle_deg": 3
+              },
+              "walk_c": {
+                "position": [
+                  37.326,
+                  -37.18
+                ],
+                "angle_deg": 5
+              },
+              "walk_d": {
+                "position": [
+                  30.739,
+                  -46.689
+                ],
+                "angle_deg": -2
+              },
+              "windup": {
+                "position": [
+                  35.029,
+                  -73.853
+                ],
+                "angle_deg": -32
+              }
+            }
+          },
+          "shieldbearer-pole": {
+            "source_grip": [
+              221,
+              52
+            ],
+            "native_scale": 0.12916666666666668,
+            "behind": true,
+            "frames": {
+              "attack_contact": {
+                "position": [
+                  -37.42,
+                  -32.985
+                ],
+                "angle_deg": -12
+              },
+              "attack_load": {
+                "position": [
+                  -39.351,
+                  -59.249
+                ],
+                "angle_deg": -23
+              },
+              "attack_settle": {
+                "position": [
+                  -3.169,
+                  -38.852
+                ],
+                "angle_deg": -4
+              },
+              "death_a": {
+                "position": [
+                  -10.386,
+                  -17.049
+                ],
+                "angle_deg": 37
+              },
+              "death_b": {
+                "position": [
+                  11.678,
+                  -6.894
+                ],
+                "angle_deg": 15
+              },
+              "hurt": {
+                "position": [
+                  -4.718,
+                  -56.202
+                ],
+                "angle_deg": -34
+              },
+              "idle_a": {
+                "position": [
+                  -24.012,
+                  -27.667
+                ],
+                "angle_deg": -9
+              },
+              "idle_b": {
+                "position": [
+                  -25.054,
+                  -30.333
+                ],
+                "angle_deg": -9
+              },
+              "walk_a": {
+                "position": [
+                  -32.279,
+                  -32.328
+                ],
+                "angle_deg": -7
+              },
+              "walk_b": {
+                "position": [
+                  -29.117,
+                  -28.798
+                ],
+                "angle_deg": -14
+              },
+              "walk_c": {
+                "position": [
+                  -31.609,
+                  -31.672
+                ],
+                "angle_deg": -6
+              },
+              "walk_d": {
+                "position": [
+                  -31.223,
+                  -30.639
+                ],
+                "angle_deg": -13
+              },
+              "windup": {
+                "position": [
+                  -40.307,
+                  -32.554
+                ],
+                "angle_deg": -20
+              }
+            }
+          }
+        }
+      },
+      "brute": {
+        "original_sha256": "7edcf1336f9243983a3c07d247afaf9168362b9c736fb57843ca11a963066640",
+        "offset": [
+          -192,
+          -303
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              768,
+              384,
+              384
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              768,
+              384,
+              384
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_b"
+            ],
+            "duration": 2.4,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.5
+            ]
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_b",
+              "walk_c",
+              "walk_d"
+            ],
+            "duration": 1.0,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.25,
+              0.5,
+              0.75
+            ]
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.85,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 1.1,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          }
+        },
+        "props": {}
+      },
+      "spitter": {
+        "original_sha256": "9ef173ed8817620541736861a15bef0fe8e8bf79b55f1caf727bebf25a200fe8",
+        "offset": [
+          -128,
+          -202
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              512,
+              256,
+              256
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              512,
+              256,
+              256
+            ]
+          },
+          "windup": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              768,
+              256,
+              256
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_b"
+            ],
+            "duration": 2.4,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.5
+            ]
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_b",
+              "walk_c",
+              "walk_d"
+            ],
+            "duration": 1.0,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.25,
+              0.5,
+              0.75
+            ]
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.42,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 0.8,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          },
+          "windup": {
+            "keys": [
+              "idle_a",
+              "windup"
+            ],
+            "duration": 0.5,
+            "loop": false
+          }
+        },
+        "props": {}
+      },
+      "swarmer": {
+        "original_sha256": "de8c993cbeae0a576cab0d3a9cb3488d8384a390c0c4877809f5dcb7a453bb39",
+        "offset": [
+          -128,
+          -202
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              512,
+              256,
+              256
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              512,
+              256,
+              256
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_b"
+            ],
+            "duration": 1.2,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.5
+            ]
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_b",
+              "walk_c",
+              "walk_d"
+            ],
+            "duration": 1.0,
+            "loop": true,
+            "phase_starts": [
+              0,
+              0.25,
+              0.5,
+              0.75
+            ]
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.3,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 0.55,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          }
+        },
+        "props": {}
+      }
+    },
+    "candidate": {
+      "grunt": {
+        "original_sha256": "87603c7183c6890aef6c4867ccc9502326d4048b76d92da7d0c622a6e37ed02d",
+        "supplemental_sha256": "cabebeb1626600bfe489ed2aaaed5bf2bffc24c71918030289e4e907c028dda2",
+        "supplemental_size": [
+          1024,
+          1024
+        ],
+        "offset": [
+          -128.0,
+          -202.0
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              512,
+              256,
+              256
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              512,
+              256,
+              256
+            ]
+          },
+          "idle_in01": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_in02": {
+            "page": "motion_extra.png",
+            "rect": [
+              256,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_in03": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_in04": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_in06": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              256,
+              256,
+              256
+            ]
+          },
+          "idle_in07": {
+            "page": "motion_extra.png",
+            "rect": [
+              256,
+              256,
+              256,
+              256
+            ]
+          },
+          "idle_in08": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              256,
+              256,
+              256
+            ]
+          },
+          "idle_in09": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_inab": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              512,
+              256,
+              256
+            ]
+          },
+          "walk_inbc": {
+            "page": "motion_extra.png",
+            "rect": [
+              256,
+              512,
+              256,
+              256
+            ]
+          },
+          "walk_incd": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              512,
+              256,
+              256
+            ]
+          },
+          "walk_inda": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_inab": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              768,
+              256,
+              256
+            ]
+          },
+          "idle_mid": {
+            "page": "motion_extra.png",
+            "rect": [
+              256,
+              768,
+              256,
+              256
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_in01",
+              "idle_in02",
+              "idle_in03",
+              "idle_in04",
+              "idle_mid",
+              "idle_in06",
+              "idle_in07",
+              "idle_in08",
+              "idle_in09",
+              "idle_b",
+              "idle_in09",
+              "idle_in08",
+              "idle_in07",
+              "idle_in06",
+              "idle_mid",
+              "idle_in04",
+              "idle_in03",
+              "idle_in02",
+              "idle_in01"
+            ],
+            "phase_starts": [
+              0.0,
+              0.05,
+              0.1,
+              0.15,
+              0.2,
+              0.25,
+              0.3,
+              0.35,
+              0.4,
+              0.45,
+              0.5,
+              0.55,
+              0.6,
+              0.65,
+              0.7,
+              0.75,
+              0.8,
+              0.85,
+              0.9,
+              0.95
+            ],
+            "duration": 2.4,
+            "loop": true
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_inab",
+              "walk_b",
+              "walk_inbc",
+              "walk_c",
+              "walk_incd",
+              "walk_d",
+              "walk_inda"
+            ],
+            "phase_starts": [
+              0.0,
+              0.125,
+              0.25,
+              0.375,
+              0.5,
+              0.625,
+              0.75,
+              0.875
+            ],
+            "duration": 1.0,
+            "loop": true
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.5,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_inab",
+              "death_b"
+            ],
+            "phase_starts": [
+              0,
+              0.1,
+              0.31,
+              0.52
+            ],
+            "duration": 0.8,
+            "loop": false
+          }
+        },
+        "props": {
+          "grunt-cleaver": {
+            "source_grip": [
+              110,
+              166
+            ],
+            "native_scale": 0.15833333333333333,
+            "behind": true,
+            "frames": {
+              "attack_contact": {
+                "position": [
+                  50.195,
+                  -37.424
+                ],
+                "angle_deg": 14
+              },
+              "attack_load": {
+                "position": [
+                  18.429,
+                  -26.23
+                ],
+                "angle_deg": -72
+              },
+              "attack_settle": {
+                "position": [
+                  5.398,
+                  -26.929
+                ],
+                "angle_deg": 37
+              },
+              "death_a": {
+                "position": [
+                  15.636,
+                  -11.475
+                ],
+                "angle_deg": 64
+              },
+              "death_b": {
+                "position": [
+                  3.478,
+                  -6.452
+                ],
+                "angle_deg": 18
+              },
+              "hurt": {
+                "position": [
+                  7.741,
+                  -54.344
+                ],
+                "angle_deg": -35
+              },
+              "idle_a": {
+                "position": [
+                  12.834,
+                  -21.459
+                ],
+                "angle_deg": 0
+              },
+              "idle_b": {
+                "position": [
+                  19.947,
+                  -34.306
+                ],
+                "angle_deg": 0
+              },
+              "walk_a": {
+                "position": [
+                  20.693,
+                  -26.95
+                ],
+                "angle_deg": 4
+              },
+              "walk_b": {
+                "position": [
+                  29.75,
+                  -39.344
+                ],
+                "angle_deg": -3
+              },
+              "walk_c": {
+                "position": [
+                  30.854,
+                  -32.542
+                ],
+                "angle_deg": -5
+              },
+              "walk_d": {
+                "position": [
+                  24.538,
+                  -31.514
+                ],
+                "angle_deg": 4
+              },
+              "idle_in01": {
+                "position": [
+                  14.5,
+                  -27
+                ],
+                "angle_deg": 0.0
+              },
+              "idle_in02": {
+                "position": [
+                  17,
+                  -31.5
+                ],
+                "angle_deg": 0.0
+              },
+              "idle_in03": {
+                "position": [
+                  18.5,
+                  -32
+                ],
+                "angle_deg": 0.0
+              },
+              "idle_in04": {
+                "position": [
+                  19.5,
+                  -31.5
+                ],
+                "angle_deg": 0.0
+              },
+              "idle_in06": {
+                "position": [
+                  19,
+                  -32
+                ],
+                "angle_deg": 0.0
+              },
+              "idle_in07": {
+                "position": [
+                  18.5,
+                  -35
+                ],
+                "angle_deg": 0.0
+              },
+              "idle_in08": {
+                "position": [
+                  18.5,
+                  -33.5
+                ],
+                "angle_deg": 0.0
+              },
+              "idle_in09": {
+                "position": [
+                  19,
+                  -35
+                ],
+                "angle_deg": 0.0
+              },
+              "walk_inab": {
+                "position": [
+                  25.2215,
+                  -33.147
+                ],
+                "angle_deg": 0.5
+              },
+              "walk_inbc": {
+                "position": [
+                  30.302,
+                  -35.943
+                ],
+                "angle_deg": -4.0
+              },
+              "walk_incd": {
+                "position": [
+                  27.695999999999998,
+                  -32.028
+                ],
+                "angle_deg": -0.5
+              },
+              "walk_inda": {
+                "position": [
+                  22.6155,
+                  -29.232
+                ],
+                "angle_deg": 4.0
+              },
+              "death_inab": {
+                "position": [
+                  9.557,
+                  -8.9635
+                ],
+                "angle_deg": 41.0
+              },
+              "idle_mid": {
+                "position": [
+                  17.5,
+                  -29.5
+                ],
+                "angle_deg": 0
+              }
+            }
+          }
+        }
+      },
+      "quarry_colossus": {
+        "original_sha256": "9ed588b90a126453b4de2ba7677b9bd196155ecb82b325148488a8c4c4597a98",
+        "supplemental_sha256": "415e05bddc89f0de2ef263a5361791f317a52536574315557cea807b229e7949",
+        "supplemental_size": [
+          2048,
+          2048
+        ],
+        "offset": [
+          -256.0,
+          -404.0
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              512,
+              512,
+              512
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1024,
+              512,
+              512
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              1024,
+              512,
+              512
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              1024,
+              512,
+              512
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              1024,
+              512,
+              512
+            ]
+          },
+          "windup": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1536,
+              512,
+              512
+            ]
+          },
+          "idle_in01": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_in02": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_in03": {
+            "page": "motion_extra.png",
+            "rect": [
+              1024,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_in04": {
+            "page": "motion_extra.png",
+            "rect": [
+              1536,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_in06": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              512,
+              512,
+              512
+            ]
+          },
+          "idle_in07": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              512,
+              512,
+              512
+            ]
+          },
+          "idle_in08": {
+            "page": "motion_extra.png",
+            "rect": [
+              1024,
+              512,
+              512,
+              512
+            ]
+          },
+          "idle_in09": {
+            "page": "motion_extra.png",
+            "rect": [
+              1536,
+              512,
+              512,
+              512
+            ]
+          },
+          "walk_inab": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              1024,
+              512,
+              512
+            ]
+          },
+          "walk_inbc": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              1024,
+              512,
+              512
+            ]
+          },
+          "walk_incd": {
+            "page": "motion_extra.png",
+            "rect": [
+              1024,
+              1024,
+              512,
+              512
+            ]
+          },
+          "walk_inda": {
+            "page": "motion_extra.png",
+            "rect": [
+              1536,
+              1024,
+              512,
+              512
+            ]
+          },
+          "idle_mid": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              1536,
+              512,
+              512
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_in01",
+              "idle_in02",
+              "idle_in03",
+              "idle_in04",
+              "idle_mid",
+              "idle_in06",
+              "idle_in07",
+              "idle_in08",
+              "idle_in09",
+              "idle_b",
+              "idle_in09",
+              "idle_in08",
+              "idle_in07",
+              "idle_in06",
+              "idle_mid",
+              "idle_in04",
+              "idle_in03",
+              "idle_in02",
+              "idle_in01"
+            ],
+            "phase_starts": [
+              0.0,
+              0.05,
+              0.1,
+              0.15,
+              0.2,
+              0.25,
+              0.3,
+              0.35,
+              0.4,
+              0.45,
+              0.5,
+              0.55,
+              0.6,
+              0.65,
+              0.7,
+              0.75,
+              0.8,
+              0.85,
+              0.9,
+              0.95
+            ],
+            "duration": 2.4,
+            "loop": true
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_inab",
+              "walk_b",
+              "walk_inbc",
+              "walk_c",
+              "walk_incd",
+              "walk_d",
+              "walk_inda"
+            ],
+            "phase_starts": [
+              0.0,
+              0.125,
+              0.25,
+              0.375,
+              0.5,
+              0.625,
+              0.75,
+              0.875
+            ],
+            "duration": 1.0,
+            "loop": true
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.7000000000000001,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 1.8000000000000003,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          },
+          "windup": {
+            "keys": [
+              "idle_a",
+              "windup"
+            ],
+            "duration": 1.0,
+            "loop": false
+          }
+        },
+        "props": {}
+      },
+      "hollow_warden": {
+        "original_sha256": "a5246fe009b418e0ecc009be471d7814a0a1336af40a6466ad1f521636f006c8",
+        "supplemental_sha256": "43746ba35c313044b0bb1060a6eb7f3812364325a881da61b841cbc7af0992bf",
+        "supplemental_size": [
+          2048,
+          1536
+        ],
+        "offset": [
+          -256,
+          -404
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              0,
+              512,
+              512
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              512,
+              512,
+              512
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              512,
+              512,
+              512
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1024,
+              512,
+              512
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              1024,
+              512,
+              512
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              1024,
+              1024,
+              512,
+              512
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              1536,
+              1024,
+              512,
+              512
+            ]
+          },
+          "enrage": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1536,
+              512,
+              512
+            ]
+          },
+          "idle_08": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_20": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_15": {
+            "page": "motion_extra.png",
+            "rect": [
+              1024,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_50": {
+            "page": "motion_extra.png",
+            "rect": [
+              1536,
+              0,
+              512,
+              512
+            ]
+          },
+          "idle_30": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              512,
+              512,
+              512
+            ]
+          },
+          "idle_85": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              512,
+              512,
+              512
+            ]
+          },
+          "walk_ab": {
+            "page": "motion_extra.png",
+            "rect": [
+              1024,
+              512,
+              512,
+              512
+            ]
+          },
+          "walk_bc": {
+            "page": "motion_extra.png",
+            "rect": [
+              1536,
+              512,
+              512,
+              512
+            ]
+          },
+          "walk_cd": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              1024,
+              512,
+              512
+            ]
+          },
+          "walk_da": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              1024,
+              512,
+              512
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_08",
+              "idle_20",
+              "idle_15",
+              "idle_50",
+              "idle_30",
+              "idle_85",
+              "idle_b",
+              "idle_85",
+              "idle_30",
+              "idle_50",
+              "idle_15",
+              "idle_20",
+              "idle_08"
+            ],
+            "phase_starts": [
+              0.0,
+              0.07142857142857142,
+              0.14285714285714285,
+              0.21428571428571427,
+              0.2857142857142857,
+              0.35714285714285715,
+              0.42857142857142855,
+              0.5,
+              0.5714285714285714,
+              0.6428571428571429,
+              0.7142857142857143,
+              0.7857142857142857,
+              0.8571428571428571,
+              0.9285714285714286
+            ],
+            "duration": 2.4,
+            "loop": true
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_ab",
+              "walk_b",
+              "walk_bc",
+              "walk_c",
+              "walk_cd",
+              "walk_d",
+              "walk_da"
+            ],
+            "phase_starts": [
+              0.0,
+              0.125,
+              0.25,
+              0.375,
+              0.5,
+              0.625,
+              0.75,
+              0.875
+            ],
+            "duration": 1.0,
+            "loop": true
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.95,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 1.6,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          },
+          "enrage": {
+            "keys": [
+              "idle_a",
+              "enrage"
+            ],
+            "duration": 0.8999999999999999,
+            "loop": false
+          }
+        },
+        "props": {
+          "hollow_warden-sword": {
+            "source_grip": [
+              65,
+              64
+            ],
+            "native_scale": 0.275,
+            "behind": true,
+            "frames": {
+              "attack_contact": {
+                "position": [
+                  124.224,
+                  -114.514
+                ],
+                "angle_deg": -28
+              },
+              "attack_load": {
+                "position": [
+                  -40.063,
+                  -123.148
+                ],
+                "angle_deg": -135
+              },
+              "attack_settle": {
+                "position": [
+                  20.717,
+                  -88.393
+                ],
+                "angle_deg": -18
+              },
+              "death_a": {
+                "position": [
+                  1.971,
+                  -42.515
+                ],
+                "angle_deg": -18
+              },
+              "death_b": {
+                "position": [
+                  57.829,
+                  -16.657
+                ],
+                "angle_deg": -23
+              },
+              "enrage": {
+                "position": [
+                  -25.054,
+                  -98.343
+                ],
+                "angle_deg": -37
+              },
+              "hurt": {
+                "position": [
+                  18.123,
+                  -78.852
+                ],
+                "angle_deg": -23
+              },
+              "idle_a": {
+                "position": [
+                  -13.185,
+                  -60.9
+                ],
+                "angle_deg": -25
+              },
+              "idle_b": {
+                "position": [
+                  0.434,
+                  -79.863
+                ],
+                "angle_deg": -19
+              },
+              "walk_a": {
+                "position": [
+                  22.8,
+                  -81.9
+                ],
+                "angle_deg": -13
+              },
+              "walk_b": {
+                "position": [
+                  -25.7,
+                  -68.743
+                ],
+                "angle_deg": -23
+              },
+              "walk_c": {
+                "position": [
+                  67.869,
+                  -91.038
+                ],
+                "angle_deg": -21
+              },
+              "walk_d": {
+                "position": [
+                  -9.638,
+                  -72.126
+                ],
+                "angle_deg": -31
+              },
+              "idle_08": {
+                "position": [
+                  -11.1,
+                  -62.42
+                ],
+                "angle_deg": -24.52
+              },
+              "idle_20": {
+                "position": [
+                  -9.46,
+                  -65.69
+                ],
+                "angle_deg": -23.8
+              },
+              "idle_15": {
+                "position": [
+                  -5.14,
+                  -71.74
+                ],
+                "angle_deg": -24.1
+              },
+              "idle_50": {
+                "position": [
+                  -4.38,
+                  -72.38
+                ],
+                "angle_deg": -22.0
+              },
+              "idle_30": {
+                "position": [
+                  -3.1,
+                  -75.59
+                ],
+                "angle_deg": -23.2
+              },
+              "idle_85": {
+                "position": [
+                  4.39,
+                  -81.02
+                ],
+                "angle_deg": -19.9
+              },
+              "walk_ab": {
+                "position": [
+                  -22.45,
+                  -69.32
+                ],
+                "angle_deg": -18.0
+              },
+              "walk_bc": {
+                "position": [
+                  46.3,
+                  -89.5
+                ],
+                "angle_deg": -22.0
+              },
+              "walk_cd": {
+                "position": [
+                  52.8,
+                  -96.4
+                ],
+                "angle_deg": -26.0
+              },
+              "walk_da": {
+                "position": [
+                  -9.42,
+                  -77.01
+                ],
+                "angle_deg": -22.0
+              }
+            }
+          }
+        }
+      },
+      "mire_matron": {
+        "original_sha256": "3474ba30d187d67d87c67dfd72c703eb175ecaa01030885aab6e125fdda9d2ca",
+        "supplemental_sha256": "d16ee42cb716cd54c9579d43d08226ef2e5c44cbbbf81acf6f9478e0246dcfd8",
+        "supplemental_size": [
+          1920,
+          768
+        ],
+        "offset": [
+          -192,
+          -303
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              768,
+              384,
+              384
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              768,
+              384,
+              384
+            ]
+          },
+          "windup": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1152,
+              384,
+              384
+            ]
+          },
+          "idle_08": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_20": {
+            "page": "motion_extra.png",
+            "rect": [
+              384,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_30": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_45": {
+            "page": "motion_extra.png",
+            "rect": [
+              1152,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_85": {
+            "page": "motion_extra.png",
+            "rect": [
+              1536,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_92": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_ab": {
+            "page": "motion_extra.png",
+            "rect": [
+              384,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_bc": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_cd": {
+            "page": "motion_extra.png",
+            "rect": [
+              1152,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_da": {
+            "page": "motion_extra.png",
+            "rect": [
+              1536,
+              384,
+              384,
+              384
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_08",
+              "idle_20",
+              "idle_30",
+              "idle_45",
+              "idle_85",
+              "idle_92",
+              "idle_b",
+              "idle_92",
+              "idle_85",
+              "idle_45",
+              "idle_30",
+              "idle_20",
+              "idle_08"
+            ],
+            "phase_starts": [
+              0.0,
+              0.07142857142857142,
+              0.14285714285714285,
+              0.21428571428571427,
+              0.2857142857142857,
+              0.35714285714285715,
+              0.42857142857142855,
+              0.5,
+              0.5714285714285714,
+              0.6428571428571429,
+              0.7142857142857143,
+              0.7857142857142857,
+              0.8571428571428571,
+              0.9285714285714286
+            ],
+            "duration": 2.4,
+            "loop": true
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_ab",
+              "walk_b",
+              "walk_bc",
+              "walk_c",
+              "walk_cd",
+              "walk_d",
+              "walk_da"
+            ],
+            "phase_starts": [
+              0.0,
+              0.125,
+              0.25,
+              0.375,
+              0.5,
+              0.625,
+              0.75,
+              0.875
+            ],
+            "duration": 1.0,
+            "loop": true
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.6,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 1.6,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          },
+          "windup": {
+            "keys": [
+              "idle_a",
+              "windup"
+            ],
+            "duration": 0.75,
+            "loop": false
+          }
+        },
+        "props": {}
+      },
+      "shieldbearer": {
+        "original_sha256": "4899aa919f7a49a956d63d703844298a812c89825079e95242cb79ea5e6b4925",
+        "supplemental_sha256": "e347b18e0524ece02029f8a81a18dee360a1b005e8e7644d2e2f47647f605751",
+        "supplemental_size": [
+          1920,
+          768
+        ],
+        "offset": [
+          -192,
+          -303
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              768,
+              384,
+              384
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              768,
+              384,
+              384
+            ]
+          },
+          "windup": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              1152,
+              384,
+              384
+            ]
+          },
+          "idle_10": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_23": {
+            "page": "motion_extra.png",
+            "rect": [
+              384,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_39": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_50": {
+            "page": "motion_extra.png",
+            "rect": [
+              1152,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_77": {
+            "page": "motion_extra.png",
+            "rect": [
+              1536,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_91": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_ab": {
+            "page": "motion_extra.png",
+            "rect": [
+              384,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_bc": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_cd": {
+            "page": "motion_extra.png",
+            "rect": [
+              1152,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_da": {
+            "page": "motion_extra.png",
+            "rect": [
+              1536,
+              384,
+              384,
+              384
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_10",
+              "idle_23",
+              "idle_39",
+              "idle_50",
+              "idle_77",
+              "idle_91",
+              "idle_b",
+              "idle_91",
+              "idle_77",
+              "idle_50",
+              "idle_39",
+              "idle_23",
+              "idle_10"
+            ],
+            "phase_starts": [
+              0.0,
+              0.07142857142857142,
+              0.14285714285714285,
+              0.21428571428571427,
+              0.2857142857142857,
+              0.35714285714285715,
+              0.42857142857142855,
+              0.5,
+              0.5714285714285714,
+              0.6428571428571429,
+              0.7142857142857143,
+              0.7857142857142857,
+              0.8571428571428571,
+              0.9285714285714286
+            ],
+            "duration": 2.4,
+            "loop": true
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_ab",
+              "walk_b",
+              "walk_bc",
+              "walk_c",
+              "walk_cd",
+              "walk_d",
+              "walk_da"
+            ],
+            "phase_starts": [
+              0.0,
+              0.125,
+              0.25,
+              0.375,
+              0.5,
+              0.625,
+              0.75,
+              0.875
+            ],
+            "duration": 1.0,
+            "loop": true
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.46,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 0.95,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          },
+          "windup": {
+            "keys": [
+              "idle_a",
+              "windup"
+            ],
+            "duration": 0.34,
+            "loop": false
+          }
+        },
+        "props": {
+          "shieldbearer-shield": {
+            "source_grip": [
+              102,
+              278
+            ],
+            "native_scale": 0.225,
+            "behind": false,
+            "frames": {
+              "attack_contact": {
+                "position": [
+                  52.463,
+                  -48.667
+                ],
+                "angle_deg": 16
+              },
+              "attack_load": {
+                "position": [
+                  39.527,
+                  -36.971
+                ],
+                "angle_deg": -16
+              },
+              "attack_settle": {
+                "position": [
+                  32.23,
+                  -32.809
+                ],
+                "angle_deg": 3
+              },
+              "death_a": {
+                "position": [
+                  32.304,
+                  -14.918
+                ],
+                "angle_deg": 44
+              },
+              "death_b": {
+                "position": [
+                  45.063,
+                  -8.043
+                ],
+                "angle_deg": 83
+              },
+              "hurt": {
+                "position": [
+                  33.271,
+                  -57.131
+                ],
+                "angle_deg": -21
+              },
+              "idle_a": {
+                "position": [
+                  33.19,
+                  -34.923
+                ],
+                "angle_deg": 4
+              },
+              "idle_b": {
+                "position": [
+                  33.048,
+                  -34.311
+                ],
+                "angle_deg": 2
+              },
+              "walk_a": {
+                "position": [
+                  37.326,
+                  -34.705
+                ],
+                "angle_deg": 8
+              },
+              "walk_b": {
+                "position": [
+                  39.045,
+                  -42.268
+                ],
+                "angle_deg": 3
+              },
+              "walk_c": {
+                "position": [
+                  37.326,
+                  -37.18
+                ],
+                "angle_deg": 5
+              },
+              "walk_d": {
+                "position": [
+                  30.739,
+                  -46.689
+                ],
+                "angle_deg": -2
+              },
+              "windup": {
+                "position": [
+                  35.029,
+                  -73.853
+                ],
+                "angle_deg": -32
+              },
+              "idle_10": {
+                "position": [
+                  33.176,
+                  -34.862
+                ],
+                "angle_deg": 3.8
+              },
+              "idle_23": {
+                "position": [
+                  33.157,
+                  -34.782
+                ],
+                "angle_deg": 3.54
+              },
+              "idle_39": {
+                "position": [
+                  33.135,
+                  -34.684
+                ],
+                "angle_deg": 3.22
+              },
+              "idle_50": {
+                "position": [
+                  33.119,
+                  -34.617
+                ],
+                "angle_deg": 3.0
+              },
+              "idle_77": {
+                "position": [
+                  33.081,
+                  -34.452
+                ],
+                "angle_deg": 2.46
+              },
+              "idle_91": {
+                "position": [
+                  33.061,
+                  -34.366
+                ],
+                "angle_deg": 2.18
+              },
+              "walk_ab": {
+                "position": [
+                  35.19,
+                  -40.49
+                ],
+                "angle_deg": 5.5
+              },
+              "walk_bc": {
+                "position": [
+                  33.2,
+                  -37.5
+                ],
+                "angle_deg": 4.0
+              },
+              "walk_cd": {
+                "position": [
+                  32.03,
+                  -42.93
+                ],
+                "angle_deg": 1.5
+              },
+              "walk_da": {
+                "position": [
+                  34.032,
+                  -40.697
+                ],
+                "angle_deg": 3.0
+              }
+            }
+          },
+          "shieldbearer-pole": {
+            "source_grip": [
+              221,
+              52
+            ],
+            "native_scale": 0.12916666666666668,
+            "behind": true,
+            "frames": {
+              "attack_contact": {
+                "position": [
+                  -37.42,
+                  -32.985
+                ],
+                "angle_deg": -12
+              },
+              "attack_load": {
+                "position": [
+                  -39.351,
+                  -59.249
+                ],
+                "angle_deg": -23
+              },
+              "attack_settle": {
+                "position": [
+                  -3.169,
+                  -38.852
+                ],
+                "angle_deg": -4
+              },
+              "death_a": {
+                "position": [
+                  -10.386,
+                  -17.049
+                ],
+                "angle_deg": 37
+              },
+              "death_b": {
+                "position": [
+                  11.678,
+                  -6.894
+                ],
+                "angle_deg": 15
+              },
+              "hurt": {
+                "position": [
+                  -4.718,
+                  -56.202
+                ],
+                "angle_deg": -34
+              },
+              "idle_a": {
+                "position": [
+                  -24.012,
+                  -27.667
+                ],
+                "angle_deg": -9
+              },
+              "idle_b": {
+                "position": [
+                  -25.054,
+                  -30.333
+                ],
+                "angle_deg": -9
+              },
+              "walk_a": {
+                "position": [
+                  -32.279,
+                  -32.328
+                ],
+                "angle_deg": -7
+              },
+              "walk_b": {
+                "position": [
+                  -29.117,
+                  -28.798
+                ],
+                "angle_deg": -14
+              },
+              "walk_c": {
+                "position": [
+                  -31.609,
+                  -31.672
+                ],
+                "angle_deg": -6
+              },
+              "walk_d": {
+                "position": [
+                  -31.223,
+                  -30.639
+                ],
+                "angle_deg": -13
+              },
+              "windup": {
+                "position": [
+                  -40.307,
+                  -32.554
+                ],
+                "angle_deg": -20
+              },
+              "idle_10": {
+                "position": [
+                  -24.116,
+                  -27.934
+                ],
+                "angle_deg": -9.0
+              },
+              "idle_23": {
+                "position": [
+                  -24.252,
+                  -28.28
+                ],
+                "angle_deg": -9.0
+              },
+              "idle_39": {
+                "position": [
+                  -24.418,
+                  -28.707
+                ],
+                "angle_deg": -9.0
+              },
+              "idle_50": {
+                "position": [
+                  -26,
+                  -29
+                ],
+                "angle_deg": -9.0
+              },
+              "idle_77": {
+                "position": [
+                  -25.8,
+                  -30
+                ],
+                "angle_deg": -9.0
+              },
+              "idle_91": {
+                "position": [
+                  -26,
+                  -30
+                ],
+                "angle_deg": -9.0
+              },
+              "walk_ab": {
+                "position": [
+                  -32.7,
+                  -32.56
+                ],
+                "angle_deg": -10.5
+              },
+              "walk_bc": {
+                "position": [
+                  -32.1,
+                  -29.1
+                ],
+                "angle_deg": -10.0
+              },
+              "walk_cd": {
+                "position": [
+                  -32.42,
+                  -34.16
+                ],
+                "angle_deg": -9.5
+              },
+              "walk_da": {
+                "position": [
+                  -31.751,
+                  -31.483
+                ],
+                "angle_deg": -10.0
+              }
+            }
+          }
+        }
+      },
+      "brute": {
+        "original_sha256": "7edcf1336f9243983a3c07d247afaf9168362b9c736fb57843ca11a963066640",
+        "supplemental_sha256": "234cf9c7ac2814808486f3264a593a8e7e9249402ed56a700a942be3b9323c72",
+        "supplemental_size": [
+          1536,
+          1152
+        ],
+        "offset": [
+          -192,
+          -303
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              0,
+              384,
+              384
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              384,
+              384,
+              384
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              768,
+              384,
+              384
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              384,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              768,
+              384,
+              384
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              1152,
+              768,
+              384,
+              384
+            ]
+          },
+          "idle_12": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_62": {
+            "page": "motion_extra.png",
+            "rect": [
+              384,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_37": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_50s": {
+            "page": "motion_extra.png",
+            "rect": [
+              1152,
+              0,
+              384,
+              384
+            ]
+          },
+          "idle_87": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              384,
+              384,
+              384
+            ]
+          },
+          "idle_75s": {
+            "page": "motion_extra.png",
+            "rect": [
+              384,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_ab": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_bc": {
+            "page": "motion_extra.png",
+            "rect": [
+              1152,
+              384,
+              384,
+              384
+            ]
+          },
+          "walk_cds": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              768,
+              384,
+              384
+            ]
+          },
+          "walk_da": {
+            "page": "motion_extra.png",
+            "rect": [
+              384,
+              768,
+              384,
+              384
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_12",
+              "idle_62",
+              "idle_37",
+              "idle_50s",
+              "idle_87",
+              "idle_75s",
+              "idle_b",
+              "idle_75s",
+              "idle_87",
+              "idle_50s",
+              "idle_37",
+              "idle_62",
+              "idle_12"
+            ],
+            "phase_starts": [
+              0.0,
+              0.07142857142857142,
+              0.14285714285714285,
+              0.21428571428571427,
+              0.2857142857142857,
+              0.35714285714285715,
+              0.42857142857142855,
+              0.5,
+              0.5714285714285714,
+              0.6428571428571428,
+              0.7142857142857143,
+              0.7857142857142857,
+              0.8571428571428572,
+              0.9285714285714286
+            ],
+            "duration": 2.4,
+            "loop": true
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_ab",
+              "walk_b",
+              "walk_bc",
+              "walk_c",
+              "walk_cds",
+              "walk_d",
+              "walk_da"
+            ],
+            "phase_starts": [
+              0,
+              0.125,
+              0.25,
+              0.375,
+              0.5,
+              0.625,
+              0.75,
+              0.875
+            ],
+            "duration": 1.0,
+            "loop": true
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.85,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 1.1,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          }
+        },
+        "props": {}
+      },
+      "spitter": {
+        "original_sha256": "9ef173ed8817620541736861a15bef0fe8e8bf79b55f1caf727bebf25a200fe8",
+        "supplemental_sha256": "75e6f23873655778ebe7f360f4178ef77e9a8028e83b699e5eea0f31950bb782",
+        "supplemental_size": [
+          1024,
+          768
+        ],
+        "offset": [
+          -128,
+          -202
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              512,
+              256,
+              256
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              512,
+              256,
+              256
+            ]
+          },
+          "windup": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              768,
+              256,
+              256
+            ]
+          },
+          "idle_12": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_25": {
+            "page": "motion_extra.png",
+            "rect": [
+              256,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_37": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_62": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_50": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              256,
+              256,
+              256
+            ]
+          },
+          "idle_87": {
+            "page": "motion_extra.png",
+            "rect": [
+              256,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_ab": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_bcr": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_cd": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              512,
+              256,
+              256
+            ]
+          },
+          "walk_da": {
+            "page": "motion_extra.png",
+            "rect": [
+              256,
+              512,
+              256,
+              256
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_12",
+              "idle_25",
+              "idle_37",
+              "idle_62",
+              "idle_50",
+              "idle_87",
+              "idle_b",
+              "idle_87",
+              "idle_50",
+              "idle_62",
+              "idle_37",
+              "idle_25",
+              "idle_12"
+            ],
+            "phase_starts": [
+              0.0,
+              0.07142857142857142,
+              0.14285714285714285,
+              0.21428571428571427,
+              0.2857142857142857,
+              0.35714285714285715,
+              0.42857142857142855,
+              0.5,
+              0.5714285714285714,
+              0.6428571428571428,
+              0.7142857142857143,
+              0.7857142857142857,
+              0.8571428571428572,
+              0.9285714285714286
+            ],
+            "duration": 2.4,
+            "loop": true
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_ab",
+              "walk_b",
+              "walk_bcr",
+              "walk_c",
+              "walk_cd",
+              "walk_d",
+              "walk_da"
+            ],
+            "phase_starts": [
+              0,
+              0.125,
+              0.25,
+              0.375,
+              0.5,
+              0.625,
+              0.75,
+              0.875
+            ],
+            "duration": 1.0,
+            "loop": true
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.42,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 0.8,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          },
+          "windup": {
+            "keys": [
+              "idle_a",
+              "windup"
+            ],
+            "duration": 0.5,
+            "loop": false
+          }
+        },
+        "props": {}
+      },
+      "swarmer": {
+        "original_sha256": "de8c993cbeae0a576cab0d3a9cb3488d8384a390c0c4877809f5dcb7a453bb39",
+        "supplemental_sha256": "1dbbb10d6b76a899760ff09d2126028bcc10525ef322d075f7d4b9456db54b29",
+        "supplemental_size": [
+          1024,
+          768
+        ],
+        "offset": [
+          -128,
+          -202
+        ],
+        "keys": {
+          "idle_a": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_b": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              0,
+              256,
+              256
+            ]
+          },
+          "walk_c": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_d": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_load": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_contact": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              256,
+              256,
+              256
+            ]
+          },
+          "attack_settle": {
+            "page": "atlas.png",
+            "rect": [
+              0,
+              512,
+              256,
+              256
+            ]
+          },
+          "hurt": {
+            "page": "atlas.png",
+            "rect": [
+              256,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_a": {
+            "page": "atlas.png",
+            "rect": [
+              512,
+              512,
+              256,
+              256
+            ]
+          },
+          "death_b": {
+            "page": "atlas.png",
+            "rect": [
+              768,
+              512,
+              256,
+              256
+            ]
+          },
+          "idle_12": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_25s": {
+            "page": "motion_extra.png",
+            "rect": [
+              256,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_37": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_50s": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              0,
+              256,
+              256
+            ]
+          },
+          "idle_62": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              256,
+              256,
+              256
+            ]
+          },
+          "idle_75s": {
+            "page": "motion_extra.png",
+            "rect": [
+              256,
+              256,
+              256,
+              256
+            ]
+          },
+          "idle_87": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_ab": {
+            "page": "motion_extra.png",
+            "rect": [
+              768,
+              256,
+              256,
+              256
+            ]
+          },
+          "walk_bc": {
+            "page": "motion_extra.png",
+            "rect": [
+              0,
+              512,
+              256,
+              256
+            ]
+          },
+          "walk_cd": {
+            "page": "motion_extra.png",
+            "rect": [
+              256,
+              512,
+              256,
+              256
+            ]
+          },
+          "walk_da": {
+            "page": "motion_extra.png",
+            "rect": [
+              512,
+              512,
+              256,
+              256
+            ]
+          }
+        },
+        "clips": {
+          "idle": {
+            "keys": [
+              "idle_a",
+              "idle_12",
+              "idle_25s",
+              "idle_37",
+              "idle_50s",
+              "idle_62",
+              "idle_75s",
+              "idle_87",
+              "idle_b",
+              "idle_87",
+              "idle_75s",
+              "idle_62",
+              "idle_50s",
+              "idle_37",
+              "idle_25s",
+              "idle_12"
+            ],
+            "phase_starts": [
+              0.0,
+              0.0625,
+              0.125,
+              0.1875,
+              0.25,
+              0.3125,
+              0.375,
+              0.4375,
+              0.5,
+              0.5625,
+              0.625,
+              0.6875,
+              0.75,
+              0.8125,
+              0.875,
+              0.9375
+            ],
+            "duration": 1.2,
+            "loop": true
+          },
+          "walk": {
+            "keys": [
+              "walk_a",
+              "walk_ab",
+              "walk_b",
+              "walk_bc",
+              "walk_c",
+              "walk_cd",
+              "walk_d",
+              "walk_da"
+            ],
+            "phase_starts": [
+              0,
+              0.125,
+              0.25,
+              0.375,
+              0.5,
+              0.625,
+              0.75,
+              0.875
+            ],
+            "duration": 1.0,
+            "loop": true
+          },
+          "attack": {
+            "keys": [
+              "attack_load",
+              "attack_contact",
+              "attack_settle"
+            ],
+            "duration": 0.3,
+            "loop": false
+          },
+          "hurt": {
+            "keys": [
+              "idle_a",
+              "hurt",
+              "idle_a"
+            ],
+            "duration": 0.26,
+            "loop": false
+          },
+          "death": {
+            "keys": [
+              "idle_a",
+              "death_a",
+              "death_b"
+            ],
+            "duration": 0.55,
+            "loop": false,
+            "phase_starts": [
+              0,
+              0.1,
+              0.52
+            ]
+          }
+        },
+        "props": {}
+      }
+    }
+  },
+  "staged_art_source_base": "d4895c81bc30b15bd4e5b28f41565c27e6169955",
+  "baseline_tree": "666111f31426639cd45a753931e24c13141641d5"
+}

@@ -153,6 +153,76 @@
             0.4124,
             0.6339
           ]
+        },
+        "idle_08": {
+          "position": [
+            -11.1,
+            -62.42
+          ],
+          "angle_deg": -24.52
+        },
+        "idle_20": {
+          "position": [
+            -9.46,
+            -65.69
+          ],
+          "angle_deg": -23.8
+        },
+        "idle_15": {
+          "position": [
+            -5.14,
+            -71.74
+          ],
+          "angle_deg": -24.1
+        },
+        "idle_50": {
+          "position": [
+            -4.38,
+            -72.38
+          ],
+          "angle_deg": -22.0
+        },
+        "idle_30": {
+          "position": [
+            -3.1,
+            -75.59
+          ],
+          "angle_deg": -23.2
+        },
+        "idle_85": {
+          "position": [
+            4.39,
+            -81.02
+          ],
+          "angle_deg": -19.9
+        },
+        "walk_ab": {
+          "position": [
+            -22.45,
+            -69.32
+          ],
+          "angle_deg": -18.0
+        },
+        "walk_bc": {
+          "position": [
+            46.3,
+            -89.5
+          ],
+          "angle_deg": -22.0
+        },
+        "walk_cd": {
+          "position": [
+            52.8,
+            -96.4
+          ],
+          "angle_deg": -26.0
+        },
+        "walk_da": {
+          "position": [
+            -9.42,
+            -77.01
+          ],
+          "angle_deg": -22.0
         }
       }
     }
@@ -160,13 +230,29 @@
   "clip_to_keys": {
     "idle": [
       "idle_a",
-      "idle_b"
+      "idle_08",
+      "idle_20",
+      "idle_15",
+      "idle_50",
+      "idle_30",
+      "idle_85",
+      "idle_b",
+      "idle_85",
+      "idle_30",
+      "idle_50",
+      "idle_15",
+      "idle_20",
+      "idle_08"
     ],
     "walk": [
       "walk_a",
+      "walk_ab",
       "walk_b",
+      "walk_bc",
       "walk_c",
-      "walk_d"
+      "walk_cd",
+      "walk_d",
+      "walk_da"
     ],
     "attack": [
       "attack_load",
