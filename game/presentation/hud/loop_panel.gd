@@ -31,6 +31,7 @@ var _toggles: Dictionary = {}
 var _limit_label: Label
 var _scope: Dictionary = {}
 var _rows: Dictionary = {}
+var _alert: bool = false
 
 
 func _init() -> void:
@@ -45,11 +46,14 @@ func update(model: Dictionary, covered: bool) -> void:
 	_scope = model.get("loop", {}).get("scope", {})
 	var view := ViewModel.status(model)
 	var was_shown := _strip.visible
-	_strip.visible = view["visible"] and not covered
+	# The farm, its way onward and a rematch's boss are on the centre plate (V101-D119).
+	_strip.visible = view["visible"] and not covered \
+		and not String(model.get("loop", {}).get("mode", "")) in ["FARM", "BOSS_REMATCH"]
 	if _strip.visible and not was_shown:
 		Motion.fade_in(_strip)
 	if _strip.visible:
 		_text.text = view["text"]
+		_alert = view["alert"]
 		# Bright gold: plain gold text falls under 4.5:1 on this strip at 720p.
 		_text.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT if view["alert"] else VoidTokens.INK)
 		_set_button(_go, String(view["go"]))
@@ -63,6 +67,18 @@ func update(model: Dictionary, covered: bool) -> void:
 		(_toggles[key] as Button).set_pressed_no_signal(_rows[key])
 		_style_toggle(_toggles[key], _rows[key])
 	_limit_label.text = str(_rows["retry_limit"])
+
+
+## How loud the strip is: 0 not shown, 1 a plain status, 2 an alert or an offer.
+func notice_rank() -> int:
+	if not _strip.visible:
+		return 0
+	return 2 if _go.visible or _stay.visible or _cancel.visible or _alert else 1
+
+
+## Yields to a louder notice without losing its state (one notice at a time, V101-D119).
+func set_notice_shown(on: bool) -> void:
+	_holder.modulate.a = 1.0 if on else 0.0
 
 
 func is_open() -> bool:

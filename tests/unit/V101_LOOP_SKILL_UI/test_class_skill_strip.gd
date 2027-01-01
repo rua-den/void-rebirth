@@ -150,24 +150,22 @@ func test_pool_and_slot_updates_are_independent_including_in_place_mutation() ->
 	assert_eq(strip.tiles[0].view["state"], Strip.READY)
 
 
-func test_empty_prompt_replaces_both_empty_tiles_without_moving_neighbors() -> void:
+## V101-D119: an empty class slot is a small "+"; the words are in its tooltip.
+func test_an_empty_slot_is_a_small_plus_with_the_words_in_its_tooltip() -> void:
 	var strip: Strip = autofree(Strip.new())
 	add_child(strip)
 	strip.show_state(_rage(0), [])
 	await wait_process_frames(2)
-	var initial := strip.get_combined_minimum_size()
-	var hint := strip.get_node("EmptyClassSkills") as Control
-	assert_true(hint.visible)
-	assert_false(strip.tiles[0].visible)
-	assert_false(strip.tiles[1].visible)
+	assert_null(strip.find_child("EmptyClassSkills", true, false))
+	for tile: Control in strip.tiles:
+		assert_true(tile.visible)
+		assert_eq(tile.size, Strip.EMPTY_SIZE)
+		assert_string_contains(tile.tooltip_text, "Menu › Skill Build")
 	strip.show_state(_rage(0), [_slot("warrior_whirl", 4000)])
 	await wait_process_frames(2)
-	assert_false(hint.visible)
-	assert_true(strip.tiles[0].visible)
-	assert_true(strip.tiles[1].visible)
-	assert_eq(strip.get_combined_minimum_size(), initial)
+	assert_eq(strip.tiles[0].size, Strip.TILE_SIZE, "an equipped slot is a full square")
+	assert_eq(strip.tiles[1].size, Strip.EMPTY_SIZE)
 	strip.show_state(_rage(0), [])
-	assert_true(hint.visible)
 	assert_null(strip.tiles[0].icon)
 
 
@@ -187,7 +185,8 @@ func test_rank_two_and_three_show_every_class_slot() -> void:
 		if count > 3:
 			assert_eq([strip.tiles[3].view["name"], strip.tiles[3].view["state"]], ["Slot 4", Strip.EMPTY])
 		strip.show_ranked(_rage(3500), [], count)
-		assert_eq(strip.tiles.filter(func(tile: Control) -> bool: return tile.visible), [])
+		assert_eq(strip.tiles.filter(func(tile: Control) -> bool: return tile.visible).size(), count)
+		assert_eq(strip.tiles.map(func(tile: Control) -> Vector2: return tile.custom_minimum_size).count(Strip.EMPTY_SIZE), count)
 		strip.show_ranked({}, [], count)
 		assert_false(strip.visible)
 		strip.show_ranked(_rage(3500), slots, count)

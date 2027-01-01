@@ -1,6 +1,7 @@
 extends Button
-## Round icon button for the equipped weapon's active skill. The label, hover frame, radial cooldown
-## sweep, ready glow and key hint are drawn here from a view dictionary produced by
+## Square icon button for the equipped weapon's active skill, the same size as the class slots
+## (V101-D119). The frame, radial cooldown sweep, ready glow and key hint are drawn here from a view
+## dictionary produced by
 ## SkillCooldownModel; the button owns no cooldown logic and starts nothing itself. A click presses
 ## the same `pressed` signal as before, so the caller keeps the scope-token request path.
 ## Busy is a soft dim. During a real cooldown the sweep is extrapolated between facade samples at
@@ -10,9 +11,10 @@ const Model = preload("res://game/presentation/hud/skill_cooldown_model.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const Style = preload("res://game/presentation/hud/hud_style.gd")
 
-const DIAMETER: float = 88.0
-const ICON_EXTENT: float = 54.0
-const AUTO_SIZE: Vector2 = Vector2(42.0, 17.0)
+const DIAMETER: float = 72.0
+const ICON_EXTENT: float = 40.0
+const AUTO_SIZE: Vector2 = Vector2(42.0, 15.0)
+const KEY_SIZE: Vector2 = Vector2(19.0, 16.0)
 const KEY_HINT: String = "Q"
 const AUTO_MARK: String = "AUTO"
 const SWEEP_STEPS: int = 90
@@ -26,8 +28,7 @@ var _dim: float = 1.0
 var _flash: float = 0.0
 var _dim_tween: Tween
 var _flash_tween: Tween
-var _sweep_center := Vector2.ZERO
-var _sweep_radius := 0.0
+var _sweep_size := Vector2.ZERO
 var _shortcut_value: Shortcut
 var _sweep_fraction: float = -1.0
 var _sweep_points: PackedVector2Array = PackedVector2Array()
@@ -38,6 +39,8 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	custom_minimum_size = Vector2(DIAMETER, DIAMETER)
 	size = custom_minimum_size
+	size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	clip_contents = true # The sweep is a circle wedge cut to the square.
 	flat = true
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -149,80 +152,69 @@ func _set_dim(value: float) -> void:
 
 
 func _draw() -> void:
-	var c := size * 0.5
-	var radius := minf(size.x, size.y) * 0.5 - 4.0
+	var area := Rect2(Vector2.ZERO, size)
 	var state: int = int(view.get("state", Model.State.UNAVAILABLE))
 	var ready_now := state == Model.State.READY
 	var cooling := state == Model.State.COOLDOWN
 	var tone := _dim
-	# Soft ready glow behind the plate (two rings; auto-cast is on, so ready is a state, not a prompt).
-	if ready_now:
-		draw_circle(c, radius + 3.0, Color(VoidTokens.GOLD_BRIGHT, 0.10))
-		draw_circle(c, radius + 6.0, Color(VoidTokens.GOLD_BRIGHT, 0.05))
-	draw_circle(c, radius, Color(Style.DISC, 0.97 * tone + 0.03))
+	draw_style_box(Style.tile_plate(&"active" if ready_now else &"normal"), area)
 	var parts := layout(size, cooling)
 	if _icon != null and not cooling:
 		draw_texture_rect(_icon, parts["icon"], false, Color(1.0, 1.0, 1.0, tone))
 	if cooling:
-		_draw_sweep(c, radius - 1.0, _current_sweep())
+		_draw_sweep(_current_sweep())
 		# Over the sweep, not under it, so the glyph stays readable while it recharges.
 		if _icon != null:
 			draw_texture_rect(_icon, parts["icon"], false, Style.COOLING_TINT)
 	# Rim: state colour and keyboard focus.
 	var rim := VoidTokens.PANEL_EDGE
-	var rim_width := 3.0
+	var rim_width := 2.0
 	if ready_now:
 		rim = VoidTokens.GOLD_BRIGHT
-		rim_width = 4.0
+		rim_width = 3.0
 	elif cooling:
 		rim = VoidTokens.GOLD_DEEP
 	elif state == Model.State.BUSY:
 		rim = Style.DISC_EDGE_DIM
 	if is_hovered() and not disabled:
 		rim = rim.lightened(0.25)
-	draw_arc(c, radius, 0.0, TAU, 48, rim, rim_width, true)
+	draw_rect(area.grow(-rim_width * 0.5), rim, false, rim_width)
 	if _flash > 0.0:
-		draw_circle(c, radius, Color(Style.FLASH, Style.FLASH.a * _flash))
+		draw_rect(area, Color(Style.FLASH, Style.FLASH.a * _flash))
 	if has_focus():
-		draw_arc(c, radius + 5.0, 0.0, TAU, 48, VoidTokens.INK, 3.0, true)
+		draw_rect(area.grow(-5.0), VoidTokens.INK, false, 2.0)
 	_draw_marks(parts, state != Model.State.UNAVAILABLE)
 
 
 static func layout(extent: Vector2, _cooling: bool) -> Dictionary:
 	var c := extent * 0.5
-	var radius := minf(extent.x, extent.y) * 0.5 - 4.0
-	var parts := {"icon": Rect2(c - Vector2.ONE * ICON_EXTENT * 0.5, Vector2.ONE * ICON_EXTENT),
-		"auto": Rect2(c + Vector2(-AUTO_SIZE.x * 0.5, radius - 13.0), AUTO_SIZE),
-		"key": Rect2(Vector2(extent.x - 21.0, 0.0), Vector2(21.0, 17.0))}
-	return parts
+	return {"icon": Rect2(c - Vector2.ONE * ICON_EXTENT * 0.5, Vector2.ONE * ICON_EXTENT),
+		"auto": Rect2(Vector2(c.x - AUTO_SIZE.x * 0.5, extent.y - AUTO_SIZE.y - 1.0), AUTO_SIZE),
+		"key": Rect2(Vector2(extent.x - KEY_SIZE.x, 0.0), KEY_SIZE)}
 
 
 ## Dark wedge over the part of the cooldown that is still left, starting at the top and shrinking
-## clockwise; the elapsed part is revealed and outlined by a lit arc. The wedge polygon is rebuilt
-## only when the 4-degree step changes.
-func _draw_sweep(c: Vector2, radius: float, quantized: float) -> void:
-	if quantized != _sweep_fraction or _sweep_center != c or _sweep_radius != radius:
+## clockwise. The polygon is rebuilt only when the 4-degree step changes.
+func _draw_sweep(quantized: float) -> void:
+	if quantized != _sweep_fraction or _sweep_size != size:
 		_sweep_fraction = quantized
-		_sweep_center = c
-		_sweep_radius = radius
-		_sweep_points = _wedge(quantized) if quantized > 0.0 else PackedVector2Array()
+		_sweep_size = size
+		_sweep_points = wedge(quantized) if quantized > 0.0 else PackedVector2Array()
 		for index: int in _sweep_points.size():
-			_sweep_points[index] = c + _sweep_points[index] * radius
-	if _sweep_points.is_empty():
-		return
-	draw_colored_polygon(_sweep_points, Style.SWEEP)
-	var elapsed := 1.0 - quantized
-	if elapsed > 0.0:
-		draw_arc(c, radius - 3.0, -PI * 0.5, -PI * 0.5 + elapsed * TAU, 32, VoidTokens.GOLD, 5.0, true)
+			_sweep_points[index] = size * 0.5 + _sweep_points[index] * size.x
+	if not _sweep_points.is_empty():
+		draw_colored_polygon(_sweep_points, Style.SWEEP)
 
 
-## Unit-circle wedge for a remaining fraction, centre first.
-static func _wedge(remaining_fraction: float) -> PackedVector2Array:
-	var start := -PI * 0.5 + (1.0 - remaining_fraction) * TAU
-	var steps := maxi(3, int(ceil(48.0 * remaining_fraction)))
+## Unit-circle wedge for a remaining fraction, centre first. A whole circle stops just short of
+## closing, so the polygon never touches itself.
+static func wedge(remaining_fraction: float) -> PackedVector2Array:
+	var left := minf(remaining_fraction, 0.995)
+	var start := -PI * 0.5 + (1.0 - left) * TAU
+	var steps := maxi(3, int(ceil(48.0 * left)))
 	var points := PackedVector2Array([Vector2.ZERO])
 	for step: int in steps + 1:
-		var angle := start + (remaining_fraction * TAU) * float(step) / float(steps)
+		var angle := start + (left * TAU) * float(step) / float(steps)
 		points.append(Vector2(cos(angle), sin(angle)))
 	return points
 
@@ -232,7 +224,7 @@ func _draw_marks(parts: Dictionary, show_auto: bool) -> void:
 	var font := get_theme_default_font()
 	var key_badge: Rect2 = parts["key"]
 	draw_style_box(Style.pill(), key_badge)
-	draw_string(font, key_badge.position + Vector2(0.0, 13.5), KEY_HINT, HORIZONTAL_ALIGNMENT_CENTER, key_badge.size.x, Style.FONT_KEY, VoidTokens.INK)
+	draw_string(font, key_badge.position + Vector2(0.0, 13.0), KEY_HINT, HORIZONTAL_ALIGNMENT_CENTER, key_badge.size.x, Style.FONT_KEY, VoidTokens.INK)
 	if show_auto:
 		var auto_badge: Rect2 = parts["auto"]
 		var mark := tr(AUTO_MARK)
@@ -240,4 +232,4 @@ func _draw_marks(parts: Dictionary, show_auto: bool) -> void:
 		var padding := maxf(0, width - auto_badge.size.x) * 0.5
 		auto_badge = auto_badge.grow_individual(padding, 0, padding, 0)
 		draw_style_box(Style.pill(), auto_badge)
-		draw_string(font, auto_badge.position + Vector2(0.0, 13.0), mark, HORIZONTAL_ALIGNMENT_CENTER, auto_badge.size.x, Style.FONT_AUTO, VoidTokens.INK_MUTED)
+		draw_string(font, auto_badge.position + Vector2(0.0, 12.0), mark, HORIZONTAL_ALIGNMENT_CENTER, auto_badge.size.x, Style.FONT_AUTO, VoidTokens.INK_MUTED)

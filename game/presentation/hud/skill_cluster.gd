@@ -1,47 +1,73 @@
 extends RefCounted
-## Builds the compact skill cluster: normal tile, the large active button, passive tile. Only the
-## equipped weapon's three skills appear, as icons with one short number each. The cluster owns no
-## state: `refresh` pushes the current family and one cooldown view into the same nodes.
+## The one centred skill bar of combat (V101-D119): rage above, then equal squares for the class
+## slots and the equipped weapon's active. The weapon's normal and passive tiles are not in combat
+## (V101-D111; the Pack shows them). The cluster owns no state: `refresh` pushes the current family
+## and one cooldown view into the same nodes.
 
 const SkillBtn = preload("res://game/presentation/hud/skill_button.gd")
-const Tile = preload("res://game/presentation/hud/skill_tile.gd")
 const Model = preload("res://game/presentation/hud/skill_cooldown_model.gd")
 const Facts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
+const Plate = preload("res://game/presentation/hud/hud_plate.gd")
 
 const KEY_NAME: String = "Q"
+const GAP: int = 8
+
+
+## The framed look of the skill bar and the utility row: the HUD plate, without its bleed, so the
+## layout rectangle is the visible box.
+static func chrome_box() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Plate.FILL
+	box.border_color = Plate.EDGE
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(10)
+	box.content_margin_left = 8.0
+	box.content_margin_right = 8.0
+	box.content_margin_top = 6.0
+	box.content_margin_bottom = 6.0
+	return box
 
 
 static func build(parent: Control, family: StringName, pressed: Callable) -> Dictionary:
-	var root := HBoxContainer.new()
+	var root := PanelContainer.new()
 	root.name = "SkillCluster"
-	root.add_theme_constant_override("separation", 10)
-	root.alignment = BoxContainer.ALIGNMENT_CENTER
-	root.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	root.add_theme_stylebox_override("panel", chrome_box())
+	root.size_flags_vertical = Control.SIZE_SHRINK_END
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(root)
-	var normal: Control = Tile.new()
-	normal.name = "SkillNormal"
-	root.add_child(normal)
+	var stack := VBoxContainer.new()
+	stack.name = "SkillStack"
+	stack.add_theme_constant_override("separation", 4)
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(stack)
+	var row := HBoxContainer.new()
+	row.name = "SkillRow"
+	row.add_theme_constant_override("separation", GAP)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(row)
 	var active: Button = SkillBtn.new()
 	active.name = "W2WeaponActive"
 	active.pressed.connect(pressed)
-	root.add_child(active)
-	var passive: Control = Tile.new()
-	passive.name = "SkillPassive"
-	root.add_child(passive)
-	var controls := {"root": root, "normal": normal, "active": active, "passive": passive}
+	row.add_child(active)
+	var controls := {"root": root, "stack": stack, "row": row, "active": active}
 	set_family(controls, family)
 	return controls
 
 
-## Re-skins the three tiles when the equipped family changes; cheap and idempotent.
+## Puts the class slots before the weapon skill and their resource bar above the whole bar.
+static func dock_strip(controls: Dictionary, strip: Control) -> void:
+	var row: HBoxContainer = controls["row"]
+	row.add_child(strip)
+	row.move_child(strip, 0)
+	var resource: Control = strip.get("resource_row")
+	resource.reparent(controls["stack"])
+	(controls["stack"] as VBoxContainer).move_child(resource, 0)
+
+
+## Re-skins the button when the equipped family changes; cheap and idempotent.
 static func set_family(controls: Dictionary, family: StringName, mastery_level: int = 0) -> void:
-	var active: Button = controls["active"]
-	var facts := Facts.for_family(family, mastery_level)
-	var normal: Dictionary = facts["normal"]
-	var passive: Dictionary = facts["passive"]
-	(controls["normal"] as Control).call("show_skill", normal["icon_id"], &"normal", normal["number"], normal["tip"])
-	(controls["passive"] as Control).call("show_skill", passive["icon_id"], &"passive", passive["number"], passive["tip"])
-	active.call("set_family", family)
+	(controls["active"] as Button).call("set_family", family)
 	controls["family"] = family
 	controls["mastery_level"] = mastery_level
 

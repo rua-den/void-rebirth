@@ -213,3 +213,18 @@ func test_each_slot_fits_its_longest_text() -> void:
 		var font := label.get_theme_font("font")
 		var needed := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, label.get_theme_font_size("font_size")).x * 1.08
 		assert_gte(label.size.x, needed, "slot %s label box %.1f fits %.1f" % [slot, label.size.x, needed])
+
+
+## V101-D119: one notice at a time. The standing lost note waits for the short notices; a message
+## or a warning card does not.
+func test_the_standing_lost_note_ranks_below_a_message() -> void:
+	var strip: Control = await _strip()
+	await wait_process_frames(2)
+	assert_eq(strip.call("notice_rank"), 0, "nothing shown")
+	strip.call("set_pack_loss", "Pack full  ·  3 oldest lost", false)
+	assert_eq(strip.call("notice_rank"), 2, "the standing note")
+	strip.call("show_text", "Save failed")
+	assert_eq(strip.call("notice_rank"), 4, "a message outranks it")
+	strip.call("show_text", "")
+	strip.call("set_pack_loss", "", false)
+	assert_eq(strip.call("notice_rank"), 0, "gone")

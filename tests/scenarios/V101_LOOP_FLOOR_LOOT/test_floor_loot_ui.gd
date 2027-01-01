@@ -390,7 +390,9 @@ func test_tags_hide_on_defeat_return_on_retry_and_never_claim_a_loss() -> void:
 	assert_string_contains(_feedback(), "ON THE FLOOR")
 	assert_false(_feedback().contains("LOST"))
 	var chips: ToastChips = _main.get("_toast_chips")
-	assert_eq(chips.pack_loss_text(), "Pack full  ·  %d on the floor" % rows.size())
+	assert_eq(chips.pack_loss_text(), "", "V101-D112: a waiting drop is not written out.")
+	assert_eq((_control("CombatInventory") as Button).text, "PACK  %d / %d  ·  +%d on floor" % [PACK, PACK, rows.size()])
+	assert_eq((_control("PickUpAllFloorLoot") as Button).text, "PICK UP ALL (%d)" % rows.size())
 	_die(_game)
 	await _settle()
 	assert_false((_main.get("_floor_loot") as Control).visible)
@@ -417,12 +419,12 @@ func test_only_a_full_floor_pushes_an_item_out_and_the_note_says_it_is_lost() ->
 	chips.push_reward(0, 0, 100, {}, 0, 0, ToastChips.WARN_FLOOR)
 	chips.note_floor(FloorLoot.CAPACITY, 0)
 	chips.note_floor(FloorLoot.CAPACITY, 2)
-	assert_eq(chips.pack_loss_text(), "Pack full  ·  20 on the floor  ·  2 oldest lost")
+	assert_eq(chips.pack_loss_text(), "Pack full  ·  2 oldest lost", "Only what is gone is written out.")
 	chips.note_floor(0, 0)
 	assert_eq(chips.pack_loss_text(), "", "An emptied floor ends its note.")
 	chips.push_reward(0, 0, 100, {}, 0, 0, ToastChips.WARN_FLOOR)
 	chips.note_floor(1, 0)
-	assert_eq(chips.pack_loss_text(), "Pack full  ·  1 on the floor")
+	assert_eq(chips.pack_loss_text(), "")
 
 
 ## No drop on the floor: neither the text nor the note on screen may claim one.
@@ -439,8 +441,7 @@ func test_return_then_start_claims_no_drops_on_the_empty_floor() -> void:
 		return
 	await _launch(SIZES[0])
 	await _drop_to(1)
-	var note := (_main.get("_toast_strip") as Control).find_child("PackLoss", true, false) as Control
-	assert_string_contains((note.find_children("*", "Label", true, false)[0] as Label).text, "on the floor")
+	assert_string_contains((_control("CombatInventory") as Button).text, "+1 on floor")
 	await _click("ReturnToMenu")
 	await _click("StartRun")
 	assert_eq(_game.app_state, MvpGame.AppState.RUNNING)

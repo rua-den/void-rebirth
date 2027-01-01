@@ -56,7 +56,9 @@ const KillStreakModel = preload("res://game/presentation/hud/kill_streak_model.g
 const KillStreakView = preload("res://game/presentation/hud/kill_streak_view.gd")
 var _kill_streak := KillStreakModel.new()
 var _kill_streak_view: KillStreakView
-const KILL_STREAK_TOP := 132.0
+const _KILL_STREAK_SIZE := Vector2(260.0, 22.0)
+## How long a standing message stays up in a fight (V101-D119).
+const _STEADY_NOTICE_MSEC: int = 4000
 var _audio: AudioDirector
 var _audio_panel: AudioPanel
 var _display_prefs: AudioPrefs
@@ -98,6 +100,10 @@ var _salvage_opener_rect := Rect2()
 var _salvage_swallow_pointer: bool = false
 var _feedback: String = ""
 var _feedback_expires_msec: int = 0
+var _steady_text: String = ""
+var _steady_until_msec: int = 0
+## A louder notice is up, so a claim toast waits its turn.
+var _claim_blocked: bool = false
 ## A completion message of the model that already had its few seconds. Guidance and failure notices
 ## are never stored here, and it is forgotten as soon as the model says something else.
 var _expired_message: String = ""
@@ -343,6 +349,7 @@ func _process(delta: float) -> void:
 		return
 	if _profile_ready:
 		_update_loop_toast()
+		_arbitrate_notices(delta)
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 	_sample_performance()
@@ -655,10 +662,7 @@ func _build_shell() -> void:
 	_kill_streak_view.hide()
 	_kill_streak_view.z_index = 401
 	add_child(_kill_streak_view)
-	_kill_streak_view.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_kill_streak_view.offset_left = -150.0
-	_kill_streak_view.offset_right = 150.0
-	_kill_streak_view.offset_top = KILL_STREAK_TOP
+	_kill_streak_view.size = _KILL_STREAK_SIZE
 	_root = VBoxContainer.new()
 	_root.add_theme_constant_override("separation", 28)
 	margin.add_child(_root)
@@ -711,9 +715,6 @@ func _build_shell() -> void:
 	_loop_panel = LoopPanel.new()
 	_loop_panel.settings_closed.connect(_restore_after_rebuild.bind("OpenLoopSettings"))
 	_loop_panel.z_index = 420
-	# The Auto farm strip draws over that spot; the streak moves under it while it shows.
-	_loop_panel.strip_changed.connect(func(bottom: float) -> void:
-		_kill_streak_view.offset_top = maxf(KILL_STREAK_TOP, bottom + 6.0))
 	add_child(_loop_panel)
 	_hud_status.item_rect_changed.connect(func() -> void:
 		if not _simulation_active:
@@ -1117,6 +1118,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false, staging_restore: b
 		_update_loop_panel(model)
 	_update_status(model)
 	_update_goal(model)
+	_arbitrate_notices(0.0)
 
 
 ## Drops show while the run is on. A defeat keeps them for the retry, but nothing can be picked
@@ -1191,7 +1193,11 @@ func _update_goal(model: Dictionary) -> void:
 	var view := _goals.current(model, Time.get_ticks_msec())
 	var in_menu := String(model.get("app_state", "MENU")) == "MENU"
 	_combat_goal.show_goal({} if in_menu else view)
-	(_combat_goal.get_parent() as Control).visible = _combat_goal.visible
+	if in_menu:
+		_combat_goal.forget()
+	else:
+		_combat_goal.announce(view, model)
+	(_combat_goal.get_parent() as Control).visible = _combat_goal.visible and _combat_goal.seconds_left > 0.0
 	if in_menu and is_instance_valid(_menu_goal):
 		_menu_goal.show_goal(view)
 	var goal := String(view.get("id", ""))
@@ -1200,19 +1206,66 @@ func _update_goal(model: Dictionary) -> void:
 		PlaytestTrace.event("next_goal_changed", {"goal_id": goal})
 
 
+## V101-D119: one notice at a time in a fight. Louder first: a save failure, a strip with an offer
+## or countdown, a message or warning, a claim toast, the quest banner, rewards and the standing
+## lost note, a plain status.
+## The quieter ones keep their state and come back; the banner's seconds run only while it is up.
+func _arbitrate_notices(delta: float) -> void:
+	if _loop_panel == null or _toast_strip == null or _combat_goal == null:
+		return
+	_place_kill_streak()
+	var state := String(_last_model.get("app_state", "MENU"))
+	var fighting := state in ["RUNNING", "PAUSED"]
+	var alarm: bool = _startup_load_failed or _quit_retry_required or _quit_stale_profile \
+		or not String(_last_model.get("save_notice", "")).is_empty()
+	var strip := _loop_panel.notice_rank()
+	var footer: int = _toast_strip.call("notice_rank")
+	var strip_wins := strip == 2 and not alarm
+	var footer_wins := not strip_wins and (footer == 4 or (alarm and footer > 0))
+	var busy := strip_wins or footer_wins
+	if _claim_blocked != (fighting and busy):
+		_claim_blocked = fighting and busy
+		_update_loop_toast()
+	var claim := _loop_toast != null and _loop_toast.visible
+	# A defeat keeps its own message and countdown: no quest banner beside them.
+	var goal := not state in ["MENU", "FAILED"] and _combat_goal.visible and _combat_goal.seconds_left > 0.0 \
+		and not (fighting and (busy or claim))
+	if goal:
+		_combat_goal.seconds_left -= delta
+	(_combat_goal.get_parent() as Control).visible = goal
+	# Reward chips, and the standing note of what a full Pack has cost, yield to the short notices.
+	var chips := footer in [1, 2] and not (strip_wins or claim or goal)
+	# A loss is read even beside a strip's offer (V101-D112): the footer and the strip do not overlap.
+	var loss: bool = strip_wins and _toast_strip.call("has_loss_warning")
+	_status_toast.modulate.a = 1.0 if not fighting or footer_wins or chips or loss else 0.0
+	# An offer's buttons stay clickable, so the strip that holds them is never only invisible.
+	_loop_panel.set_notice_shown(not fighting or strip == 2
+		or (strip == 1 and footer == 0 and not claim and not goal))
+
+
+## A small line under the wallet (V101-D119).
+func _place_kill_streak() -> void:
+	var plate: Variant = _hud_controls.get("side_plate")
+	if not _kill_streak_view.visible or not is_instance_valid(plate):
+		return
+	var rect := (plate as Control).get_global_rect()
+	_kill_streak_view.position = Vector2(rect.end.x - _KILL_STREAK_SIZE.x, rect.end.y + 7.0)
+	_kill_streak_view.size = _KILL_STREAK_SIZE
+
+
 ## Keeps the toast outside the fight zone: the right end of the combat status row, or beside the
 ## footer toast in the menu and on the Bounty Board opened from it. The open combat Pack reaches
 ## the status row, so toasts wait until it closes; so they do under the skill screen's cards.
 func _update_loop_toast() -> void:
 	if _loop_toast == null:
 		return
-	_loop_toast.set_held(_inventory_open or _skill_screen() != null, Time.get_ticks_msec())
+	_loop_toast.set_held(_inventory_open or _skill_screen() != null or _claim_blocked, Time.get_ticks_msec())
 	if not _loop_toast.visible:
 		return
 	var width: float = _loop_toast.custom_minimum_size.x
 	if _hud_status.visible:
 		var row := _hud_status.get_global_rect()
-		_loop_toast.position = Vector2(row.end.x - width, row.get_center().y - _loop_toast.size.y * 0.5)
+		_loop_toast.position = Vector2(row.end.x - width, row.end.y - _loop_toast.size.y) # Under the streak.
 	else:
 		var footer := _status_toast.get_global_rect()
 		_loop_toast.position = Vector2(footer.end.x + 20.0, footer.get_center().y - _loop_toast.size.y * 0.5)
@@ -1257,9 +1310,10 @@ func _build_presentation(model: Dictionary) -> void:
 	_inventory_inspection = Callable()
 	_inventory_toggle_button = null
 	_menu_inventory_button = null
-	# Reserve space for the detached exit button and class skills.
-	var split_controls := bool(model.get("v101", false)) and mode == "RUNNING"
-	_footer.add_theme_constant_override("separation", 16 if split_controls else 28)
+	_footer.add_theme_constant_override("separation", 28 if mode == "MENU" else 16)
+	# In a fight the toast slot and the utility row take the same room, which centres the skill bar.
+	_status_toast.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if mode == "MENU" else Control.SIZE_EXPAND
+	_status_toast.modulate.a = 1.0
 	_top_hud.visible = mode != "MENU"
 	_hud_status.visible = mode != "MENU"
 	_root.add_theme_constant_override("separation", _MENU_ROW_GAP if mode == "MENU" else _COMBAT_ROW_GAP)
@@ -1275,7 +1329,7 @@ func _build_presentation(model: Dictionary) -> void:
 		_show_pack_hint(PackPopup.selection(_pack_popup))
 	var tail := HBoxContainer.new()
 	tail.add_theme_constant_override("separation", 14)
-	tail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tail.size_flags_horizontal = Control.SIZE_EXPAND_FILL if mode == "MENU" else Control.SIZE_SHRINK_END
 	tail.alignment = BoxContainer.ALIGNMENT_END
 	tail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if bool(model.get("w2_playtest", false)):
@@ -1300,13 +1354,23 @@ func _build_presentation(model: Dictionary) -> void:
 		_guide_button = _widgets._button(_guide.caption(model), _toggle_guide)
 		_guide_button.name = "SessionGuide"
 		tail.add_child(_guide_button)
+	# In a fight these join the one utility row (V101-D119); the menu keeps them in its footer.
+	var utility: bool = mode != "MENU" and _hud_controls.has("utility_row")
 	if model.has("loop") and _loop_panel != null:
-		var settings_button := _widgets._button("AUTO RUN", _loop_panel.toggle_settings)
+		var settings_button: Button = _widgets.icon_button("retry", "Auto run settings", _loop_panel.toggle_settings, 24.0) \
+			if utility else _widgets._button("AUTO RUN", _loop_panel.toggle_settings)
 		settings_button.name = "OpenLoopSettings"
 		settings_button.tooltip_text = "Auto run settings"
-		tail.add_child(settings_button)
+		if utility:
+			CombatHud.add_utility(_hud_controls, settings_button)
+		else:
+			tail.add_child(settings_button)
 	if _audio_panel != null:
-		tail.add_child(_audio_panel.make_opener(_widgets))
+		var opener: Button = _audio_panel.make_opener(_widgets)
+		if utility:
+			CombatHud.add_utility(_hud_controls, opener)
+		else:
+			tail.add_child(opener)
 	_quit_button = null
 	if mode == "MENU" or not typed:
 		var retry_caption := "RETRY QUIT" if typed else "RETRY SAVE & QUIT"
@@ -1316,6 +1380,8 @@ func _build_presentation(model: Dictionary) -> void:
 		_quit_button.name = "QuitButton"
 		_quit_button.custom_minimum_size.x = 130.0
 		tail.add_child(_quit_button)
+	# An empty tail would still take a separation and push the skill bar off centre.
+	tail.visible = mode == "MENU" or tail.get_children().any(func(child: Control) -> bool: return child.visible)
 	_footer.add_child(tail)
 	_update_dynamic_hud(model)
 	_update_status(model)
@@ -2034,15 +2100,28 @@ func _update_status(model: Dictionary) -> void:
 	elif String(model.get("app_state", "")) != "MENU" and (_feedback.is_empty() or _feedback_chips) \
 			and _toast_chips.release_loss(Time.get_ticks_msec()):
 		# Renewed even over live reward feedback: the named card gets its full reading time.
-		_set_feedback(_toast_chips.pack_loss_text(), true)
+		var note := _toast_chips.pack_loss_text() # Empty while the drop only waits on the floor.
+		_set_feedback(note if not note.is_empty() else "Pack full", true)
 	var plain := Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else message))
 	if plain.is_empty() and not alarm and not is_instance_valid(_pack_popup) and _rank_picker_scope.is_empty():
 		plain = _guide.hint(model, not _new_pack_item.is_empty())
+	var app_state := String(model.get("app_state", ""))
+	if app_state == "MENU":
+		_steady_text = ""
+	elif app_state in ["RUNNING", "PAUSED"] and _feedback.is_empty() and notice.is_empty() and not alarm:
+		# In a fight a standing message is a notice like any other: it leaves after a while.
+		var now := Time.get_ticks_msec()
+		if plain != _steady_text:
+			_steady_text = plain
+			_steady_until_msec = now + _STEADY_NOTICE_MSEC
+		elif now >= _steady_until_msec:
+			plain = ""
 	_status.text = plain
 	if _feedback_chips and not _feedback.is_empty() and notice.is_empty():
 		_present_toast_chips()
 	else:
 		_present_toast_text(plain)
+	_arbitrate_notices(0.0)
 
 
 ## Plain messages are one clipped line in the fixed slot; empty text hides the toast.
@@ -2329,7 +2408,7 @@ func _screen_actions() -> Dictionary:
 		"select_character": choose,
 		"create_character": create,
 		"select_area": _game.select_area,
-		"start": func(): _dispatch(func(): return _game.start_run(revision), "Run started"),
+		"start": func(): _dispatch(func(): return _game.start_run(revision), ""), # The fight shows it (D119).
 		"start_rift": func(floor_id: int): _dispatch(func(): return _game.start_rift(floor_id, revision), "Void Rift started"),
 		"claim_rift": func(): _dispatch(func(): return _game.claim_rift(revision), "Rift Silver collected"),
 		"challenge_boss": func(area: StringName): _challenge_boss(area, character, revision),
@@ -2657,7 +2736,8 @@ func _reset_rank_picker(cancel_offer: bool = true) -> void:
 
 
 func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
-	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory, _render_fps_text, carried)
+	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory, _render_fps_text, carried,
+		func() -> void: _loop_panel.go_pressed.emit(_last_model.get("loop", {}).get("scope", {}).duplicate()))
 	var fps_label: Label = _hud_controls.get("render_fps")
 	if fps_label != null:
 		fps_label.visible = _debug_labels() or (_display_prefs != null and _display_prefs.show_fps)
@@ -2673,35 +2753,19 @@ func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
 	_content.add_child(edge_spacer)
 	if _inventory_panel != null:
 		_content.add_child(_inventory_panel)
-	# The run controls and skills share the middle of the footer; the fixed toast stays at the left.
-	var footer_gap := Control.new()
-	footer_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_footer.add_child(footer_gap)
-	CombatHud.build_controls(_footer, model, _widgets, _screen_actions(), _hud_controls)
-	if bool(model.get("w2_playtest", false)) and model.get("app_state") == "RUNNING":
-		# Icon skill cluster: normal and passive tiles around the equipped weapon's active button.
+	# The footer is the toast slot, the skill bar and the utility row (V101-D119).
+	var skills: bool = bool(model.get("w2_playtest", false)) and model.get("app_state") == "RUNNING"
+	if skills:
+		# Class slots and the equipped weapon's skill in one bar, the class resource above them.
 		_skill_cooldown = SkillCooldownModel.new()
-		# One row has no room for the class strip: it goes under the run controls, left of the cluster.
-		var run_column := VBoxContainer.new()
-		run_column.name = "RunColumn"
-		run_column.alignment = BoxContainer.ALIGNMENT_CENTER
-		# The run controls' plate is drawn past its own rect; the strip starts below it.
-		run_column.add_theme_constant_override("separation", int(Widgets.PANEL_BLEED.y) + 4)
-		var run_controls := _footer.get_child(-1) as Control
-		run_controls.size_flags_horizontal = Control.SIZE_SHRINK_END
-		run_controls.reparent(run_column)
-		_footer.add_child(run_column)
-		var strip := CombatHud.RankSkillStrip.new() # Hidden without a class resource pool.
-		run_column.add_child(strip)
-		_hud_controls["class_skill_strip"] = strip
-		var cluster_gap := Control.new()
-		cluster_gap.custom_minimum_size.x = 18.0
-		cluster_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_footer.add_child(cluster_gap)
 		_skill_controls = SkillCluster.build(_footer, StringName(model.get("weapon_family", "")), _request_w2_active)
+		var strip := CombatHud.RankSkillStrip.new() # Hidden without a class resource pool.
+		SkillCluster.dock_strip(_skill_controls, strip)
+		_hud_controls["class_skill_strip"] = strip
 		_hud_controls["w2_active_button"] = _skill_controls["active"]
 		_hud_controls["skill_cluster"] = _skill_controls
+	CombatHud.build_controls(_footer, model, _widgets, _screen_actions(), _hud_controls)
+	if skills:
 		_update_w2_active(model)
 		_update_class_skills(model)
 

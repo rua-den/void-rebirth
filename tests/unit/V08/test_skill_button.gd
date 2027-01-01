@@ -1,6 +1,6 @@
 extends GutTest
 ## V08: the icon skill button is a real Button that only presses when ready, follows the cooldown view,
-## keeps keyboard focus across busy/ready changes, and the cluster re-skins itself from content facts.
+## keeps keyboard focus across busy/ready changes, and the skill bar re-skins itself from content facts.
 
 const Model = preload("res://game/presentation/hud/skill_cooldown_model.gd")
 const Cluster = preload("res://game/presentation/hud/skill_cluster.gd")
@@ -32,16 +32,20 @@ func _build() -> Dictionary:
 	return controls
 
 
-func test_cluster_has_three_skills_and_a_round_active_button() -> void:
+## V101-D111/D119: the bar holds the one skill that is used; normal and passive left the fight.
+func test_the_bar_holds_a_square_active_button_and_no_passive_tiles() -> void:
 	var controls: Dictionary = await _build()
 	var button := controls["active"] as Button
 	assert_not_null(button)
 	assert_eq(button.name, &"W2WeaponActive")
 	assert_eq(button.custom_minimum_size, Vector2(SkillBtn.DIAMETER, SkillBtn.DIAMETER))
 	assert_eq(button.text, "", "icon button: no caption text")
-	assert_eq((controls["root"] as Node).get_child_count(), 3, "normal, active, passive")
-	assert_eq((controls["normal"] as Node).name, &"SkillNormal")
-	assert_eq((controls["passive"] as Node).name, &"SkillPassive")
+	var root := controls["root"] as Node
+	assert_eq(root.name, &"SkillCluster")
+	assert_eq((controls["row"] as Node).get_child_count(), 1, "the weapon skill, before any class strip docks")
+	assert_null(root.find_child("SkillNormal", true, false))
+	assert_null(root.find_child("SkillPassive", true, false))
+	assert_eq(SkillBtn.DIAMETER, 72.0, "the same square as a class slot")
 
 
 func test_only_ready_state_is_pressable_and_press_reaches_the_same_callable() -> void:
@@ -119,14 +123,17 @@ func test_key_shortcut_is_q_and_matches_the_hint() -> void:
 	assert_eq(SkillBtn.KEY_HINT, "Q")
 
 
-func test_family_change_reskins_tiles_from_authored_content() -> void:
+func test_family_change_reskins_the_button_and_the_tiles_read_authored_content() -> void:
 	var controls: Dictionary = await _build()
 	Cluster.set_family(controls, &"dagger")
 	var facts := Facts.for_family(&"dagger")
 	assert_eq((controls["active"] as SkillBtn).family(), &"dagger")
-	assert_eq((controls["normal"] as Control).number_text, facts["normal"]["number"])
-	assert_eq((controls["passive"] as Control).number_text, facts["passive"]["number"])
-	assert_string_contains((controls["normal"] as Control).tooltip_text, "Dagger")
+	# The menu still draws these tiles from the same facts.
+	for role: String in ["normal", "passive"]:
+		var tile: Tile = autofree(Tile.new())
+		tile.show_skill(StringName("skill_dagger_" + role), role, facts[role]["number"], facts[role]["tip"])
+		assert_eq(tile.number_text, facts[role]["number"])
+		assert_string_contains(tile.tooltip_text, "Dagger")
 
 
 func test_tooltip_reports_state_without_a_wall_of_text() -> void:
@@ -138,11 +145,18 @@ func test_tooltip_reports_state_without_a_wall_of_text() -> void:
 	assert_string_contains(Cluster.active_tooltip(&"sword", _view(Model.State.BUSY)), "Waiting")
 
 func test_all_present_skill_numbers_fit_clear_of_glyph_after_layout() -> void:
-	var controls: Dictionary = await _build()
+	var host := Control.new()
+	add_child_autofree(host)
+	var tiles := {}
+	for role: String in ["normal", "passive"]:
+		tiles[role] = Tile.new()
+		host.add_child(tiles[role])
+	await wait_process_frames(2)
 	for family: String in Registry.FAMILIES:
-		Cluster.set_family(controls, StringName(family))
 		for role: String in ["normal", "passive"]:
-			var tile: Tile = controls[role]
+			var tile: Tile = tiles[role]
+			var fact: Dictionary = Facts.for_family(StringName(family))[role]
+			tile.show_skill(StringName("skill_%s_%s" % [family, role]), role, fact["number"], fact["tip"])
 			if tile.number_text.is_empty():
 				assert_true(tile.number_layout().is_empty(), "%s %s has no pill" % [family, role])
 				continue
@@ -153,13 +167,13 @@ func test_all_present_skill_numbers_fit_clear_of_glyph_after_layout() -> void:
 			var measured := tile.get_theme_default_font().get_string_size(tile.number_text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1.0, number["font_size"]).x
 			assert_lte(measured, rect.size.x - 2.0 * Tile.PILL_PAD, "%s %s does not truncate" % [family, role])
-	Cluster.set_family(controls, &"dagger")
-	var passive: Tile = controls["passive"]
+	var passive: Tile = tiles["passive"]
+	passive.show_skill(&"skill_dagger_passive", "passive", Facts.for_family(&"dagger")["passive"]["number"], "")
 	assert_eq(passive.number_text, "+5% AGI")
 
 
 func test_cooling_keeps_full_icon_and_has_no_number_plate() -> void:
-	var extent := Vector2(88, 88)
+	var extent := Vector2.ONE * SkillBtn.DIAMETER
 	assert_eq(SkillBtn.layout(extent, true), SkillBtn.layout(extent, false))
 	assert_false(SkillBtn.layout(extent, true).has("number"))
 

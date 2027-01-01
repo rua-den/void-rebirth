@@ -892,8 +892,12 @@ func test_simulation_dashboard_cards_and_controls_fit_en_vi_720_and_1080() -> vo
 		return
 	var game := await _start_product()
 	var entry := _button("EnterSimulation")
-	assert_lte(entry.get_theme_constant("icon_max_width"), 28, "Entry uses a restrained HUD icon.")
-	assert_gt(entry.get_theme_constant("icon_max_width"), 0, "Entry icon has a bounded extent.")
+	# V101-D119: one of the icon buttons of the utility row, with a drawn chart glyph and a tooltip.
+	assert_eq([entry.text, entry.tooltip_text], ["", "Simulation"])
+	var glyph := entry.get_child(0) as Control
+	assert_not_null(glyph, "Entry shows its glyph.")
+	assert_true(entry.get_global_rect().grow(0.5).encloses(glyph.get_global_rect()), "The glyph stays in the button.")
+	assert_gte(minf(entry.size.x, entry.size.y), 44.0, "A full-size target.")
 	assert_true(await _pointer_press("EnterSimulation"))
 	var dashboard := _main.find_child("SimulationDashboard", true, false) as Control
 	var widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")

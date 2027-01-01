@@ -61,6 +61,8 @@ const CHEST_LIFT: float = 42.0
 ## Used when no rig/enemy height is known (tests, headless layers without an ArenaView parent).
 const DEFAULT_PLAYER_HEIGHT: float = 150.0
 const CHEST_FRACTION: float = 0.52
+## How far FxPainter.number_position lifts a number over its life.
+const _NUMBER_RISE: float = 44.0
 ## Candidate (x, y) offsets for a new floating number, tried in order until one is free.
 const _NUMBER_LANES: Array[Vector2] = [
 	Vector2(0.0, 0.0), Vector2(-34.0, -8.0), Vector2(34.0, -8.0), Vector2(0.0, -24.0),
@@ -1110,7 +1112,9 @@ func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, s
 	var lift: float = clampf(float(_heights.get(target_id, 0.0)) * (1.0 - CHEST_FRACTION) + 18.0, 26.0, 120.0)
 	var base: Vector2 = at + Vector2(0.0, -lift)
 	if target_id == _player_id and player_bar_top > 0.0:
-		base.y = at.y - _lift(target_id, int(row.get("generation", 0))).y - player_bar_top - 4.0
+		# Near the top edge it stays below the HUD, with room for its rise.
+		base.y = maxf(at.y - _lift(target_id, int(row.get("generation", 0))).y - player_bar_top - 4.0,
+			text_ceiling + _NUMBER_RISE)
 	var number: FxEffect = _spawn(FxEffect.Kind.NUMBER, base)
 	if number != null:
 		number.text = str(int(raw))
