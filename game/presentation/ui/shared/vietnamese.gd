@@ -118,6 +118,8 @@ Open Pack and equip a Sword or Wand.|Mở túi và trang bị kiếm hoặc đũ
 Tier I|Bậc I
 Tier II|Bậc II
 Tier III|Bậc III
+Tier IV|Bậc IV
+Tier V|Bậc V
 Tier II +|Từ bậc II
 Starter|Khởi đầu
 Different slot|Khác vị trí
@@ -821,10 +823,10 @@ Running|Đang chơi
 Unknown item template.|Mẫu vật phẩm không xác định.
 Rift Silver added to your Pack.|Đã thêm đồ Bạc từ khe nứt vào túi.
 Floor could not be saved. Previous rewards kept.|Không lưu được tầng này. Phần thưởng trước vẫn còn.
-Pack full. Make space to claim your Tier III Silver.|Túi đầy. Dọn chỗ để nhận đồ Bạc bậc III.
+Pack full. Make space to claim your Silver gear.|Túi đầy. Dọn chỗ để nhận đồ Bạc.
 Floor %d saved. Next floor exceeds combat limits.|Đã lưu tầng %d. Tầng tiếp theo vượt giới hạn chiến đấu.
 Floor %d cleared|Đã vượt tầng %d
-Tier III Silver|Đồ Bạc bậc III
+Silver gear|Đồ Bạc
 Skill queued|Đã xếp kỹ năng vào hàng chờ
 Could not create a shareable playtest log. Check project write access.|Không tạo được nhật ký chơi thử. Hãy kiểm tra quyền ghi vào dự án.
 Settings applied but could not be saved. Reopen Settings and close to retry.|Đã áp dụng nhưng chưa lưu được. Mở rồi đóng Cài đặt để thử lại.
@@ -1162,14 +1164,14 @@ closing|đóng
 Auto farm  ·  get stronger, then push on|Tự cày đồ  ·  mạnh hơn rồi tiến tiếp
 Auto run  ·  deaths on this wave: %d|Tự chạy  ·  số lần chết trong đợt này: %d
 VOID RIFT    ·    BEST %d|KHE NỨT HƯ KHÔNG    ·    KỶ LỤC %d
-Make room in your Pack and collect your Tier III Silver to enter again.|Dọn chỗ trong túi và nhận đồ Bạc bậc III để vào lại.
+Make room in your Pack and collect your Silver gear to enter again.|Dọn chỗ trong túi và nhận đồ Bạc để vào lại.
 CLAIM SILVER|NHẬN ĐỒ BẠC
 No further runs available.|Đã hết lượt chơi.
 Choose the next unlocked starting floor.|Chọn tầng xuất phát tiếp theo đã mở.
 ENTER RIFT|VÀO KHE NỨT
 FLOOR %d%s|TẦNG %d%s
 Threshold wave  ·  %d cogs|Đợt ngưỡng  ·  %d bánh răng
-Floor %d  ·  %s  ·  Tier III Silver|Tầng %d  ·  %s  ·  Đồ Bạc bậc III
+Floor %d  ·  %s  ·  Silver gear|Tầng %d  ·  %s  ·  Đồ Bạc
 No modifiers|Không có hiệu ứng đặc biệt
 One trail crosses the old prints and keeps going.|Một vệt dấu chân cắt ngang dấu cũ rồi kéo dài về phía trước.
 Rank I Lv.%d|Bậc I cấp %d

@@ -15,7 +15,7 @@ func setup(model: Dictionary, widgets: Widgets, actions: Dictionary) -> void:
 	_detail = widgets._wrapped_label("", 15, VoidTokens.INK, 0)
 	add_child(_detail)
 	if rift.pending:
-		_detail.text = "Make room in your Pack and collect your Tier III Silver to enter again."
+		_detail.text = "Make room in your Pack and collect your Silver gear to enter again."
 		var claim := widgets._button("CLAIM SILVER", actions.claim_rift)
 		claim.name = "ClaimRift"
 		Widgets.set_disabled(claim, not rift.has_room)
@@ -51,6 +51,6 @@ func _select(index: int) -> void:
 	_choice = index
 	var option: Dictionary = _options[index]
 	_floor.text = "FLOOR %d%s" % [option.floor, "   ›" if _options.size() > 1 else ""]
-	_detail.text = "Threshold wave  ·  %d cogs\n%s\nFloor %d  ·  %s  ·  Tier III Silver" % [
+	_detail.text = "Threshold wave  ·  %d cogs\n%s\nFloor %d  ·  %s  ·  Silver gear" % [
 		option.cogs, option.modifiers if not option.modifiers.is_empty() else "No modifiers",
 		option.floor + 9, option.next_boss]

@@ -58,7 +58,7 @@ static func tier_color(tier: int) -> Color:
 
 
 static func tier_name(tier: int) -> String:
-	return ["Starter", "Tier I", "Tier II", "Tier III"][clampi(tier, 0, 3)]
+	return ["Starter", "Tier I", "Tier II", "Tier III", "Tier IV", "Tier V"][clampi(tier, 0, 5)]
 
 
 static func create(for_entry: GearDisplay.Entry, extent: float, is_ghost: bool = false) -> Control:
