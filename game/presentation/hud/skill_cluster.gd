@@ -34,20 +34,24 @@ static func build(parent: Control, family: StringName, pressed: Callable) -> Dic
 
 
 ## Re-skins the three tiles when the equipped family changes; cheap and idempotent.
-static func set_family(controls: Dictionary, family: StringName) -> void:
+static func set_family(controls: Dictionary, family: StringName, mastery_level: int = 0) -> void:
 	var active: Button = controls["active"]
-	var facts := Facts.for_family(family)
+	var facts := Facts.for_family(family, mastery_level)
 	var normal: Dictionary = facts["normal"]
 	var passive: Dictionary = facts["passive"]
 	(controls["normal"] as Control).call("show_skill", normal["icon_id"], &"normal", normal["number"], normal["tip"])
 	(controls["passive"] as Control).call("show_skill", passive["icon_id"], &"passive", passive["number"], passive["tip"])
 	active.call("set_family", family)
 	controls["family"] = family
+	controls["mastery_level"] = mastery_level
 
 
-static func active_tooltip(family: StringName, view: Dictionary) -> String:
-	var active: Dictionary = Facts.for_family(family)["active"]
-	var tip: String = "%s  [%s]" % [active["tip"], KEY_NAME]
+static func active_tooltip(family: StringName, view: Dictionary, mastery_level: int = 0) -> String:
+	var active: Dictionary = Facts.for_family(family, mastery_level)["active"]
+	# The key stays on the first line, so the evolution line keeps its own translation.
+	var lines := String(active["tip"]).split("\n")
+	lines[0] = "%s  [%s]" % [lines[0], KEY_NAME]
+	var tip := "\n".join(lines)
 	match int(view.get("state", Model.State.UNAVAILABLE)):
 		Model.State.COOLDOWN:
 			return "%s\nReady in %ss" % [tip, view.get("seconds_text", "")]

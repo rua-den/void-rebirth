@@ -3,7 +3,9 @@ extends RefCounted
 ## Each clause has a type and the exact named arguments below.
 
 const PRESETS := ["aggressive", "balanced", "defensive"]
-const SLOTS := ["class_1", "class_2", "weapon"]
+## V101-D97: class slots in cast order; a rank fills as many as it has, the rest stay empty.
+const CLASS_SLOTS := ["class_1", "class_2", "class_3", "class_4"]
+const SLOTS := ["class_1", "class_2", "class_3", "class_4", "weapon"]
 const IDS := ["r1", "r2", "r3", "r4", "r5", "r6"]
 const CONDITIONS := {
 	"self_hp_below": ["pct"], "self_hp_above": ["pct"], "resource_at_least": ["n"],

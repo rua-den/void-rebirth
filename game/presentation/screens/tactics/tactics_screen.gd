@@ -12,6 +12,8 @@ var _draft: Dictionary
 var _initial: Dictionary
 var _profession: String
 var _slots := {}
+## Class slots on screen: two at least, more when the rank or the saved build has them.
+var _class_count := 2
 var _counts: Dictionary
 var _apply: Callable
 var _panel: VBoxContainer
@@ -32,7 +34,9 @@ func setup(model: Dictionary, widgets: Widgets, apply: Callable) -> void:
 	_draft = _initial.duplicate(true)
 	_slots.weapon = String(model.get("weapon_family", ""))
 	for i in info.slots.size():
-		_slots[Rules.SLOTS[i]] = String(info.slots[i])
+		_slots[Rules.CLASS_SLOTS[i]] = String(info.slots[i])
+	_class_count = clampi(maxi(RankRules.class_slots(StringName(model.get("rank_id", ""))), info.slots.size()),
+		2, Rules.CLASS_SLOTS.size())
 	var shade := ColorRect.new()
 	shade.color = Color("090d19f5")
 	shade.theme = Theme_
@@ -88,7 +92,7 @@ func _refresh() -> void:
 	for preset: String in Rules.PRESETS:
 		_button(top, preset.capitalize(), _preset.bind(preset), _draft.preference == preset)
 	var slots := _line()
-	for slot: String in ["weapon", "class_1", "class_2"]:
+	for slot: String in ["weapon"] + Rules.CLASS_SLOTS.slice(0, _class_count):
 		var id: String = _slots.get(slot, "")
 		var icon := _widgets.icon_rect("lock" if id == "" or slot != "weapon" else "weapon_" + id, 40.0)
 		slots.add_child(icon)
@@ -96,7 +100,13 @@ func _refresh() -> void:
 		if id != "" and slot != "weapon":
 			icon.texture = Glyphs.texture(StringName(id))
 			caption = Skills.skill_name(StringName(id))
-		_label(slots, slot.capitalize() + "   /   " + caption).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# With three or four class slots one line each is too narrow: name under slot.
+		var label := _label(slots, slot.capitalize() + ("   /   " if _class_count == 2 else "\n") + caption)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if _class_count > 2:
+			label.clip_text = true
+			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			label.tooltip_text = caption
 	_panel.add_child(HSeparator.new())
 	if _editing < 0:
 		_label(_line(), "Priority runs from top to bottom. All conditions in a row must match. Use separate rows for OR.", &"MutedLabel")
@@ -180,7 +190,8 @@ func _picker(line: HBoxContainer, options: Array, selected: String, change: Call
 	line.add_child(picker)
 	for option: String in options:
 		picker.add_item(option.capitalize().replace("Hp", "HP"))
-		if _profession == "base" and option == "resource_at_least":
+		var locked_slot := Rules.CLASS_SLOTS.find(option) >= _class_count
+		if locked_slot or (_profession == "base" and option == "resource_at_least"):
 			picker.set_item_disabled(picker.item_count - 1, true)
 	picker.select(options.find(selected))
 	picker.item_selected.connect(func(i: int) -> void: change.call(String(options[i])))

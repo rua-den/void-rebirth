@@ -236,7 +236,7 @@ func test_rank_three_takes_the_same_path() -> void:
 	assert_eq(_reopen()._v101.snapshot(), accepted)
 
 
-## The wave shows two slots; a Rank II save that already holds three must still spawn.
+## A Rank II save that already holds three slots spawns with all three.
 func test_a_third_slotted_skill_does_not_block_a_rank_two_start() -> void:
 	if not _guard():
 		return
@@ -262,3 +262,103 @@ func _slot_a_third(row: Dictionary) -> void:
 		if slotted.accepted:
 			row.merge(slotted.row, true)
 			return
+
+
+## V101-D97: every class slot of the rank is filled by the menu command, saved, reloaded and
+## bound in slot order. Cast order itself is pinned on the host (test_class_auto_cast_host.gd).
+func test_three_and_four_slots_are_applied_saved_reloaded_and_cast() -> void:
+	for row: Array in [[&"lv80_ready", 3], [&"lv150_ready", 4]]:
+		if not _guard():
+			return
+		var game := _fixture(row[0])
+		_promote(game)
+		game = _edit(game, _learn_every_active)
+		var order: Array = game._v101.selected_row()["learned_skills"].keys().filter(
+			func(id: String) -> bool: return V101SkillCatalog.find(StringName(id)).kind == SkillNodeDef.ACTIVE)
+		order.sort()
+		order.reverse()
+		order = order.slice(0, row[1])
+		assert_eq(order.size(), row[1])
+		var scope := {"character_id": String(HERO), "profile_revision": game._v101.revision()}
+		var applied := game.apply_skill_loadout(order, scope)
+		assert_true(applied.accepted, "%s %s" % [applied, game.last_message])
+		game = _reopen()
+		assert_eq(Array(game._v101.selected_row()["skill_loadout"]), order)
+		assert_eq(game.get_read_model()["tactics"]["slots"], order)
+		assert_true(game.select_area(&"area_01").accepted, game.last_message)
+		assert_true(game.start_run(game._v101.revision()).accepted, game.last_message)
+		game.clock().set_process(false)
+		assert_eq(game.class_skill_status()["class_slots"].map(
+			func(slot: Dictionary) -> String: return String(slot["skill_id"])), order)
+		var cast := {}
+		for ignored: int in 7200:
+			for slot: Dictionary in game.class_skill_status().get("class_slots", []):
+				if int(slot["cooldown_remaining"]) > 0:
+					cast[String(slot["skill_id"])] = true
+			if cast.size() == order.size() or game.step() == null:
+				break
+		assert_eq(cast.size(), order.size(), "every slot casts: %s" % [cast.keys()])
+		assert_true(game.return_to_menu().accepted, game.last_message)
+		_close()
+		_wipe()
+
+
+## Every class active, with the passives and ranks its branch gate asks for.
+func _learn_every_active(row: Dictionary) -> void:
+	var progressed := true
+	while progressed:
+		progressed = false
+		for skill: SkillNodeDef in V101SkillCatalog.for_class(&"warrior"):
+			if skill.kind == SkillNodeDef.CAPSTONE:
+				continue
+			var learned := SkillLoadoutTransaction.stage(row, SkillLoadoutTransaction.LEARN, skill.skill_id)
+			if not learned.accepted:
+				learned = SkillLoadoutTransaction.stage(row, SkillLoadoutTransaction.RANK_UP, skill.skill_id)
+			if learned.accepted:
+				row.merge(learned.row, true)
+				progressed = true
+
+
+func test_confirming_the_same_promotion_twice_is_refused() -> void:
+	if not _guard():
+		return
+	var game := _fixture(&"lv80_ready")
+	var offer := _offer(game)
+	assert_true(offer.accepted, str(offer))
+	assert_true(game.confirm_rank_up(int(offer.action_id)).accepted, game.last_message)
+	var before := game._v101.snapshot()
+	var bytes := _bytes()
+	var again := game.confirm_rank_up(int(offer.action_id))
+	assert_eq([again.accepted, again.reason], [false, &"rank_up_stale"])
+	assert_eq(game._v101.snapshot(), before)
+	assert_eq(_bytes(), bytes)
+
+
+## V101-D95: the promotion buys five levels; EXP earned afterwards levels the character and
+## leaves the rest of the bank alone.
+func test_rank_two_earns_xp_while_more_than_five_levels_stay_banked() -> void:
+	if not _guard():
+		return
+	var table := ExpFixtureData.for_rank(ExpFixtureData.w1_table(), &"rank_2")
+	var banked := table.exp_to_next(80) * 8 + 1234
+	var game := _edit(_fixture(&"lv80_ready"), func(row: Dictionary) -> void: row["exp_reserve"] = banked)
+	_promote(game)
+	var left := banked - table.exp_to_next(80) * 5
+	var row := game._v101.selected_row()
+	assert_eq([row["level"], row["exp"], row["exp_reserve"]], [85, 0, left])
+	game = _edit(game, func(edited: Dictionary) -> void: edited["exp"] = table.exp_to_next(85) - 1)
+	assert_true(game.select_area(&"area_01").accepted, game.last_message)
+	var started := game.start_run(game._v101.revision())
+	assert_true(started.accepted, "%s %s" % [started, game.last_message])
+	if not started.accepted:
+		return
+	game.clock().set_process(false)
+	for ignored: int in 5400:
+		if int(game._v101.selected_row()["level"]) > 85 or game.step() == null:
+			break
+	assert_true(game.return_to_menu().accepted, game.last_message)
+	row = game._v101.selected_row()
+	assert_eq([row["level"], row["exp_reserve"]], [86, left])
+	assert_gt(int(row["exp"]), 0)
+	var accepted := game._v101.snapshot()
+	assert_eq(_reopen()._v101.snapshot(), accepted)

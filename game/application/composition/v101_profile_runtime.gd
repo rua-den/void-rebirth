@@ -490,6 +490,7 @@ func skill_build() -> Dictionary:
 		"known_capstones": row["known_capstones"], "skill_books": SkillLoadoutTransaction.skill_books(row),
 		"available": SkillLoadoutTransaction.available(_skill_tree(StringName(row["class_id"]))),
 		"character_id": String(selected_id()), "weapon_family": String(weapon_family()),
+		"mastery_by_family": row["mastery_by_family"].duplicate(),
 		"revision": _revision,
 		"respec_cost": SkillLoadoutTransaction.respec_cost(int(row["level"])),
 		"gold": int(row["wallet"]["gold"])}
@@ -1213,6 +1214,11 @@ func rank_up_status() -> Dictionary:
 		"profession": String(row["class_id"]), "target_rank": String(target),
 		"requirements": requirements, "saved": saved, "ready": saved and missing.is_empty(),
 		"refunded_points": int(row["earned_attribute_points"]) - int(row["unspent_attribute_points"])}
+
+
+## Equipped Gear Score of the selected character (V101-D94), for display.
+func gear_score() -> int:
+	return GearScore.of_character(_items, selected_id())
 
 
 ## One quote for Rank II or III; `confirm_rank_up` stages it again from the same verified save.

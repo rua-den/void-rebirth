@@ -16,13 +16,27 @@ static var _cache: Dictionary = {}
 
 
 ## `{family, name, normal, active, passive}`. Each role is
-## `{icon_id, number, tip, cooldown_ticks}` (cooldown only on the active). Cached per family.
-static func for_family(family: StringName) -> Dictionary:
-	if _cache.has(family):
-		return _cache[family]
-	var facts := _build(family)
-	_cache[family] = facts
+## `{icon_id, number, tip, cooldown_ticks}` (cooldown only on the active). Cached per family and
+## evolution step: `mastery_level` of that family gives the evolved active values (V101-D99).
+static func for_family(family: StringName, mastery_level: int = 0) -> Dictionary:
+	var row := V101WeaponEvolution.row_for(mastery_level)
+	var step: int = 0 if row == null else row.mastery_level
+	var key := [family, step]
+	if _cache.has(key):
+		return _cache[key]
+	var facts := _build(family, step)
+	_cache[key] = facts
 	return facts
+
+
+## Effective mastery level of `family` in a read model carrying `mastery_by_family`, `level` and
+## `rank_id`; 0 when it carries no bank.
+static func mastery_level(read_model: Dictionary, family: StringName) -> int:
+	var banks: Variant = read_model.get("mastery_by_family")
+	if not banks is Dictionary:
+		return 0
+	return maxi(0, V101WeaponMasteryRules.effective_level(int((banks as Dictionary).get(String(family), 0)),
+		int(read_model.get("level", 0)), StringName(read_model.get("rank_id", "base"))))
 
 
 static func clear_cache() -> void:
@@ -33,7 +47,7 @@ static func family_name(family: StringName) -> String:
 	return String(FAMILY_NAMES.get(family, String(family).capitalize()))
 
 
-static func _build(family: StringName) -> Dictionary:
+static func _build(family: StringName, step: int) -> Dictionary:
 	var name := family_name(family)
 	var out := {
 		"family": family, "name": name,
@@ -55,6 +69,7 @@ static func _build(family: StringName) -> Dictionary:
 			out["normal"]["tip"] += " x%d hits" % normal.impact_offsets.size()
 	var active := V101W2BaseWeaponContent.active_spec(family, ValidationResult.new())
 	if active != null:
+		_evolve_spec(active, step)
 		var cooldown := active.cooldown_ticks
 		out["active"]["cooldown_ticks"] = cooldown
 		out["active"]["number"] = seconds_text(cooldown)
@@ -62,6 +77,8 @@ static func _build(family: StringName) -> Dictionary:
 			&"knuckle_dusters": "Shockwave Punch", &"crossbow": "Bolt Burst", &"bow": "Piercing Arrow",
 			&"dual_blades": "Flurry", &"spellbook": "Arcane Sigil", &"rod": "Chain Lightning", &"curved_sword": "Spinning Dash"}.get(family, name + " active skill")
 		out["active"]["tip"] = "%s · %s · %s cooldown" % [label, _active_damage_text(active), seconds_text(cooldown)]
+		if step > 0:
+			out["active"]["tip"] += "\n" + evolution_text(step)
 	var passive := V101W2BaseWeaponContent.equipped_passive(family, ValidationResult.new())
 	if passive != null:
 		var parts := _passive_parts(passive)
@@ -88,6 +105,28 @@ static func _build(family: StringName) -> Dictionary:
 			out["passive"]["number"] = chip.get_slice(" ", 0) if chip.length() > 8 else chip
 			out["passive"]["tip"] = "%s passive · %s while equipped" % [name, ", ".join(parts)]
 	return out
+
+
+## The evolution line of an evolved weapon active (V101-D99); empty before the first step. It is
+## only added for a caller that passes the family's mastery level.
+static func evolution_text(mastery_level: int) -> String:
+	var row := V101WeaponEvolution.row_for(mastery_level)
+	if row == null:
+		return ""
+	var text := "Evolved at mastery %d: +%s damage" % [row.mastery_level, percent_text(row.damage_bps - StatRegistry.BPS)]
+	if row.cooldown_bps < StatRegistry.BPS:
+		text += ", -%s cooldown" % percent_text(StatRegistry.BPS - row.cooldown_bps)
+	return text
+
+
+## The spec is a fresh display record; the coefficients match V101WeaponEvolution.evolved.
+static func _evolve_spec(spec: V101W2BaseWeaponContent.ActiveSpec, step: int) -> void:
+	spec.basis_points = V101WeaponEvolution.damage_value(spec.basis_points, step)
+	spec.attribute_basis_points = V101WeaponEvolution.damage_value(spec.attribute_basis_points, step)
+	for index: int in spec.chain_coefficients.size():
+		spec.chain_coefficients[index] = V101WeaponEvolution.damage_value(spec.chain_coefficients[index], step)
+	spec.zone_coefficient_bps = V101WeaponEvolution.damage_value(spec.zone_coefficient_bps, step)
+	spec.cooldown_ticks = V101WeaponEvolution.cooldown_value(spec.cooldown_ticks, step)
 
 
 static func _blank(family: StringName, role: StringName, tip: String) -> Dictionary:

@@ -633,6 +633,8 @@ You have|bạn có
 Defeat Gearwright for a Skill Book|Hạ Thợ Máy để nhận sách kỹ năng
 Capstone|Tuyệt kỹ
 s cooldown| giây hồi chiêu
+Evolved at mastery 40: +15% damage|Tiến hóa ở độ thành thạo 40: +15% sát thương
+Evolved at mastery 80: +30% damage, -15% cooldown|Tiến hóa ở độ thành thạo 80: +30% sát thương, -15% hồi chiêu
 Learn it before slotting|Học trước khi gán vào ô
 Passives are always on once learned|Nội tại luôn có hiệu lực sau khi học
 First|Trước
@@ -1844,4 +1846,15 @@ Meet every requirement to promote.|Đạt đủ mọi yêu cầu để thăng b�
 Cannot promote yet. Check the requirements.|Chưa thể thăng bậc. Hãy xem lại yêu cầu.
 Promoted to %s. %d attribute points refunded.|Đã lên %s. Hoàn lại %d điểm thuộc tính.
 Could not save. Nothing changed.|Không lưu được. Không có gì thay đổi.
+Auto-cast order: slot 1, slot 2, slot 3, weapon skill.|Thứ tự tự thi triển: ô 1, ô 2, ô 3, kỹ năng vũ khí.
+Auto-cast order: slot 1, slot 2, slot 3, slot 4, weapon skill.|Thứ tự tự thi triển: ô 1, ô 2, ô 3, ô 4, kỹ năng vũ khí.
+Clear Slot %d.|Gỡ chiêu ở ô %d.
+Clear Slot %d. Later skills move up one slot.|Gỡ chiêu ở ô %d. Các chiêu phía sau chuyển lên một ô.
+Refund %d learned skills (%d SP) and empty all %d slots? Costs %d of your %d gold.|Hoàn điểm cho %d kỹ năng đã học (%d điểm) và gỡ chiêu ở cả %d ô? Tốn %d trong số %d vàng của bạn.
+Refund %d learned skill (%d SP) and empty all %d slots? Costs %d of your %d gold.|Hoàn điểm cho %d kỹ năng đã học (%d điểm) và gỡ chiêu ở cả %d ô? Tốn %d trong số %d vàng của bạn.
+Promotion not applied: this request is out of date. Nothing changed.|Chưa thăng bậc: yêu cầu này đã cũ. Không có gì thay đổi.
+Class 3|Nghề 3
+Class 4|Nghề 4
+class_3|Nghề 3
+class_4|Nghề 4
 """

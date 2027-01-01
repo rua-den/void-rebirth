@@ -9,6 +9,95 @@ const SPEEDS: Array[int] = [1, 2, 4]
 const RETRY_ICON_EXTENT: int = 28
 const RENDER_FPS_UNAVAILABLE := "FPS —"
 
+
+## V101-D97: with three or four class slots the strip's tiles become a two by two grid of compact
+## ones, so the footer keeps the width it has at Rank I.
+class RankSkillStrip extends "res://game/presentation/hud/class_skill_strip.gd":
+	const COMPACT_SIZE := Vector2(148.0, 46.0)
+
+	class CompactTile extends Tile:
+		func _init() -> void:
+			super()
+			custom_minimum_size = COMPACT_SIZE
+
+		func _set_title(source: String) -> void:
+			var font := get_theme_default_font()
+			var title := tr(source)
+			_title.clear()
+			_title.add_string(title, font, _fit(font, title, 16, COMPACT_SIZE.x - 48.0, 13))
+
+		func _set_cost(source: String) -> void:
+			_cost_text = tr(source)
+			_cost_size = _fit(get_theme_default_font(), _cost_text, 15, COMPACT_SIZE.x - 48.0, 13)
+
+		## Name over one status line: the cost (red when unaffordable), "Waiting" or "Empty".
+		func _draw() -> void:
+			if view.is_empty():
+				return
+			var state: StringName = view["state"]
+			draw_style_box(Style.tile_plate(&"active" if state == READY else &"normal"),
+				Rect2(Vector2.ZERO, size))
+			var font := get_theme_default_font()
+			_title.width = size.x - 48.0
+			_title.draw(get_canvas_item(), Vector2(43.0, 3.0),
+				VoidTokens.INK_MUTED if state == EMPTY else VoidTokens.INK)
+			if icon != null:
+				draw_texture_rect(icon, Rect2(5.0, 6.0, 34.0, 34.0), false,
+					Color.WHITE if state == READY else INACTIVE_ICON)
+			var line := _cost_text
+			var color := VoidTokens.GOLD_BRIGHT if state == READY else VoidTokens.INK_MUTED
+			if state == EMPTY or state == WAITING:
+				line = tr(view["detail"])
+			elif not view["affordable"]:
+				color = VoidTokens.DANGER
+			draw_string(font, Vector2(43.0, 38.0), line, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48.0,
+				_cost_size if line == _cost_text else 15, color)
+			if state == COOLDOWN:
+				var track := Rect2(8.0, size.y - 6.0, size.x - 16.0, 3.0)
+				draw_rect(track, Style.TRACK_EMPTY)
+				track.size.x *= view["fraction"]
+				draw_rect(track, COOLDOWN_FILL)
+
+	var _ranked_seen: Array = []
+
+	## `count` is the rank's class slot count. Safe to call every frame.
+	func show_ranked(class_resource: Dictionary, class_slots: Array, count: int) -> void:
+		if count > SLOT_COUNT and tiles.size() < count:
+			_use_grid(count)
+		show_state(class_resource, class_slots)
+		var seen := [class_resource, class_slots]
+		if tiles.size() == SLOT_COUNT or seen == _ranked_seen:
+			return
+		_ranked_seen = seen.duplicate(true)
+		var amount := int(class_resource.get("amount_x100", 0))
+		var resource_name := String(class_resource.get("id", "")).capitalize()
+		for index: int in range(SLOT_COUNT, tiles.size()):
+			tiles[index].visible = not class_slots.is_empty()
+			tiles[index].show_view(_slot_view(index, class_slots, amount, resource_name))
+
+	func _use_grid(count: int) -> void:
+		for tile: Tile in tiles:
+			remove_child(tile)
+			tile.queue_free()
+		tiles.clear()
+		var grid := GridContainer.new()
+		grid.name = "ClassSlotGrid"
+		grid.columns = 2
+		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		grid.add_theme_constant_override("h_separation", 4)
+		grid.add_theme_constant_override("v_separation", 4)
+		add_child(grid)
+		for index: int in count:
+			var tile := CompactTile.new()
+			tile.name = "ClassSlot%d" % (index + 1)
+			grid.add_child(tile)
+			tiles.append(tile)
+		# The new tiles are blank: let the next frame fill them.
+		_seen_resource = {}
+		_seen_slots = []
+		_ranked_seen = []
+
+
 ## Read-only combat status, icon first. Top row: player plate (upper left), wave plate (upper centre),
 ## Pack plate (upper right). Run controls live in a compact bottom bar. Values are numbers beside an
 ## icon; names and explanations live in tooltips. The builder has no

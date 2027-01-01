@@ -4,8 +4,9 @@ extends RefCounted
 ## that kind of goal does not exist for this character right now.
 
 
+## `gear_score` is the equipped score a Rank II or III requirement is read against.
 static func build(row: Dictionary, catalog: WorldCatalog, cleared: Callable, table: LevelingTable,
-		family: StringName) -> Dictionary:
+		family: StringName, gear_score: int = 0) -> Dictionary:
 	var level := int(row.get("level", 1))
 	var exp := int(row.get("exp", 0))
 	var rank := StringName(row.get("rank_id", AttributeAllocation.BASE))
@@ -14,7 +15,8 @@ static func build(row: Dictionary, catalog: WorldCatalog, cleared: Callable, tab
 		"area_gate": _next_gate(catalog, cleared, level, exp, rank, table),
 		"attribute_points": int(row.get("unspent_attribute_points", 0)),
 		"new_area": _new_area(row, catalog, cleared, level, rank),
-		"promotion_ready": _promotion_ready(row, level)}
+		"promotion_ready": _promotion_ready(row, level), "rank_id": String(rank),
+		"rank_up": _rank_up(row, catalog, table, gear_score)}
 
 
 ## The first open area beyond the first one that no wave has been cleared in yet.
@@ -35,6 +37,32 @@ static func _new_area(row: Dictionary, catalog: WorldCatalog, cleared: Callable,
 static func _promotion_ready(row: Dictionary, level: int) -> bool:
 	return (row.get("rank_id") == String(AttributeAllocation.BASE) and level >= AttributeAllocation.BASE_CAP
 		and bool(row.get("world_progress", {}).get("foundation_complete", false)))
+
+
+## V101-D91/D92: what still separates a ranked character from Rank II or III. Empty for Base
+## (its promotion is `promotion_ready`) and at the top rank.
+static func _rank_up(row: Dictionary, catalog: WorldCatalog, table: LevelingTable,
+		gear_score: int) -> Dictionary:
+	var target := RankRules.next(StringName(row.get("rank_id", AttributeAllocation.BASE)))
+	var need := AdvancementGate.requirements(target)
+	if need.is_empty():
+		return {}
+	var facts := AdvancementGate.capture(&"", 0, row, gear_score)
+	var values := {AdvancementGate.MISSING_LEVEL: [facts.level, need.level],
+		AdvancementGate.MISSING_AREA_CLEAR: [0, 1],
+		AdvancementGate.MISSING_RIFT_FLOOR: [facts.rift_best_floor, need.rift_floor],
+		AdvancementGate.MISSING_FRAGMENTS: [facts.class_fragments, need.class_fragments],
+		AdvancementGate.MISSING_GEAR_SCORE: [facts.gear_score, need.gear_score]}
+	var missing: Array[Dictionary] = []
+	for id: StringName in AdvancementGate.missing(target, facts):
+		var entry := {"id": String(id), "have": int(values[id][0]), "need": int(values[id][1])}
+		if id == AdvancementGate.MISSING_AREA_CLEAR:
+			var area := catalog.find(need.area_clear)
+			entry["boss_name"] = "" if area == null else AreaCatalog.boss_display_name(area.boss_id)
+		missing.append(entry)
+	return {"target_rank": String(target), "ready": missing.is_empty(), "missing": missing,
+		"xp_left_x100": maxi(0, _xp_to_reach(table, facts.level, need.level) - int(row.get("exp", 0))) \
+			if facts.level < need.level else 0}
 
 
 static func _next_level(row: Dictionary, table: LevelingTable) -> Dictionary:

@@ -331,6 +331,9 @@ func compile_loadout(family: StringName, level: int, allocation: AttributeAlloca
 	if mastery != null and not mastery.valid_for(primary, level):
 		_problem(diag, "mastery", "The mastery snapshot must match the resolved family and level.")
 		return null
+	if mastery != null:
+		# V101-D99: the bound definition carries the evolved values into every acceptance.
+		actions[1] = V101WeaponEvolution.evolved(actions[1], mastery.effective_level())
 	var combat := bound.combat_rows()
 	var rows: Array[TypedStatContribution] = []
 	rows.assign(item_rows)

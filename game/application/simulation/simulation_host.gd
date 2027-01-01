@@ -56,6 +56,7 @@ var _delivery: ActionDelivery
 # AutoCastPhase holds _combatants, _bound_actions, _normal_actions and _statuses themselves:
 # mutate them in place, never assign a new Dictionary.
 var _bound_actions: Dictionary = {}
+var _bound_mastery: Dictionary = {}  # actor id -> mastery level its actions were bound at (display only)
 var _normal_actions: Dictionary = {}
 var _persistent_rows: Dictionary = {}  # actor id -> typed rows kept across stat changes
 var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
@@ -327,6 +328,7 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 					_encounter_movement = true
 					break
 		_bound_actions[ref.actor_id] = definitions
+		_bound_mastery[ref.actor_id] = 0 if spawn.w2_mastery == null else spawn.w2_mastery.effective_level()
 		_normal_actions[ref.actor_id] = spawn.normal_action_id
 		if not spawn.persistent_contributions.is_empty():
 			var kept: Array[TypedStatContribution] = []
@@ -636,6 +638,7 @@ func equipped_weapon_active_status(actor: ActorRef) -> Dictionary:
 	# V101-D75: `queued` is a pressed request still waiting to start, never an automatic one.
 	return {"family": def.origin_family_id, "action_id": def.action_id, "remaining_ticks": ticks,
 		"queued": _scheduler.has_pressed_pending(actor, ActionDef.WEAPON_ACTIVE),
+		"cooldown_ticks": def.cooldown_ticks, "mastery_level": int(_bound_mastery.get(actor.actor_id, 0)),
 		"ready": ticks == 0 and not _scheduler.is_stunned(actor, _tick) and _weapon_active_target_status(_find(actor), def) == &""}
 
 
@@ -954,6 +957,8 @@ func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 		return false
 	var normal: ActionDef = detached[_weapon_boundary.normal_id]
 	_bound_actions[actor.actor_id] = detached
+	if expected_mastery != null:
+		_bound_mastery[actor.actor_id] = expected_mastery.effective_level()
 	_normal_actions[actor.actor_id] = normal.action_id
 	var bound := _find(actor)
 	bound.attack_range = normal.range_units
