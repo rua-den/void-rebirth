@@ -88,6 +88,17 @@
             0.7213
           ]
         },
+        "idle_mid": {
+          "position": [
+            17.5,
+            -29.5
+          ],
+          "angle_deg": 0,
+          "marked_uv": [
+            0.568359375,
+            0.673828125
+          ]
+        },
         "idle_b": {
           "position": [
             19.947,
@@ -149,7 +160,9 @@
   "clip_to_keys": {
     "idle": [
       "idle_a",
-      "idle_b"
+      "idle_mid",
+      "idle_b",
+      "idle_mid"
     ],
     "walk": [
       "walk_a",
