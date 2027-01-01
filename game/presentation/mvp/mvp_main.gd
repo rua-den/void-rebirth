@@ -271,10 +271,8 @@ func _apply_display_preferences() -> void:
 		v101_profile_runtime.configure_pickup(_display_prefs.pickup_rules())
 	if _game != null:
 		_game.configure_stop_on_full_pack(_display_prefs.stop_on_full_pack)
-	PlaytestTrace.event("display", {"enemy_motion": _display_prefs.enemy_motion,
-		"floor_items": _display_prefs.floor_items, "show_fps": _display_prefs.show_fps,
+	PlaytestTrace.event("display", {"floor_items": _display_prefs.floor_items, "show_fps": _display_prefs.show_fps,
 		"kill_streak": _display_prefs.kill_streak, "reduced_effects": _display_prefs.reduced_effects})
-	_arena_view.enemy_layer().set_enemy_motion(_display_prefs.enemy_motion, _display_prefs.enemy_clarity)
 	_floor_loot.set_show_drops(_display_prefs.floor_items)
 	_kill_streak_view.modulate.a = 1.0 if _display_prefs.kill_streak else 0.0
 	var fps: Label = _hud_controls.get("render_fps")
@@ -637,6 +635,7 @@ func _build_shell() -> void:
 	# mode for live gameplay, not lower resolution or fewer combat actors.
 	# The player's effects choice (_add_audio_panel) does not change this.
 	_arena_view.set_calm_enemies(true)
+	_arena_view.enemy_layer().use_two_forms()
 	UiMotion.reduced = true
 	var requested_cache: bool = not OS.get_cmdline_user_args().has("--no-static-cache")
 	_arena_view.set_static_environment_cache(requested_cache)
@@ -965,6 +964,7 @@ func _finish_normal_restore() -> void:
 		_audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		_audio.set_area(StringName(model.get("area_id", "area_01")))
 	var report: Dictionary = {"ok": true, "terminal": true}
+	_pass_stage_wave(model)
 	if live:
 		report = _arena_view.restore_current(current, cues, _game.presentation_paused(),
 			_game.time_scale, bool(model.get("boss", {}).get("enraged", false)))
@@ -1564,6 +1564,7 @@ func _on_state_changed(model: Dictionary) -> void:
 			if _audio != null:
 				_audio.clear()
 			_bind_player_visuals(model)
+			_pass_stage_wave(model)
 			_arena_view.render(_game.snapshot())
 		else:
 			print("[PLAYTEST][LIFECYCLE] terminal_hold state=FAILED")
@@ -1592,9 +1593,18 @@ func _bind_player_visuals(model: Dictionary) -> void:
 	_arena_view.set_player_equipment(model.get("equipment", {}))
 
 
+## V101-D107: an ordinary enemy's look is fixed at spawn, so the layer learns the stage wave before
+## each snapshot is drawn. Read from the run itself: a new wave can spawn before the next read
+## model. Rift has no stage wave and stays painted.
+func _pass_stage_wave(model: Dictionary) -> void:
+	var rift := String(model.get("run_mode", "")) == "RIFT"
+	_arena_view.enemy_layer().set_stage_wave(0 if rift else _game.director.run.wave)
+
+
 func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
 	if _simulation_active:
 		return
+	_pass_stage_wave(_last_model)
 	CombatPresentationBridge.observe_snapshot(_arena_view, snapshot)
 	var count := _kill_streak.count
 	_kill_streak.advance(snapshot.tick - 1)

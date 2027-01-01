@@ -152,8 +152,6 @@ func test_real_clock_dashboard_measurement_leg() -> void:
 		return
 	var game := await _prepare_farm()
 	var prefs: AudioPrefs = _main.get("_display_prefs")
-	assert_true(prefs.enemy_clarity)
-	assert_false(prefs.enemy_motion)
 	assert_false(prefs.reduced_effects)
 	var build := game._v101.snapshot()
 	var build_hash := JSON.stringify({"characters":build.characters,"item_instances":build.item_instances}).sha256_text()
@@ -188,8 +186,7 @@ func test_real_clock_dashboard_measurement_leg() -> void:
 	var initial := _scope(game)
 	var clock := game.clock()
 	var arena: ArenaView = _main.get("_arena_view")
-	var baseline_flags := {"enemy_clarity":prefs.enemy_clarity,"enemy_motion":prefs.enemy_motion,
-		"reduced_effects":prefs.reduced_effects,"show_floor_items":prefs.floor_items,
+	var baseline_flags := {"reduced_effects":prefs.reduced_effects,"show_floor_items":prefs.floor_items,
 		"clock_budget_us":clock.get("_frame_step_budget_us"),
 		"static_environment_cache":arena.static_environment_cache_active(),
 		"max_fps":Engine.max_fps,"vsync":int(DisplayServer.window_get_vsync_mode()),

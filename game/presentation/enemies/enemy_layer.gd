@@ -13,6 +13,12 @@ const MAX_RELEASED_DYING_REDUCED: int = 8
 const BAR_HEIGHT: float = 6.0
 const BAR_GAP: float = 2.0
 const R01Motion := preload("res://game/presentation/review/r01/r01_motion.gd")
+## V101-D107 (temporary number): ordinary enemies with an R01 set use it from this stage wave.
+const R01_FROM_WAVE: int = 11
+## V101-D108: these spawn painted on any wave and change to R01 at half HP.
+const TWO_FORM_BOSSES: Array[StringName] = [&"hollow_warden", &"mire_matron", &"quarry_colossus"]
+## QA launch options that force one look for every enemy.
+const FORCED_LOOK_FLAGS: Array[String] = ["--stock-actor-art", "--enemy-clarity", "--r01-enemy-motion", "--r01-actor-art"]
 const EliteMark := preload("res://game/presentation/enemies/elite_mark.gd")
 
 class Bars extends Node2D:
@@ -54,6 +60,8 @@ var _bars: Bars
 var _lod: int = 0
 var _art_mode: R01Motion.Mode
 var _clarity := false
+var _two_forms := false
+var _stage_wave: int = 0
 
 
 func _init(art_mode: R01Motion.Mode = R01Motion.Mode.COMMAND_LINE) -> void:
@@ -70,10 +78,33 @@ func _init(art_mode: R01Motion.Mode = R01Motion.Mode.COMMAND_LINE) -> void:
 	add_child(_bars)
 
 
-## Explicit launch flags and test fixtures take precedence over the local preference.
+## The product's art rule (V101-D106 to D108): painted bodies, R01 for later waves and for a boss
+## below half HP. A forced launch look wins over it.
+func use_two_forms() -> void:
+	load_motion_sets()
+	var args := OS.get_cmdline_user_args()
+	_two_forms = not FORCED_LOOK_FLAGS.any(func(flag: String) -> bool: return args.has(flag))
+
+
+## V101-D110: the eight sets load when the enemy layer starts, not at a first spawn mid-fight.
+static func load_motion_sets() -> void:
+	for id: StringName in R01Motion.IDS:
+		var sprite := R01Motion.create(id)
+		if sprite != null:
+			sprite.free()
+
+
+## The stage wave of the next rendered snapshot (0 for none, as in Rift). Only spawns read it, so a
+## living enemy keeps its look.
+func set_stage_wave(wave: int) -> void:
+	_stage_wave = wave
+
+
+## Switches every living body at once. The shell has no setting for this (V101-D106); art tests and
+## probes use it to compare looks. Forced launch looks take precedence.
 func set_enemy_motion(enabled: bool, clarity: bool = false) -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.has("--enemy-clarity") or args.has("--stock-actor-art") or args.has("--r01-enemy-motion") or args.has("--r01-actor-art"):
+	if FORCED_LOOK_FLAGS.any(func(flag: String) -> bool: return args.has(flag)):
 		return
 	var next := R01Motion.Mode.MOTION if enabled else R01Motion.Mode.COMMAND_LINE
 	if (_art_mode == next and _clarity == clarity) or _art_mode in [R01Motion.Mode.STILL, R01Motion.Mode.STOCK]:
@@ -159,7 +190,17 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 func _spawn_view(entry: CombatantSnapshot) -> EnemyView:
 	var view := EnemyView.new()
 	view.name = "Enemy_%d_%d" % [entry.actor.actor.generation, entry.actor.actor.actor_id]
-	view.configure(entry.actor.actor, entry.actor.definition_id, _art_mode, _clarity)
+	var id: StringName = entry.actor.definition_id
+	var mode := _art_mode
+	var clarity := _clarity
+	var boss_form: bool = _two_forms and id in TWO_FORM_BOSSES
+	if _two_forms:
+		var animated: bool = id in R01Motion.IDS and not boss_form and _stage_wave >= R01_FROM_WAVE
+		mode = R01Motion.Mode.MOTION if animated else R01Motion.Mode.STOCK
+		clarity = not animated
+	view.configure(entry.actor.actor, id, mode, clarity)
+	if boss_form:
+		view.arm_second_form()
 	view.set_presentation_clock(_paused, _speed)
 	view.set_reduced_cosmetics(_reduced_cosmetics)
 	view.set_enraged(_enraged, false)

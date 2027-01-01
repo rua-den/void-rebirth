@@ -136,10 +136,6 @@ Reduced effects|Giảm hiệu ứng
 Fewer lights and no camera shake.|Giảm ánh sáng và tắt rung màn hình.
 Fewer lights and no camera shake. On by launch option.|Giảm ánh sáng và tắt rung theo tùy chọn khởi động.
 Combat & Display|Chiến đấu và hiển thị
-Animated enemies (R01)|Hoạt ảnh quái mới (R01)
-Use new animations for the eight supported enemies and bosses.|Dùng hoạt ảnh mới cho 8 loại quái và trùm.
-High-detail enemies|Quái rõ nét
-Use sharper artwork for supported enemies, even with new animations on.|Hiển thị hình rõ nét hơn cho quái được hỗ trợ, kể cả khi bật hoạt ảnh mới.
 Show floor items|Hiện đồ rơi
 Hide individual drops and keep Pick Up All.|Ẩn đồ trên sân, vẫn có thể nhặt tất cả.
 Show FPS|Hiện FPS
@@ -147,7 +143,7 @@ Show frames per second above the Pack in combat.|Hiện tốc độ khung hình 
 Show kill streak|Hiện chuỗi hạ gục
 Show the consecutive kill counter during combat.|Đếm số quái bị hạ liên tiếp trong trận.
 Open Logs|Mở nhật ký
-Settings: sound, enemies and combat HUD|Cài đặt âm thanh, quái và giao diện chiến đấu
+Settings: sound and combat HUD|Cài đặt âm thanh và giao diện chiến đấu
 Auto pickup|Tự nhặt đồ
 Loot|Đồ rơi
 All qualities|Mọi phẩm chất

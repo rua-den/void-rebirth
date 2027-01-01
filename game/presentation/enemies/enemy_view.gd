@@ -109,6 +109,8 @@ var _r01: Node2D
 var _r01_motion: AnimatedSprite2D
 var _r01_prepare_remaining: float = -1.0
 var _r01_contact_masked: bool = false
+## V101-D108: set until a two-form boss has taken its R01 form.
+var _second_form_armed: bool = false
 var _rig: EnemyRig
 var _anim: EnemyAnimator
 var _overlay: Overlay
@@ -219,6 +221,11 @@ func _set_body_art(art_mode: R01Motion.Mode, clarity: bool) -> void:
 		art_mode = R01Motion.mode_for(args)
 		if args.has("--enemy-clarity") and not args.has("--stock-actor-art"):
 			clarity = true
+	if art_mode == R01Motion.Mode.MOTION and not clarity and profile_id in R01Motion.IDS:
+		_r01_motion = R01Motion.create(profile_id)
+		_r01 = _r01_motion
+		# V101-D110: a missing or invalid set is painted, never stock.
+		clarity = _r01 == null
 	if profile_id == &"swarmer":
 		var atlas_enabled := SwarmerPartAtlas.set_enabled(_rig, clarity)
 		SwarmerClarity.set_enabled(_rig, clarity and not atlas_enabled)
@@ -256,10 +263,7 @@ func _set_body_art(art_mode: R01Motion.Mode, clarity: bool) -> void:
 			else:
 				body.free()
 		return
-	if art_mode == R01Motion.Mode.MOTION and profile_id in R01Motion.IDS:
-		_r01_motion = R01Motion.create(profile_id)
-		_r01 = _r01_motion
-	elif art_mode == R01Motion.Mode.STILL:
+	if art_mode == R01Motion.Mode.STILL:
 		_r01 = R01.sprite_for(profile_id)
 	if _r01 != null:
 		add_child(_r01)
@@ -299,6 +303,24 @@ func _reset_pose_state() -> void:
 	_burst_t = -1.0
 	_r01_prepare_remaining = -1.0
 	_r01_contact_masked = false
+	_second_form_armed = false
+
+
+# --- Second form -------------------------------------------------------------------------------
+## V101-D108: this view changes to its R01 body the first time it is shown alive at half HP or less.
+func arm_second_form() -> void:
+	_second_form_armed = true
+
+
+## A view first seen below half HP (a rebuilt screen) changes silently: nothing just happened.
+func _take_second_form(animate: bool) -> void:
+	_second_form_armed = false
+	switch_body_art(R01Motion.Mode.MOTION)
+	# The Warden's enrage may already be running this same burst.
+	if animate and _r01 != null and _burst_t < 0.0:
+		_burst_t = 0.0
+		_apply_pose()
+		_overlay.queue_redraw()
 
 
 # --- Elite -------------------------------------------------------------------------------------
@@ -576,6 +598,8 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int, interpol
 	if actor == null or actor_ref.is_none() or not actor.actor.equals(actor_ref) or generation != actor_ref.generation:
 		return false
 	hp_fraction = 0.0 if actor.max_hp <= 0 else clampf(float(actor.hp) / float(actor.max_hp), 0.0, 1.0)
+	if _second_form_armed and not is_dying() and actor.hp > 0 and actor.hp * 2 <= actor.max_hp:
+		_take_second_form(_has_pos)
 	if not _has_pos or tick != _last_tick + 1 or not interpolate:
 		_prev_pos = actor.position
 	else:
