@@ -3,8 +3,8 @@
 window.BOARD_STATUS = {
   frames: {},
   issues: [
-    {id: "vfx-stuck", status: "doing", title: "Hiệu ứng skill dính lại trên màn hình",
-     detail: "Bạn báo sau khi chơi Rank I. Log không có lỗi script và không ghi vòng đời hiệu ứng, nên một agent đang tái hiện và sửa."},
+    {id: "vfx-stuck", status: "fix", img: "img/stuck-candidate.png", title: "Đồ dính lại trên màn hình: cần bạn xác nhận",
+     detail: "Không tái hiện được hiệu ứng skill nào bị kẹt. Thứ nằm lại giống nhất là đồ rơi trong ảnh: túi đầy 50/50 nên tối đa 20 món nằm quanh nhân vật cho tới khi được nhặt. Nếu không phải cái này, gửi giúp một ảnh chụp."},
     {id: "r01-two-forms", status: "doing", title: "Quái 2 dạng, bỏ nút bật R01 (V101-D106 đến D110)",
      detail: "Quái thường dùng dạng R01 từ đợt 11. Boss Hollow Warden, Mire Matron, Quarry Colossus đổi dạng khi còn 50% máu. Bỏ 2 nút trong Cài đặt."},
     {id: "ui-u1", status: "doing", title: "U1 · Skill build dễ đọc (V101-D117)",

@@ -94,7 +94,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--dim);font-weight:50
 .skill img{width:52px;height:52px;flex:none;border-radius:6px;background:#0004}
 .skill p{margin:2px 0;color:var(--dim);font-size:12px}
 .hero{width:260px}.hero img{display:block;width:260px;height:260px;object-fit:contain;padding:10px}
-.issue{width:560px}.issue .box{padding:14px}.group:has(.issue){max-width:1180px}
+.issue{width:560px}.issue .box{padding:14px}.group:has(.issue){max-width:1180px}.issue img{display:block;max-width:100%;margin-top:10px}
 .st{font-size:11px;border-radius:99px;padding:0 8px;border:1px solid}
 .st.ok{color:#6fd39b}.st.fix{color:#ff9d7a}.st.doing{color:var(--gold)}.st.plan{color:#8fb8ff}
 aside h3{margin:4px 0 8px}aside img{width:100%;border-radius:6px;background:#000;cursor:zoom-in}
@@ -210,7 +210,7 @@ function issuesPage(){
   const order={fix:0,doing:1,plan:2,ok:3};
   const cards=[...S.issues].sort((a,b)=>order[statusOf('issue:'+a.id)||a.status]-order[statusOf('issue:'+b.id)||b.status]).map(i=>{
     S.frames['issue:'+i.id]={status:i.status,note:i.detail};
-    return frame('issue:'+i.id,i.id,'issue',`<h3>${esc(i.title)}</h3><div>${esc(i.detail)}</div>`,{});
+    return frame('issue:'+i.id,i.id,'issue',`<h3>${esc(i.title)}</h3><div>${esc(i.detail)}</div>${i.img?`<img src="${i.img}" alt="">`:''}`,i.img?{img:i.img}:{});
   });
   return [group('Việc đang theo dõi',cards)];
 }
