@@ -5,6 +5,7 @@ extends "res://tests/integration/V101_LOOP_DIRECTOR/loop_rig.gd"
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const LANG := preload("res://game/presentation/ui/shared/vietnamese.gd")
 const Widgets := preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const CombatHudScript := preload("res://game/presentation/hud/combat_hud.gd")
 const LONG_WALLET_GOLD := 123456789012
 const LONG_WALLET_COGS := 98765432109
 const DASHBOARD_FIELDS := [
@@ -195,6 +196,35 @@ func _geometry(control: Control) -> Dictionary:
 		row["icon_max_width"] = control.get_theme_constant("icon_max_width")
 		row["has_icon"] = control.icon != null
 		assert_true(control.size.x >= 44.0 and control.size.y >= 44.0,String(control.name)+" usable hit area")
+		if control.name == &"EnterSimulation":
+			row["raw_tooltip"] = control.tooltip_text
+			row["translated_tooltip"] = control.tr(control.tooltip_text)
+			row["raw_accessibility_name"] = control.accessibility_name
+			row["translated_accessibility_name"] = control.tr(control.accessibility_name)
+			row["enabled"] = not control.disabled
+			var expected := "Mô phỏng" if _locale == "vi" else "Simulation"
+			assert_eq(raw, "")
+			assert_eq(translated, "")
+			assert_eq(row.raw_tooltip, "Simulation")
+			assert_eq(row.translated_tooltip, expected)
+			assert_eq(row.raw_accessibility_name, expected)
+			assert_eq(row.translated_accessibility_name, expected)
+			assert_true(row.enabled)
+			var glyphs: Array[Control] = []
+			for child: Node in control.get_children():
+				if child is CombatHudScript.ChartGlyph:
+					glyphs.append(child)
+			row["glyph_count"] = glyphs.size()
+			assert_eq(glyphs.size(), 1)
+			if glyphs.size() == 1:
+				var glyph := glyphs[0]
+				row["glyph_visible"] = glyph.is_visible_in_tree()
+				row["glyph_mouse_ignore"] = glyph.mouse_filter == Control.MOUSE_FILTER_IGNORE
+				row["glyph_pixel_rect"] = _rect_data(_physical_rect(glyph))
+				assert_true(row.glyph_visible)
+				assert_true(row.glyph_mouse_ignore)
+				assert_true(glyph.size.x > 0 and glyph.size.y > 0)
+				_inside(_physical_rect(glyph), physical, "ChartGlyph inside EnterSimulation")
 	return row
 
 
@@ -327,7 +357,7 @@ func _capture_localized_controls(game: MvpGame) -> Array[Dictionary]:
 	# Final VI/EN exact tree only. Dynamic numeric statuses are identical across
 	# locale; explicitly required human-language captions must really translate.
 	for control: Dictionary in controls:
-		if control.get("name") in ["EnterSimulation","SimulationReturnNormal","SimulationReturnToMenu","SimulationResume","FarmPackResume"] \
+		if control.get("name") in ["SimulationReturnNormal","SimulationReturnToMenu","SimulationResume","FarmPackResume"] \
 				or control.get("caption_for","") in ["gross_xp","sim","wall","wallet"] \
 				or control.get("raw_text") in [STAG_DEFER, PACK_REASON, PACK_DASHBOARD_REASON]:
 			assert_false(String(control.get("translated_text","")).is_empty())

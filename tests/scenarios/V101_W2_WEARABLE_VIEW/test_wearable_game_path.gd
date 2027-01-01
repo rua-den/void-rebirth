@@ -204,8 +204,8 @@ func test_compare_marker_never_shares_space_with_a_long_roll_line() -> void:
 			var needed := font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, block.size.x,
 				int(column.get("row_px")), -1, int(column.get("ROW_BREAKS")))
 			assert_lte(needed.x, block.size.x + 0.5, "No word is cut off.")
-		assert_eq(column.call("row_line", 0), "+19")
-		assert_eq(column.call("row_line", 1), "+4")
+		assert_eq(column.call("row_line", 0), "Max HP: +19")
+		assert_eq(column.call("row_line", 1), "Magic Def: +4")
 		assert_string_contains(column.tooltip_text, "Max HP: +19")
 		assert_string_contains(column.tooltip_text, "Magic Def: +4")
 		assert_false(column.tooltip_text.contains("#"))

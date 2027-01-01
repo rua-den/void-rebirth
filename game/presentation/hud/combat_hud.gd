@@ -46,6 +46,12 @@ class ChartGlyph extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_READY or what == NOTIFICATION_TRANSLATION_CHANGED:
+			var entry := get_parent() as Button
+			if entry != null:
+				entry.accessibility_name = entry.tr(entry.tooltip_text)
+
 	func _draw() -> void:
 		var base := size * 0.5 + Vector2(-13.0, 12.0)
 		var heights: Array[float] = [10.0, 17.0, 24.0]

@@ -562,9 +562,12 @@ func test_long_localized_details_stay_readable_and_actions_fixed() -> void:
 	assert_eq(_files(), bytes)
 
 ## Mount the production Pack against its public detached inspect/quote presentation seam.
-func _mount_compare(selected: Dictionary, equipped: Dictionary, quote: Dictionary = {}, screen_size: Vector2i = Vector2i(1920, 1080)) -> Control:
+func _mount_compare(selected: Dictionary, equipped: Dictionary, quote: Dictionary = {}, screen_size: Vector2i = Vector2i(1920, 1080), product_canvas: bool = false) -> Control:
 	var viewport := SubViewport.new()
 	viewport.size = screen_size
+	if product_canvas:
+		viewport.size_2d_override = Vector2i(1920, 1080)
+		viewport.size_2d_override_stretch = true
 	add_child_autofree(viewport)
 	var left := selected.duplicate(true)
 	var right := equipped.duplicate(true)
@@ -576,7 +579,7 @@ func _mount_compare(selected: Dictionary, equipped: Dictionary, quote: Dictionar
 	var popup: Control = build["root"]
 	viewport.add_child(popup)
 	popup.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	popup.size = Vector2(viewport.size)
+	popup.size = Vector2(viewport.size_2d_override if product_canvas else viewport.size)
 	build["inspect"].call({"selected": left, "equipped": right, "gear_quote": quote})
 	(popup.find_child("Item_" + String(left["item_instance_id"]), true, false) as Button).pressed.emit()
 	await wait_process_frames(3)
@@ -972,3 +975,109 @@ func test_full_pack_take_refusal_preserves_exact_instance_revision_and_bytes() -
 	assert_eq(runtime.snapshot(), snapshot)
 	assert_eq(runtime.revision(), revision)
 	assert_eq(_files(), hashes)
+
+
+## The native pinned comparison showed a two-digit score breaking at every character.
+## Assert the rendered Label's own font width and line count, not just source text.
+func _assert_score_metric_geometry(popup: Control, expected: int, tag: String) -> void:
+	var view: Pack.View = popup.get_meta("pack_view")
+	var number := view.score_value
+	var delta := view.score_delta
+	assert_not_null(number, tag)
+	assert_not_null(delta, tag)
+	if number == null or delta == null:
+		return
+	assert_true(number.is_visible_in_tree(), tag)
+	assert_eq(number.text, str(expected), tag)
+	assert_eq(number.get_theme_font_size("font_size"), VoidTokens.FONT_ITEM_SCORE, tag)
+	assert_eq(number.get_line_count(), 1, "One uninterrupted numeric metric: " + tag)
+	var font := number.get_theme_font("font")
+	var text_width := font.get_string_size(number.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		number.get_theme_font_size("font_size")).x
+	assert_gte(number.size.x + 0.5, text_width, "Score's actual available width must fit all digits: " + tag)
+	assert_false(number.get_global_rect().intersects(delta.get_global_rect()),
+		"The numeric score cannot consume the equipped-score caption: " + tag)
+	assert_true(view.score_box.get_global_rect().grow(1.0).encloses(number.get_global_rect()), tag)
+	assert_true(view.score_box.get_global_rect().grow(1.0).encloses(delta.get_global_rect()), tag)
+	assert_false(view.compare_scroll.get_global_rect().intersects(view.action_row.get_global_rect()), tag)
+	assert_true(view.item_card.get_global_rect().grow(1.0).encloses(view.action_row.get_global_rect()), tag)
+
+
+func test_score_metric_never_wraps_or_overlaps_summary_in_real_comparison() -> void:
+	var runtime := _with_extra_wands(0)
+	var diag := ValidationResult.new()
+	assert_true(runtime.menu_loadout(&"equip", &"item_2", runtime.revision(), true, diag), diag.summary())
+	var selected := runtime.inspect_item(&"item_3", &"char_1", true)
+	var quote := runtime.gear_quote(&"item_3")
+	assert_eq(quote.score, 33)
+	assert_eq(quote.equipped_score, 20)
+	var before := runtime.snapshot()
+	var revision := runtime.revision()
+	var hashes := _files()
+	var old_locale := TranslationServer.get_locale()
+	for dims: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		for locale: int in [0, 1]:
+			preload("res://game/presentation/ui/shared/vietnamese.gd").apply(locale)
+			var popup := await _mount_compare(selected.selected, selected.equipped, quote, dims)
+			var tag := "%s locale=%d actual" % [dims, locale]
+			_assert_score_metric_geometry(popup, int(quote.score), tag)
+			var view: Pack.View = popup.get_meta("pack_view")
+			assert_eq(view.current_selection.selected.item_instance_id, "item_3")
+			assert_eq(view.current_selection.equipped.item_instance_id, "item_2")
+			# Stress only the detached presentation seam with a four-digit quote;
+			# this is layout-boundary data, not an authored item or gameplay claim.
+			var boundary := quote.duplicate(true)
+			boundary.score = 1234
+			view.present({"selected": selected.selected, "equipped": selected.equipped,
+				"gear_quote": boundary})
+			view.selected_header.configure("Cinderforged Sword of the Northern Watch", 0,
+				"SELECTED", "Cinderforged Sword of the Northern Watch", "Gold · Tier II", Color.WHITE, [])
+			await wait_process_frames(4)
+			_assert_score_metric_geometry(popup, 1234, "%s four-digit long-name" % tag)
+			assert_gte(view.selected_header.size.y + 1.0, view.selected_header.header_height(), tag)
+			var header := view.selected_header
+			var font := header.get_theme_font("font", "Label")
+			for name: String in ["Cinderforged Sword", "Cinderforged Hammer"]:
+				header.configure(name, 0, "SELECTED", name, "Gold · Tier II", Color.WHITE, [])
+				await wait_process_frames(3)
+				assert_eq(header.title_px, VoidTokens.FONT_ITEM_NAME)
+				for word: String in String(header.tr(header.title)).split(" ", false):
+					assert_gte(header._header_room() + 0.5,
+						font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, header.title_px).x,
+						"Whole authored words fit at the actual item-name token: " + tag)
+				assert_gte(header.size.y + 1.0, header.header_height(), tag)
+	TranslationServer.set_locale(old_locale)
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(runtime.revision(), revision)
+	assert_eq(_files(), hashes)
+
+func test_tradeoff_first_row_fits_and_loss_remains_reachable_at_both_sizes() -> void:
+	var selected := {"slot_id": "weapon", "item_instance_id": "item_3", "weapon_family": "sword",
+		"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 44)]}
+	var equipped := {"slot_id": "weapon", "item_instance_id": "item_1", "weapon_family": "sword",
+		"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 23), _roll(StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, 1)]}
+	var quote := {"id": "item_3", "level": 0, "cap": 8, "locked": false,
+		"reason": "", "score": 44, "equipped_score": 24}
+	var old_locale := TranslationServer.get_locale()
+	for dims: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		for locale: int in [0, 1]:
+			preload("res://game/presentation/ui/shared/vietnamese.gd").apply(locale)
+			var popup := await _mount_compare(selected, equipped, quote, dims, true)
+			var view: Pack.View = popup.get_meta("pack_view")
+			var scroll := view.compare_scroll
+			var first := view.changes.get_child(0) as Control
+			var loss := view.changes.get_child(1) as Control
+			assert_true(view.changes.is_visible_in_tree())
+			assert_eq(view.changes.get_child_count(), 2)
+			# At least the complete first comparison row must fit, not just a clipped fragment.
+			assert_true(scroll.get_global_rect().grow(1.0).encloses(first.get_global_rect()),
+				"Compact summary leaves the full first stat row visible: %s/%d %s vs %s" % [dims, locale, first.get_global_rect(), scroll.get_global_rect()])
+			var fixed := view.action_row.get_global_rect()
+			if not scroll.get_global_rect().grow(1.0).encloses(loss.get_global_rect()):
+				scroll.ensure_control_visible(loss)
+				await wait_process_frames(3)
+				assert_gt(scroll.scroll_vertical, 0, "Further real loss row can be scrolled into view.")
+			assert_true(scroll.get_global_rect().grow(1.0).encloses(loss.get_global_rect()))
+			assert_eq(view.action_row.get_global_rect(), fixed)
+			assert_eq((loss.find_child("StatDelta", true, false) as Label).text, "-1")
+	TranslationServer.set_locale(old_locale)

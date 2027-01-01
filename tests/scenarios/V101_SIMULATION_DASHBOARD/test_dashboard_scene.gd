@@ -6,6 +6,7 @@ const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const DaggerCue = preload("res://game/presentation/characters/live/dagger_contact_cue.gd")
 const WeaponLooks = preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
 const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+const CombatHudScript = preload("res://game/presentation/hud/combat_hud.gd")
 
 class RouteMain extends "res://game/presentation/mvp/mvp_main.gd":
 	var full_reads := 0
@@ -899,6 +900,29 @@ func test_simulation_dashboard_cards_and_controls_fit_en_vi_720_and_1080() -> vo
 	assert_not_null(glyph, "Entry shows its glyph.")
 	assert_true(entry.get_global_rect().grow(0.5).encloses(glyph.get_global_rect()), "The glyph stays in the button.")
 	assert_gte(minf(entry.size.x, entry.size.y), 44.0, "A full-size target.")
+	var prior_locale := TranslationServer.get_locale()
+	for dims: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		_view.size = dims
+		for locale: int in [0, 1]:
+			preload("res://game/presentation/ui/shared/vietnamese.gd").apply(locale)
+			await wait_process_frames(4)
+			entry = _button("EnterSimulation")
+			assert_not_null(entry)
+			assert_eq(entry.text, "")
+			assert_eq(entry.tooltip_text, "Simulation")
+			var expected := "Simulation" if locale == 0 else "Mô phỏng"
+			assert_eq(entry.tr(entry.tooltip_text), expected)
+			assert_eq(entry.accessibility_name, expected, "The icon-only entry has a localized spoken name.")
+			var glyphs := 0
+			for child: Node in entry.get_children():
+				if child is CombatHudScript.ChartGlyph:
+					glyphs += 1
+					assert_true(child.is_visible_in_tree())
+					assert_eq(child.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+					assert_true(entry.get_global_rect().grow(0.5).encloses(child.get_global_rect()))
+			assert_eq(glyphs, 1)
+			assert_gte(minf(entry.size.x, entry.size.y), 44.0)
+	TranslationServer.set_locale(prior_locale)
 	assert_true(await _pointer_press("EnterSimulation"))
 	var dashboard := _main.find_child("SimulationDashboard", true, false) as Control
 	var widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")

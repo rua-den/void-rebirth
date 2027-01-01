@@ -80,7 +80,7 @@ jobs:
           stages.update({'stag':['01-stag-deferred','02-stag-restored'], 'full-pack':['01-full-pack-simulation','02-full-pack-normal']})
           manifest=[]
           reasons={'Too many active threats to restore safely.', 'Farm paused after a full Pack', 'Farm paused after a full Pack. Return to Normal to make room.'}
-          buttons={'EnterSimulation','SimulationReturnNormal','SimulationReturnToMenu','SimulationResume','FarmPackResume'}
+          buttons={'SimulationReturnNormal','SimulationReturnToMenu','SimulationResume','FarmPackResume'}
           for route, names in stages.items():
               d=out/route; cases=list(ET.parse(d/'junit.xml').getroot().iter('testcase'))
               assert len(cases)==1 and cases[0].get('name')=='test_idle_dashboard_real_framebuffers' and cases[0].get('status')=='pass' and int(cases[0].get('assertions','0'))>=1
@@ -104,6 +104,15 @@ jobs:
                   for c in controls:
                       x,y,w,hpx=c['pixel_rect']; assert x>=-0.5 and y>=-0.5 and w>0 and hpx>0 and x+w<=size[0]+0.5 and y+hpx<=size[1]+0.5
                       if 'line_count' in c: assert c['line_count']==c['visible_line_count']
+                      if c['name']=='EnterSimulation':
+                          expected='Mô phỏng' if lang=='vi' else 'Simulation'
+                          assert c['raw_text']==c['translated_text']=='' and not c['has_icon']
+                          assert c['raw_tooltip']=='Simulation' and c['translated_tooltip']==expected
+                          assert c['raw_accessibility_name']==c['translated_accessibility_name']==expected and c['enabled']
+                          assert c['glyph_count']==1 and c['glyph_visible'] and c['glyph_mouse_ignore']
+                          gx,gy,gw,gh=c['glyph_pixel_rect']
+                          assert gw>0 and gh>0 and gx>=x-0.5 and gy>=y-0.5 and gx+gw<=x+w+0.5 and gy+gh<=y+hpx+0.5
+                          assert min(c['logical_hit_size'])>=44
                       if c['name'] in buttons or c.get('caption_for') in {'gross_xp','sim','wall','wallet'} or c.get('raw_text') in reasons:
                           assert c['translated_text'] and (lang!='vi' or c['translated_text']!=c['raw_text'])
                   manifest.append(f'{h}  {route}/{p.name}'); rows.append(m)
