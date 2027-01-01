@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Item and weapon detail mockup</title>
+<style>
+/* Design proposal only. Colours come from assets/ui/theme/void_tokens.gd. All numbers are mockup data.
+   The stage is 1920x1080 logical px, the same space the Godot theme uses. No external requests. */
+:root{
+  --bg:#0b1017;--panel:#121923;--raised:#212b38;--edge:#3a4756;--ink:#ece7dd;--muted:#a3acba;
+  --gold:#e6c27c;--gold-fill:#d0a85f;--on-gold:#1b1408;--good:#65b982;--bad:#e28d67;
+  --bronze:#c98a4b;--silver:#c3cad6;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#05070a;color:var(--ink);font:600 16px/1.4 "Open Sans","Segoe UI",system-ui,sans-serif;overflow:auto}
+.bar{position:sticky;top:0;left:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#121923;border-bottom:1px solid var(--edge)}
+.bar button{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:8px 16px;min-height:40px;cursor:pointer}
+.bar button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+.bar button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.bar .sp{flex:1}
+.bar .info{color:var(--muted);font-size:14px}
+#wrap{margin:0 auto;overflow:hidden}
+#stage{position:relative;width:1920px;height:1080px;transform-origin:0 0;background:var(--bg);overflow:hidden}
+.scene{position:absolute;inset:0;display:none}
+.scene.on{display:block}
+.col{position:absolute;top:24px}
+.col h2{font-size:28px;color:var(--gold);margin-bottom:4px}
+.col>p{font-size:18px;color:var(--muted);margin-bottom:14px}
+.notes{font-size:18px;color:var(--muted);margin-top:16px;list-style:none}
+.notes li{padding:3px 0}
+.notes b{color:var(--ink)}
+img{display:block}
+
+/* ---------- NOW: reconstruction of the shipped card at its code sizes ---------- */
+.now{width:492px;background:var(--raised);border:1px solid var(--edge);border-radius:8px;padding:8px}
+.now .top{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--muted);margin-bottom:6px}
+.now .x{width:38px;height:48px;border:1px solid var(--edge);border-radius:8px;display:grid;place-items:center;color:var(--ink);font-size:18px}
+.now .inner{border:1px solid var(--edge);border-radius:8px;padding:10px}
+.now .tabs{display:flex;gap:8px;margin-bottom:8px}
+.now .btn{height:36px;padding:0 14px;border:1px solid var(--edge);border-radius:8px;display:inline-flex;align-items:center;gap:8px;font-size:15px}
+.now .btn.on{background:#47556a}
+.now .btn.gold{background:var(--gold-fill);color:var(--on-gold);padding:0 26px;height:42px}
+.now .heads{display:flex;gap:14px;margin-bottom:10px}
+.now .head{flex:1}
+.now .cap{font-size:14px;color:var(--muted)}
+.now .who{display:flex;gap:10px;margin-top:4px}
+.now .who .ic{width:72px;height:72px}
+.now .who .nm{font-size:26px;line-height:1.3}
+.now .who .sub{font-size:18px;color:var(--muted)}
+.now .s16{font-size:16px;color:var(--muted);line-height:1.5}
+.now .row16{display:flex;align-items:center;gap:8px;font-size:16px;color:var(--muted);margin-top:8px}
+.now .row16 img{width:24px;height:24px}
+.now .row16 .d{margin-left:auto}
+.now .acts{display:flex;gap:8px;margin-top:12px;align-items:center}
+.now .acts .push{margin-left:auto}
+.now .acts img{width:22px;height:22px}
+.now .roll22{display:flex;align-items:center;gap:20px;font-size:22px;margin-top:10px}
+.now .roll22 img{width:28px;height:28px}
+.crop{width:492px;height:471px;background:url("../../../board/img/screens/pack-compare.webp") -202px -10px no-repeat;border-radius:8px}
+
+.ic{border:2px solid var(--bronze);border-radius:8px;background:#0d121a;padding:4px;flex:none}
+.ic img{width:100%;height:100%;object-fit:contain}
+.ic.silver{border-color:var(--silver)}
+
+/* ---------- PROPOSED ---------- */
+.card{width:600px;background:var(--panel);border:2px solid var(--edge);border-radius:14px;padding:20px 20px 18px;position:relative}
+.card .chead{display:flex;gap:16px;align-items:flex-start}
+.card .chead .ic{width:112px;height:112px;border-width:3px}
+.card .title{flex:1;min-width:0}
+.card .name{font-size:32px;line-height:1.2}
+.card .meta{font-size:20px;color:var(--muted);margin-top:2px}
+.card .meta .q-bronze{color:var(--bronze)}.card .meta .q-silver{color:var(--silver)}
+.card .chips{display:flex;gap:8px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:18px;border:1px solid var(--edge);border-radius:99px;padding:2px 12px;white-space:nowrap}
+.chip img{width:18px;height:18px}
+.score{text-align:right;flex:none;min-width:104px}
+.score .lbl{font-size:18px;color:var(--muted)}
+.score .val{font-size:44px;line-height:1.1;color:var(--gold)}
+.score .dlt{font-size:22px}
+.up{color:var(--good)}.down{color:var(--bad)}.same{color:var(--muted)}
+.verdict{display:flex;align-items:center;gap:10px;margin:14px 0 4px;padding:8px 14px;border-radius:8px;font-size:22px;border:1px solid}
+.verdict.up{border-color:var(--good);background:#65b9821a}
+.verdict.down{border-color:var(--bad);background:#e28d671a}
+.stats{width:100%;border-collapse:collapse;margin-top:10px}
+.stats th{font-size:18px;font-weight:600;color:var(--muted);text-align:right;padding:4px 0 4px 10px;border-bottom:1px solid var(--edge);white-space:nowrap}
+.stats th:first-child{text-align:left;padding-left:0}
+.stats td{height:52px;font-size:28px;text-align:right;padding-left:10px;border-bottom:1px solid #26313f;white-space:nowrap}
+.stats td:first-child{font-size:22px;text-align:left;padding-left:0}
+.stats td:first-child span{display:flex;align-items:center;gap:10px}
+.stats td img{width:28px;height:28px}
+.stats td.old{font-size:22px;color:var(--muted)}
+.stats td.dl{font-size:26px;width:118px}
+.stats.single td{height:58px}
+.section{margin-top:14px}
+.section>h4{font-size:18px;color:var(--muted);font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.skill{display:flex;gap:14px;align-items:flex-start;padding:8px 0}
+.skill>img{width:56px;height:56px;flex:none}
+.skill .sn{font-size:22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.skill .sd{font-size:20px;color:var(--ink);line-height:1.4}
+.skill .sm{font-size:18px;color:var(--muted)}
+.actions{display:flex;gap:10px;margin-top:16px;align-items:stretch}
+.act{height:56px;padding:0 20px;border:1px solid var(--edge);border-radius:8px;background:var(--raised);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:22px;white-space:nowrap}
+.act.primary{background:var(--gold-fill);border-color:var(--gold);color:var(--on-gold);flex:1}
+.act.trash{width:56px;padding:0;margin-left:auto;border-color:var(--bad)}
+.act img{width:26px;height:26px}
+.scale{font-size:18px;color:var(--muted);margin-top:16px;border-collapse:collapse}
+.scale td,.scale th{padding:3px 22px 3px 0;text-align:left;font-weight:600}
+.scale td:first-child{color:var(--ink)}
+
+/* ---------- in context ---------- */
+.ctx>img{width:1920px;height:1080px}
+.dock{position:absolute;left:1184px;top:134px;width:602px;height:878px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
+.slots{display:flex;gap:9px;padding-top:6px;justify-content:center}
+.slots .ic{width:66px;height:66px;border-color:var(--gold-fill);padding:6px}
+.slots .ic.sel{border-color:#fff;box-shadow:0 0 0 3px var(--gold)}
+.slots .ic.silver{border-color:var(--silver)}
+.dock .card{width:602px}
+.try{display:flex;align-items:center;justify-content:center;gap:16px;flex:1;border:1px dashed var(--edge);border-radius:14px;color:var(--muted);font-size:20px}
+.gridsel{position:absolute;left:137px;top:303px;width:96px;height:96px;border:4px solid var(--gold);border-radius:8px}
+.tag-new{position:absolute;left:40px;bottom:26px;font-size:20px;background:#000c;border:1px solid var(--gold);color:var(--gold);padding:6px 14px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Mockup views">
+  <button data-scene="compare" aria-pressed="true">1 · Item comparison</button>
+  <button data-scene="item" aria-pressed="false">2 · Item detail</button>
+  <button data-scene="weapon" aria-pressed="false">3 · Weapon detail</button>
+  <button data-scene="context" aria-pressed="false">4 · In the Pack screen</button>
+  <span class="sp"></span>
+  <button data-zoom="fit" aria-pressed="true">Fit window</button>
+  <button data-zoom="1" aria-pressed="false">1:1 (1080p)</button>
+  <button data-zoom="0.6667" aria-pressed="false">As on 1280×720</button>
+  <span class="info" id="info"></span>
+</div>
+
+<div id="wrap"><div id="stage">
+
+<!-- ================= 1. COMPARISON ================= -->
+<section class="scene on" id="compare">
+  <div class="col" style="left:80px">
+    <h2>Now</h2>
+    <p>Board capture, cropped 1:1 (pack-compare.webp).</p>
+    <div class="crop" role="img" aria-label="Current item comparison card, cropped from the game capture"></div>
+    <ul class="notes">
+      <li>Stat name, values and difference: <b>16 px</b></li>
+      <li>Column captions: <b>14 px</b> · buttons: <b>36 px tall, 15 px</b></li>
+      <li>Score and its change share one 16 px line</li>
+      <li>The card floats over the bag and header</li>
+    </ul>
+  </div>
+
+  <div class="col" style="left:660px">
+    <h2>Proposed</h2>
+    <p>Same item, same values as the capture.</p>
+    <div class="card">
+      <div class="chead">
+        <div class="ic"><img alt="" src="../../../../assets/characters/equipment/w2_wearables/helmet_icon.png"></div>
+        <div class="title">
+          <div class="name">Mũ</div>
+          <div class="meta"><span class="q-bronze">Đồng</span> · Bậc I · Mũ</div>
+          <div class="chips"><span class="chip">Cường hóa +0 / +5</span><span class="chip">Mở khóa</span></div>
+        </div>
+        <div class="score"><div class="lbl">Điểm</div><div class="val">4</div><div class="dlt down">▼ 1</div></div>
+      </div>
+      <div class="verdict down">▼ Kém hơn món đang mặc</div>
+      <table class="stats">
+        <thead><tr><th>Chỉ số</th><th>Đang mặc</th><th>Món này</th><th>Chênh</th></tr></thead>
+        <tbody>
+          <tr><td><span><img alt="" src="../../../../assets/ui/icons/icon_shield_physical.svg">Thủ vật lý</span></td><td class="old">+3</td><td>+2</td><td class="dl down">▼ −1</td></tr>
+          <tr><td><span><img alt="" src="../../../../assets/ui/icons/icon_shield_magic.svg">Thủ phép</span></td><td class="old">+2</td><td>+2</td><td class="dl same">= 0</td></tr>
+        </tbody>
+      </table>
+      <div class="actions">
+        <span class="act primary">Đổi</span><span class="act">Mặc thử</span><span class="act">Thêm</span>
+        <span class="act trash" title="Phân giải" aria-label="Phân giải"><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='none' stroke='%23f3b49d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6'/%3E%3C/svg%3E"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col" style="left:1310px;width:560px">
+    <h2>Reading order</h2>
+    <p>Top to bottom, one pass.</p>
+    <ul class="notes" style="margin-top:0">
+      <li><b>1.</b> What is it: 112 px icon, 32 px name, quality and tier</li>
+      <li><b>2.</b> Is it better: one verdict line with arrow and word, not colour alone</li>
+      <li><b>3.</b> Why: equipped → this → difference in three aligned columns</li>
+      <li><b>4.</b> What can I do: one primary button, destructive action apart</li>
+    </ul>
+    <table class="scale">
+      <tr><th>Text</th><th>1080p</th><th>at 720p</th></tr>
+      <tr><td>Score</td><td>44</td><td>29</td></tr>
+      <tr><td>Item name</td><td>32</td><td>21</td></tr>
+      <tr><td>New stat value</td><td>28</td><td>19</td></tr>
+      <tr><td>Difference</td><td>26</td><td>17</td></tr>
+      <tr><td>Stat name, button</td><td>22</td><td>15</td></tr>
+      <tr><td>Description</td><td>20</td><td>13</td></tr>
+      <tr><td>Floor (captions)</td><td>18</td><td>12</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ================= 2. ITEM DETAIL ================= -->
+<section class="scene" id="item">
+  <div class="col" style="left:80px">
+    <h2>Now</h2>
+    <p>Rebuilt from code sizes (“Chỉ số” tab). Not a capture.</p>
+    <div class="now">
+      <div class="top"><span>CHI TIẾT VẬT PHẨM</span><span class="x">×</span></div>
+      <div class="inner">
+        <div class="tabs"><span class="btn">Thay đổi</span><span class="btn on">Chỉ số</span></div>
+        <div class="heads">
+          <div class="head"><div class="cap">ĐÃ CHỌN</div><div class="who"><div class="ic"><img alt="" src="../../../../assets/characters/equipment/w2_wearables/helmet_icon.png"></div><div><div class="nm" style="color:var(--bronze)">Mũ</div><div class="sub">Đồng · Bậc I</div></div></div></div>
+          <div class="head"><div class="cap">ĐANG MẶC</div><div class="who"><div class="ic"><img alt="" src="../../../../assets/characters/equipment/w2_wearables/helmet_icon.png"></div><div><div class="nm" style="color:var(--bronze)">Mũ</div><div class="sub">Đồng · Bậc I</div></div></div></div>
+        </div>
+        <div class="s16">+0 / +5 · Mở khóa · Điểm 4 (−1)</div>
+        <div class="heads">
+          <div class="head">
+            <div class="roll22"><img alt="" src="../../../../assets/ui/icons/icon_shield_physical.svg">+2</div>
+            <div class="roll22"><img alt="" src="../../../../assets/ui/icons/icon_shield_magic.svg">+2</div>
+          </div>
+          <div class="head">
+            <div class="roll22"><img alt="" src="../../../../assets/ui/icons/icon_shield_physical.svg">+3</div>
+            <div class="roll22"><img alt="" src="../../../../assets/ui/icons/icon_shield_magic.svg">+2</div>
+          </div>
+        </div>
+        <div class="acts"><span class="btn gold">✓ Đổi</span><span class="btn push">Thêm</span><span class="btn"><img alt="Phân giải" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='none' stroke='%23f3b49d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6'/%3E%3C/svg%3E"></span></div>
+      </div>
+    </div>
+    <ul class="notes">
+      <li>The stat is an icon only; its name is not on the card</li>
+      <li>Two columns repeat the header for the same slot</li>
+    </ul>
+  </div>
+
+  <div class="col" style="left:660px">
+    <h2>Proposed</h2>
+    <p>One item on its own (worn item, or empty slot).</p>
+    <div class="card">
+      <div class="chead">
+        <div class="ic"><img alt="" src="../../../../assets/characters/equipment/w2_wearables/helmet_icon.png"></div>
+        <div class="title">
+          <div class="name">Mũ</div>
+          <div class="meta"><span class="q-bronze">Đồng</span> · Bậc I · Mũ</div>
+          <div class="chips"><span class="chip">✓ Đang mặc</span><span class="chip">Mở khóa</span></div>
+        </div>
+        <div class="score"><div class="lbl">Điểm</div><div class="val">5</div></div>
+      </div>
+      <table class="stats single">
+        <thead><tr><th>Chỉ số</th><th>Giá trị</th></tr></thead>
+        <tbody>
+          <tr><td><span><img alt="" src="../../../../assets/ui/icons/icon_shield_physical.svg">Thủ vật lý</span></td><td>+3</td></tr>
+          <tr><td><span><img alt="" src="../../../../assets/ui/icons/icon_shield_magic.svg">Thủ phép</span></td><td>+2</td></tr>
+        </tbody>
+      </table>
+      <div class="section">
+        <h4>Cường hóa</h4>
+        <div class="skill"><div><div class="sn">+0 / +5</div><div class="sm">Giá và chỉ số sau cường hóa hiện khi bấm nút.</div></div></div>
+      </div>
+      <div class="actions">
+        <span class="act primary">Cường hóa…</span><span class="act">Tháo</span><span class="act">Khóa</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col" style="left:1310px;width:560px">
+    <h2>Rules</h2>
+    <p>Apply to every item card.</p>
+    <ul class="notes" style="margin-top:0">
+      <li>Every stat shows <b>icon + name + value</b></li>
+      <li>Rows are 58 px; numbers right-aligned on one edge</li>
+      <li>Nothing needed to decide lives only in a tooltip</li>
+      <li>No “Thay đổi / Chỉ số” tabs: one table covers both</li>
+      <li>Only fields the game already has: quality, tier, slot, level, lock, score, rolls</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= 3. WEAPON DETAIL ================= -->
+<section class="scene" id="weapon">
+  <div class="col" style="left:80px">
+    <h2>Now</h2>
+    <p>Rebuilt from code sizes. Mockup data. Not a capture.</p>
+    <div class="now">
+      <div class="top"><span>CHI TIẾT VẬT PHẨM</span><span class="x">×</span></div>
+      <div class="inner">
+        <div class="tabs"><span class="btn on">Thay đổi</span><span class="btn">Chỉ số</span></div>
+        <div class="heads">
+          <div class="head"><div class="cap">ĐÃ CHỌN</div><div class="who"><div class="ic silver"><img alt="" src="../../../../assets/characters/equipment/w2_tier/weapon_warrior_t2_sword_r02_icon.png"></div><div><div class="nm" style="color:var(--silver)">Kiếm</div><div class="sub">Bạc · Bậc II</div></div></div></div>
+          <div class="head"><div class="cap">ĐANG MẶC</div><div class="who"><div class="ic"><img alt="" src="../../../../assets/characters/equipment/w2_refresh/sunedge_r03_icon.png"></div><div><div class="nm" style="color:var(--bronze)">Kiếm</div><div class="sub">Đồng · Bậc I</div></div></div></div>
+        </div>
+        <div class="s16">Chênh lệch với đồ đang dùng · Chỉ tính chỉ số của vật phẩm</div>
+        <div class="s16" style="color:var(--good)">+2 / +5 · Mở khóa · Điểm 23 (+9)</div>
+        <div class="row16"><img alt="" src="../../../../assets/ui/icons/sword.png">Công vật lý<span class="d" style="color:var(--good)">+14</span></div>
+        <div class="s16">+24 → +38</div>
+        <div class="row16"><img alt="" src="../../../../assets/ui/icons/icon_speed.svg">Tốc độ đánh<span class="d" style="color:var(--bad)">−1%</span></div>
+        <div class="s16">+3% → +2%</div>
+        <div class="row16"><img alt="" src="../../../../assets/ui/icons/hp.png">Máu tối đa<span class="d" style="color:var(--good)">+20</span></div>
+        <div class="s16">0 → +20</div>
+        <div class="s16" style="margin-top:8px">Nội tại · Đang mặc · Kiếm</div>
+        <div class="acts"><span class="btn gold">✓ Đổi</span><span class="btn push">Thêm</span><span class="btn"><img alt="Phân giải" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='none' stroke='%23f3b49d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6'/%3E%3C/svg%3E"></span></div>
+      </div>
+    </div>
+    <ul class="notes">
+      <li>The passive shows a title only; its numbers are in a tooltip</li>
+      <li>The weapon skill is not on the card at all</li>
+    </ul>
+  </div>
+
+  <div class="col" style="left:660px">
+    <h2>Proposed</h2>
+    <p>Stats, then what the weapon does. Skill numbers are dummy.</p>
+    <div class="card">
+      <div class="chead">
+        <div class="ic silver"><img alt="" src="../../../../assets/characters/equipment/w2_tier/weapon_warrior_t2_sword_r02_icon.png"></div>
+        <div class="title">
+          <div class="name">Kiếm</div>
+          <div class="meta"><span class="q-silver">Bạc</span> · Bậc II · Vũ khí</div>
+          <div class="chips"><span class="chip">Cường hóa +2 / +5</span><span class="chip">Mở khóa</span></div>
+        </div>
+        <div class="score"><div class="lbl">Điểm</div><div class="val">23</div><div class="dlt up">▲ 9</div></div>
+      </div>
+      <div class="verdict up">▲ Điểm cao hơn · tốc độ đánh giảm 1%</div>
+      <table class="stats">
+        <thead><tr><th>Chỉ số</th><th>Đang mặc</th><th>Món này</th><th>Chênh</th></tr></thead>
+        <tbody>
+          <tr><td><span><img alt="" src="../../../../assets/ui/icons/sword.png">Công vật lý</span></td><td class="old">+24</td><td>+38</td><td class="dl up">▲ +14</td></tr>
+          <tr><td><span><img alt="" src="../../../../assets/ui/icons/icon_speed.svg">Tốc độ đánh</span></td><td class="old">+3%</td><td>+2%</td><td class="dl down">▼ −1%</td></tr>
+          <tr><td><span><img alt="" src="../../../../assets/ui/icons/hp.png">Máu tối đa</span></td><td class="old">0</td><td>+20</td><td class="dl up">▲ +20</td></tr>
+        </tbody>
+      </table>
+      <div class="section">
+        <h4>Khi trang bị</h4>
+        <div class="skill">
+          <img alt="" src="../../../../assets/ui/icons/skill_sword_normal.png">
+          <div><div class="sn">Đòn đánh thường</div>
+          <div class="sd">Gây 100% sát thương.</div></div>
+        </div>
+        <div class="skill">
+          <img alt="" src="../../../../assets/ui/icons/skill_sword_active.png">
+          <div><div class="sn">Chiêu chủ động của kiếm <span class="chip">Hồi 3s</span></div>
+          <div class="sd">Gây 180% sát thương.</div></div>
+        </div>
+        <div class="skill">
+          <img alt="" src="../../../../assets/ui/icons/skill_sword_passive.png">
+          <div><div class="sn">Nội tại</div><div class="sd">+5 công vật lý khi đang cầm.</div></div>
+        </div>
+      </div>
+      <div class="actions">
+        <span class="act primary">Đổi</span><span class="act">Cường hóa…</span><span class="act">Khóa</span>
+        <span class="act trash" title="Phân giải" aria-label="Phân giải"><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='none' stroke='%23f3b49d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6'/%3E%3C/svg%3E"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col" style="left:1310px;width:560px">
+    <h2>Weapon additions</h2>
+    <p>Data already exists in SkillFacts.</p>
+    <ul class="notes" style="margin-top:0">
+      <li>Normal attack and active: icon, name, damage, cooldown</li>
+      <li>Passive: the full sentence, on the card</li>
+      <li>A different weapon family adds an amber line: “Đổi kỹ năng vũ khí: Kiếm → Đũa phép” above the skill rows</li>
+      <li>A mixed result says which stat got worse in the verdict line</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= 4. IN CONTEXT ================= -->
+<section class="scene ctx" id="context">
+  <img alt="Current Pack screen capture" src="../../../board/img/screens/pack.webp">
+  <div class="gridsel"></div>
+  <div class="dock">
+    <div class="slots" aria-label="Equipped items">
+      <div class="ic sel"><img alt="Mũ" src="../../../../assets/characters/equipment/w2_wearables/helmet_icon.png"></div>
+      <div class="ic"><img alt="Áo" src="../../../../assets/characters/equipment/w2_wearables/chest_icon.png"></div>
+      <div class="ic"><img alt="Găng" src="../../../../assets/characters/equipment/w2_wearables/gloves_icon.png"></div>
+      <div class="ic"><img alt="Quần" src="../../../../assets/characters/equipment/w2_wearables/pants_icon.png"></div>
+      <div class="ic silver"><img alt="Dây chuyền" src="../../../../assets/characters/equipment/w2_wearables/necklace_icon.png"></div>
+      <div class="ic"><img alt="Vũ khí" src="../../../../assets/characters/equipment/w2_refresh/sunedge_r03_icon.png"></div>
+      <div class="ic"><img alt="Nhẫn" src="../../../../assets/characters/equipment/w2_wearables/ring_icon.png"></div>
+      <div class="ic"><img alt="Giày" src="../../../../assets/characters/equipment/w2_wearables/boots_icon.png"></div>
+    </div>
+    <div class="card">
+      <div class="chead">
+        <div class="ic"><img alt="" src="../../../../assets/characters/equipment/w2_wearables/helmet_icon.png"></div>
+        <div class="title">
+          <div class="name">Mũ</div>
+          <div class="meta"><span class="q-bronze">Đồng</span> · Bậc I · Mũ</div>
+          <div class="chips"><span class="chip">Cường hóa +0 / +5</span><span class="chip">Mở khóa</span></div>
+        </div>
+        <div class="score"><div class="lbl">Điểm</div><div class="val">4</div><div class="dlt down">▼ 1</div></div>
+      </div>
+      <div class="verdict down">▼ Kém hơn món đang mặc</div>
+      <table class="stats">
+        <thead><tr><th>Chỉ số</th><th>Đang mặc</th><th>Món này</th><th>Chênh</th></tr></thead>
+        <tbody>
+          <tr><td><span><img alt="" src="../../../../assets/ui/icons/icon_shield_physical.svg">Thủ vật lý</span></td><td class="old">+3</td><td>+2</td><td class="dl down">▼ −1</td></tr>
+          <tr><td><span><img alt="" src="../../../../assets/ui/icons/icon_shield_magic.svg">Thủ phép</span></td><td class="old">+2</td><td>+2</td><td class="dl same">= 0</td></tr>
+        </tbody>
+      </table>
+      <div class="actions">
+        <span class="act primary">Đổi</span><span class="act">Mặc thử</span><span class="act">Thêm</span>
+        <span class="act trash" title="Phân giải" aria-label="Phân giải"><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='none' stroke='%23f3b49d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6'/%3E%3C/svg%3E"></span>
+      </div>
+    </div>
+    <div class="try">“Mặc thử” hiện nhân vật ở đây</div>
+  </div>
+  <div class="tag-new">Proposal: the pinned card docks in the right column; the bag stays fully visible. Hover keeps a floating card.</div>
+</section>
+
+</div></div>
+<script>
+const stage=document.getElementById('stage'),wrap=document.getElementById('wrap'),info=document.getElementById('info');
+let zoom='fit';
+function apply(){
+  const bar=document.querySelector('.bar').offsetHeight;
+  const z=zoom==='fit'?Math.min(document.documentElement.clientWidth/1920,(innerHeight-bar)/1080):Number(zoom);
+  stage.style.transform='scale('+z+')';
+  wrap.style.width=1920*z+'px';wrap.style.height=1080*z+'px';
+  info.textContent=Math.round(z*100)+'% of 1080p';
+}
+function press(attr,value){document.querySelectorAll('['+attr+']').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute(attr)===value)))}
+document.querySelectorAll('[data-scene]').forEach(b=>b.addEventListener('click',()=>{
+  const id=b.dataset.scene;document.querySelectorAll('.scene').forEach(s=>s.classList.toggle('on',s.id===id));
+  press('data-scene',id);history.replaceState(null,'','#'+id);
+}));
+document.querySelectorAll('[data-zoom]').forEach(b=>b.addEventListener('click',()=>{zoom=b.dataset.zoom;press('data-zoom',zoom);apply()}));
+addEventListener('resize',apply);
+const start=location.hash.slice(1);
+if(start)document.querySelector('[data-scene="'+start+'"]')?.click();
+apply();
+</script>
+</body>
+</html>
