@@ -572,6 +572,36 @@ func test_hero_bar_is_readable_and_floor_items_lie_under_the_actors() -> void:
 	assert_false(bar.visible)
 
 
+## A boss facing left is drawn mirrored, so its reach to the left is the measured reach to the right.
+func test_hero_bar_avoids_the_mirrored_body_of_a_boss_facing_left() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	var boss_ref := ActorRef.create(1, 2)
+	var frame := func(tick: int, hero_at: Vector2) -> void:
+		var snapshot := _snapshot(1, tick, hero_at)
+		var boss := CombatantSnapshot.new()
+		boss.team = Combatant.Team.ENEMY
+		boss.actor = ActorSnapshot.create(boss_ref, &"hollow_warden", &"", Vector2.ZERO, 200, 500, 30.0)
+		snapshot.actors.append(boss)
+		view.render(snapshot)
+	frame.call(1, Vector2(0, 600))
+	var bar := view.get_node("PlayerHealthBar") as ArenaView.HeroBar
+	var boss_view: EnemyView = view.enemy_layer().view_for(boss_ref)
+	boss_view.facing = 1.0
+	var right: Rect2 = boss_view.body_rect()
+	var half_bar := ArenaView.HeroBar.SIZE.x * 0.5 + 3.0
+	assert_gt(right.end.x + right.position.x, half_bar, "the second form reaches further to one side")
+	var height := maxf(140.0, _rig(view).visual_height())
+	# Beyond the unmirrored left edge, inside the mirrored one.
+	var at := Vector2(-right.end.x, right.end.y - 2.0 + ArenaView.HeroBar.SIZE.y + 7.0 + height)
+	frame.call(2, at)
+	assert_lt(bar.position.y, at.y, "facing right: nothing to the left, overhead")
+	boss_view.facing = -1.0
+	frame.call(3, at)
+	assert_almost_eq(boss_view.body_rect().position.x, -right.end.x, 0.001)
+	assert_almost_eq(boss_view.body_rect().end.x, -right.position.x, 0.001)
+	assert_gt(bar.position.y, at.y, "facing left: the mirrored body is there, under the feet")
+
+
 ## The overhead bar moves under the feet only while it would lie across a boss body, and does not
 ## flicker back until it clears the body by a margin.
 func test_hero_bar_drops_under_the_feet_while_it_would_cross_a_boss_body() -> void:

@@ -574,7 +574,9 @@ func bar_width() -> float:
 
 ## Where the standing body is drawn, in the layer's space (effects and animation reach excluded).
 func body_rect() -> Rect2:
-	return Rect2(position + _body_box.position, _body_box.size)
+	# The box is measured unmirrored; the body is drawn mirrored about the feet when facing left.
+	var left := -_body_box.end.x if facing < 0.0 else _body_box.position.x
+	return Rect2(position + Vector2(left, _body_box.position.y), _body_box.size)
 
 
 ## Silhouette of the idle pose in feet-origin local space (shadow and effects excluded).
