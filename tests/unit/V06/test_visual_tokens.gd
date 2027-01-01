@@ -87,3 +87,41 @@ func test_theme_matches_the_token_palette_and_scale() -> void:
 	assert_gte(contrast(Color.WHITE, VoidTokens.STONE_DEEP), 3.0, "focus ring is a 3:1 non-text indicator on the screen")
 	for size: int in [VoidTokens.FONT_BODY, VoidTokens.FONT_SMALL, VoidTokens.FONT_MIN]:
 		assert_gte(size, VoidTokens.FONT_MIN)
+
+
+func test_scoped_decision_roles_match_design() -> void:
+	var theme := _theme()
+	var token_script: Script = load("res://assets/ui/theme/void_tokens.gd")
+	var constants := token_script.get_script_constant_map()
+	var roles := {
+		"FONT_UI_HEADING": 28, "FONT_UI_BODY": 20, "FONT_UI_CAPTION": 18,
+		"FONT_ITEM_NAME": 32, "FONT_ITEM_SCORE": 44, "FONT_STAT_VALUE": 28,
+		"FONT_STAT_DELTA": 26, "FONT_UI_ACTION": 22,
+		"UI_ACTION_HEIGHT": 56, "UI_ACTION_MIN_HEIGHT": 48,
+	}
+	for token: String in roles:
+		assert_eq(constants.get(token, -1), roles[token], token)
+	var labels := {
+		"DecisionHeading": [28, VoidTokens.INK], "DecisionBody": [20, VoidTokens.INK],
+		"DecisionCaption": [18, VoidTokens.INK_MUTED], "ItemName": [32, VoidTokens.INK],
+		"ItemScore": [44, VoidTokens.INK], "StatValue": [28, VoidTokens.INK],
+		"StatDeltaGain": [26, VoidTokens.HP_GOOD], "StatDeltaLoss": [26, VoidTokens.DANGER],
+		"StatDeltaNeutral": [26, VoidTokens.INK_MUTED],
+	}
+	for role: String in labels:
+		assert_eq(theme.get_type_variation_base(role), &"Label", role)
+		assert_eq(theme.get_font_size("font_size", role), labels[role][0], role)
+		var ink := theme.get_color("font_color", role)
+		assert_eq(ink, labels[role][1], role)
+		for surface: Color in [VoidTokens.PANEL, VoidTokens.PANEL_RAISED]:
+			assert_gte(contrast(ink, surface), MIN_CONTRAST, role)
+	assert_eq(theme.get_type_variation_base("DecisionAction"), &"Button")
+	assert_eq(theme.get_font_size("font_size", "DecisionAction"), 22)
+	var focus := theme.get_stylebox("focus", "Button") as StyleBoxFlat
+	assert_eq(focus.border_color, Color.WHITE)
+	assert_gt(focus.expand_margin_left, 0.0)
+	assert_gte(contrast(focus.border_color, VoidTokens.STONE_DEEP), 3.0)
+	assert_eq(theme.default_font_size, 18)
+	for legacy: String in ["BodyLabel", "HeadingLabel", "ChipLabel", "HudButton"]:
+		var expected := {"BodyLabel": 18, "HeadingLabel": 24, "ChipLabel": 14, "HudButton": 17}
+		assert_eq(theme.get_font_size("font_size", legacy), expected[legacy], legacy)

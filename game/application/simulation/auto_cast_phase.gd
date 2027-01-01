@@ -76,12 +76,14 @@ func run(scheduler: ActionScheduler, tick: int, delivery: ActionDelivery = null)
 			scheduler.withdraw_auto(_actor, ActionDef.WEAPON_ACTIVE)
 			scheduler.withdraw_auto(_actor, ActionDef.CLASS_ACTIVE)
 			tactics.decision_tick = -1
+			_line_wait.clear()
 			return
 		var source: Combatant = _find.call(_actor)
 		if source != null and tick % 6 == _actor.actor_id % 6:
 			var defs: Dictionary = _bound_actions[_actor.actor_id]
 			tactics.run(scheduler, tick, source, _living_hostiles(source), defs,
-				_weapon_active.call(_actor), defs[_normal_actions[_actor.actor_id]], _statuses.get(_actor.actor_id))
+				_weapon_active.call(_actor), defs[_normal_actions[_actor.actor_id]], _statuses.get(_actor.actor_id),
+				_line_wait_state.bind(source, tick, delivery), _observe_tactics_line_wait.bind(tick))
 		return
 	var slotted := scheduler.has_class_slots(_actor)
 	if slotted:
@@ -117,7 +119,7 @@ func class_action_status(scheduler: ActionScheduler, tick: int, actor: ActorRef,
 
 
 ## True when a slot can cast: it takes the pending request, over an unstarted auto-cast weapon
-## active too. A slot that cannot cast is skipped, and nothing is saved up for it.
+## active too. An authored reserve stops lower class slots only when resource alone is missing.
 func _cast_class_active(scheduler: ActionScheduler, tick: int, delivery: ActionDelivery) -> bool:
 	var source: Combatant = _find.call(_actor)
 	if source == null or not source.is_alive() or scheduler.is_stunned(_actor, tick):
@@ -125,7 +127,8 @@ func _cast_class_active(scheduler: ActionScheduler, tick: int, delivery: ActionD
 	var slots: Array[ActionDef] = []
 	for id: StringName in scheduler.class_slots(_actor):
 		var def: ActionDef = _bound_actions[_actor.actor_id][id]
-		if _affordable(scheduler, tick, _actor, def):
+		if _affordable(scheduler, tick, _actor, def) or (def.auto_reserve
+				and scheduler.cooldown_ready_tick(_actor, def.cooldown_group) <= tick):
 			slots.append(def)
 		else:
 			_line_wait.erase(id)
@@ -141,20 +144,51 @@ func _cast_class_active(scheduler: ActionScheduler, tick: int, delivery: ActionD
 			continue
 		# A released shot can remove a victim before a fixed line lands. Recheck on the
 		# next tick while leaving the other slot and manual requests available.
-		if (delivery != null and chosen.area_shape != null and chosen.area_center_source
-				and not chosen.area_follows_caster and chosen.area_shape.kind == ImpactShape.Kind.LINE
-				and delivery.pending_shot_can_finish(source, _combatants.get(target.actor_id),
-					_statuses.get(target.actor_id), tick)):
+		if _line_shot_pending(chosen, _combatants.get(target.actor_id), source, tick, delivery):
 			if not _line_wait.has(chosen.action_id):
 				_line_wait[chosen.action_id] = tick
-			if tick - _line_wait[chosen.action_id] < MAX_SHOT_WAIT_TICKS:
+			if _line_wait_active(chosen.action_id, tick):
 				continue
 		else:
 			_line_wait.erase(chosen.action_id)
+		if chosen.auto_reserve and scheduler.resource_amount(_actor) < chosen.resource_cost:
+			return false  # Leave weapon/normal/manual requests alone. Reevaluate on next tick.
 		scheduler.withdraw_auto(_actor, ActionDef.WEAPON_ACTIVE)
 		scheduler.submit_auto(_actor, target, chosen)
 		return true
 	return false
+
+
+## The same pending impact can disqualify a resource-only reserve in both fallback paths.
+func _line_shot_pending(def: ActionDef, target: Combatant, source: Combatant, tick: int,
+		delivery: ActionDelivery) -> bool:
+	return (delivery != null and target != null and def.area_shape != null and def.area_center_source
+		and not def.area_follows_caster and def.area_shape.kind == ImpactShape.Kind.LINE
+		and delivery.pending_shot_can_finish(source, target, _statuses.get(target.actor_id()), tick))
+
+
+## Read-only lookahead uses exactly the existing bound; a new wait would start now.
+func _line_wait_active(id: StringName, tick: int) -> bool:
+	return tick - _line_wait.get(id, tick) < MAX_SHOT_WAIT_TICKS
+
+
+## Tactics can examine many foes, but examining a candidate is not observing a wait.
+func _line_wait_state(def: ActionDef, target: Combatant, source: Combatant, tick: int,
+		delivery: ActionDelivery) -> int:
+	if not _line_shot_pending(def, target, source, tick, delivery):
+		return Tactics.LineWait.CLEAR
+	return Tactics.LineWait.ACTIVE if _line_wait_active(def.action_id, tick) else Tactics.LineWait.CAPPED
+
+
+## Commit only the pending waits actually encountered by the selected fallback.
+## This reuses the same attempt-local timer table, never one entry per possible victim.
+func _observe_tactics_line_wait(ids: Array[StringName], tick: int) -> void:
+	for id: StringName in _line_wait.keys():
+		if id not in ids:
+			_line_wait.erase(id)
+	for id: StringName in ids:
+		if not _line_wait.has(id):
+			_line_wait[id] = tick
 
 
 func _haste_bps(actor: ActorRef) -> int:

@@ -16,6 +16,7 @@ func _init() -> void:
 
 	_buttons(theme)
 	_labels(theme)
+	_decision_roles(theme)
 	_panels(theme)
 	_bars(theme)
 
@@ -75,6 +76,23 @@ func _labels(theme: Theme) -> void:
 	theme.set_constant("outline_size", "TitleLabel", 8)
 	theme.set_color("font_shadow_color", "TitleLabel", Color(0.0, 0.0, 0.0, 0.55))
 	theme.set_constant("shadow_offset_y", "TitleLabel", 4)
+
+
+## Opt-in decision roles. Existing widgets and fallback font sizes stay untouched.
+func _decision_roles(theme: Theme) -> void:
+	_label_variation(theme, "DecisionHeading", VoidTokens.INK, VoidTokens.FONT_UI_HEADING)
+	_label_variation(theme, "DecisionBody", VoidTokens.INK, VoidTokens.FONT_UI_BODY)
+	_label_variation(theme, "DecisionCaption", VoidTokens.INK_MUTED, VoidTokens.FONT_UI_CAPTION)
+	_label_variation(theme, "ItemName", VoidTokens.INK, VoidTokens.FONT_ITEM_NAME)
+	_label_variation(theme, "ItemScore", VoidTokens.INK, VoidTokens.FONT_ITEM_SCORE)
+	_label_variation(theme, "StatValue", VoidTokens.INK, VoidTokens.FONT_STAT_VALUE)
+	_label_variation(theme, "StatDeltaGain", VoidTokens.HP_GOOD, VoidTokens.FONT_STAT_DELTA)
+	_label_variation(theme, "StatDeltaLoss", VoidTokens.DANGER, VoidTokens.FONT_STAT_DELTA)
+	_label_variation(theme, "StatDeltaNeutral", VoidTokens.INK_MUTED, VoidTokens.FONT_STAT_DELTA)
+	# Reuse the existing Button colours, state surfaces and external focus ring.
+	# Apply the explicit UI_ACTION_HEIGHT minimum in the opting-in control.
+	theme.set_type_variation("DecisionAction", "Button")
+	theme.set_font_size("font_size", "DecisionAction", VoidTokens.FONT_UI_ACTION)
 
 
 func _panels(theme: Theme) -> void:

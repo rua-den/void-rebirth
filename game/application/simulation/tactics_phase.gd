@@ -3,6 +3,8 @@ extends RefCounted
 const Rules = preload("res://game/controllers/idle/tactics_rules.gd")
 const Evaluator = preload("res://game/controllers/idle/tactics_evaluator.gd")
 
+enum LineWait { CLEAR, ACTIVE, CAPPED }
+
 var draft: Dictionary
 var counts := {}
 var decision := {}
@@ -17,7 +19,8 @@ func _init(config: Dictionary) -> void:
 
 
 func run(scheduler: ActionScheduler, tick: int, source: Combatant, foes: Array[Combatant],
-		definitions: Dictionary, weapon: ActionDef, normal: ActionDef, statuses: ActorStatuses) -> void:
+		definitions: Dictionary, weapon: ActionDef, normal: ActionDef, statuses: ActorStatuses,
+		line_wait_state: Callable = Callable(), observe_line_wait: Callable = Callable()) -> void:
 	var actor := source.actor()
 	if tick % 6 != actor.actor_id % 6 or not source.is_alive() or scheduler.is_stunned(actor, tick):
 		return
@@ -37,10 +40,24 @@ func run(scheduler: ActionScheduler, tick: int, source: Combatant, foes: Array[C
 		"foes": []}
 	var haste := 0 if statuses == null else statuses.magnitude_bps(StatusDef.HASTE)
 	var ranged := normal.delivery_kind == ActionDef.PROJECTILE
+	var pending_by_foe := {}
 	for foe: Combatant in foes:
 		var blocks := {}
+		var reserves: Array[String] = []
+		var pending: Array[String] = []
 		for slot: String in slots:
-			blocks[slot] = _reason(scheduler, tick, slots[slot], source, foe, haste)
+			var def: ActionDef = slots[slot]
+			blocks[slot] = _reason(scheduler, tick, def, source, foe, haste)
+			# Explicit rules keep their existing reason priority. Resource can mask range or Haste;
+			# fallback may reserve only for an otherwise legal cast on this particular target.
+			if (def.auto_reserve and blocks[slot] == "resource"
+					and ClassAutoCastPolicy.pick_target(def, source, foe, [foe], haste, tick) != null):
+				var wait: int = line_wait_state.call(def, foe) if line_wait_state.is_valid() else LineWait.CLEAR
+				if wait != LineWait.CLEAR:
+					pending.append(slot)
+				if wait != LineWait.ACTIVE:
+					reserves.append(slot)
+		pending_by_foe[foe.actor_id()] = pending
 		var distance := source.position.distance_to(foe.position)
 		var eligible := foe.position.length() <= _params.leash_limit() \
 			or (ranged and TargetSelector.within_reach(source.position, foe.position, source.attack_range)) \
@@ -50,12 +67,17 @@ func run(scheduler: ActionScheduler, tick: int, source: Combatant, foes: Array[C
 			"boss": AutoSkillPolicy.is_boss(foe.definition_id), "elite": foe.elite_affix != &"",
 			"ranged": _ranged.has(foe.definition_id), "distance": distance,
 			"eligible": eligible, "blocks": blocks}
+		if not reserves.is_empty():
+			reserves.make_read_only()
+			facts["reserve_slots"] = reserves
 		facts.make_read_only()
 		snap.foes.append(facts)
 	snap.foes.make_read_only()
 	snap.make_read_only()
 	decision_tick = tick
 	decision = Evaluator.evaluate(draft, snap)
+	if observe_line_wait.is_valid():
+		observe_line_wait.call(_selected_line_waits(snap, pending_by_foe, slots))
 	for id: String in decision.matched:
 		counts[id] = counts.get(id, 0) + 1
 	for foe: Combatant in foes:
@@ -66,6 +88,26 @@ func run(scheduler: ActionScheduler, tick: int, source: Combatant, foes: Array[C
 			var chosen: ActionDef = slots[decision.cast]
 			scheduler.submit_auto(actor, actor if chosen.delivery_kind == ActionDef.SELF else source.target, chosen)
 		break
+
+
+## Observe only the selected fallback path up to its first cast or reserve.
+## Explicit rules and the pure evaluator continue reading the original reason facts.
+func _selected_line_waits(snap: Dictionary, pending_by_foe: Dictionary, slots: Dictionary) -> Array[StringName]:
+	var observed: Array[StringName] = []
+	if not decision.fallback:
+		return observed
+	for facts: Dictionary in snap.foes:
+		if facts.id != decision.target:
+			continue
+		for slot: String in Rules.CLASS_SLOTS:
+			if slot in decision.held:
+				continue
+			if slot in pending_by_foe[facts.id]:
+				observed.append(slots[slot].action_id)
+			if facts.blocks.get(slot) == "" or slot in facts.get("reserve_slots", []):
+				break
+		break
+	return observed
 
 
 static func _reason(scheduler: ActionScheduler, tick: int, def: ActionDef, source: Combatant,
