@@ -141,6 +141,34 @@ NOW after wave 1 files are released. Owns `item_template`, `v101_tier_two_equipm
 ### Wave 5: Rank III proof and pacing
 Needs waves 1, 2 and 4. Owns the fixture generator and `tests/measure/`, plus fixes through the owner of each file. Accept: Lv.150 fixture promotes to Rank III, fills 4 slots, reaches Lv.151 and reloads; Rift floor 20 is winnable by all five professions with Tier IV; Area 08 XP per hour recorded and D90 retuned if Lv.80 to 150 is far from about 20 hours (T). Tier T3 and an owner playtest.
 
+### Wave 5 results (2027-01-01, mockup fixtures, headless, fixed seeds)
+
+**Method.** [`measure_rank23.gd`](../../tests/measure/V101_RANK23/measure_rank23.gd) plays the real rewarded game with no input after the start. The builder in [`v101_rank_fixture.gd`](../../tests/support/v101_rank_fixture.gd) gives eight pieces of one tier (the first affixes in pool order, minimum rolls for Bronze, maximum for Silver and Gold, no enhancement), half the attribute points in the weapon's attribute and half in VIT, every non-capstone skill the points allow, and mastery 0 unless stated. The `lv149`/`lv150_ready` fixtures now wear Tier IV.
+
+**Route.** A Lv.150 fixture promotes to Rank III, fills four slots, earns Lv.151 in combat, saves and reloads (`test_rank23_play.gd`).
+
+**Rift floor 20** (Lv.150 Rank II, Tier IV, start at floor 11; first family of each class unless stated):
+
+| Gear | Result |
+|---|---|
+| Gold, mastery 0 | All five clear against each of the eight floor 20 bosses (40 of 40) |
+| Silver, mastery 40, Herald | Warrior, Archer and Assassin clear (the other two already clear without mastery) |
+| Silver, mastery 0, Herald | Wizard and Brawler clear; Warrior and Assassin die at floor 19, Archer at the floor 20 boss |
+| Bronze minimum (the `G3` floor), mastery 0, Herald | Wizard, Archer and Brawler clear; all three Warrior and Assassin families die at floors 15-18 |
+
+No tuning change: the floor is winnable with legal Tier IV gear. `G3` alone does not promise the win.
+
+**Area 08 right after promotion** (Lv.80, Tier III Bronze minimum, 5 minutes, two seeds):
+
+| Points | First death | Deaths | XP per hour |
+|---|---|---|---|
+| None placed | 5-8 s | 9-10, and the farm falls back to Area 05 | 9,800-14,100 |
+| Placed | 47 s or later; some runs none | 0-5, stays in Area 08 | 19,000-26,200 |
+
+**D90 pacing** (points placed, Tier IV above Lv.80, 10 minutes per point; mean of five classes): 21,700 XP/h at Lv.80, 23,700 at 90, 25,100 at 115, 26,100 at 149. Lv.80 to 150 (482,160 XP) is about 19.5 h, by class 17 h (Wizard) to 22 h (Brawler). This is farm time only: no bounties, offline pay, menu time, mastery or better gear. It is close to 20 h, so D90 is unchanged.
+
+Not run: an owner playtest, a rendered check, and Rift runs for the other Archer, Wizard and Brawler families.
+
 ## 4. Unverified and risks
 - No EXP award was seen in the Rift cash-out (`runtime:2495-2550` pays cogs and Silver). Confirm in 1C whether Rift kills give XP; D90 assumes only Area 08 does.
 - Stat clamps at 1695 attribute points are untested: 1A needs a Lv.200 single-attribute oracle for every attribute.

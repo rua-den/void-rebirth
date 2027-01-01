@@ -36,60 +36,95 @@ static func profile(game: MvpGame, kind: StringName, diag: ValidationResult) -> 
 	var facts: Dictionary = _FACTS[kind]
 	var rank: StringName = facts.rank
 	var level: int = facts.level
-	var data := game._v101.snapshot()
+	# Rank II facts wear the gear their own rank allows: Tier IV meets G3.
+	var spec := {"rank": rank, "level": level, "fragments": facts.fragments, "floor": facts.floor,
+		"tier": RankRules.top_gear_tier(rank), "actives": 2}
+	var data := build(game, spec, diag)
+	if data.is_empty():
+		return {}
 	var row: Dictionary = data["characters"][String(HERO)]
 	var table := ExpFixtureData.for_rank(ExpFixtureData.w1_table(), rank)
-	var earned := AttributeAllocation.earned_for(level, rank)
-	row["class_id"] = "warrior"
-	row["rank_id"] = String(rank)
-	row["level"] = level
 	row["exp"] = 0 if facts.ready else table.exp_to_next(level) - 1
 	row["exp_reserve"] = table.exp_to_next(level - 1) if facts.ready else 0
+	return data
+
+
+## One character of any profession with Areas 01-08 cleared and eight minimum-roll Bronze
+## pieces. `spec` needs rank, level and tier; optional: class, family, fragments, floor,
+## placed (false leaves the attribute points unspent), actives (0 learns the whole tree and
+## fills the rank's slots), quality and mastery (the weapon family's mastery level).
+static func build(game: MvpGame, spec: Dictionary, diag: ValidationResult) -> Dictionary:
+	var rank: StringName = spec.rank
+	var level: int = spec.level
+	var class_id: StringName = spec.get("class", &"warrior")
+	var family: StringName = spec.get("family", V101ClassCatalog.families(class_id)[0])
+	var fragments: int = spec.get("fragments", 1)
+	var floor_id: int = spec.get("floor", 0)
+	var data := game._v101.snapshot()
+	var row: Dictionary = data["characters"][String(HERO)]
+	var earned := AttributeAllocation.earned_for(level, rank)
+	var placed: bool = spec.get("placed", true)
+	row["class_id"] = String(class_id)
+	row["rank_id"] = String(rank)
+	row["level"] = level
+	row["exp"] = 0
+	row["exp_reserve"] = 0
 	row["earned_attribute_points"] = earned
-	row["unspent_attribute_points"] = 0
-	row["attribute_allocations"] = _allocations(earned)
+	row["unspent_attribute_points"] = 0 if placed else earned
+	row["attribute_allocations"] = _allocations(earned if placed else 0,
+		FixtureStatTables.FAMILY_SCALING[family][0])
 	var world: Dictionary = row["world_progress"]
 	var areas: Array = []
 	for index: int in 8:
 		var id := "area_%02d" % (index + 1)
 		areas.append(id)
 		world["areas"][id] = {"next_wave": 30 if id == "area_01" else 21, "cleared": true,
-			"boss_clears": facts.fragments if id == "area_08" else 1}
+			"boss_clears": fragments if id == "area_08" else 1}
 	world["area_unlocks"] = areas
 	world["foundation_complete"] = true
-	if facts.floor > 0:
-		row["rift"] = {"runs": 1, "start": 1, "best_floor": facts.floor, "last_floor": facts.floor, "pending": {}}
-	_learn(row, diag)
-	_gear(game, data, rank, level, facts.floor > 0, diag)
+	if floor_id > 0:
+		row["rift"] = {"runs": 1, "start": 1, "best_floor": floor_id, "last_floor": floor_id, "pending": {}}
+	if spec.get("mastery", 0) > 0:
+		row["mastery_by_family"] = {String(family): V101WeaponMasteryRules.threshold_x100(spec.mastery)}
+	_learn(row, class_id, family, spec.get("actives", 0), diag)
+	_gear(game, data, class_id, family, spec, diag)
 	return data if diag.is_valid() else {}
 
 
-static func _allocations(earned: int) -> Dictionary:
+## Half the points in the weapon family's own attribute, half in VIT.
+static func _allocations(spent: int, primary: StringName) -> Dictionary:
 	var out := {}
 	for id: StringName in AttributeAllocation.IDS:
 		out[id] = 0
-	out[&"str"] = earned - int(earned / 2.0)
-	out[&"vit"] = int(earned / 2.0)
+	out[primary] = spent - int(spent / 2.0)
+	out[&"vit"] = int(spent / 2.0)
 	return out
 
 
-## Two class actives in the two shown slots; the rest of the points stay unspent.
-static func _learn(row: Dictionary, diag: ValidationResult) -> void:
-	var tree := V101SkillCatalog.for_class(&"warrior")
+## `wanted` > 0 slots that many class actives and stops spending; 0 learns every node the
+## points allow and slots the rank's count, the equipped family's branch first. Capstones
+## are left out: the catalog gives them their own level and book cost.
+static func _learn(row: Dictionary, class_id: StringName, family: StringName, wanted: int,
+		diag: ValidationResult) -> void:
+	var tree := V101SkillCatalog.for_class(class_id)
+	var ordered := tree.filter(func(node: SkillNodeDef) -> bool: return node.synergy_family_id == family)
+	ordered.append_array(tree.filter(func(node: SkillNodeDef) -> bool: return node.synergy_family_id != family))
 	var cleared := V101ProfileSaveCodec.cleared_area_ids(row["world_progress"])
 	var points := SkillPointLedger.earned_for(int(row["level"]), StringName(row["rank_id"]), cleared)
-	var ledger := SkillPointLedger.restore(tree, &"warrior", StringName(row["rank_id"]), int(row["level"]),
+	var ledger := SkillPointLedger.restore(tree, class_id, StringName(row["rank_id"]), int(row["level"]),
 		cleared, {}, points, diag)
 	if ledger == null:
 		return
+	var slots := wanted if wanted > 0 else RankRules.class_slots(StringName(row["rank_id"]))
 	var actives: Array = []
 	var progressed := true
-	while actives.size() < 2 and progressed:
+	while (wanted == 0 or actives.size() < slots) and progressed:
 		progressed = false
-		for node: SkillNodeDef in tree:
-			if actives.size() < 2 and node.kind != SkillNodeDef.CAPSTONE and ledger.learn(node.skill_id).accepted:
+		for node: SkillNodeDef in (tree if wanted > 0 else ordered):
+			if (wanted == 0 or actives.size() < slots) and node.kind != SkillNodeDef.CAPSTONE \
+					and ledger.learn(node.skill_id).accepted:
 				progressed = true
-				if node.kind == SkillNodeDef.ACTIVE:
+				if node.kind == SkillNodeDef.ACTIVE and actives.size() < slots:
 					actives.append(String(node.skill_id))
 		if not progressed:
 			for node: SkillNodeDef in tree:
@@ -101,18 +136,20 @@ static func _learn(row: Dictionary, diag: ValidationResult) -> void:
 	row["skill_loadout"] = actives
 
 
-## Eight Tier III pieces through the item owner: minimum-roll Bronze meets G2; `best` uses
-## maximum-roll Gold at +10, which meets G3 while Tier IV content does not exist yet.
-static func _gear(game: MvpGame, data: Dictionary, rank: StringName, level: int, best: bool,
-		diag: ValidationResult) -> void:
+## Eight pieces of `spec.tier` through the item owner, minimum rolls unless `spec.quality`
+## names a higher one (then maximum rolls).
+static func _gear(game: MvpGame, data: Dictionary, class_id: StringName, family: StringName,
+		spec: Dictionary, diag: ValidationResult) -> void:
 	var catalog: Dictionary = game.profile_store._v101_catalog
 	var items := V101ItemWireCodec.decode(game._v101.snapshot(), catalog, diag)
 	if items == null:
 		return
-	var quality: StringName = &"gold" if best else &"bronze"
-	var ids: Array[StringName] = [V101RustEquipmentContent.template_id(&"sword")]
+	var quality: StringName = spec.get("quality", &"bronze")
+	var best := quality != &"bronze"
+	var tier: int = spec.tier
+	var ids: Array[StringName] = [V101RustEquipmentContent.template_id(family, false, tier)]
 	for slot: StringName in V101W2WearableContent.SLOTS:
-		ids.append(V101RustEquipmentContent.template_id(slot, true))
+		ids.append(V101RustEquipmentContent.template_id(slot, true, tier))
 	for template_id: StringName in ids:
 		var template: V101ItemTemplate = catalog.get(template_id)
 		if template == null:
@@ -123,13 +160,9 @@ static func _gear(game: MvpGame, data: Dictionary, rank: StringName, level: int,
 			_rolls(template.affix_rules, quality, best, template.required_affix_count(quality)), diag)
 		if items == null or not diag.is_valid():
 			return
-		items = items.stage_equip(HERO, instance, &"warrior", rank, level, true, diag)
+		items = items.stage_equip(HERO, instance, class_id, spec.rank, spec.level, true, diag)
 		if items == null or not diag.is_valid():
 			return
-		for step: int in (10 if best else 0):
-			items = items.stage_gear(HERO, instance, &"enhance", diag)
-			if items == null:
-				return
 	data.merge(V101ItemWireCodec.encode_item_fields(items, diag), true)
 	data["characters"][String(HERO)].merge(V101ItemWireCodec.encode_location(items, HERO), true)
 
