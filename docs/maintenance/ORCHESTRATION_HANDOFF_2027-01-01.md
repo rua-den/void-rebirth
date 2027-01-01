@@ -32,7 +32,7 @@ Commits after `1a092923` are merges and docs only. **NOT_RUN:** rendered gate (F
 
 **Waiting for a decision (branches not merged)**
 
-- Compact armor, `task/r01-compact-preflight` `b1db1cf4`: the rendered pilot recommends not approving compact as drawn. Either one more round with a new hip and knee rule that keeps feet on the stock path (recommended), or armor at stock height. The last doc fix was not re-reviewed. Sheets: `docs/visual/reviews/main-character-r01/compact_b/pilot/` on that branch.
+- **Closed, rejected by the owner (2027-01-01):** the new Main Character R01, including compact armor (`work/main-character-r01`, `task/r01-compact-preflight` `b1db1cf4`). Do not merge it, revise it or ask again. The game keeps the current character. This does not affect the R01 enemy forms (V101-D106 to D110). The branches are kept.
 - VFX Bolt Burst, `task/vfx-t3-crossbow-review` `ab3c1513`: keep r01 (recommended), or ask for an amber revision with flight frames. The branch sits on `art/tier3-skill-reserve-2026-12-31`, so merging it would also bring unapproved art.
 
 **Balance and feel (kept as is)**
@@ -59,7 +59,7 @@ Commits after `1a092923` are merges and docs only. **NOT_RUN:** rendered gate (F
 
 - Roadmap: idle M2.2, M3, M4; W18 qualification and the W24 performance measurement. Confirm with the owner before starting.
 - Docs sync: `AGENTS.md` still names `develop/v1.0.1` as the working branch; `docs/maintenance/FINAL_STATUS.md` and `docs/ROADMAP.md` are behind.
-- Main Character CI artifacts expire **2027-01-14** (IDs in `docs/maintenance/DOT_MAIN_CHARACTER_R01_HANDOFF_2026-12-31.md` on `work/main-character-r01`).
+- Main Character CI artifacts expire 2027-01-14. No download is needed: the owner rejected that work (2027-01-01).
 - Review nits left: duplicated evolved-field list, stale `RANK_1_SLOTS`, unused `wide` field in the next-goal toast model.
 - Old worktrees under `D:/stu/repo/void-rebirth-wt/` still hold uncommitted Godot-generated `.uid` and `.import` files (all those paths are tracked in `main`) and one tester `project.godot` rewrite. Nothing there needs committing. Four old `worktree-agent-*` branches from 2026-12-19 are not in `main`.
 - A QA save folder remains at `%APPDATA%/void-rebirth-m1-playtest-ad9e1855-r1/`; the owner can delete it.
