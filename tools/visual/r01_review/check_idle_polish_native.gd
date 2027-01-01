@@ -138,14 +138,16 @@ func expect_idle(view: EnemyView, phase_frame: int, heading: Vector2) -> Diction
 	var frame: int = floori(float(phase_frame) / (18.0 if expected_count == 4 else 36.0))
 	var offsets: Array = [Vector2.ZERO, mid, Vector2(width, 0), mid] if expected_count == 4 else [Vector2.ZERO, Vector2(width, 0)]
 	var wanted: Vector2 = offsets[frame]
-	require(row.animation == "idle" and row.frame == frame and row.rect == [wanted.x, wanted.y, width, width], "idle sampled exact rectangle at phase frame " + str(phase_frame))
+	# Rect2 components are floats. Array equality is exact and type-strict.
+	var wanted_rect := [wanted.x, wanted.y, float(width), float(width)]
+	require(row.animation == "idle" and row.frame == frame and row.rect == wanted_rect, "idle sampled exact rectangle at phase frame %d: actual=%s expected=%s" % [phase_frame, str(row.rect), str(wanted_rect)])
 	require(row.scale == [heading.x, 1.0], "feet-origin mirror once")
 	require(is_equal_approx(view.clip_length(&"idle"), PERIOD), "original authored period")
 	if view.profile_id == &"grunt":
 		var grips := [[12.834, -21.459], [17.5, -29.5], [19.947, -34.306], [17.5, -29.5]] if expected_count == 4 else [[12.834, -21.459], [19.947, -34.306]]
 		var grip: Array = row.grip
 		require(Vector2(grip[0], grip[1]).distance_to(Vector2(grips[frame][0], grips[frame][1])) < 0.0001 and row.behind, "cleaver sync and original layer")
-		require(row.prop_offset == [-110, -166] and absf(row.prop_rotation) < 0.0001 and absf(row.prop_scale[0] - 0.1583333333) < 0.0001 and absf(row.prop_scale[1] - 0.1583333333) < 0.0001 and str(row.prop_texture).ends_with("/equipment/grunt-cleaver.png"), "original cleaver source, source grip, scale and orientation")
+		require(row.prop_offset == [-110.0, -166.0] and absf(row.prop_rotation) < 0.0001 and absf(row.prop_scale[0] - 0.1583333333) < 0.0001 and absf(row.prop_scale[1] - 0.1583333333) < 0.0001 and str(row.prop_texture).ends_with("/equipment/grunt-cleaver.png"), "original cleaver source, source grip, scale and orientation: offset=%s expected=[-110.0,-166.0], rotation=%s, scale=%s, texture=%s" % [str(row.prop_offset), str(row.prop_rotation), str(row.prop_scale), str(row.prop_texture)])
 	return row
 
 
@@ -219,7 +221,7 @@ func stage_capture() -> void:
 		var wound := sprite_row(boss)
 		var guard_before_death := boss.guard_visible()
 		require(boss.is_guarded_kind() and guard_before_death, "existing guarded Colossus view retained")
-		require(wound.animation == "windup" and wound.rect == [0, 1536, 512, 512], "existing windup cell unchanged")
+		require(wound.animation == "windup" and wound.rect == [0.0, 1536.0, 512.0, 512.0], "existing windup cell unchanged: actual=%s expected=[0.0,1536.0,512.0,512.0]" % str(wound.rect))
 		await shot(side + "-windup.png")
 		layer.apply_events(Support.rows([Support.hit_row(3, 99)]))
 		boss.release_windup()
