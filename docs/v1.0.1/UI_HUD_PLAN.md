@@ -4,7 +4,7 @@ Date: 2027-01-01. Base: `a71867d0`. Evidence: [UI review](../visual/reviews/ui-h
 
 Status:
 - **Part A (D106-D110) is authorized by the owner and starts now.**
-- **Part B (D111-D120) is a proposal. No UI work starts before the owner has commented.**
+- **Part B (D111-D120) is authorized: the owner reviewed the summary and said "Start the plan" (2027-01-01), with no edits.**
 
 Nothing here authorizes a release, a tag, art promotion, or a balance, save or combat rule change. All numbers are temporary. All captures use mockup playtest data.
 
@@ -41,7 +41,7 @@ Grunt, Warden and Matron read clearly as two forms. Swarmer, brute and spitter d
 - Captures: Area 01 waves 10 and 11, one farm wave, each boss above and below half HP. No R01 settings row.
 - One exported build shows R01 (grunt cleaver and shield attached). NOT_RUN must be reported if no export is made.
 
-## Part B. UI/HUD plan (proposal, waits for owner comments)
+## Part B. UI/HUD plan (approved 2027-01-01)
 
 ### V101-D111 The HUD is for watching first
 Combat keeps hero HP, EXP, rage, skill and weapon cooldowns, stage progress, wallet, Pack and run controls. Skills stay clickable. Attack/defence chips and passive tiles leave combat (Pack and tooltips have them).
@@ -49,7 +49,7 @@ Combat keeps hero HP, EXP, rage, skill and weapon cooldowns, stage progress, wal
 ### V101-D112 Full Pack
 Drops keep being drawn, under the actors; "Show floor items" already hides them. The state is said in one place: the red Pack button (`50/50` plus the floor count). The refusal card shows once per full spell. The floating "on the floor" text, the chip and the button suffix go. Warnings that an item is **lost** stay. No auto-salvage.
 
-### V101-D113 Quest banner (owner to confirm)
+### V101-D113 Quest banner (confirmed with the plan)
 It shows for 3 s when its goal or progress changes, then hides. It stays in the menu.
 
 ### V101-D114 Boss camera
@@ -93,4 +93,4 @@ Owner files: `hud/combat_hud.gd`, `skill_cluster.gd`, `class_skill_strip.gd`, `s
 **Never under this plan:** auto-salvage on a full Pack, changing the boss camera fit, new HUD layout settings.
 
 ## Order and review
-Part A now. After owner comments: U1 and U2 in parallel, then U3. One writer per file, independent review per wave, affected suites per edit and one full gate before merging the UI work to `main`.
+Part A now. U1 now; U2 once Part A and the stuck-effect fix are merged; then U3. One writer per file, independent review per wave, affected suites per edit and one full gate before merging the UI work to `main`.
