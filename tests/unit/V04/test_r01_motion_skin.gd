@@ -34,6 +34,100 @@ func test_all_eight_actual_views_use_the_stock_clip_names_and_durations() -> voi
 		assert_eq(art.scale.x,-1.0)
 		assert_eq(art.offset,pivot)
 
+func test_two_polished_idle_cycles_sample_four_registered_poses_at_original_period() -> void:
+	# The additional pose must be sampled during both halves of a normal
+	# presentation cycle, not simply present in an unused texture cell.
+	for spec: Array in [[&"grunt", 256, Vector2(0, 768)], [&"quarry_colossus", 512, Vector2(512, 1536)]]:
+		var id: StringName = spec[0]
+		var width: int = spec[1]
+		var mid: Vector2 = spec[2]
+		var view := _actor(id)
+		var art := view.get_node("R01Art") as AnimatedSprite2D
+		var original_pivot := art.offset
+		var original_position := view.position
+		assert_almost_eq(view.clip_length(&"idle"), 2.4, 0.0001)
+		assert_eq(art.sprite_frames.get_frame_count(&"idle"), 4, String(id))
+		var wanted := [Vector2.ZERO, mid, Vector2(width, 0), mid, Vector2.ZERO]
+		var previous_time := 0.0
+		for i: int in wanted.size():
+			var time: float = [0.0, 0.61, 1.21, 1.81, 2.41][i]
+			view.facing = -1.0 if i >= 2 else 1.0
+			view.advance(time - previous_time)
+			previous_time = time
+			assert_eq(art.animation, &"idle", String(id))
+			var frame_texture := art.sprite_frames.get_frame_texture(art.animation, art.frame) as AtlasTexture
+			assert_not_null(frame_texture)
+			if frame_texture == null:
+				continue
+			assert_eq(frame_texture.region, Rect2(wanted[i], Vector2(width, width)), "%s t=%.2f" % [id, time])
+			assert_eq(art.offset, original_pivot)
+			assert_eq(art.scale.x, view.facing)
+			assert_eq(view.position, original_position)
+			assert_false(art.is_playing(), "phase must be driven by presentation clock")
+
+
+func test_grunt_cleaver_uses_midpoint_grip_in_both_facings_and_returns_to_old_grips() -> void:
+	var view := _actor(&"grunt")
+	var art := view.get_node("R01Art") as AnimatedSprite2D
+	var prop := art.get_child(0) as Sprite2D
+	var wanted := [Vector2(12.834, -21.459), Vector2(17.5, -29.5), Vector2(19.947, -34.306),
+		Vector2(17.5, -29.5), Vector2(12.834, -21.459)]
+	var previous_time := 0.0
+	for i: int in wanted.size():
+		var time: float = [0.0, 0.61, 1.21, 1.81, 2.41][i]
+		view.facing = -1.0 if i >= 2 else 1.0
+		view.advance(time - previous_time)
+		previous_time = time
+		assert_almost_eq(prop.position, wanted[i], Vector2(0.001, 0.001))
+		assert_eq(prop.rotation_degrees, 0.0)
+		assert_true(prop.show_behind_parent)
+		assert_almost_eq(prop.scale, Vector2.ONE * 0.15833333333333333, Vector2(0.0001, 0.0001))
+
+
+func test_other_idle_sets_still_hold_two_keys_and_colossus_retains_windup_cell() -> void:
+	for id: StringName in [&"swarmer", &"brute", &"spitter", &"shieldbearer", &"hollow_warden", &"mire_matron"]:
+		var view := _actor(id)
+		var art := view.get_node("R01Art") as AnimatedSprite2D
+		assert_eq(art.sprite_frames.get_frame_count(&"idle"), 2, String(id))
+		view.advance(view.clip_length(&"idle") * 0.3)
+		assert_eq(art.frame, 0)
+		view.advance(view.clip_length(&"idle") * 0.3)
+		assert_eq(art.frame, 1)
+	var boss := _actor(&"quarry_colossus")
+	var art := boss.get_node("R01Art") as AnimatedSprite2D
+	assert_true(boss.play_windup(0.6))
+	boss.advance(0.2)
+	assert_eq(art.animation, &"windup")
+	var frame_texture := art.sprite_frames.get_frame_texture(art.animation, art.frame) as AtlasTexture
+	assert_eq(frame_texture.region, Rect2(0, 1536, 512, 512), "index 12 remains the windup, not the new idle")
+	boss.release_windup()
+	boss.advance(0.0)
+	assert_eq([art.animation, art.frame], [&"attack", 1])
+
+
+func test_polished_idle_validation_rejects_wrong_cell_or_missing_midpoint() -> void:
+	for id: StringName in [&"grunt", &"quarry_colossus"]:
+		var folder := Motion.ROOT.path_join(String(id))
+		# Validate the authored scene before runtime attaches its optional prop.
+		var scene := load(folder.path_join("candidate.tscn")) as PackedScene
+		var sprite := scene.instantiate() as AnimatedSprite2D
+		assert_not_null(sprite)
+		if sprite == null:
+			continue
+		var valid_frames := sprite.sprite_frames
+		assert_eq(Motion._validate(id, folder, sprite), "")
+		sprite.sprite_frames = valid_frames.duplicate()
+		# Replacing the mid key by the old A key must be rejected even if it
+		# resolves to a valid rectangle on the correct page.
+		var frames := sprite.sprite_frames
+		frames.set_frame(&"idle", 1, frames.get_frame_texture(&"idle", 0))
+		assert_ne(Motion._validate(id, folder, sprite), "")
+		sprite.sprite_frames = valid_frames.duplicate()
+		sprite.sprite_frames.remove_frame(&"idle", 1)
+		assert_ne(Motion._validate(id, folder, sprite), "")
+		sprite.free()
+
+
 func test_grunt_load_contact_and_settle_are_driven_by_projection_not_a_sprite_clock() -> void:
 	var layer := EnemyLayer.new(Motion.Mode.MOTION)
 	add_child_autofree(layer)
@@ -183,11 +277,14 @@ func test_candidate_validation_rejects_missing_clips_or_mismatched_grips() -> vo
 	var folder := Motion.ROOT.path_join("grunt")
 	var clips := {}
 	for clip: String in sprite.sprite_frames.get_animation_names():
-		clips[clip] = Motion._expected_keys(clip)
+		clips[clip] = ["idle_a", "idle_mid", "idle_b", "idle_mid"] if clip == "idle" else Motion._expected_keys(clip)
 	var gear: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("gear.json")))
 	assert_false(Motion._validated_gear(&"grunt", gear, clips).is_empty())
 	var bad := gear.duplicate(true)
 	bad["clip_to_keys"]["walk"][0] = "wrong_key"
+	assert_true(Motion._validated_gear(&"grunt", bad, clips).is_empty())
+	bad = gear.duplicate(true)
+	bad["props"]["grunt-cleaver"]["frames"].erase("idle_mid")
 	assert_true(Motion._validated_gear(&"grunt", bad, clips).is_empty())
 	bad = gear.duplicate(true)
 	bad["props"]["grunt-cleaver"]["frames"].erase("walk_a")
