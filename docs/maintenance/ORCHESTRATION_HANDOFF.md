@@ -2,7 +2,16 @@
 
 Resume at the first section. Older sections are history.
 
-## Waves 2 and 3 merged (2027-01-01 07:40). Start here
+## Wave 4 merged: Tier IV and V gear (2027-01-01 08:20). Start here
+
+In `main`: Rank II earns and equips Tier IV, Rank III Tier V (V101-D100). Full gate at `ba6b1a02` (the merged tree): 140 suite runs, smoke and negative controls PASS; Reviewer at `f6b0c70f` no must-fix. NOT_RUN: rendered gate, rendered art check of Tier IV/V, owner playtest, iGPU.
+
+Kept as the plan says, for the owner to change if wanted: the Area 08 first-clear chest and merchant stock still give Tier III at Rank II and III.
+
+**Next step:** wave 5 (Rank III proof and pacing) on `task/rank23-wave5`.
+
+
+## Waves 2 and 3 merged (2027-01-01 07:40)
 
 In `main`: Rank II and III use 3 and 4 class slots, the next-goal chip names the rank-up (Rank I now gets the chip too), and every weapon active evolves at mastery 40 and 80 (V101-D99, D103: from the next spawn or family swap).
 
