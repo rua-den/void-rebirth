@@ -16,6 +16,10 @@ const INVALID_DEFINITION: StringName = &"invalid_definition"
 const AREA_KEYS: Array[String] = ["speed_channel", "channel", "coefficient_bps", "shape",
 	"center_source", "max_targets", "impacts", "end_tick", "statuses"]
 const ZONE_KEYS: Array[String] = ["duration", "interval", "coefficient_bps", "statuses"]
+## Optional class-action keys; passive rows cannot silently consume them.
+const ACTION_OPTION_KEYS: Array[String] = ["offsets", "final_statuses", "chain",
+	"blink_offset", "blink_behind", "traverse_line", "auto_reserve"]
+const AREA_OPTION_KEYS: Array[String] = ["offsets", "blink_offset", "blink_behind", "traverse_line"]
 const STATUS_KEYS: Array[String] = ["id", "magnitude_bps", "duration_ticks"]
 ## Keys a self-cast row needs besides `type` and `delivery` (V101-D62).
 const SELF_KEYS: Array[String] = ["speed_channel", "impacts", "end_tick", "statuses"]
@@ -71,14 +75,18 @@ static func compile_definition(node: SkillNodeDef, definition: Dictionary, class
 	if not type is StringName:
 		return _rejected(INVALID_DEFINITION)
 	if type == V101SkillCombatCatalog.PASSIVE and node.kind == SkillNodeDef.PASSIVE:
+		if ACTION_OPTION_KEYS.any(func(key: String) -> bool: return definition.has(key)):
+			return _rejected(INVALID_DEFINITION)
 		return _passive(node, definition, rank)
 	if type != V101SkillCombatCatalog.ACTION or node.kind != SkillNodeDef.ACTIVE:
 		return _rejected(INVALID_DEFINITION)
 	if V101ItemTemplate.FAMILY_CLASSES.get(equipped_family, &"") != node.class_id:
 		return _rejected(WRONG_FAMILY)
 	var delivery: Variant = definition.get("delivery")
-	if not delivery is StringName:
+	if not delivery is StringName or not _valid_action_options(definition, node.max_rank):
 		return _rejected(INVALID_DEFINITION)
+	if definition.has("chain"):
+		return _chain_action(node, definition, rank, equipped_family)
 	if delivery == ActionDef.UTILITY or (delivery == ActionDef.MELEE and definition.get("traverse_targets") == true):
 		return _target_action(node, definition, rank, equipped_family, learned)
 	if delivery == ActionDef.SELF:
@@ -88,6 +96,44 @@ static func compile_definition(node: SkillNodeDef, definition: Dictionary, class
 	if delivery != ActionDef.INSTANT:
 		return _rejected(UNSUPPORTED_DELIVERY)
 	return _area_action(node, definition, rank, equipped_family, learned)
+
+
+## A direct, target-selected INSTANT chain is not an area action. Each hop scales
+## from the first (already synergy-adjusted) coefficient, not from the previous hop.
+@warning_ignore("integer_division")
+static func _chain_action(node: SkillNodeDef, row: Dictionary, rank: int, family: StringName) -> Compiled:
+	if row["delivery"] != ActionDef.INSTANT:
+		return _rejected(INVALID_DEFINITION)
+	for key: String in AREA_OPTION_KEYS + ["shape", "center_source", "max_targets", "follow_caster",
+			"zone", "traverse_targets", "lunge_ticks"]:
+		if row.has(key):
+			return _rejected(INVALID_DEFINITION)
+	var impacts: Variant = row.get("impacts")
+	var coefficients: Variant = row.get("coefficient_bps")
+	var statuses: Variant = row.get("statuses")
+	if (not row.get("speed_channel") is StringName or not row.get("channel") is StringName
+			or not _is_cast_range(row.get("cast_range")) or not row.get("end_tick") is int
+			or not impacts is Array or impacts.size() < 2 or not impacts.all(_is_int)
+			or not _is_ranked(coefficients, node.max_rank)
+			or not coefficients.all(func(bps: int) -> bool: return bps > 0 and bps <= DamageRequest.MAX_COEFFICIENT_BPS)
+			or not statuses is Array or not statuses.all(_is_status.bind(node.max_rank))):
+		return _rejected(INVALID_DEFINITION)
+	var chain: Dictionary = row["chain"]
+	var falloff: Variant = chain.get("falloff_bps")
+	if not _is_cast_range(chain.get("radius")) or not falloff is Array or falloff.size() != impacts.size() - 1:
+		return _rejected(INVALID_DEFINITION)
+	if not falloff.all(func(bps: Variant) -> bool: return bps is int and bps > 0 and bps <= StatRegistry.BPS):
+		return _rejected(INVALID_DEFINITION)
+	var action := _class_action(node, row, ActionDef.INSTANT, family)
+	action.range_units = row["cast_range"]
+	action.damage_channel = row["channel"]
+	action.coefficient_bps = synergy_value(node, coefficients, rank, family)
+	action.statuses = _statuses(statuses, rank)
+	action.impact_offsets.assign(impacts)
+	action.chain_radius = chain["radius"]
+	for bps: int in falloff:
+		action.chain_coefficients.append(action.coefficient_bps * bps / StatRegistry.BPS)
+	return _accepted(action, row, rank)
 
 
 static func _target_action(node: SkillNodeDef, row: Dictionary, rank: int, family: StringName,
@@ -119,7 +165,7 @@ static func _target_action(node: SkillNodeDef, row: Dictionary, rank: int, famil
 				return _rejected(INVALID_DEFINITION)
 			action.charge_bps = row["charge_bps"][rank - 1]
 			action.charge_ticks = row["charge_ticks"]
-	return _accepted(action)
+	return _accepted(action, row, rank)
 
 
 static func _lunge_action(node: SkillNodeDef, row: Dictionary, rank: int, family: StringName) -> Compiled:
@@ -137,7 +183,7 @@ static func _lunge_action(node: SkillNodeDef, row: Dictionary, rank: int, family
 	action.lunge_ticks = row["lunge_ticks"]
 	action.lunge_contact_units = row["contact_range"]
 	action.statuses = _statuses(row["statuses"], rank)
-	return _accepted(action)
+	return _accepted(action, row, rank)
 
 
 ## V101-D65: the rank's entry of `values`, raised while the branch family is equipped.
@@ -262,7 +308,7 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 		action.area_zone_statuses = _statuses(zone["statuses"], rank)
 		action.area_zone_statuses.append_array(_statuses(upgrade.get("pulse_statuses", []), rank))
 		action.first_pulse_statuses = _statuses(upgrade.get("first_pulse_statuses", []), rank)
-	return _accepted(action)
+	return _accepted(action, definition, rank)
 
 
 ## V101-D62: one release on the caster, no damage. V101-D65: synergy raises the magnitude.
@@ -277,7 +323,7 @@ static func _self_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	for status: StatusDef in action.statuses:
 		status.haste_effect = upgrade.get("haste_effect", &"")
 		status.magnitude_bps = synergy_value(node, [status.magnitude_bps], 1, equipped_family)
-	return _accepted(action)
+	return _accepted(action, definition, rank)
 
 
 ## The fields every class active takes from its tree node and row. The row is already checked.
@@ -299,7 +345,53 @@ static func _class_action(node: SkillNodeDef, definition: Dictionary, delivery: 
 	return action
 
 
-static func _accepted(action: ActionDef) -> Compiled:
+## Validate the optional row syntax before any delivery route allocates an action.
+static func _valid_action_options(row: Dictionary, max_rank: int) -> bool:
+	for key: String in ["auto_reserve", "traverse_line", "blink_behind"]:
+		if row.has(key) and not row[key] is bool:
+			return false
+	if row.has("blink_offset") and not _is_cast_range(row["blink_offset"]):
+		return false
+	if row.has("blink_behind") and not row.has("blink_offset"):
+		return false
+	if row.has("chain") and not row["chain"] is Dictionary:
+		return false
+	if row.has("offsets"):
+		var offsets: Variant = row["offsets"]
+		if not offsets is Array or offsets.is_empty() or offsets.size() > 8:
+			return false
+		if not offsets.all(func(value: Variant) -> bool: return value is Vector2 and value.is_finite()):
+			return false
+	if row.has("final_statuses"):
+		var statuses: Variant = row["final_statuses"]
+		if not statuses is Array or not statuses.all(_is_status.bind(max_rank)):
+			return false
+	return true
+
+
+## Shared binding preserves the defaults of all existing rows and delegates placement,
+## timing, duplicated status IDs and numerical bounds to the typed ActionDef oracle.
+static func _accepted(action: ActionDef, row: Dictionary, rank: int) -> Compiled:
+	action.auto_reserve = row.get("auto_reserve", false)
+	if AREA_OPTION_KEYS.any(func(key: String) -> bool: return row.has(key)) and action.area_shape == null:
+		return _rejected(INVALID_DEFINITION)
+	if row.has("offsets"):
+		action.area_shape = action.area_shape.repeated(PackedVector2Array(row["offsets"]))
+		if action.area_shape == null:
+			return _rejected(INVALID_DEFINITION)
+		if action.area_center_source:
+			action.range_units = action.area_reach_units()
+	if row.has("blink_offset"):
+		action.area_blink_offset = row["blink_offset"]
+		action.area_blink_behind = row.get("blink_behind", false)
+		action.area_locks_movement = true
+	if row.get("traverse_line", false):
+		action.traverse_line = true
+		action.area_locks_movement = true
+	if row.has("final_statuses"):
+		if action.impact_offsets.size() < 2:
+			return _rejected(INVALID_DEFINITION)
+		action.final_impact_statuses.append_array(_statuses(row["final_statuses"], rank))
 	if not action.validate().is_valid():
 		return _rejected(INVALID_DEFINITION)
 	var out := Compiled.new()
