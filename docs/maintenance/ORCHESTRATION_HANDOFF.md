@@ -2,7 +2,29 @@
 
 Resume at the first section. Older sections are history.
 
-## Rank II/III goal complete in `main` (2027-01-01 09:50). Start here
+## Paused at the usage limit (2027-01-01 21:57, resume after 00:00). Start here
+
+**Owner instructions in force:** continue without asking; commit; verify, then merge into local `main`; never push; reply in Vietnamese. Do not run several heavy Godot jobs at once.
+
+**Owner requests (2027-01-01 evening):** Rank II/III and the skills are not finished (there are no new skills); the design board is hard to read; item and weapon detail text is far too small (research how others show it); Main Character R01 is rejected (closed).
+
+**Done and in `main`:**
+- Board bug fixes, verified by Tester and Reviewer at `f031d38b`, merged as `1fd6f170` (V101-D121).
+- R01 rejection recorded (`6c767956`).
+- UI review and mockup: `docs/visual/reviews/ui-ux-2027-01-01-r2/` (`ceca3c47`).
+- Skill design, 30 Rank II/III skills: `docs/v1.0.1/RANK_II_III_SKILLS.md`, V101-D123 to D133 (`897212be`). Design only.
+
+**Not done (all agents stopped, no test process of ours left running):**
+
+| Job | Worktree under `void-rebirth-wt/`, branch | State | Next step |
+|---|---|---|---|
+| Item/weapon detail cards, G1-G5 of the review, record as V101-D122 | `ui-item-detail`, `task/ui-item-detail` at `ceca3c47` | Nothing written | Give it to a Developer again, Slice tier |
+| Board page, B1-B4 of the review | `ui-board-page`, `task/ui-board-page` at `995206a9` | **WIP, unverified, do not merge** | Check the rebuilt page in a headless browser (1920x1080, 1280x720), finish, review |
+| Skills S1-S7 (waves in the design doc) | `rank23-skills`, `task/rank23-skills` at `897212be` | Not started | S1 to S4, then S5 and S6 after the item-card job is merged (shared `vietnamese.gd`); Full gate once before `main` |
+
+**After those:** Rank II/III balance (Rift floors 15-18 for Warrior and Assassin against the floor 20 gate, fresh Lv.80 dying in 5-8 s, 19.5 h from 80 to 150, Area 08 chest and merchant giving Tier III), then the remaining UI items of V101-D120.
+
+## Rank II/III goal complete in `main` (2027-01-01 09:50)
 
 A new session starts from `docs/maintenance/ORCHESTRATION_HANDOFF_2027-01-01.md` (current state, owner rules, how to run).
 
