@@ -37,6 +37,14 @@ jobs:
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
           out="$RUNNER_TEMP/w215-ui"; mkdir -p "$out"
           echo "$CANDIDATE" > "$out/candidate.txt"
+          # All tracked source must exactly match the independently reviewed W1.1
+          # tree; only the two named proof files may differ.
+          reviewed="9f597805c9370970273dd61f88c342add0a57ad9"
+          git ls-tree -r HEAD | grep -v -E $'\t(tools/visual/test_w215_framebuffer\.gd|\.github/workflows/w215-ui-evidence\.yml)$' > "$out/production-tree.ls-tree"
+          expected="488e3ac72306af608324314eed31df94cd9672ac38c1ac8a2e566cf1a3b616c5"
+          test "$(sha256sum "$out/production-tree.ls-tree" | cut -d' ' -f1)" = "$expected"
+          printf 'reviewed=%s\nnonproof_tree_sha256=%s\n' "$reviewed" "$expected" > "$out/source-equality.txt"
+          sha256sum game/presentation/screens/inventory/pack_popup.gd tests/unit/V10/test_inventory_screen.gd tests/integration/V101_W2_BASE/test_v101_pack_inspect.gd tools/visual/test_w215_framebuffer.gd .github/workflows/w215-ui-evidence.yml >> "$out/source-equality.txt"
           engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
           printf '[application]\nconfig/custom_user_dir_name="void-rebirth-test-w215-ui"\n' > override.cfg
           XDG_DATA_HOME="$RUNNER_TEMP/import-home" "$engine" --headless --editor --import --path .
@@ -60,11 +68,36 @@ jobs:
                 -gconfig= -gtest=res://tools/visual/test_w215_framebuffer.gd -gopacity=0 \
                 -gdisable_colors -gexit 2>&1 | tee "$dest/run.log"
               grep -q 'All tests passed' "$dest/run.log"
+              grep -q '^W11_FULL_PACK ' "$dest/run.log"
+              grep -q '^W11_FULL_PACK_BACK ' "$dest/run.log"
               if grep -E '^(SCRIPT ERROR|ERROR):' "$dest/run.log"; then exit 1; fi
-              python - "$dest" "$dims" <<'PY'
-          import hashlib, pathlib, struct, sys
+              python - "$dest" "$dims" "$lang" <<'PY'
+          import hashlib, json, pathlib, re, struct, sys
           dest = pathlib.Path(sys.argv[1]); size = tuple(map(int, sys.argv[2].split("x")))
-          stages = ["01-pack", "02-pack-pinned", "03-stash-pinned", "04-stash", "05-skills", "06-skill-loadout"]
+          stages = ["01-pack", "02-pack-pinned", "03-stash-pinned", "04-stash", "05-skills", "06-skill-loadout", "06a-full-pack", "06b-full-pack-long-pinned", "06c-full-pack-long-rolls"]
+          log = (dest / "run.log").read_text().splitlines()
+          if any(line.startswith("W215_LOGIC_ONLY") for line in log):
+              raise ValueError("logic-only capture")
+          detail, = [json.loads(line.removeprefix("W11_FULL_PACK ")) for line in log if line.startswith("W11_FULL_PACK ")]
+          back, = [line for line in log if line.startswith("W11_FULL_PACK_BACK ")]
+          if (detail["capacity"] != 50 or tuple(detail["viewport"]) != size
+                  or detail["logical"] != [1920, 1080] or detail["roll_count"] < 1
+                  or len(detail["rolls"]) != detail["roll_count"]
+                  or detail["quality"] != "gold" or not 1 <= detail["tier"] <= 5
+                  or detail["english_meta"] != "Gold · " + ["Starter", "Tier I", "Tier II", "Tier III", "Tier IV", "Tier V"][detail["tier"]]
+                  or detail["localized_meta"] != detail["vi_meta" if sys.argv[3] == "vi" else "english_meta"]
+                  or not re.fullmatch(r"[0-9a-f]{64}", detail["layout_sha256"])
+                  or abs(detail["inspector_width"] - 600) > 1
+                  or detail["localized"] != detail["vi_name" if sys.argv[3] == "vi" else "english"]
+                  or detail["vi_name"] == detail["english"]
+                  or (detail["scroll_possible"] and not detail["scroll_to"] > detail["scroll_from"])
+                  or back != f'W11_FULL_PACK_BACK id={detail["id"]} focus=MenuInventory read_only=true layout_sha256={detail["layout_sha256"]}'):
+              raise ValueError(f"invalid W11 proof receipt: {detail}")
+          for stage in stages:
+              receipt, = [line for line in log if line.startswith(f"W215_FRAMEBUFFER {stage} ")]
+              if receipt != f"W215_FRAMEBUFFER {stage} ({size[0]}, {size[1]}) {sys.argv[3]}":
+                  raise ValueError(f"invalid frame receipt: {receipt}")
+          (dest / "W11_FULL_PACK.json").write_text(json.dumps(detail, indent=2, ensure_ascii=False) + "\n")
           files = sorted(dest.glob("*.png"))
           if [f.stem for f in files] != stages:
               raise ValueError(f"unexpected frame set: {files}")
@@ -80,6 +113,17 @@ jobs:
           PY
             done
           done
+          python - "$out" <<'PY'
+          import json, pathlib, sys
+          out = pathlib.Path(sys.argv[1])
+          receipts = [json.loads(p.read_text()) for p in sorted(out.glob("*-*/W11_FULL_PACK.json"))]
+          if len(receipts) != 4:
+              raise ValueError("expected four native locale/size receipts")
+          fields = ["id", "template", "english", "vi_name", "roll_count", "rolls", "capacity", "quality", "tier", "english_meta", "vi_meta"]
+          for receipt in receipts[1:]:
+              if any(receipt[field] != receipts[0][field] for field in fields):
+                  raise ValueError("matrix did not use the same authored fixture")
+          PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:

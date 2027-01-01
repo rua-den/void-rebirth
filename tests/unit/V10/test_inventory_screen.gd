@@ -877,8 +877,9 @@ func test_weapon_filter_rejects_pointer_hover_and_drag_of_dim_wearable_only() ->
 		await _press_at(viewport, tab_point, false)
 		assert_eq(wearable.disabled, filtering)
 		await _pointer_at(viewport, cell_point)
-		assert_eq(view.card_id == "item_2" and view.item_card.visible, not filtering,
-			"Only a matching item may show a hover card.")
+		assert_eq(view.card_id == "item_2", not filtering,
+			"Only a matching item may prepare a read-only hover projection.")
+		assert_false(view.item_card.visible, "Hover must not displace the equipment controls.")
 		await _press_at(viewport, cell_point, true)
 		await _pointer_at(viewport, cell_point + offset, offset, true)
 		assert_eq(viewport.gui_is_dragging(), not filtering,
@@ -893,7 +894,8 @@ func test_hover_timeout_is_safe_after_popup_teardown() -> void:
 	var root := built["root"] as Control
 	var view: PackPopup.View = root.get_meta("pack_view")
 	view.focus_item("item_1")
-	assert_true(view.item_card.visible)
+	assert_eq(view.card_id, "item_1")
+	assert_false(view.item_card.visible)
 	view.leave_item("item_1")
 	root.queue_free()
 	await get_tree().create_timer(0.22).timeout
@@ -1013,13 +1015,15 @@ func test_item_card_focus_is_read_only_activation_pins_and_repeat_closes() -> vo
 	var cell := root.find_child("Item_item_1", true, false) as Button
 	cell.focus_entered.emit()
 	var card := root.find_child("ItemCard", true, false) as Control
-	assert_true(card.visible, "Keyboard focus opens the same card.")
+	assert_false(card.visible, "Keyboard focus previews read-only data without displacing equipment.")
+	assert_eq(root.get_meta("pack_view").card_id, "item_1")
 	assert_false(bool(root.get_meta("pack_view").card_pinned), "Programmatic focus never pins.")
 	assert_eq(calls, [], "Focus is a read-only comparison and does not request an action quote.")
 	var actions := root.find_child("ItemActions", true, false) as Control
 	assert_false(actions.visible, "Hover and focus keep commands hidden until activation.")
 	cell.pressed.emit()
 	assert_true(bool(root.get_meta("pack_view").card_pinned))
+	assert_true(card.visible, "Activation opens the same inspector.")
 	assert_eq(calls, ["inspect:item_1"], "A deliberate click refreshes its exact inspection.")
 	assert_false(actions.visible, "The direct test callback records inspection; application actions stay wired by the composition callback.")
 	cell.pressed.emit()
@@ -1067,7 +1071,7 @@ func test_item_card_flips_and_clamps_near_viewport_edges() -> void:
 	var root := built["root"] as Control
 	var view: PackPopup.View = root.get_meta("pack_view")
 	var cell := root.find_child("Item_item_50", true, false) as Control
-	view.focus_item("item_50")
+	view.activate_item("item_50")
 	await wait_process_frames(2)
 	var card := root.find_child("ItemCard", true, false) as Control
 	assert_true(root.get_viewport_rect().encloses(card.get_global_rect().grow(-1.0)), "The card remains clamped inside the viewport.")
@@ -1198,7 +1202,7 @@ func test_outside_pointer_routing_ignores_wheel_and_confirmation() -> void:
 	plain.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	plain.size = Vector2(viewport.size)
 	var plain_view: PackPopup.View = plain.get_meta("pack_view")
-	plain_view.focus_item("item_1")
+	plain_view.activate_item("item_1")
 	var plain_card := plain.find_child("ItemCard", true, false) as Control
 	var consuming_control := Button.new()
 	consuming_control.name = "OutsideConsumingControl"
@@ -1235,3 +1239,118 @@ func test_pinned_item_card_restores_exact_id_across_popup_rebuild() -> void:
 	assert_eq(view.card_id, "item_2")
 	assert_true((root.find_child("ItemCard", true, false) as Control).visible)
 	assert_eq(PackPopup.selection(root)["selected"]["item_instance_id"], "item_2")
+
+
+func test_pinned_details_dock_without_covering_pack() -> void:
+	for dims: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		var calls: Array[String] = []
+		var built := await _in_viewport(dims, _typed_model(50, 24), calls)
+		var root := built.root as Control
+		root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		root.size = Vector2(dims)
+		var view: PackPopup.View = root.get_meta("pack_view")
+		for tab: StringName in [&"pack", &"stash"]:
+			view.set_tab(tab, false)
+			var stash := tab == &"stash"
+			var id := "item_101" if stash else "item_2"
+			var grid := (view.grids[1] if stash else view.pack_grid) as GridContainer
+			var entry := view.cells[id] as Button
+			var first_cell := grid.get_child(0)
+			entry.grab_focus()
+			view.activate_item(id)
+			await wait_process_frames(4)
+			var card := view.item_card.get_global_rect()
+			var visible_grid := grid.get_global_rect().intersection(
+				(view.stash_scroll if stash else view.pack_scroll).get_global_rect())
+			assert_true(view.panel.get_global_rect().grow(1).encloses(card), "Inspector inside modal, %s, %s" % [dims, tab])
+			assert_false(card.intersects(view.close_button.get_global_rect()), "Close remains reachable.")
+			assert_false(card.intersects((root.find_child("InventoryHeader", true, false) as Control).get_global_rect()))
+			if grid.is_visible_in_tree():
+				assert_false(card.intersects(visible_grid), "Pinned inspector never covers visible cells.")
+			assert_true(view.geometry.has("inspector_width"))
+			assert_true(view.geometry.has("inspector_docked"))
+			assert_eq(view.geometry.get("inspector_docked"), dims.x == 1920)
+			var back := root.find_child("CloseItemCard", true, false) as Button
+			assert_true(back.is_visible_in_tree())
+			assert_gte(back.size.y, 48.0)
+			if dims.x == 1920:
+				assert_almost_eq(card.size.x, 600.0, 1.0)
+				assert_gte(view.equipment_column.size.x, 190.0)
+				assert_true(view.equipment_column.is_visible_in_tree())
+				assert_false(card.intersects(view.equipment_column.get_global_rect()))
+			else:
+				assert_false(view.pack_column.is_visible_in_tree(), "A dedicated detail page replaces the bag, never an overlay.")
+				assert_same(root.get_viewport().gui_get_focus_owner(), back)
+			assert_eq(grid.get_child_count(), 24 if stash else 50)
+			assert_gte(entry.size.x, 48.0)
+			for long_title: String in ["Storm-forged wand of the forgotten northern watch",
+					"Quyền trượng của người canh gác thành trì phương Bắc lãng quên"]:
+				var header := view.selected_header
+				header.configure(long_title, 0, "SELECTED", long_title, "Silver", Color.WHITE, [])
+				await wait_process_frames(3)
+				assert_eq(header.title_px, VoidTokens.FONT_ITEM_NAME)
+				assert_eq(header.caption_px, VoidTokens.FONT_UI_CAPTION)
+				assert_gte(header._caption_height(), header.get_theme_font(&"font", &"Label").get_height(header.caption_px))
+				assert_gte(view.selected_rolls.row_px, VoidTokens.FONT_UI_BODY)
+				assert_gte(view.equipped_rolls.row_px, VoidTokens.FONT_UI_BODY)
+				assert_gte(header.size.y + 1.0, header.header_height())
+				assert_true(view.panel.get_global_rect().grow(1).encloses(view.item_card.get_global_rect()))
+				assert_false(view.compare_scroll.get_global_rect().intersects(view.action_row.get_global_rect()))
+				assert_true(view.item_card.get_global_rect().grow(1).encloses(view.action_row.get_global_rect()))
+			back.pressed.emit()
+			await wait_process_frames(2)
+			assert_false(view.item_card.visible)
+			assert_true(grid.is_visible_in_tree())
+			assert_same(grid.get_child(0), first_cell, "No recreation on pin/back.")
+			assert_same(root.get_viewport().gui_get_focus_owner(), entry)
+
+
+func test_unpinned_hover_preserves_equipment_pointer_targets() -> void:
+	for dims: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		var model := _typed_model(2)
+		model["equipment"] = {"weapon": _typed_items(1, 90)[0]}
+		var calls: Array[String] = []
+		var built := await _in_viewport(dims, model, calls)
+		var root := built.root as Control
+		var viewport := built.viewport as SubViewport
+		var view: PackPopup.View = root.get_meta("pack_view")
+		var cell := view.cells["item_2"] as Control
+		var socket := root.find_child("Slot_weapon", true, false) as Button
+		var socket_rect := socket.get_global_rect()
+		var portrait_rect := view.outfit_preview.get_global_rect()
+		await _pointer_at(viewport, cell.get_global_rect().get_center())
+		assert_false(view.card_pinned)
+		assert_eq(calls, [])
+		assert_true(view.equipment_column.is_visible_in_tree(), "Hover must not remove equipment controls.")
+		assert_eq(socket.get_global_rect(), socket_rect, "Original socket pointer target must remain stable.")
+		assert_eq(view.outfit_preview.get_global_rect(), portrait_rect)
+		if view.item_card.visible:
+			assert_false(view.item_card.get_global_rect().intersects(socket_rect))
+			assert_false(view.item_card.get_global_rect().intersects(portrait_rect))
+		for button: Button in view.slot_buttons:
+			assert_true(button.is_visible_in_tree())
+		await _pointer_at(viewport, socket_rect.get_center())
+		await _press_at(viewport, socket_rect.get_center(), true)
+		await _press_at(viewport, socket_rect.get_center(), false)
+		assert_true(view.card_pinned, "One real pointer click must still select the equipped item.")
+		assert_eq(view.card_id, "item_90")
+
+
+func test_pinned_decision_caption_and_body_use_scoped_roles() -> void:
+	var calls: Array[String] = []
+	var model := _typed_model(2)
+	model["equipment"] = {"weapon": _typed_items(1, 90)[0]}
+	var root := _popup(model, calls, {"detail_for": func(id: String) -> Dictionary:
+		return _detail(id, model.equipment.weapon)})["root"] as Control
+	var view: PackPopup.View = root.get_meta("pack_view")
+	view.activate_item("item_2")
+	await wait_process_frames(3)
+	for header: PackPopup.RollColumn in [view.selected_header, view.equipped_header]:
+		var has_role: bool = header.get_property_list().any(func(p: Dictionary) -> bool: return p.name == "caption_px")
+		assert_true(has_role, "The custom drawn caption has an explicit inspectable font role.")
+		if has_role:
+			assert_eq(header.get("caption_px"), VoidTokens.FONT_UI_CAPTION)
+			assert_eq(header.icon_node.position.y, header._caption_height())
+	assert_gte(view.compare_caption.get_theme_font_size(&"font_size"), VoidTokens.FONT_UI_CAPTION)
+	for label: Label in [view.family_hint, view.action_hint, view.gear_summary, view.move_hint, view.passive_hint]:
+		assert_gte(label.get_theme_font_size(&"font_size"), VoidTokens.FONT_UI_BODY)
