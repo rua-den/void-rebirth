@@ -1847,7 +1847,9 @@ The promotion is permanent.|Không thể hoàn tác việc thăng bậc.
 Waiting for the save. Try again shortly.|Đang chờ lưu. Hãy thử lại sau giây lát.
 Meet every requirement to promote.|Đạt đủ mọi yêu cầu để thăng bậc.
 Cannot promote yet. Check the requirements.|Chưa thể thăng bậc. Hãy xem lại yêu cầu.
-Promoted to %s. %d attribute points refunded.|Đã lên %s. Hoàn lại %d điểm thuộc tính.
+Promoted to %s. %d attribute points refunded. Place your unspent points before you start.|Đã lên %s. Hoàn lại %d điểm thuộc tính. Hãy cộng điểm chưa dùng trước khi bắt đầu.
+%d unspent attribute points. Place them before you start.|Còn %d điểm thuộc tính chưa dùng. Hãy cộng điểm trước khi bắt đầu.
+%d unspent attribute point. Place it before you start.|Còn %d điểm thuộc tính chưa dùng. Hãy cộng điểm trước khi bắt đầu.
 Could not save. Nothing changed.|Không lưu được. Không có gì thay đổi.
 Auto-cast order: slot 1, slot 2, slot 3, weapon skill.|Thứ tự tự thi triển: ô 1, ô 2, ô 3, kỹ năng vũ khí.
 Auto-cast order: slot 1, slot 2, slot 3, slot 4, weapon skill.|Thứ tự tự thi triển: ô 1, ô 2, ô 3, ô 4, kỹ năng vũ khí.

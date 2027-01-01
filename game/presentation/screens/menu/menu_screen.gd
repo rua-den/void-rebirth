@@ -215,6 +215,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		var banner := widgets.chip("PROFILE UNAVAILABLE", &"ChipDanger")
 		banner.name = "ProfileBanner"
 		hero_panel.add_child(banner)
+	_add_unspent_warning(hero_panel, widgets, model)
 	var start_button := widgets._button("START", actions["start"], true)
 	start_button.name = "StartRun"
 	start_button.icon = Widgets.icon("play")
@@ -364,6 +365,30 @@ static func _start_reason(model: Dictionary, profile_ready: bool) -> String:
 			return "Equip a weapon in the Pack to start."
 		return "Cannot start yet. See the status message below."
 	return ""
+
+
+## V101-D104: promotion refunds every attribute point, so a ranked character with unplaced points
+## is warned next to START. It never blocks the run and never places points by itself.
+static func unspent_warning(model: Dictionary) -> String:
+	var points := int(model.get("unspent_attribute_points", 0))
+	if points <= 0 or RankRules.order(StringName(String(model.get("rank_id", "")))) < 2:
+		return ""
+	if points == 1:
+		return "%d unspent attribute point. Place it before you start." % points
+	return "%d unspent attribute points. Place them before you start." % points
+
+
+static func _add_unspent_warning(panel: VBoxContainer, widgets: Widgets, model: Dictionary) -> void:
+	var text := unspent_warning(model)
+	if text.is_empty():
+		return
+	var label := widgets.styled_label(text, &"MutedLabel")
+	label.name = "RankUnspentWarning"
+	label.add_theme_color_override("font_color", VoidTokens.GOLD)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 10.0
+	panel.add_child(label)
 
 
 ## One line replacing the old lone lock icon: what the Rank I gate still needs.

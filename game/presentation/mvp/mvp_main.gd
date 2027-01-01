@@ -2517,7 +2517,7 @@ func _finish_rank_up(token: int, confirm: bool) -> void:
 	if confirm and verified and token > 0:
 		var result := _game.confirm_rank_up(token)
 		if result.get("accepted", false):
-			_set_feedback("Promoted to %s. %d attribute points refunded." % [
+			_set_feedback("Promoted to %s. %d attribute points refunded. Place your unspent points before you start." % [
 				RankMenu.rank_label(StringName(status["target_rank"])), int(status["refunded_points"])])
 		else:
 			_set_feedback(_rank_up_refusal(result["reason"]))
