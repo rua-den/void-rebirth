@@ -476,3 +476,35 @@ func _append_wire_copy(profile: Dictionary, into: Array) -> void:
 	profile["item_instances"][id] = row
 	into.append(id)
 	profile["next_item_counter"] = count + 1
+
+
+func test_long_localized_details_stay_readable_and_actions_fixed() -> void:
+	var runtime := _with_extra_wands(0)
+	await _open(runtime)
+	var before := runtime.snapshot()
+	var bytes := _files()
+	var revision := runtime.revision()
+	await _press("Item_item_3")
+	var popup := _main.find_child("PackPopup", true, false) as Control
+	var view: Pack.View = popup.get_meta("pack_view")
+	var header := view.selected_header
+	var scroll := popup.find_child("ItemComparisonScroll", true, false) as ScrollContainer
+	var actions := popup.find_child("ItemActions", true, false) as Control
+	var button := popup.find_child("Equip_item_3", true, false) as Button
+	for title: String in ["Storm-forged apprentice's wand of the forgotten northern watch",
+			"Quyền trượng của người canh gác thành trì phương Bắc lãng quên"]:
+		header.configure(title, 0, "SELECTED", title, "Silver", Color.WHITE, [])
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_eq(header.title_px, VoidTokens.FONT_ITEM_NAME)
+		assert_gte(header.size.y + 1, header.header_height(), "The long title fits its measured wrapped height.")
+		var fixed := actions.get_global_rect()
+		assert_false(scroll.get_global_rect().intersects(fixed))
+		assert_true(view.item_card.get_global_rect().grow(1).encloses(button.get_global_rect()))
+		assert_gte(button.size.y, float(VoidTokens.UI_ACTION_MIN_HEIGHT))
+		scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+		await get_tree().process_frame
+		assert_eq(actions.get_global_rect(), fixed)
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(runtime.revision(), revision)
+	assert_eq(_files(), bytes)

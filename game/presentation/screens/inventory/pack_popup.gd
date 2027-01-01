@@ -64,7 +64,7 @@ const BAD := Color("e28d67")
 ## Pure geometry for a viewport: the popup surface, the cell edge and the column widths. No node
 ## access, so a test can prove the popup fits any viewport.
 class Layout extends RefCounted:
-	static func compute(viewport: Vector2, with_stash: bool) -> Dictionary:
+	static func compute(viewport: Vector2, with_stash: bool, inspect: bool = false) -> Dictionary:
 		var surface := Vector2(viewport.x * PANEL_WIDTH_RATIO, viewport.y * PANEL_HEIGHT_RATIO)
 		var inner := surface - SURFACE_BLEED * 2.0
 		var visible_rows := 7 if with_stash else 8
@@ -74,9 +74,19 @@ class Layout extends RefCounted:
 			usable_height / visible_rows - 8.0)), CELL_MIN, CELL_MAX)
 		var gap := 8 if cell >= 72 else 5
 		var grid_width := COLUMNS * cell + (COLUMNS - 1) * gap
+		# A 600px inspector, 380px existing eight-slot portrait and 48px cells fit
+		# together only above this threshold. Narrow layouts use a separate body page.
+		var docked := inner.x >= 600.0 + 380.0 + COLUMNS * CELL_MIN + (COLUMNS - 1) * 5.0 + 2.0 * COLUMN_GAP + 18.0
+		var inspector_width := 600.0 if docked else inner.x
+		if inspect and docked:
+			cell = clampf(floorf((inner.x - inspector_width - 380.0 - 2.0 * COLUMN_GAP - 18.0 - (COLUMNS - 1) * 5.0) / COLUMNS), CELL_MIN, CELL_MAX)
+			gap = 5
+			grid_width = COLUMNS * cell + (COLUMNS - 1) * gap
 		var rest := inner.x - grid_width - 2.0 * COLUMN_GAP - 18.0 - 240.0
 		var equipment := clampf(rest * 0.48, EQUIPMENT_MIN_WIDTH, EQUIPMENT_MAX_WIDTH)
-		return {"surface": surface, "content": inner, "cell": cell, "gap": gap, "grid_width": grid_width,
+		if inspect and docked:
+			equipment = 380.0
+		return {"inspector_width": inspector_width, "inspector_docked": docked, "surface": surface, "content": inner, "cell": cell, "gap": gap, "grid_width": grid_width,
 			"equipment_width": equipment, "scale": clampf(viewport.y / 1080.0, 0.67, 1.0)}
 
 
@@ -167,7 +177,7 @@ class Surface extends VBoxContainer:
 
 
 ## Receives primary pointer input before a consuming child (including a sort/filter button)
-## can stop it, so an outside click consistently dismisses the floating item card.
+## can stop it, so an outside click consistently dismisses the item inspector.
 class PackRoot extends Control:
 	var outside_router: Callable
 
@@ -481,6 +491,7 @@ class RollColumn extends Label:
 	var icon_edge: float = 72.0
 	var title_px: int = 26
 	var sub_px: int = 18
+	var caption_px: int = VoidTokens.FONT_UI_CAPTION
 	var row_px: int = 22
 	var row_icon: float = 28.0
 	const ROW_BREAKS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
@@ -506,7 +517,11 @@ class RollColumn extends Label:
 			title_px, -1, ROW_BREAKS).y
 		var meta_height := font.get_multiline_string_size(tr(subtitle), HORIZONTAL_ALIGNMENT_LEFT, room,
 			sub_px, -1, ROW_BREAKS).y if not subtitle.is_empty() else 0.0
-		return 22.0 + maxf(icon_edge, name_height + meta_height + 4.0) + 8.0
+		return _caption_height() + maxf(icon_edge, name_height + meta_height + 4.0) + 8.0
+
+	func _caption_height() -> float:
+		var font := get_theme_font(&"font", &"Label")
+		return ceilf(font.get_height(caption_px)) + 4.0
 
 	func _header_room() -> float:
 		return maxf(45.0, size.x - icon_edge - 10.0) if size.x > 60.0 else 150.0
@@ -531,9 +546,9 @@ class RollColumn extends Label:
 	func fit(new_scale: float) -> void:
 		scale_factor = new_scale
 		icon_edge = roundf(72.0 * new_scale)
-		title_px = maxi(18, roundi(26.0 * new_scale))
-		sub_px = maxi(14, roundi(18.0 * new_scale))
-		row_px = maxi(16, roundi(22.0 * new_scale))
+		title_px = VoidTokens.FONT_ITEM_NAME
+		sub_px = VoidTokens.FONT_UI_CAPTION
+		row_px = maxi(VoidTokens.FONT_UI_BODY, roundi(22.0 * new_scale))
 		row_icon = roundf(28.0 * new_scale)
 		add_theme_font_size_override(&"font_size", row_px)
 		add_theme_constant_override(&"line_spacing", roundi(12.0 * new_scale))
@@ -542,7 +557,7 @@ class RollColumn extends Label:
 		if icon_node != null:
 			icon_node.custom_minimum_size = Vector2(icon_edge, icon_edge)
 			icon_node.set_deferred("size", Vector2(icon_edge, icon_edge))  # The cached minimum updates lazily.
-			icon_node.position = Vector2(0.0, 22.0)
+			icon_node.position = Vector2(0.0, _caption_height())
 		_fit_height()
 
 	func _notification(what: int) -> void:
@@ -567,18 +582,19 @@ class RollColumn extends Label:
 			draw_texture_rect(glyph, Rect2(Vector2(0.0, y + (get_line_height() - row_icon) * 0.5), Vector2(row_icon, row_icon)), false)
 
 	func _draw_header(font: Font) -> void:
-		draw_string(font, Vector2(0.0, 16.0), tr(caption), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, VoidTokens.INK_MUTED)
+		var caption_top := _caption_height()
+		draw_string(font, Vector2(0.0, font.get_ascent(caption_px)), tr(caption), HORIZONTAL_ALIGNMENT_LEFT, -1, caption_px, VoidTokens.INK_MUTED)
 		var text_x := icon_edge + 10.0
 		var room := _header_room()
 		var name_height := font.get_multiline_string_size(tr(title), HORIZONTAL_ALIGNMENT_LEFT, room,
 			title_px, -1, ROW_BREAKS).y
-		draw_multiline_string(font, Vector2(text_x, 22.0 + font.get_ascent(title_px)), tr(title),
+		draw_multiline_string(font, Vector2(text_x, caption_top + font.get_ascent(title_px)), tr(title),
 			HORIZONTAL_ALIGNMENT_LEFT, room, title_px, -1, title_color, ROW_BREAKS)
 		if not subtitle.is_empty():
-			draw_multiline_string(font, Vector2(text_x, 26.0 + name_height + font.get_ascent(sub_px)),
+			draw_multiline_string(font, Vector2(text_x, caption_top + 4.0 + name_height + font.get_ascent(sub_px)),
 				tr(subtitle), HORIZONTAL_ALIGNMENT_LEFT, room, sub_px, -1, VoidTokens.INK_MUTED, ROW_BREAKS)
 		if not empty_slot.is_empty():
-			var plate := Rect2(0.0, 22.0, icon_edge, icon_edge)
+			var plate := Rect2(0.0, caption_top, icon_edge, icon_edge)
 			draw_style_box(GearIcon.plate_box(GearIcon.PLATE_GHOST_EDGE), plate)
 			draw_texture_rect(Look.icon("slot_" + empty_slot), plate.grow(-icon_edge * 0.22), false, Color(1.0, 1.0, 1.0, 0.28))
 	## The text of roll row `index`, one logical line after the header lines.
@@ -701,6 +717,8 @@ class View extends RefCounted:
 	var slot_rows: Array = []
 	var panel: Control
 	var equipment_column: Control
+	var pack_column: Control
+	var restoring_focus := false
 	var outfit_heading: Label
 	var outfit_preview: ClassPreview
 	var try_on: Button
@@ -741,7 +759,7 @@ class View extends RefCounted:
 	## Focus and pointer hover use the cached read-only projection. They never ask the
 	## composition root to inspect an item (which can also prepare an action quote).
 	func focus_item(id: String) -> void:
-		if card_pinned or id.is_empty() or confirmation != null:
+		if restoring_focus or card_pinned or id.is_empty() or confirmation != null:
 			return
 		# Disabled buttons still receive mouse-enter signals in Godot.
 		var cell: CellButton = cells.get(id)
@@ -763,7 +781,10 @@ class View extends RefCounted:
 			var close_button := item_card.find_child("CloseItemCard", true, false) as Control
 			if close_button != null:
 				close_button.hide()
-			_place_item_card(_anchor_for(id))
+			# No space is reserved alongside an unpinned Pack at either supported
+			# size. Keep the read-only projection and existing cell tooltip; only
+			# explicit activation opens the dock/page. Never displace sockets.
+			item_card.hide()
 
 	func hover_item(id: String) -> void:
 		if card_pinned:
@@ -776,13 +797,14 @@ class View extends RefCounted:
 			if (not is_instance_valid(popup) or not popup.is_inside_tree()
 					or not is_instance_valid(item_card) or not item_card.is_inside_tree()):
 				return
-			if not card_pinned and card_id == id and not item_card.get_global_rect().has_point(popup.get_global_mouse_position()):
+			if not card_pinned and card_id == id:
 				close_item_card()
 
 	func close_item_card() -> void:
 		# A live quote must remain reachable until explicitly confirmed or cancelled.
 		if confirmation != null:
 			return
+		var source := _anchor_for(card_id) if card_pinned else null
 		card_pinned = false
 		card_id = ""
 		if item_card != null:
@@ -792,6 +814,11 @@ class View extends RefCounted:
 			var close_button := item_card.find_child("CloseItemCard", true, false) as Control
 			if close_button != null:
 				close_button.show()
+		_update_inspector()
+		if is_instance_valid(source) and source.is_visible_in_tree():
+			restoring_focus = true
+			source.grab_focus()
+			restoring_focus = false
 		_apply_selection("")
 		prompt.visible = true
 		columns.visible = false
@@ -810,23 +837,51 @@ class View extends RefCounted:
 	func _place_item_card(anchor: Control) -> void:
 		if item_card == null or not is_instance_valid(anchor) or popup == null:
 			return
+		if not card_pinned:
+			return
 		item_card.show()
-		item_card.reset_size()
-		var bounds := popup.get_global_rect()
-		item_card.custom_maximum_size = Vector2(minf(560.0, bounds.size.x - 20.0), bounds.size.y - 20.0)
-		item_card.clip_contents = true
-		var extent := item_card.get_combined_minimum_size()
-		extent.y = minf(extent.y, bounds.size.y - 20.0)
-		item_card.size = extent
-		var point := popup.get_global_mouse_position() if popup.is_inside_tree() else Vector2.ZERO
-		if not anchor.is_hovered() or point == Vector2.ZERO:
-			point = anchor.get_global_rect().get_center()
-		var x := point.x + 16.0
-		if x + extent.x > bounds.end.x - 10.0:
-			x = point.x - extent.x - 16.0
-		var y := point.y - 18.0
-		item_card.position = Vector2(clampf(x, bounds.position.x + 10.0, bounds.end.x - extent.x - 10.0),
-			clampf(y, bounds.position.y + 10.0, bounds.end.y - extent.y - 10.0))
+		_update_inspector()
+
+	func _update_inspector() -> void:
+		if item_card == null or pack_column == null or equipment_column == null:
+			return
+		var shown := item_card.visible
+		var next := Layout.compute(popup.size, show_stash, shown and card_pinned)
+		var docked: bool = next["inspector_docked"]
+		var page := shown and card_pinned and not docked and move_source.is_empty()
+		pack_column.visible = not page
+		# At 720p the detail page has room for the existing equipment portrait
+		# next to it, even though the full bag cannot coexist with both.
+		var page_outfit: bool = page and not more_open and float(next["content"].x) >= 1000.0
+		equipment_column.visible = not shown or (card_pinned and docked) or page_outfit
+		item_card.custom_minimum_size = Vector2(600.0 if shown and card_pinned and docked else (0.0 if page else 420.0), 0.0)
+		item_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL if page else Control.SIZE_FILL
+		# The dock reserves space beside the grid rather than painting over it.
+		# Unpinned focus and pointer hover never change the equipment layout.
+		pack_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_fit_inspector_chrome(page)
+		relayout(popup.size)
+		if page and confirmation == null and popup.is_inside_tree():
+			var back := item_card.find_child("CloseItemCard", true, false) as Button
+			var owner := popup.get_viewport().gui_get_focus_owner()
+			if back != null and (owner == null or not item_card.is_ancestor_of(owner)):
+				back.grab_focus()
+
+
+	## Narrow pages reduce decorative gutters, never the decision type, hit
+	## targets or the independent comparison viewport.
+	func _fit_inspector_chrome(narrow: bool) -> void:
+		var detail := item_card.find_child("ItemDetail", true, false) as PanelContainer
+		for box: Control in [item_card, detail]:
+			box.remove_theme_stylebox_override(&"panel")
+			if narrow:
+				var skin := box.get_theme_stylebox(&"panel").duplicate() as StyleBox
+				skin.content_margin_top = 4.0
+				skin.content_margin_bottom = 4.0
+				box.add_theme_stylebox_override(&"panel", skin)
+		(item_card.get_child(0) as VBoxContainer).add_theme_constant_override(&"separation", 4 if narrow else 6)
+		(detail.get_child(0) as VBoxContainer).add_theme_constant_override(&"separation", 4 if narrow else 8)
+		columns.add_theme_constant_override(&"separation", 3 if narrow else 5)
 
 	func set_filter(mode: int) -> void:
 		filter_mode = posmod(mode, 3)
@@ -959,9 +1014,11 @@ class View extends RefCounted:
 			for action: Button in [try_on, sort_button, stash_sort_button]:
 				if is_instance_valid(action) and action.is_visible_in_tree() and action.get_global_rect().has_point(point):
 					return
-		var anchor := _anchor_for(card_id)
-		if anchor != null and anchor.get_global_rect().has_point(point):
-			return # The activation click on the anchor must reach its pressed handler.
+		# Do not resize the dock before the actual pressed event is delivered to
+		# a different item. That click must retain its exact instance identity.
+		for candidate: Control in cells.values() + slot_buttons:
+			if candidate.is_visible_in_tree() and not (candidate as Button).disabled and candidate.get_global_rect().has_point(point):
+				return
 		if not item_card.get_global_rect().has_point(point):
 			close_item_card()
 
@@ -1028,6 +1085,7 @@ class View extends RefCounted:
 		if not profile_can_arrange(id):
 			return
 		move_source = id
+		_update_inspector()
 		move_destination = pack_layout.slots.find(id)
 		move_hint.show()
 		_choose_destination(move_destination)
@@ -1035,6 +1093,7 @@ class View extends RefCounted:
 
 	func clear_move() -> void:
 		move_source = ""
+		_update_inspector()
 		move_destination = -1
 		move_hint.hide()
 		backdrops[0].set_drop(-1)
@@ -1284,6 +1343,7 @@ class View extends RefCounted:
 				button.visible = more_open
 		gear_row.visible = more_open and (not gear_quote.is_empty() or source_button.visible)
 		more_button.text = popup.tr("Less") if more_open else popup.tr("More")
+		_update_inspector()
 
 	func _apply_selection(id: String) -> void:
 		var previous: CellButton = cells.get(selected_id)
@@ -1407,6 +1467,7 @@ class View extends RefCounted:
 		action_hint.show()
 
 	func _add_action(button: Button) -> void:
+		_decision(button)
 		button.gui_input.connect(zone_input.bind(button))
 		action_box.add_child(button)
 
@@ -1427,8 +1488,12 @@ class View extends RefCounted:
 		source.accept_event()
 		var target := _neighbor(source, step)
 		if target != null and target.focus_mode != Control.FOCUS_NONE:
-			target.grab_focus()
+			_grab_zone_focus(target)
 		return true
+
+	func _grab_zone_focus(target: Control) -> void:
+		if target.is_visible_in_tree():
+			target.grab_focus()
 
 	func _neighbor(source: Control, step: Vector2i) -> Control:
 		if source is CellButton:
@@ -1528,7 +1593,7 @@ class View extends RefCounted:
 
 	## The selected cell, else the first filled cell.
 	func _grid_entry() -> Control:
-		if cells.has(selected_id):
+		if cells.has(selected_id) and cells[selected_id].is_visible_in_tree():
 			return cells[selected_id]
 		for grid: Control in grids:
 			var first := _occupied(grid)
@@ -1550,7 +1615,9 @@ class View extends RefCounted:
 		return found
 
 	func _equipment_rows() -> Array:
-		return slot_rows + [[try_on]] if try_on.is_visible_in_tree() else slot_rows
+		if not equipment_column.is_visible_in_tree():
+			return []
+		return slot_rows + [[try_on]] if try_on.visible else slot_rows
 
 	## Tab stops once per grid, then visits each comparison, item and equipment control.
 	func zone_input(event: InputEvent, source: Control) -> void:
@@ -1571,7 +1638,9 @@ class View extends RefCounted:
 			if button != null and button.is_visible_in_tree() and not button.disabled:
 				order.append(button)
 		var active_filters := stash_filter_buttons if stash_section != null and stash_section.visible else filter_buttons
-		order.append_array(active_filters)
+		for filter: Button in active_filters:
+			if filter.is_visible_in_tree():
+				order.append(filter)
 		var active_sort := stash_sort_button if stash_section != null and stash_section.visible else sort_button
 		if active_sort != null and active_sort.is_visible_in_tree():
 			order.append(active_sort)
@@ -1582,6 +1651,9 @@ class View extends RefCounted:
 				cell = _occupied(active_grid)
 			if cell != null:
 				order.append(cell)
+		var back := item_card.find_child("CloseItemCard", true, false) as Button
+		if back.is_visible_in_tree() and card_pinned and not pack_column.visible:
+			order.append(back)
 		if columns.is_visible_in_tree():
 			if comparison_modes.visible:
 				order.append_array([changes_button, rolls_button])
@@ -1591,9 +1663,11 @@ class View extends RefCounted:
 		order.append_array(_focusable_actions())
 		for row: Array in _equipment_rows():
 			order.append_array(row)
+		if back.is_visible_in_tree() and card_pinned and pack_column.visible:
+			order.append(back)
 		var index := order.find(source)
 		if index >= 0:
-			order[posmod(index + (1 if forward else -1), order.size())].grab_focus()
+			_grab_zone_focus(order[posmod(index + (1 if forward else -1), order.size())])
 			source.accept_event()
 
 	func _scroll_input(event: InputEvent, scroll: ScrollContainer) -> bool:
@@ -1663,7 +1737,7 @@ class View extends RefCounted:
 	func relayout(viewport: Vector2) -> void:
 		if viewport.x < 64.0 or viewport.y < 64.0:
 			return
-		var next := Layout.compute(viewport, show_stash)
+		var next := Layout.compute(viewport, show_stash, item_card.visible and card_pinned)
 		if next == geometry:
 			return
 		geometry = next
@@ -1693,7 +1767,12 @@ class View extends RefCounted:
 		equipped_header.fit(scale_factor)
 
 	func on_root_resized(root: Control) -> void:
-		relayout(root.size)
+		_update_inspector()
+
+	static func _decision(button: Button) -> void:
+		button.add_theme_font_size_override("font_size", VoidTokens.FONT_UI_ACTION)
+		button.custom_minimum_size.y = VoidTokens.UI_ACTION_MIN_HEIGHT
+		button.custom_minimum_size.x = maxf(button.custom_minimum_size.x, VoidTokens.UI_ACTION_MIN_HEIGHT)
 
 	static func _compact(button: Button, glyph: String = "") -> void:
 		InventoryScreen.compact(button)
@@ -1794,12 +1873,12 @@ class View extends RefCounted:
 		return "\n".join(lines)
 
 
-	static func _detail_label(text: String) -> Label:
+	static func _detail_label(text: String, font_size: int = VoidTokens.FONT_UI_BODY) -> Label:
 		var label := Label.new()
 		label.theme_type_variation = &"MutedLabel"
 		label.text = text
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_font_size_override(&"font_size", 16)
+		label.add_theme_font_size_override(&"font_size", font_size)
 		return label
 
 
@@ -2155,7 +2234,8 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	var item_card := PanelContainer.new()
 	item_card.name = "ItemCard"
 	item_card.theme_type_variation = &"Chip"
-	item_card.custom_minimum_size = Vector2(420.0, 270.0)
+	item_card.custom_minimum_size = Vector2(420.0, 0.0)
+	item_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	item_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	var card_content := VBoxContainer.new()
 	card_content.add_theme_constant_override("separation", 6)
@@ -2163,15 +2243,18 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	var card_title := widgets.styled_label("ITEM DETAILS", &"MutedLabel")
 	card_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card_head.add_child(card_title)
-	var card_close := widgets._button("×", view.close_item_card)
+	var card_close := widgets._button(root.tr("Back"), view.close_item_card)
+	View._decision(card_close)
+	card_close.gui_input.connect(view.zone_input.bind(card_close))
 	card_close.name = "CloseItemCard"
 	card_close.tooltip_text = root.tr("Close item card.")
 	card_head.add_child(card_close)
 	card_content.add_child(card_head)
+	detail_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card_content.add_child(detail_box)
 	item_card.add_child(card_content)
 	view.item_card = item_card
-	root.add_child(item_card)
+	body.add_child(item_card)
 	item_card.hide()
 	var salvage_prompt: Dictionary = model.get("salvage_confirmation", {}) if request_salvage.is_valid() else {}
 	if not salvage_prompt.is_empty():
@@ -2179,6 +2262,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 		view.confirmation = _salvage_confirmation_panel(widgets, actions, salvage_prompt)
 		item_card.add_child(view.confirmation)
 		panel.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+		item_card.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_ENABLED
 		view.confirmation.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_ENABLED
 
 	# --- Right: equipment slots ------------------------------------------------------------
@@ -2189,6 +2273,8 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.equipment_column = right
 	body.add_child(right)
+	body.move_child(item_card, -1)
+	view.pack_column = left
 	view.outfit_heading = _heading(widgets, "EQUIPPED", "EquipmentHeading")
 	right.add_child(view.outfit_heading)
 	right.add_child(_outfit(view, model))
@@ -2737,7 +2823,7 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 	view.more_button = widgets._button(view.popup.tr("More"), view.toggle_more)
 	view.more_button.name = "MoreActions"
 	view.more_button.tooltip_text = view.popup.tr("More item actions.")
-	View._compact(view.more_button)
+	View._decision(view.more_button)
 	view.more_button.hide()
 	view.more_button.gui_input.connect(view.zone_input.bind(view.more_button))
 	view.action_row.add_child(view.more_button)
@@ -2745,9 +2831,9 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 		view.salvage_button = widgets._button("", view._on_salvage_pressed)
 		view.salvage_button.name = "OpenPackSalvage"
 		view.salvage_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-		View._compact(view.salvage_button)
+		View._decision(view.salvage_button)
 		view.salvage_button.icon = Look.trash()
-		view.salvage_button.custom_minimum_size.x = 44.0
+		view.salvage_button.custom_minimum_size.x = VoidTokens.UI_ACTION_MIN_HEIGHT
 		view.salvage_button.add_theme_constant_override(&"icon_max_width", 22)
 		view.salvage_button.gui_input.connect(view.zone_input.bind(view.salvage_button))
 		view.action_row.add_child(view.salvage_button)
@@ -2763,7 +2849,7 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 		view.actions["open_codex"].call(String(view.current_selection["selected"]["template_id"])))
 	view.source_button.name = "GearSource"
 	for button: Button in [view.preview, view.protect, view.source_button]:
-		View._compact(button)
+		View._decision(button)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.gui_input.connect(view.zone_input.bind(button))
 		view.gear_row.add_child(button)
@@ -2786,7 +2872,7 @@ static func _build_comparison(view: View, widgets: Widgets) -> void:
 	view.columns.add_child(header_margin)
 	view.selected_header = _roll_column("SelectedItemHeader", headers, true)
 	view.equipped_header = _roll_column("EquippedItemHeader", headers, true)
-	view.compare_caption = View._detail_label("Selected minus equipped · item rolls only")
+	view.compare_caption = View._detail_label("Selected minus equipped · item rolls only", VoidTokens.FONT_UI_CAPTION)
 	view.compare_caption.name = "ItemChangesCaption"
 	view.columns.add_child(view.compare_caption)
 	view.family_hint = View._detail_label("")
@@ -2835,7 +2921,7 @@ static func _mode_button(widgets: Widgets, view: View, caption: String, show_cha
 	var button := widgets._button(caption, view._set_changes.bind(show_changes))
 	button.name = "PackShow" + caption
 	button.toggle_mode = true
-	View._compact(button)
+	View._decision(button)
 	button.gui_input.connect(view.zone_input.bind(button))
 	return button
 
