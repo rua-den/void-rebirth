@@ -206,14 +206,14 @@ func test_unspent_points_are_warned_after_promotion_and_not_before() -> void:
 		return
 	assert_eq((_node("RankUnspentWarning") as Label).text,
 		"505 unspent attribute points. Place them before you start.")
-	assert_eq(String(_main.get("_feedback")), "Promoted to Rank II. 495 attribute points refunded. " \
-		+ "Place your unspent points before you start.")
+	assert_eq(String(_main.get("_feedback")), "Promoted to Rank II. 495 points refunded. " \
+		+ "Place them before you start.")
 	assert_false((_node("StartRun") as Button).disabled, "the warning does not block START")
 	Translations.apply(1)
 	assert_eq(_vi("RankUnspentWarning"),
 		"Còn 505 điểm thuộc tính chưa dùng. Hãy cộng điểm trước khi bắt đầu.")
 	assert_eq(String(TranslationServer.translate(String(_main.get("_feedback")))),
-		"Đã lên Bậc II. Hoàn lại 495 điểm thuộc tính. Hãy cộng điểm chưa dùng trước khi bắt đầu.")
+		"Đã lên Bậc II. Hoàn 495 điểm. Hãy cộng điểm trước khi bắt đầu.")
 	Translations.apply(0)
 	if not await _press("Allocate_str"):
 		return
@@ -292,7 +292,7 @@ func test_rank_labels_translate_for_every_rank() -> void:
 	for text: String in ["Promote to Rank III", "PROMOTE TO RANK II", "PROMOTE TO RANK III", "The promotion is permanent.",
 			"Waiting for the save. Try again shortly.", "Could not save. Nothing changed.",
 			"Cannot promote yet. Check the requirements.", "2 missing",
-			"Promoted to Rank II. 495 attribute points refunded. Place your unspent points before you start.",
+			"Promoted to Rank II. 495 points refunded. Place them before you start.",
 			"Class, gear and skills are kept. Banked EXP buys at most 5 levels.",
 			"Each Herald of the Void clear counts as one Class Fragment."]:
 		assert_ne(String(TranslationServer.translate(text)), text, text)
