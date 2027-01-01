@@ -39,12 +39,12 @@ jobs:
           echo "$CANDIDATE" > "$out/candidate.txt"
           # All tracked source must exactly match the independently reviewed W1.1
           # tree; only the two named proof files may differ.
-          reviewed="9f597805c9370970273dd61f88c342add0a57ad9"
+          reviewed="de522fda3cd34b03894ef707c71c04772f9545c5"
           git ls-tree -r HEAD | grep -v -E $'\t(tools/visual/test_w215_framebuffer\.gd|\.github/workflows/w215-ui-evidence\.yml)$' > "$out/production-tree.ls-tree"
-          expected="488e3ac72306af608324314eed31df94cd9672ac38c1ac8a2e566cf1a3b616c5"
+          expected="3a6cf7609a6d8482aff4657b8a72b610586b51925051ea2f442113d587b65a42"
           test "$(sha256sum "$out/production-tree.ls-tree" | cut -d' ' -f1)" = "$expected"
           printf 'reviewed=%s\nnonproof_tree_sha256=%s\n' "$reviewed" "$expected" > "$out/source-equality.txt"
-          sha256sum game/presentation/screens/inventory/pack_popup.gd tests/unit/V10/test_inventory_screen.gd tests/integration/V101_W2_BASE/test_v101_pack_inspect.gd tools/visual/test_w215_framebuffer.gd .github/workflows/w215-ui-evidence.yml >> "$out/source-equality.txt"
+          sha256sum game/presentation/screens/inventory/pack_popup.gd tests/unit/V10/test_inventory_screen.gd tests/integration/V101_W2_BASE/test_v101_pack_inspect.gd tests/support/pack_popup_plan.gd tools/visual/test_w215_framebuffer.gd .github/workflows/w215-ui-evidence.yml >> "$out/source-equality.txt"
           engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
           printf '[application]\nconfig/custom_user_dir_name="void-rebirth-test-w215-ui"\n' > override.cfg
           XDG_DATA_HOME="$RUNNER_TEMP/import-home" "$engine" --headless --editor --import --path .

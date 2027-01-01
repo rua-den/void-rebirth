@@ -1354,3 +1354,69 @@ func test_pinned_decision_caption_and_body_use_scoped_roles() -> void:
 	assert_gte(view.compare_caption.get_theme_font_size(&"font_size"), VoidTokens.FONT_UI_CAPTION)
 	for label: Label in [view.family_hint, view.action_hint, view.gear_summary, view.move_hint, view.passive_hint]:
 		assert_gte(label.get_theme_font_size(&"font_size"), VoidTokens.FONT_UI_BODY)
+
+
+func test_docked_bag_icon_keeps_readable_square_and_corner_marks() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	add_child_autofree(viewport)
+	var model := _typed_model(50)
+	var worn: Dictionary = _detail("item_90")["selected"]
+	worn.main_rolls[0].value = 1
+	model["equipment"] = {"weapon": worn}
+	var built := PackPopup.build(model, true, Widgets.new(), {
+		"equip": func(_id: String): pass,
+		"unequip": func(_slot: StringName): pass,
+		"compare_rows": func(_ids: Array) -> Dictionary: return {"item_2": _detail("item_2", worn)}
+	}, "item_2")
+	var root := built.root as Control
+	viewport.add_child(root)
+	var view: PackPopup.View = root.get_meta("pack_view")
+	await wait_process_frames(3)
+	view.activate_item("item_2")
+	await wait_process_frames(4)
+	var cell := view.cells["item_2"] as PackPopup.CellButton
+	var icon := cell.icon_node
+	assert_gte(cell.size.x, 48.0)
+	assert_gte(icon.size.x, 40.0)
+	assert_eq(icon.size.x, icon.size.y)
+	assert_true(cell.get_global_rect().grow(-3.0).encloses(icon.get_global_rect()))
+	var badge := cell.find_child("NewLoot_item_2", true, false) as Label
+	var cue := cell.find_child("Upgrade_item_2", true, false) as PackPopup.UpgradeCue
+	assert_not_null(badge)
+	assert_not_null(cue)
+	if badge != null:
+		assert_false(badge.get_global_rect().intersects(icon.get_global_rect()), "NEW label remains above icon.")
+	if cue != null:
+		assert_gt(cue.compact_edge, 0.0)
+		assert_lte(cue.position.x + cue.position.y + cue.compact_edge, 2.0 * icon.position.x,
+			"Compact triangular cue stays outside icon's top-left corner.")
+	# The explicit minimum cell is independently exercised; resize must not retain stale offsets.
+	cell.place(48.0)
+	cell.size = Vector2(48.0, 48.0)
+	assert_eq(icon.size, Vector2(40.0, 40.0))
+	assert_true(cell.get_global_rect().grow(-3.0).encloses(icon.get_global_rect()))
+
+
+func test_click_plan_does_not_toggle_exact_visible_pinned_action() -> void:
+	var plan := preload("res://tests/support/pack_popup_plan.gd")
+	var built := await _in_viewport(Vector2i(1920, 1080), _typed_model(2), [])
+	var root := built.root as Control
+	var view: PackPopup.View = root.get_meta("pack_view")
+	var host := built.viewport as SubViewport
+	assert_eq(plan.click_plan(host, "Equip_item_2"), ["Item_item_2", "Equip_item_2"])
+	view.activate_item("item_2")
+	await wait_process_frames(3)
+	assert_true(view.card_pinned)
+	var action := root.find_child("Equip_item_2", true, false) as Button
+	assert_not_null(action)
+	if action == null:
+		return
+	assert_true(action.is_visible_in_tree())
+	assert_false(action.disabled)
+	assert_eq(plan.click_plan(host, "Equip_item_2"), ["Equip_item_2"])
+	assert_eq(plan.click_plan(host, "Equip_item_1"), ["Item_item_1", "Equip_item_1"])
+	action.disabled = true
+	assert_eq(plan.click_plan(host, "Equip_item_2"), ["Item_item_2", "Equip_item_2"])
+	view.activate_item("item_2")
+	assert_false(view.card_pinned, "Real repeated cell activation still toggles the inspector closed.")

@@ -332,12 +332,27 @@ class StatStrip extends Control:
 
 ## Small green arrow in a cell's top-left corner (see is_upgrade).
 class UpgradeCue extends Control:
+	var compact_edge: float = 0.0
+
+	func fit_gutter(inset: float, compact: bool) -> void:
+		# A compact corner mark is separate from the larger readable icon.
+		compact_edge = minf(16.0, maxf(1.0, 2.0 * inset - 2.0)) if compact else 0.0
+		position = Vector2(1.0, 1.0) if compact_edge > 0.0 else Vector2(5.0, 5.0)
+		size = Vector2.ONE * (compact_edge if compact_edge > 0.0 else 16.0)
+		queue_redraw()
+
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		position = Vector2(5.0, 5.0)
 		size = Vector2(16.0, 16.0)
 
 	func _draw() -> void:
+		if compact_edge > 0.0:
+			var corner := PackedVector2Array([Vector2.ZERO, Vector2(compact_edge, 0.0), Vector2(0.0, compact_edge)])
+			draw_colored_polygon(corner, GOOD)
+			corner.append(Vector2.ZERO)
+			draw_polyline(corner, Color("07090d"), 1.0, true)
+			return
 		var arrow := PackedVector2Array([Vector2(8, 0), Vector2(16, 9), Vector2(11, 9), Vector2(11, 16),
 			Vector2(5, 16), Vector2(5, 9), Vector2(0, 9)])
 		draw_colored_polygon(arrow, GOOD)
@@ -427,8 +442,7 @@ class CellButton extends Button:
 		var state := Chrome.State.SELECTED if selected else (Chrome.State.HOVERED if hot else Chrome.State.OCCUPIED)
 		backdrop.set_frame(slot_index, box, state)
 
-	## Square edge. The icon and the number are anchored fractions of the cell, so they follow any
-	## size the layout gives it (no stale pixel sizes); `place` sets the minimum and the type size.
+	## Square edge. Both the intended layout and actual resize set pixel-exact icon geometry.
 	func place(extent: float) -> void:
 		custom_minimum_size = Vector2(extent, extent)
 		_place_children(extent)
@@ -438,19 +452,26 @@ class CellButton extends Button:
 			_place_children(size.x)
 
 	func _place_children(extent: float) -> void:
+		if extent <= 0.0:
+			return
 		var small := extent < 64.0
-		# Whole pixels, so the texture is not resampled at a fractional edge.
-		var edge := roundf(extent * (0.58 if small else 0.64))
-		var side := roundf((extent - edge) * 0.5)
-		var top_px := side
-		var share := edge / extent
-		var top := top_px / extent
+		# Maintain the existing 40px readable icon minimum, even in a 48px
+		# decision cell. Preserve at least four pixels of frame on each side.
+		var edge := minf(maxf(40.0, roundf(extent * (0.58 if small else 0.64))), maxf(1.0, floorf(extent - 8.0)))
+		var side := floorf((extent - edge) * 0.5)
 		if icon_node != null:
 			icon_node.custom_minimum_size = Vector2.ZERO
-			icon_node.set_anchor(SIDE_LEFT, side / extent, false, true)
-			icon_node.set_anchor(SIDE_RIGHT, (side + edge) / extent, false, true)
-			icon_node.set_anchor(SIDE_TOP, top, false, true)
-			icon_node.set_anchor(SIDE_BOTTOM, top + share, false, true)
+			icon_node.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			icon_node.position = Vector2(side, side)
+			icon_node.size = Vector2(edge, edge)
+		for child: Node in get_children():
+			if child is UpgradeCue:
+				child.fit_gutter(side, small)
+			elif child is Label and String(child.name).begins_with("NewLoot_"):
+				# Preserve the existing top-corner overhang rather than obscure the icon.
+				var height: float = child.get_combined_minimum_size().y
+				child.offset_top = minf(-12.0, side - height) if small else -12.0
+				child.offset_bottom = child.offset_top + height if small else -12.0
 
 
 class PackScroll extends ScrollContainer:
