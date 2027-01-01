@@ -6,61 +6,12 @@
   ],
   "title": "Away summary"
  },
- "battle-00": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 0"
- },
- "battle-01": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 1"
- },
- "battle-02": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 2"
- },
  "battle-03": {
   "size": [
    1920,
    1080
   ],
   "title": "Battle, frame 3"
- },
- "battle-04": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 4"
- },
- "battle-05": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 5"
- },
- "battle-06": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 6"
- },
- "battle-07": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 7"
  },
  "battle-08": {
   "size": [
@@ -69,41 +20,6 @@
   ],
   "title": "Battle, frame 8"
  },
- "battle-09": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 9"
- },
- "battle-10": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 10"
- },
- "battle-11": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 11"
- },
- "battle-12": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 12"
- },
- "battle-13": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 13"
- },
  "battle-14": {
   "size": [
    1920,
@@ -111,103 +27,12 @@
   ],
   "title": "Battle, frame 14"
  },
- "battle-15": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 15"
- },
- "battle-16": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 16"
- },
- "battle-17": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 17"
- },
- "battle-18": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 18"
- },
- "battle-19": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 19"
- },
- "battle-20": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 20"
- },
- "battle-21": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 21"
- },
  "battle-22": {
   "size": [
    1920,
    1080
   ],
   "title": "Battle, frame 22"
- },
- "battle-23": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 23"
- },
- "battle-24": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 24"
- },
- "battle-25": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 25"
- },
- "battle-26": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 26"
- },
- "battle-27": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 27"
- },
- "battle-28": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Battle, frame 28"
  },
  "battle-29": {
   "size": [
@@ -230,47 +55,12 @@
   ],
   "title": "Battle, first second"
  },
- "boss-00": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 0"
- },
- "boss-01": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 1"
- },
- "boss-02": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 2"
- },
  "boss-03": {
   "size": [
    1920,
    1080
   ],
   "title": "Boss fight, frame 3"
- },
- "boss-04": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 4"
- },
- "boss-05": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 5"
  },
  "boss-06": {
   "size": [
@@ -279,20 +69,6 @@
   ],
   "title": "Boss fight, frame 6"
  },
- "boss-07": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 7"
- },
- "boss-08": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 8"
- },
  "boss-09": {
   "size": [
    1920,
@@ -300,40 +76,12 @@
   ],
   "title": "Boss fight, frame 9"
  },
- "boss-10": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 10"
- },
- "boss-11": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 11"
- },
  "boss-12": {
   "size": [
    1920,
    1080
   ],
   "title": "Boss fight, frame 12"
- },
- "boss-13": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 13"
- },
- "boss-14": {
-  "size": [
-   1920,
-   1080
-  ],
-  "title": "Boss fight, frame 14"
  },
  "boss-15": {
   "size": [

@@ -11,8 +11,12 @@ window.BOARD_STATUS = {
      detail: "Đã vào main. 4 trạng thái rõ ràng, hiện đủ điều kiện mở, bỏ đường nối giả, gắn skill 1 lần bấm. Chờ bạn nhìn thử."},
     {id: "ui-u2", status: "ok", title: "U2 · Arena dễ đọc (V101-D118)",
      detail: "Đồ rơi nằm dưới nhân vật, bớt chữ nổi, thanh máu rõ hơn. Bạn đã duyệt plan."},
-    {id: "ui-u3", status: "doing", title: "U3 · Gọn HUD (V101-D119)",
-     detail: "Khoảng 17 khung còn 5, Túi đầy chỉ báo một chỗ. Bạn đã duyệt plan."},
+    {id: "ui-u3", status: "ok", title: "U3 · Gọn HUD (V101-D119)",
+     detail: "Đã vào main, full gate đạt 140/140. Khoảng 17 khung còn 5, Túi đầy chỉ báo một chỗ. Chờ bạn chơi thử."},
+    {id: "boss-bar", status: "fix", title: "Thanh máu nhân vật đè lên boss",
+     detail: "Khi đứng ngay dưới boss, thanh máu của bạn nằm ngang thân boss, dễ tưởng là thanh của boss. Xem ảnh Boss fight. Để sau."},
+    {id: "autorun-icon", status: "fix", title: "Icon nút tự chạy giống nút chơi lại",
+     detail: "Nút cài đặt tự chạy dùng mũi tên tròn. Đổi icon khác, để sau."},
     {id: "ui-later", status: "fix", title: "Bug nhỏ thấy trong ảnh (để sau)",
      detail: "Codex ghi trùm khu 1 'chưa khám phá' dù menu ghi đã hạ. Màn Mô phỏng có chữ ĐỢT không kèm số. Ô kỹ năng trống hiện icon ổ khoá trong Chiến thuật."}
   ]
