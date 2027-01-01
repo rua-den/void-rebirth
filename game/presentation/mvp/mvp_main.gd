@@ -109,6 +109,7 @@ const _TRANSIENT_MESSAGES: PackedStringArray = ["Equipment updated", "Attribute 
 	"Returned to menu. Progress saved automatically.", "Skills updated"]
 var _inventory_open: bool = false
 var _menu_inventory_open: bool = false
+var _attribute_step: int = 1 # V101-D105: a view choice, never saved.
 var _profile_ready: bool = false
 var _pending_actions: Dictionary = {}
 var _render_accumulator: float = 0.0
@@ -354,6 +355,7 @@ func _process(delta: float) -> void:
 		# "Found <template id>" repeats a reward the chips and card already showed.
 		# A lost drop stays announced by the steady Pack note, not by the message line.
 		_expired_message = said if _TRANSIENT_MESSAGES.has(said) or said.begins_with("Found ") \
+			or said.ends_with(" attribute points allocated") \
 			or (said.begins_with("Inventory full") and _toast_chips.lost_count() > 0) else ""
 		_refresh(_current_read_model())
 	if _last_model.is_empty() or String(_last_model.get("app_state", "")) == "MENU": return
@@ -2426,9 +2428,13 @@ func _show_menu(model: Dictionary) -> void:
 	if _profile_ready and model.has("attribute_allocations"):
 		var character := StringName(model["selected_character_id"])
 		var revision := int(model["profile_revision"])
+		var step := _attribute_step
+		var placed := mini(step, int(model.get("unspent_attribute_points", 0)))
 		actions["allocate_attribute"] = func(attribute: StringName):
-			_dispatch(func(): return _game.allocate_base_attribute(attribute, character, revision),
-				"Attribute point allocated")
+			_dispatch(func(): return _game.allocate_base_attribute(attribute, character, revision, step),
+				MvpGame.attribute_message(placed))
+		actions["attribute_step"] = step
+		actions["select_attribute_step"] = _select_attribute_step
 	if picker:
 		# The picker is modal for menu commands: nothing behind it may start a run or open Pack.
 		var ignore := func() -> void: pass
@@ -2480,6 +2486,12 @@ func _show_menu(model: Dictionary) -> void:
 	if _profile_ready and not rank_up.is_empty():
 		var promote := MenuScreen.add_rank_up(actions_column, _widgets, rank_up, _open_rank_up)
 		promote.visible = not _menu_inventory_open
+
+
+func _select_attribute_step(step: int) -> void:
+	_attribute_step = step
+	_refresh(_current_read_model(), true)
+	call_deferred("_restore_focus", "AttributeStep_%d" % step)
 
 
 ## Rank II and III (V101-D95). The checklist opens even when something is missing; a quote is

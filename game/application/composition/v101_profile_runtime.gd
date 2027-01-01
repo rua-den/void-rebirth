@@ -419,9 +419,10 @@ func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 	return true
 
 
-## Spend one earned point at the same durable boundary as other Base menu edits.
+## Spend min(step, unspent) earned points in one save, at the same durable boundary as other Base
+## menu edits (V101-D105).
 func menu_allocate_attribute(attribute: StringName, expected_character: StringName,
-		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+		expected_revision: int, safe_boundary: bool, diag: ValidationResult, step: int = 1) -> bool:
 	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
@@ -432,9 +433,10 @@ func menu_allocate_attribute(attribute: StringName, expected_character: StringNa
 	var context := _context(diag)
 	if context == null:
 		return false
-	if not context.allocation.allocate(attribute, 1):
+	if not AttributeAllocation.STEPS.has(step) \
+			or not context.allocation.allocate(attribute, mini(step, context.allocation.unspent())):
 		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "attributes",
-			"A supported attribute and one unspent point are required.")
+			"A supported attribute, a supported step and an unspent point are required.")
 		return false
 	var candidate := _profile.duplicate(true)
 	var row: Dictionary = candidate["characters"][String(expected_character)]

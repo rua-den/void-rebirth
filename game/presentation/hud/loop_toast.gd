@@ -9,6 +9,7 @@ const SLOTS: PackedStringArray = ["title", "gold", "cogs"]
 const WIDTHS: Dictionary = {"title": 310.0, "gold": 108.0, "cogs": 108.0}
 ## The toast owns its lifetime; the strip's own fade never starts (effects are reduced).
 const _NO_FADE_SECONDS: float = 3600.0
+const ICON_GAP: float = 5.0 # The chip row's separation.
 
 var model := Model.new()
 var _drawn: int = -1
@@ -55,15 +56,36 @@ func tick(now_msec: int) -> void:
 			"tint": VoidTokens.GOLD_BRIGHT}
 	if int(shown["cogs"]) > 0:
 		chips["cogs"] = {"icon_id": "currency_cogs", "text": "+%d" % int(shown["cogs"]), "tint": VoidTokens.INK}
-	_widen_title(shown["wide"])
+	_widen_title(chips)
 	show_chips(chips, shown["plain"], _NO_FADE_SECONDS)
+	_fit_title()
 
 
-## The title takes the coin slots' room when there are no coins to show; the toast keeps its size.
-func _widen_title(wide: bool) -> void:
-	slot_node("gold").visible = not wide
-	slot_node("cogs").visible = not wide
-	slot_node("title").custom_minimum_size.x = custom_minimum_size.x if wide else float(WIDTHS["title"])
+## The title takes the room of every coin slot with nothing to show; the toast keeps its size.
+func _widen_title(chips: Dictionary) -> void:
+	var width := float(WIDTHS["title"])
+	for slot: String in ["gold", "cogs"]:
+		slot_node(slot).visible = chips.has(slot)
+		if not chips.has(slot):
+			width += float(WIDTHS[slot]) + SLOT_GAP
+	slot_node("title").custom_minimum_size.x = width
+
+
+## A title too long for its slot is set smaller rather than cut off: the toast cannot grow without
+## reaching the combat status strip.
+func _fit_title() -> void:
+	var panel := slot_node("title")
+	var icon := _slots["title"]["icon"] as Control
+	var label := _slots["title"]["label"] as Label
+	var room := panel.custom_minimum_size.x - panel.get_theme_stylebox(&"panel").get_minimum_size().x \
+		- icon.custom_minimum_size.x - ICON_GAP
+	var font := label.get_theme_font(&"font")
+	var text := tr(label.text)
+	var points := VoidTokens.FONT_SMALL + 4
+	while points > VoidTokens.FONT_SMALL \
+			and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > room:
+		points -= 1
+	label.add_theme_font_size_override("font_size", points)
 
 
 func plain_text() -> String:

@@ -215,6 +215,73 @@ func test_a_failed_save_changes_nothing() -> void:
 	assert_eq(game._v101.selected_row()["rank_id"], "rank_2")
 
 
+func _spend(game: MvpGame, attribute: StringName, step: int) -> Dictionary:
+	return game.allocate_base_attribute(attribute, HERO, game._v101.revision(), step)
+
+
+## [placed in `attribute`, unspent]
+func _points(game: MvpGame, attribute: StringName) -> Array:
+	var row := game._v101.selected_row()
+	return [int(row["attribute_allocations"][attribute]), int(row["unspent_attribute_points"])]
+
+
+## V101-D105: one command places min(step, unspent) in one save and survives a reload.
+func test_bulk_allocation_places_the_step_or_what_is_left() -> void:
+	if not _guard():
+		return
+	var game := _fixture(&"lv80_ready")
+	_promote(game)
+	var expected := [[&"str", 1, 1, 504], [&"str", 10, 11, 494], [&"str", 50, 61, 444]]
+	for case: Array in expected:
+		var revision := game._v101.revision()
+		assert_true(_spend(game, case[0], case[1]).accepted, game.last_message)
+		assert_eq(_points(game, case[0]), [case[2], case[3]])
+		assert_eq(game._v101.revision(), revision + 1, "one save per press")
+	assert_eq(game.last_message, "50 attribute points allocated")
+	for ignored: int in 8:
+		assert_true(_spend(game, &"vit", 50).accepted, game.last_message)
+	assert_true(_spend(game, &"agi", 10).accepted)
+	assert_true(_spend(game, &"agi", 10).accepted)
+	assert_true(_spend(game, &"agi", 10).accepted)
+	assert_true(_spend(game, &"agi", 10).accepted)
+	assert_eq(_points(game, &"agi"), [40, 4])
+	assert_true(_spend(game, &"int", 50).accepted, "fewer than the step left")
+	assert_eq(_points(game, &"int"), [4, 0])
+	var before := _bytes()
+	for step: int in AttributeAllocation.STEPS:
+		assert_false(_spend(game, &"str", step).accepted, "nothing left")
+	assert_eq(_bytes(), before)
+	var accepted := game._v101.snapshot()
+	game = _reopen()
+	assert_eq(game._v101.snapshot(), accepted)
+	assert_eq(_points(game, &"vit"), [400, 0])
+
+
+func test_bulk_allocation_refuses_other_amounts_and_a_failed_save() -> void:
+	if not _guard():
+		return
+	var game := _fixture(&"lv80_ready")
+	_promote(game)
+	var before := game._v101.snapshot()
+	var revision := game._v101.revision()
+	var bytes := _bytes()
+	for step: int in [0, -1, 2, 505, 506]:
+		assert_false(_spend(game, &"str", step).accepted, str(step))
+	assert_false(_spend(game, &"luck", 10).accepted)
+	var ledger := AttributeAllocation.restore(81, &"rank_2", 505, {&"str": 0, &"agi": 0, &"vit": 0, &"int": 0},
+		505, ValidationResult.new())
+	assert_false(ledger.allocate(&"str", 506), "the ledger itself refuses an over-spend")
+	assert_eq(ledger.unspent(), 505)
+	game.profile_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	assert_false(_spend(game, &"str", 50).accepted)
+	game.profile_store.fault_hook = Callable()
+	assert_eq(game._v101.snapshot(), before)
+	assert_eq(game._v101.revision(), revision)
+	assert_eq(_bytes(), bytes)
+	assert_true(_spend(game, &"str", 50).accepted, game.last_message)
+	assert_eq(_points(game, &"str"), [50, 455])
+
+
 func test_rank_three_takes_the_same_path() -> void:
 	if not _guard():
 		return

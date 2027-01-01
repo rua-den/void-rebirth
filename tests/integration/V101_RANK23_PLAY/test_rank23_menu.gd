@@ -239,6 +239,40 @@ func test_the_warning_is_gone_once_the_last_point_is_placed() -> void:
 	if not await _press("Allocate_str"):
 		return
 	assert_null(_node("RankUnspentWarning"))
+	assert_true((_node("AttributeStep_10") as Button).disabled, "nothing left to place")
+
+
+## V101-D105: the selector starts at x1 and one press places that many points in one save.
+func test_the_step_selector_places_one_ten_or_fifty_per_press() -> void:
+	if not _guard():
+		return
+	_write(&"lv80_ready")
+	await _mount()
+	if not await _press("OpenRankUp") or not await _press("ConfirmRankUp"):
+		return
+	var game: MvpGame = _main.get("_game")
+	var scroll := (_node("CharacterScroll") as Control).get_global_rect()
+	for node_name: String in ["AttributeStep_50", "Allocate_vit", "Allocate_int"]:
+		assert_lte(_node(node_name).get_global_rect().end.y, scroll.end.y + 0.5, node_name + " without scrolling")
+	var expected := 505
+	for press: Array in [[0, 1], [10, 10], [50, 50]]:
+		if int(press[0]) > 0 and not await _press("AttributeStep_%d" % press[0]):
+			return
+		var revision := game._v101.revision()
+		if not await _press("Allocate_str"):
+			return
+		expected -= int(press[1])
+		assert_eq(int(game._v101.selected_row()["unspent_attribute_points"]), expected)
+		assert_eq(game._v101.revision(), revision + 1, "one save")
+	assert_eq(int(game._v101.selected_row()["attribute_allocations"]["str"]), 61)
+	assert_false((_node("AttributeStep_50") as Button).disabled, "points are left")
+	assert_eq(String(_main.get("_feedback")), "50 attribute points allocated")
+	Translations.apply(1)
+	assert_eq(String(TranslationServer.translate(String(_main.get("_feedback")))), "Đã cộng 50 điểm thuộc tính")
+	assert_eq(String(TranslationServer.translate((_node("Allocate_str") as Button).tooltip_text)),
+		"Cộng tối đa 50 điểm vào Sức mạnh")
+	assert_eq(String(TranslationServer.translate((_node("AttributeStep_10") as Button).tooltip_text)),
+		"Số điểm mỗi lần bấm")
 
 
 func test_base_and_rank_one_are_not_warned() -> void:

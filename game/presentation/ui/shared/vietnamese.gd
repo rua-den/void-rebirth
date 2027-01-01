@@ -676,8 +676,6 @@ Reach Lv.%d  (%d level)|Đạt cấp %d  (còn %d cấp)
 %d mastery XP to go|Còn thiếu %d KN tinh thông
 %d XP to go|Còn thiếu %d KN
 %d CHESTS WAITING|CÓ %d RƯƠNG CHỜ MỞ
-%d POINT TO SPEND|CÒN %d ĐIỂM
-%d POINTS TO SPEND|CÒN %d ĐIỂM
 Pack full  ·  %d item lost|Túi đầy  ·  Mất %d món
 Pack full  ·  %d items lost|Túi đầy  ·  Mất %d món
 Pack full  ·  %d on the floor|Túi đầy  ·  %d món trên sân
@@ -1213,6 +1211,9 @@ Cannot start yet. See the status message below.|Chưa thể bắt đầu. Xem th
 Area 03 boss|Trùm khu vực 03
 Unspent attribute points|Điểm thuộc tính chưa dùng
 Spend one point on %s|Cộng một điểm vào %s
+Spend up to %d points on %s|Cộng tối đa %d điểm vào %s
+Points per press|Số điểm mỗi lần bấm
+%d attribute points allocated|Đã cộng %d điểm thuộc tính
 %s: empty|%s: trống
 %s MASTERY|TINH THÔNG %s
 Lv %d|Cấp %d

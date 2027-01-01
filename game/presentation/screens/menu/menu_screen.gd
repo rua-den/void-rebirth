@@ -145,7 +145,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		char_body.add_child(exp_bar)
 		_add_mastery(char_body, model, widgets)
 		if not inventory_open and actions.has("allocate_attribute"):
-			_add_base_attributes(char_body, model, widgets, actions["allocate_attribute"])
+			_add_base_attributes(char_body, model, widgets, actions)
 		if bool(model.get("v101", false)):
 			# Shares any spare height with the gear tiles, so they never turn into tall slabs.
 			char_body.add_child(_spacer())
@@ -409,7 +409,9 @@ static func _add_rank_gate_note(panel: VBoxContainer, widgets: Widgets, model: D
 
 
 static func _add_base_attributes(panel: VBoxContainer, model: Dictionary, widgets: Widgets,
-		allocate: Callable) -> void:
+		actions: Dictionary) -> void:
+	var allocate: Callable = actions["allocate_attribute"]
+	var step := int(actions.get("attribute_step", 1))
 	var remaining := int(model["unspent_attribute_points"])
 	var allocations: Dictionary = model["attribute_allocations"]
 	var head := HBoxContainer.new()
@@ -418,16 +420,13 @@ static func _add_base_attributes(panel: VBoxContainer, model: Dictionary, widget
 	var title := widgets.styled_label("ATTRIBUTES", &"EyebrowLabel")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	if actions.has("select_attribute_step"):
+		_add_step_selector(head, widgets, step, remaining, actions["select_attribute_step"])
 	var points_chip := widgets.icon_chip("points", str(remaining), &"ChipGold" if remaining > 0 else &"Chip",
 		"Unspent attribute points")
 	var summary: Label = points_chip.get_meta("label")
 	summary.name = "UnspentAttributePoints"
 	head.add_child(points_chip)
-	if remaining > 0:
-		var callout := widgets.chip("%d POINT%s TO SPEND" % [remaining, "" if remaining == 1 else "S"], &"ChipGold")
-		callout.name = "AttributeCallout"
-		callout.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		panel.add_child(callout)
 	var stats: Variant = model.get("stats")
 	if stats is Dictionary and not (stats as Dictionary).is_empty():
 		var stat_row := HBoxContainer.new()
@@ -448,11 +447,29 @@ static func _add_base_attributes(panel: VBoxContainer, model: Dictionary, widget
 		button.icon = Widgets.icon("attr_" + String(attribute))
 		button.add_theme_constant_override("icon_max_width", 22)
 		button.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL + 1)
-		button.tooltip_text = "Spend one point on %s" % full
+		button.tooltip_text = "Spend one point on %s" % full if step == 1 \
+			else "Spend up to %d points on %s" % [step, full]
 		button.custom_minimum_size.y = 34.0
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Widgets.set_disabled(button, remaining == 0)
 		grid.add_child(button)
+
+
+## V101-D105: how many points the next press places. It shares the header row, which keeps the
+## second attribute row above the column's scroll edge at 1280x720.
+## With nothing to place it is disabled, so it adds no keyboard stop on the way to START.
+static func _add_step_selector(head: HBoxContainer, widgets: Widgets, current: int, remaining: int,
+		select: Callable) -> void:
+	for step: int in AttributeAllocation.STEPS:
+		var button := widgets._button("x%d" % step, select.bind(step))
+		button.name = "AttributeStep_%d" % step
+		button.tooltip_text = "Points per press"
+		button.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
+		button.custom_minimum_size = Vector2(54.0, 30.0)
+		if step == current:
+			widgets.mark_selected(button)
+		Widgets.set_disabled(button, remaining == 0)
+		head.add_child(button)
 
 
 ## Eight equipment slots as icon tiles, read from the menu projection (display only).
