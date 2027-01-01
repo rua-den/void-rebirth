@@ -13,11 +13,11 @@ window.BOARD_STATUS = {
      detail: "Đồ rơi nằm dưới nhân vật, bớt chữ nổi, thanh máu rõ hơn. Bạn đã duyệt plan."},
     {id: "ui-u3", status: "ok", title: "U3 · Gọn HUD (V101-D119)",
      detail: "Đã vào main, full gate đạt 140/140. Khoảng 17 khung còn 5, Túi đầy chỉ báo một chỗ. Chờ bạn chơi thử."},
-    {id: "boss-bar", status: "fix", title: "Thanh máu nhân vật đè lên boss",
-     detail: "Khi đứng ngay dưới boss, thanh máu của bạn nằm ngang thân boss, dễ tưởng là thanh của boss. Xem ảnh Boss fight. Để sau."},
-    {id: "autorun-icon", status: "fix", title: "Icon nút tự chạy giống nút chơi lại",
-     detail: "Nút cài đặt tự chạy dùng mũi tên tròn. Đổi icon khác, để sau."},
-    {id: "ui-later", status: "fix", title: "Bug nhỏ thấy trong ảnh (để sau)",
-     detail: "Codex ghi trùm khu 1 'chưa khám phá' dù menu ghi đã hạ. Màn Mô phỏng có chữ ĐỢT không kèm số. Ô kỹ năng trống hiện icon ổ khoá trong Chiến thuật."}
+    {id: "boss-bar", status: "ok", title: "Thanh máu nhân vật đè lên boss",
+     detail: "Đã vào main. Khi thanh máu sẽ nằm ngang thân boss thì nó chuyển xuống dưới chân. Còn lại: đứng ngay sau lưng boss to thì vẫn có thể chồng. Ảnh trong board chưa chụp lại."},
+    {id: "autorun-icon", status: "ok", title: "Icon nút tự chạy giống nút chơi lại",
+     detail: "Đã vào main: đổi thành chữ A kèm mũi tên chạy. Đây là icon tạm, chờ bạn duyệt."},
+    {id: "ui-later", status: "ok", title: "Bug nhỏ thấy trong ảnh",
+     detail: "Đã vào main. Codex ghi tên trùm khi khu đã qua (V101-D121). Màn Mô phỏng hiện ĐỢT kèm số. Ô kỹ năng trống hiện dấu +. Ảnh trong board chưa chụp lại."}
   ]
 };
