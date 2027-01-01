@@ -1,0 +1,13 @@
+# Only the frames the board shows are kept.
+img/screens/battle-[0-9][0-9].webp
+img/screens/boss-[0-9][0-9].webp
+!img/screens/battle-03.webp
+!img/screens/battle-08.webp
+!img/screens/battle-14.webp
+!img/screens/battle-22.webp
+!img/screens/battle-29.webp
+!img/screens/boss-03.webp
+!img/screens/boss-06.webp
+!img/screens/boss-09.webp
+!img/screens/boss-12.webp
+!img/screens/boss-15.webp
