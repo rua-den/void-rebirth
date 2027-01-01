@@ -260,3 +260,19 @@ func test_trap_progression_applies_to_impact_and_pulses() -> void:
 	assert_string_contains(maxed, "45% Physical ATK on impact and per pulse")
 	assert_string_contains(maxed, "96 radius at target")
 	assert_string_contains(Model.effect_text(&"archer_trap", 1), "30% damage")
+
+
+func test_gates_states_and_connector_targets_come_from_the_catalog() -> void:
+	var shown := Model.project(build("warrior", 40, 9, {"warrior_war_cry": 3}))
+	assert_eq(shown["gates"], [{"row": 1, "level": 31, "points": 0}, {"row": 2, "level": 40, "points": 3},
+		{"row": 3, "level": 50, "points": 6}, {"row": 4, "level": 60, "points": 10}])
+	assert_eq([_skill(shown, "warrior_war_cry")["state"], _skill(shown, "warrior_iron_skin")["state"],
+		_skill(shown, "warrior_whirl")["state"]], [&"learned", &"learnable", &"locked"])
+	var targets: Dictionary = {}
+	for branch: Dictionary in shown["branches"]:
+		for skill: Dictionary in branch["skills"]:
+			if skill["target_id"] != &"":
+				targets[String(skill["id"])] = String(skill["target_id"])
+	assert_eq(targets, {"warrior_maelstrom": "warrior_whirl", "warrior_endless_rampage": "warrior_rampage",
+		"warrior_fault_line": "warrior_earthsplitter"})
+	assert_eq(Model.project(build("base", 12, 0, {}, [], []))["gates"], [])

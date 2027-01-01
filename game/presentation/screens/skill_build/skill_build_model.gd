@@ -24,9 +24,11 @@ const STAT_NAMES: Dictionary = {&"physical_def": "Physical DEF", &"magic_def": "
 
 
 ## Returns `{valid, profession, profession_label, level, points, revision, core, notice,
-## branches: [{id, name, family_name, spent, skills}], loadout: [ordered skill IDs], slot_count,
-## respec: {cost, gold, reason, short, ask}}`; an empty respec `reason` means it can run.
-## `valid` is false for Base and unknown professions (no branches).
+## gates: [{row, level, points}], branches: [{id, name, family_name, spent, skills}],
+## loadout: [ordered skill IDs], slot_count, respec: {cost, gold, reason, short, ask}}`; an empty
+## respec `reason` means it can run. `valid` is false for Base and unknown professions (no branches).
+## A skill's `state` is `learned`, `learnable` or `locked`; its `note` is the short line of its
+## node (V101-D117: the row label already says the level gate).
 static func project(skill_build: Dictionary) -> Dictionary:
 	var profession := StringName(String(skill_build.get("profession", "")))
 	var tree := V101SkillCatalog.for_class(profession)
@@ -35,7 +37,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 		"profession_label": Progression.profession_label(profession) if not tree.is_empty() else "No profession",
 		"level": int(skill_build.get("level", 0)), "points": int(skill_build.get("points", 0)),
 		"rank_label": Progression.rank_label(StringName(skill_build.get("rank_id", AttributeAllocation.RANK_1))),
-		"revision": int(skill_build.get("revision", 0)), "core": "", "notice": "", "branches": [], "loadout": [],
+		"revision": int(skill_build.get("revision", 0)), "core": "", "notice": "", "gates": [], "branches": [], "loadout": [],
 		"weapon_family": family,
 		"slot_count": SkillLoadoutRules.slot_count(StringName(skill_build.get("rank_id", AttributeAllocation.RANK_1))),
 		"respec": {"cost": 0, "gold": 0, "reason": "", "short": "", "ask": ""}}
@@ -58,6 +60,8 @@ static func project(skill_build: Dictionary) -> Dictionary:
 		"known_capstones": skill_build.get("known_capstones", []), "skill_books": int(skill_build.get("skill_books", 0)),
 		"points": out["points"], "learned": learned, "available": available}
 	var ledger := _ledger(context)
+	out["gates"] = _gates(tree)
+	context["gates"] = out["gates"]
 	var by_branch: Dictionary = {}
 	for node: SkillNodeDef in tree:
 		if node.kind == SkillNodeDef.CORE:
@@ -69,11 +73,26 @@ static func project(skill_build: Dictionary) -> Dictionary:
 				"spent": -1 if ledger == null else ledger.spent_in_branch(node.branch_id), "skills": []}
 			by_branch[node.branch_id] = branch
 			out["branches"].append(branch)
-		by_branch[node.branch_id]["skills"].append(_skill(node, context, ledger != null))
+		by_branch[node.branch_id]["skills"].append(
+			_skill(node, context, ledger != null, by_branch[node.branch_id]["spent"]))
 	out["loadout"] = loadout
 	if available.is_empty():
 		out["notice"] = "%s skills are not available yet. Your points are kept." % out["profession_label"]
 	return out
+
+
+## One gate per tree row, the same for every branch: the lowest level of the row and its points.
+static func _gates(tree: Array[SkillNodeDef]) -> Array:
+	var rows: Dictionary = {}
+	for node: SkillNodeDef in tree:
+		if node.kind == SkillNodeDef.CORE:
+			continue
+		if not rows.has(node.row):
+			rows[node.row] = {"row": node.row, "level": node.min_character_level, "points": node.min_branch_sp}
+		rows[node.row]["level"] = mini(rows[node.row]["level"], node.min_character_level)
+	var keys: Array = rows.keys()
+	keys.sort()
+	return keys.map(func(row: int) -> Dictionary: return rows[row])
 
 
 ## V101-D74: the reasons come in the transaction's order, nothing learned before gold.
@@ -125,7 +144,7 @@ static func _ledger(context: Dictionary) -> SkillPointLedger:
 		ValidationResult.new(), context["known_capstones"])
 
 
-static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dictionary:
+static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool, branch_spent: int) -> Dictionary:
 	var id := String(node.skill_id)
 	# A rank outside 0..max_rank has no ledger (`valid` is false); keep it out of the tables.
 	var rank: int = clampi(context["learned"].get(id, 0), 0, node.max_rank)
@@ -152,12 +171,43 @@ static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dict
 					reason = "Defeat Weeping Stag for a Skill Book"
 				elif known_count == 2:
 					reason = "Defeat Herald of the Void for a Skill Book"
+	var target := node.capstone_target_skill_id
 	return {"id": node.skill_id, "name": skill_name(node.skill_id), "kind": node.kind, "row": node.row,
+		"state": &"learned" if rank > 0 else (&"learnable" if reason.is_empty() else &"locked"),
+		"note": "" if rank > 0 or reason.is_empty() else _note(node, cost, reason, context, branch_spent),
+		"min_level": node.min_character_level, "min_branch_sp": node.min_branch_sp, "target_id": target,
+		"target_met": target != &"" and int(context["learned"].get(String(target), 0)) > 0,
 		"rank": rank, "max_rank": node.max_rank, "cost": cost, "operation": operation,
 		"can_upgrade": reason.is_empty(), "reason": reason,
 		"can_slot": valid and node.kind == SkillNodeDef.ACTIVE and rank > 0 and context["available"].has(id),
 		"resource_line": _resource_line(node, context),
 		"effect": effect_text(node.skill_id, rank, context["learned"]) if valid and context["available"].has(id) else "", "status": _status(node, rank, cost, reason)}
+
+
+## The line under a locked node's name. Every unmet gate except the row's level shows here: the
+## branch points as spent/needed and an unmet capstone's target. Only when all gates are met does
+## it say what else is missing.
+static func _note(node: SkillNodeDef, cost: int, reason: String, context: Dictionary,
+		branch_spent: int) -> String:
+	if reason == INVALID_TEXT or reason == NOT_AVAILABLE_TEXT:
+		return reason
+	var lines := PackedStringArray()
+	if branch_spent < node.min_branch_sp:
+		lines.append("%d/%d points" % [branch_spent, node.min_branch_sp])
+	var target := node.capstone_target_skill_id
+	if target != &"" and int(context["learned"].get(String(target), 0)) == 0:
+		lines.append("Requires %s" % skill_name(target))
+	if context["level"] < node.min_character_level:
+		for gate: Dictionary in context["gates"]:
+			if gate["row"] == node.row and gate["level"] < node.min_character_level:
+				lines.append("Needs Lv.%d" % node.min_character_level)
+	elif lines.is_empty():
+		if reason.begins_with("Defeat "):
+			return "Needs a Skill Book"
+		if context["points"] < cost:
+			return "Needs %d SP" % cost
+		return reason
+	return "\n".join(lines)
 
 
 ## One short line for the skill card.

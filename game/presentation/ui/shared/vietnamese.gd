@@ -567,8 +567,8 @@ Gate met|Đủ điều kiện
 Progress unknown|Chưa có tiến độ
 Your progress toward the gate|Tiến độ mở khóa
 Rank|Bậc
-Rank up|Nâng bậc
-Next rank|Bậc tiếp
+Rank up|Tăng mức
+Next rank|Mức tiếp
 Cast Speed|Tốc độ thi triển
 Cooldown Reduction|Giảm hồi chiêu
 Physical DEF and Magic DEF|Thủ vật lý và kháng phép
@@ -620,7 +620,7 @@ Rank I|Bậc I
 Skill points|Điểm kỹ năng
 Core passive|Nội tại
 Always on|Luôn có hiệu lực
-Skill points can be refunded for gold in the menu|Dùng vàng để hoàn điểm trong trình đơn
+Skill points can be refunded for gold in the menu|Bạn có thể trả vàng để lấy lại điểm kỹ năng
 Nothing to refund|Chưa có điểm để hoàn
 SP spent|điểm đã dùng
 Needs Lv|Cần cấp
@@ -1412,14 +1412,14 @@ Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1.|Gỡ chiêu ở ô 1. 
 Clear Slot 2.|Gỡ chiêu ở ô 2.
 Skill points: %d|Điểm kỹ năng: %d
 Core passive, always on: %s|Nội tại luôn có hiệu lực: %s
-Rank %d/%d|Bậc %d/%d
-Rank %d of %d|Bậc %d trên %d
+Rank %d/%d|Mức %d/%d
+Rank %d of %d|Mức %d trên %d
 Rank I · Lv.%d|Bậc I · Cấp %d
 No skill selected|Chưa chọn kỹ năng
 Refund all · %d gold|Hoàn toàn bộ điểm · %d vàng
 Refund for %d gold|Hoàn điểm với %d vàng
 Not available yet|Chưa mở
-Max rank|Đã đạt bậc tối đa
+Max rank|Đã đạt mức tối đa
 Skill data cannot be read|Không đọc được dữ liệu kỹ năng
 No profession|Chưa chọn nghề
 Skills unlock with a Rank I profession.|Chọn nghề bậc I để mở kỹ năng.
@@ -1432,12 +1432,12 @@ Refund %d learned skill (%d SP) and empty both slots? Costs %d of your %d gold.|
 Defeat Weeping Stag for a Skill Book|Hạ Hươu Than Khóc để nhận sách kỹ năng
 Defeat Herald of the Void for a Skill Book|Hạ Sứ Giả Hư Không để nhận sách kỹ năng
 Learn: %d SP|Học: %d điểm
-Rank up: %d SP|Tăng bậc: %d điểm
+Rank up: %d SP|Tăng mức: %d điểm
 Learn (%d SP)|Học (%d điểm)
-Rank up (%d SP)|Tăng bậc (%d điểm)
-Already in Slot %d|Đã gán vào ô %d
+Rank up (%d SP)|Tăng mức (%d điểm)
+Already in Slot %d|Đã gắn vào ô %d
 Only active skills use a slot|Chỉ gán được kỹ năng chủ động
-Fill Slot 1 first|Gán chiêu vào ô 1 trước
+Fill Slot 1 first|Gắn chiêu vào ô 1 trước
 Cannot be slotted|Không thể gán vào ô
 Needs Lv.%d|Cần cấp %d
 Needs %d SP spent in this branch|Cần dùng %d điểm trong nhánh này
@@ -1458,8 +1458,24 @@ Traverse up to %d distinct targets.|Lướt qua tối đa %d mục tiêu khác n
 %s splash to %d others within %d|Gây %s sát thương lan cho %d mục tiêu khác trong phạm vi %d
 Final stun %s|Đòn cuối gây choáng %s
 +%s cooldown|Tăng thời gian hồi thêm %s
-Rank %d: %s|Bậc %d: %s
-Next rank: %s|Bậc kế: %s
+Rank %d: %s|Mức %d: %s
+Next rank: %s|Mức kế: %s
+Max rank reached|Đã đạt mức tối đa
+Can learn|Học được
+Can raise|Tăng được
+In a slot|Đã gắn ô
+Requires|Yêu cầu
+Requires %s|Cần học %s
+%d points|%d điểm
+%d/%d points|%d/%d điểm
+Needs %d SP|Cần %d điểm
+Needs a Skill Book|Cần sách kỹ năng
+Equip slot %d|Gắn ô %d
+In slot %d|Ở ô %d
+Equip %d|Gắn ô %d
+In %d|Ở ô %d
+Replaces %s|Thay %s
+Swaps with %s|Đổi chỗ với %s
 Attack speed bonus|Tốc độ đánh cộng thêm
 +%s to the first hit of your next normal|+%s cho đòn đầu của lần đánh thường kế tiếp
 Stun for %s every %d landed normal attacks|Gây choáng %s sau mỗi %d đòn thường trúng đích
@@ -1479,7 +1495,7 @@ Recover %s max HP after damage below %s HP, once per 30s|Hồi %s máu tối đa
 Blink behind a target within %d. +%s to the first hit of your next normal within %s.|Dịch ra sau mục tiêu trong tầm %d. Cộng %s cho đòn đầu của lần đánh thường kế tiếp trong %s.
 Mark one target within %d.|Đánh dấu một mục tiêu trong tầm %d.
 %s physical ATK to up to %d distinct targets, %d range per leg|Gây sát thương bằng %s công vật lý lên tối đa %d mục tiêu khác nhau, mỗi lần lướt xa %d
-Move Speed (all ranks)|tốc độ di chuyển ở mọi bậc
+Move Speed (all ranks)|tốc độ di chuyển ở mọi mức
 lunge, %d contact range|lao tới, tầm tiếp xúc %d
 cast range %d|tầm thi triển %d
 up to %d target|tối đa %d mục tiêu
@@ -1509,7 +1525,7 @@ Slow -%s move speed for %s|Giảm %s tốc độ di chuyển trong %s
 Burn for %s (%s Magic ATK every %s)|Thiêu đốt trong %s (gây sát thương bằng %s công phép mỗi %s)
 Chi|Khí
 Menu › Skill Build|Trình đơn › Bộ kỹ năng
-Equip Slot %d in Menu › Skill Build|Gán chiêu vào ô %d trong Trình đơn › Bộ kỹ năng
+Equip Slot %d in Menu › Skill Build|Gắn chiêu vào ô %d trong Trình đơn › Bộ kỹ năng
 Not enough %s|Không đủ %s
 Auto-cast · Slot %d · %s|Tự dùng · Ô %d · %s
 Ready in %ss|Sẵn sàng sau %s giây
@@ -1653,7 +1669,7 @@ Recover|Hồi
 Second strike deals|Đòn thứ hai gây
 Slow|Làm chậm
 Traverse up to|Lướt qua tối đa
-all ranks|mọi bậc
+all ranks|mọi mức
 around you|quanh bạn
 attack speed per consecutive normal within|tốc độ đánh mỗi đòn thường liên tiếp trong
 cone during Frenzy|khi Cuồng thú có hiệu lực

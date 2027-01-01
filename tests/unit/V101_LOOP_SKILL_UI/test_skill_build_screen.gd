@@ -834,22 +834,27 @@ func test_selected_card_detail_and_loadout_share_badges() -> void:
 func test_diagram_and_next_rank_are_detached_and_upgrade_cue_requires_confirmation() -> void:
 	var build := Fixtures.build("warrior", 31, 1)
 	var screen := await _open(build)
-	screen.select(&"warrior_war_cry")
 	var icon := _find(screen, "Card_warrior_war_cry").get_node("SkillIcon") as TextureRect
 	var diagram := _find(screen, "SkillDiagram") as Screen.Diagram
 	var comparison := _find(screen, "NextRank") as Label
-	assert_true(diagram.visible)
-	assert_false(comparison.visible)
+	# V101-D117: a self buff has no area to preview, and the next rank is said before learning.
+	screen.select(&"warrior_war_cry")
+	assert_false(diagram.visible)
+	assert_true(comparison.visible)
+	assert_eq(comparison.text, "Next rank: +12% attack speed for 8s")
+	screen.select(&"warrior_rending_slash")
+	assert_true(diagram.visible, "a cone has an area")
 	var before: Dictionary = screen.projection().duplicate(true)
 	diagram.replay()
 	diagram.replay()
 	assert_eq(_commands, [])
 	assert_eq(screen.projection(), before)
+	screen.select(&"warrior_war_cry")
 	screen.show_build(build)
 	assert_eq(icon.self_modulate, Color.WHITE)
 	screen.show_build(Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}))
 	assert_true(comparison.visible)
-	assert_string_contains(comparison.text, "Next rank")
+	assert_eq(comparison.text, "Next rank: +14% attack speed for 8s")
 	assert_gt(icon.self_modulate.r, 1.0)
 	assert_eq(_commands, [])
 
@@ -898,7 +903,9 @@ func test_live_skill_labels_translate_once_and_keep_their_source_across_locale_c
 	assert_eq(weapon.atr(weapon.text), "Chiêu chủ động của kiếm")
 	assert_eq(weapon_caption.atr(weapon_caption.text), "Kỹ năng vũ khí · Kiếm")
 	assert_eq(heading.atr(heading.text), "Bộ kỹ năng")
-	assert_eq(rank.atr(rank.text), "Bậc 1/5 · Ô 1")
+	# V101-D115: a skill rank is "Mức"; the slot is the numbered badge on the node.
+	assert_eq(rank.atr(rank.text), "Mức 1/5")
+	assert_eq(screen.marks_of(&"warrior_war_cry"), [&"equipped"])
 	assert_eq(slot.accessibility_name, "Ô 1 · Chiến hống")
 	assert_eq(clear.atr(clear.tooltip_text), "Gỡ chiêu ở ô 1. Nếu ô 2 có chiêu, chiêu đó sẽ chuyển lên ô 1.")
 	assert_eq(edit.atr(edit.text), tr("Edit"))
@@ -911,7 +918,7 @@ func test_live_skill_labels_translate_once_and_keep_their_source_across_locale_c
 	assert_eq(weapon.atr(weapon.text), "Sword active skill")
 	assert_eq(weapon_caption.atr(weapon_caption.text), "Weapon skill · Sword")
 	assert_eq(heading.atr(heading.text), "Skill Loadout")
-	assert_eq(rank.atr(rank.text), "Rank 1/5 · Slot 1")
+	assert_eq(rank.atr(rank.text), "Rank 1/5")
 	assert_eq(slot.accessibility_name, "Slot 1 · War Cry")
 	assert_eq(clear.atr(clear.tooltip_text), "Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1.")
 	assert_eq(edit.atr(edit.text), "Edit")
@@ -963,3 +970,134 @@ func test_rank_two_and_three_show_edit_and_apply_their_slots_in_order() -> void:
 			await wait_frames(2)
 			assert_eq(screen.projection()["loadout"], four.slice(0, count))
 			assert_eq(_clipped(screen, size), [], "%s %s saved" % [row[0], size])
+
+
+func _card_line(screen: Control, id: String, line: String) -> Label:
+	return _find(screen, "Card_" + id).get_node("Lines/" + line) as Label
+
+
+func test_the_four_node_states_carry_different_marks() -> void:
+	var learned := {"warrior_war_cry": 1, "warrior_rending_slash": 1}
+	var screen := await _open(Fixtures.build("warrior", 36, 4, learned, ["warrior_rending_slash"]))
+	assert_eq(screen.marks_of(&"warrior_earthsplitter"), [&"learnable"])
+	assert_eq(screen.marks_of(&"warrior_war_cry"), [&"raise"], "learned, not slotted, can rank up")
+	assert_eq(screen.marks_of(&"warrior_rending_slash"), [&"equipped", &"raise"])
+	assert_eq(screen.marks_of(&"warrior_whirl"), [&"locked"])
+	var dim := _find(screen, "Card_warrior_whirl").get_node("SkillIcon") as TextureRect
+	assert_almost_eq(dim.modulate.a, 0.4, 0.001)
+	assert_true((_find(screen, "Card_warrior_war_cry").get_node("Lines/Pips") as Control).visible)
+	assert_false((_find(screen, "Card_warrior_earthsplitter").get_node("Lines/Pips") as Control).visible)
+	assert_eq(_card_line(screen, "warrior_earthsplitter", "Status").text, "Learn: 1 SP")
+	for size: Vector2i in SIZES:
+		screen = await _open(Fixtures.build("warrior", 36, 4, learned), size)
+		assert_gte((_find(screen, "Card_warrior_whirl").get_node("SkillIcon") as TextureRect).size.x, 72.0, str(size))
+
+
+func test_one_row_label_gives_both_gates_and_cards_show_the_unmet_points_and_target() -> void:
+	var live: Array = Fixtures.LIVE + ["warrior_maelstrom"]
+	var screen := await _open(Fixtures.build("warrior", 40, 10, {}, [], live))
+	var texts := func(tier: int) -> Array:
+		var points := _find(screen, "GatePoints_%d" % tier) as Label
+		return [(_find(screen, "GateLevel_%d" % tier) as Label).text,
+			points.text if points.visible else "", (_find(screen, "GateLock_%d" % tier) as TextureRect).visible]
+	assert_eq([texts.call(1), texts.call(2), texts.call(3), texts.call(4)], [
+		["Lv.31", "", false], ["Lv.40", "3 points", false],
+		["Lv.50", "6 points", true], ["Lv.60", "10 points", true]])
+	assert_eq(_card_line(screen, "warrior_iron_skin", "Status").text, "0/3 points")
+	assert_eq(_card_line(screen, "warrior_whirl", "Status").text, "0/6 points")
+	assert_eq(_card_line(screen, "warrior_maelstrom", "Status").text, "0/10 points\nRequires Whirl")
+	# All gates met: the level is on the row label only, so the card says nothing about it.
+	screen.show_build(Fixtures.build("warrior", 40, 8, {"warrior_war_cry": 2}))
+	assert_eq(_card_line(screen, "warrior_whirl", "Status").text, "2/6 points")
+	assert_false(_card_line(screen, "warrior_war_cry", "Status").visible)
+	screen.show_build(Fixtures.build("warrior", 31, 1))
+	assert_eq(_card_line(screen, "warrior_war_cry", "Status").text, "Learn: 1 SP")
+	screen.show_build(Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}))
+	assert_eq(_card_line(screen, "warrior_earthsplitter", "Status").text, "Needs 1 SP")
+
+
+func _equips(screen: Control) -> Array:
+	var out: Array = []
+	for index: int in 4:
+		var button := _find(screen, "EquipSlot%d" % (index + 1)) as Button
+		if button.is_visible_in_tree():
+			out.append([button.text, button.disabled, button.tooltip_text])
+	return out
+
+
+func test_a_learned_active_equips_in_one_press_through_apply() -> void:
+	var learned := {"warrior_war_cry": 3, "warrior_rending_slash": 1, "warrior_iron_skin": 1,
+		"warrior_earthsplitter": 1}
+	var screen := await _open(Fixtures.build("warrior", 45, 8, learned))
+	screen.select(&"warrior_war_cry")
+	assert_eq(_equips(screen), [["Equip slot 1", false, ""], ["Equip slot 2", true, "Fill Slot 1 first"]])
+	screen.select(&"warrior_iron_skin")
+	assert_eq(_equips(screen), [], "passives have no slot")
+	screen.select(&"warrior_whirl")
+	assert_eq(_equips(screen), [], "not learned")
+	screen.select(&"warrior_war_cry")
+	_press(screen, "EquipSlot2")
+	assert_eq(_applied, [], "the gap rule refuses slot 2 first")
+	_press(screen, "EquipSlot1")
+	_press(screen, "EquipSlot1")
+	assert_eq(_applied, [[["warrior_war_cry"], 4]], "one request, with the shown revision")
+	assert_eq(_commands, [])
+	var saved := Fixtures.build("warrior", 45, 8, learned, ["warrior_war_cry"])
+	saved["revision"] = 5
+	screen.finish_loadout_apply(true)
+	screen.show_build(saved)
+	await wait_frames(2)
+	assert_eq(_focused(), _find(screen, "Card_warrior_war_cry"), "focus returns to the node")
+	assert_eq(_equips(screen), [["In slot 1", true, "Already in Slot 1"], ["Equip slot 2", true, "Already in Slot 1"]])
+	assert_eq(screen.marks_of(&"warrior_war_cry"), [&"equipped", &"raise"])
+	screen.select(&"warrior_rending_slash")
+	assert_eq(_equips(screen), [["Equip slot 1", false, "Replaces War Cry"], ["Equip slot 2", false, ""]])
+	_press(screen, "EquipSlot2")
+	assert_eq(_applied[-1], [["warrior_war_cry", "warrior_rending_slash"], 5])
+	screen.finish_loadout_apply(false)
+	screen.show_notice(LONG_NOTICE)
+	assert_eq(screen.projection()["loadout"], ["warrior_war_cry"], "a refusal keeps the saved slots")
+	assert_false((_find(screen, "EquipSlot2") as Button).disabled, "and can be retried")
+	var two := Fixtures.build("warrior", 45, 8, learned, ["warrior_war_cry", "warrior_rending_slash"])
+	two["revision"] = 6
+	screen.show_build(two)
+	assert_eq(_equips(screen), [["Equip slot 1", false, "Swaps with War Cry"], ["In slot 2", true, "Already in Slot 2"]])
+	_press(screen, "EquipSlot1")
+	assert_eq(_applied[-1], [["warrior_rending_slash", "warrior_war_cry"], 6], "a swap")
+	screen.finish_loadout_apply(true)
+	_press(screen, "EditLoadout")
+	assert_eq(_equips(screen), [], "the draft flow owns the slots while editing")
+
+
+func test_the_equip_buttons_follow_the_rank_and_the_keyboard() -> void:
+	var four: Array = ["warrior_rending_slash", "warrior_whirl", "warrior_war_cry"]
+	for size: Vector2i in SIZES:
+		var screen := await _open(_ranked_build(&"rank_3", 151, four), size)
+		screen.select(&"warrior_earthsplitter")
+		await wait_frames(2)
+		assert_eq(_equips(screen).size(), 4, str(size))
+		assert_eq(_clipped(screen, size), [], str(size))
+		screen.select(&"warrior_war_cry")
+		await wait_frames(2)
+		assert_eq(_clipped(screen, size), [], str(size))
+		screen.select(&"warrior_earthsplitter")
+		var fourth := _find(screen, "EquipSlot4") as Button
+		var third := _find(screen, "EquipSlot3") as Button
+		assert_eq(fourth.get_node(fourth.get_focus_neighbor(SIDE_LEFT)), third)
+		assert_eq(third.get_node(third.get_focus_neighbor(SIDE_RIGHT)), fourth)
+		fourth.grab_focus()
+		_action("ui_accept")
+		assert_eq(_applied[-1], [four + ["warrior_earthsplitter"], 4])
+
+
+func test_the_new_skill_words_are_vietnamese() -> void:
+	var translation: Translation = preload("res://game/presentation/ui/shared/vietnamese.gd").new()
+	for row: Array in [["Rank 2/5", "Mức 2/5"], ["Rank 0 of 5", "Mức 0 trên 5"],
+			["Next rank: +14% attack speed for 8s", "Mức kế: +14% tốc độ đánh trong 8s"],
+			["Max rank reached", "Đã đạt mức tối đa"], ["Rank up (1 SP)", "Tăng mức (1 điểm)"],
+			["Equip slot 2", "Gắn ô 2"], ["In slot 1", "Ở ô 1"], ["3 points", "3 điểm"],
+			["0/3 points", "0/3 điểm"], ["Requires Whirl", "Cần học Lốc kiếm"], ["Lv.40", "Cấp 40"],
+			["0/10 points\nRequires Whirl", "0/10 điểm\nCần học Lốc kiếm"], ["Needs 1 SP", "Cần 1 điểm"],
+			["Replaces War Cry", "Thay Chiến hống"],
+			["all ranks", "mọi mức"], ["Move Speed (all ranks)", "tốc độ di chuyển ở mọi mức"], ["Can learn", "Học được"], ["Requires", "Yêu cầu"]]:
+		assert_eq(String(translation.get_message(row[0])), row[1], row[0])
