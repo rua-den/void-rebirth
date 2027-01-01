@@ -194,6 +194,14 @@ func notice_rank() -> int:
 	return 1 if carded or (_mode == &"chips" and _chips_root.modulate.a > 0.05) else 0
 
 
+## Something lost (a drop, a wallet amount, the oldest floor items) is on screen now.
+func has_loss_warning() -> bool:
+	var carded := _card.visible and _card.modulate.a > 0.05
+	var warn := _slots["warn"]["panel"] as Control
+	return (carded and _card_warned) or _loss.visible \
+		or (_mode == &"chips" and _chips_root.modulate.a > 0.05 and warn.modulate.a > 0.5)
+
+
 func _make_loss_note() -> void:
 	_loss = PanelContainer.new()
 	_loss.name = "PackLoss"

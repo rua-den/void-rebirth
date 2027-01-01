@@ -181,6 +181,33 @@ func test_each_goal_kind_fits_the_status_row_at_both_resolutions() -> void:
 		assert_gte(_contrast(label.get_theme_color("font_color"), panel), 4.5, label_name)
 
 
+## V101-D112: the advance banner never hides that something was lost, and an offer stays visible
+## while its buttons can be pressed, save notice or not.
+func test_a_loss_and_an_offer_are_never_hidden_by_each_other() -> void:
+	if not _guard():
+		return
+	await _launch(Callable(self, "_three_cards"))
+	_start(_game)
+	await _settle()
+	await _feed({}, {}, _banner())
+	var strip: Control = _main.get("_toast_strip")
+	var footer: Control = _main.get("_status_toast")
+	var holder := (_node("LoopStrip") as Control).get_parent() as Control
+	strip.call("set_pack_loss", "", false)
+	strip.call("show_text", "")
+	_main.call("_arbitrate_notices", 0.0)
+	assert_eq(footer.modulate.a, 0.0, "nothing lost: the offer is the one notice")
+	strip.call("set_pack_loss", "Pack full  ·  1 oldest lost", false)
+	_main.call("_arbitrate_notices", 0.0)
+	assert_eq(footer.modulate.a, 1.0, "the loss is read beside the offer")
+	assert_eq(holder.modulate.a, 1.0)
+	var alarmed: Dictionary = (_main.get("_last_model") as Dictionary).duplicate()
+	alarmed["save_notice"] = "The save could not be written."
+	_main.set("_last_model", alarmed)
+	_main.call("_arbitrate_notices", 0.0)
+	assert_eq(holder.modulate.a, 1.0, "GO and STAY stay visible beside a save notice")
+
+
 ## Inside the status row, clear of the plates and the fight zone.
 func _assert_in_row(what: String, rect: Rect2, at: String) -> void:
 	var row := _rect("HudStatusRow")

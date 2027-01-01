@@ -1235,8 +1235,11 @@ func _arbitrate_notices(delta: float) -> void:
 	(_combat_goal.get_parent() as Control).visible = goal
 	# Reward chips, and the standing note of what a full Pack has cost, yield to the short notices.
 	var chips := footer in [1, 2] and not (strip_wins or claim or goal)
-	_status_toast.modulate.a = 1.0 if not fighting or footer_wins or chips else 0.0
-	_loop_panel.set_notice_shown(not fighting or strip_wins
+	# A loss is read even beside a strip's offer (V101-D112): the footer and the strip do not overlap.
+	var loss: bool = strip_wins and _toast_strip.call("has_loss_warning")
+	_status_toast.modulate.a = 1.0 if not fighting or footer_wins or chips or loss else 0.0
+	# An offer's buttons stay clickable, so the strip that holds them is never only invisible.
+	_loop_panel.set_notice_shown(not fighting or strip == 2
 		or (strip == 1 and footer == 0 and not claim and not goal))
 
 
