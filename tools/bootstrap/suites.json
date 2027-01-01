@@ -1208,6 +1208,7 @@
         "tests/unit/V101_RANK23/test_advancement.gd",
         "tests/unit/V101_RANK23/test_gear_score_and_stats.gd",
         "tests/unit/V101_RANK23/test_rank_rules.gd",
+        "tests/unit/V101_RANK23/test_tier_four_five.gd",
         "tests/unit/V101_RANK23/test_weapon_evolution.gd"
       ]
     },
