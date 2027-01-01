@@ -18,9 +18,27 @@ const _RIM_MARGIN: float = 40.0
 const _TEXT_HEADROOM: float = 52.0
 const _BAR_GAP: float = 4.0
 const _PLAYER_RIG_SCALE: float = 2.0
+## Above the bodies, loot, effects and enemy bars (EnemyLayer draws those at 200).
+const _HERO_BAR_Z: int = 201
 # Real-time visual queue only: never feeds back to simulation or rewards.
 const LIVE_CONTACT_QUEUE_CAP: int = 6
 const LIVE_CONTACT_MAX_WAIT: float = 0.45
+
+## The local player's health (V101-D118). Sized in screen pixels; the arena counter-scales it.
+class HeroBar extends Node2D:
+	const SIZE := Vector2(64.0, 7.0)
+	const EDGE := Color(0.86, 0.94, 1.0)
+	var fraction: float = 1.0
+
+	func _draw() -> void:
+		var rect := Rect2(Vector2(-SIZE.x * 0.5, -SIZE.y), SIZE)
+		draw_rect(rect.grow(3.0), VoidTokens.OUTLINE)
+		draw_rect(rect.grow(1.5), EDGE)
+		draw_rect(rect, Color(0.09, 0.07, 0.13))
+		var fill: Color = VoidTokens.HP_GOOD if fraction > 0.5 else (VoidTokens.HP_LOW if fraction > 0.25 else VoidTokens.HP_CRITICAL)
+		if fraction > 0.0:
+			draw_rect(Rect2(rect.position, Vector2(maxf(SIZE.x * fraction, 1.0), SIZE.y)), fill)
+
 
 var arena: ArenaDefinition = ArenaDefinition.fixture():
 	set(value):
@@ -36,6 +54,8 @@ var _enemy_layer := EnemyLayer.new()
 var _telegraphs := TelegraphLayer.new()
 var _fx_layer := FxLayer.new()
 var _ground_ring := GroundRing.new()
+var _ground_items := Node2D.new()
+var _hero_bar := HeroBar.new()
 var _boss_rim := BossRim.new()
 var _camera_kick := CameraKick.new()
 var _weapon_trail := WeaponTrail.new()
@@ -60,6 +80,10 @@ var _contact_fallbacks: int = 0
 func _init() -> void:
 	_floor_art.show_behind_parent = true
 	add_child(_floor_art)
+	# Floor pickups lie on the floor: under the ring, warnings, bodies and bars (V101-D118).
+	_ground_items.name = "GroundItems"
+	_ground_items.show_behind_parent = true
+	add_child(_ground_items)
 	_ground_ring.name = "PlayerGroundRing"
 	_ground_ring.show_behind_parent = true
 	_ground_ring.visible = false
@@ -87,12 +111,27 @@ func _init() -> void:
 	_camera_kick.name = "CameraKick"
 	_camera_kick.fx = _fx_layer
 	add_child(_camera_kick)
+	_hero_bar.name = "PlayerHealthBar"
+	_hero_bar.z_index = _HERO_BAR_Z
+	_hero_bar.visible = false
+	add_child(_hero_bar)
+	set_notify_local_transform(true)
 	_update_floor()
 	set_process(false)
 
 
 func _ready() -> void:
 	set_process(not _live_contacts.is_empty())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
+		_hero_bar.scale = Vector2.ONE / maxf(scale.x, 0.01)
+
+
+## Holds whatever lies on the floor under the actors (FloorLootLayer draws its drops here).
+func ground_item_slot() -> Node2D:
+	return _ground_items
 
 
 func _update_floor() -> void:
@@ -217,14 +256,22 @@ func _sync_player_rig() -> void:
 	_place_player_markers()
 
 
-## Moves the ring and rim with the player; neither is redrawn.
+## Moves the ring, rim and health bar with the player; only the bar redraws, when HP changes.
 func _place_player_markers() -> void:
 	var shown: bool = _player_snapshot != null and _player_rig != null and not _player_rig.is_dead()
 	_ground_ring.visible = shown
 	_boss_rim.visible = false
+	_hero_bar.visible = shown
 	if not shown:
 		return
 	var at := _presented_position(_player_snapshot)
+	var height := maxf(70.0 * _PLAYER_RIG_SCALE, _player_rig.visual_height())
+	_hero_bar.position = at + Vector2(0.0, -height - _BAR_GAP)
+	var actor := _player_snapshot.actor
+	var fraction: float = 0.0 if actor.max_hp <= 0 else clampf(float(actor.hp) / float(actor.max_hp), 0.0, 1.0)
+	if not is_equal_approx(fraction, _hero_bar.fraction):
+		_hero_bar.fraction = fraction
+		_hero_bar.queue_redraw()
 	_ground_ring.position = at
 	_boss_rim.position = at
 	_fx_layer.follow_area_cues(at)
@@ -720,13 +767,3 @@ func _draw() -> void:
 		draw_set_transform(at, 0.0, Vector2(1.0, 0.27))
 		draw_circle(Vector2.ZERO, 19.0, Color(0.02, 0.02, 0.045, 0.56), true, -1.0, true)
 		draw_set_transform(Vector2.ZERO)
-		_draw_health_bar(_player_snapshot, maxf(70.0 * _PLAYER_RIG_SCALE, _player_rig.visual_height()), 36.0)
-
-
-func _draw_health_bar(entry: CombatantSnapshot, visual_height: float, min_width: float = 24.0) -> void:
-	var pos := _presented_position(entry)
-	var bar_w: float = maxf(min_width, entry.radius * 1.7)
-	var bar_pos := Vector2(pos.x - bar_w * 0.5, pos.y - visual_height - _BAR_GAP)
-	var fraction: float = 0.0 if entry.actor.max_hp <= 0 else clampf(float(entry.actor.hp) / float(entry.actor.max_hp), 0.0, 1.0)
-	draw_rect(Rect2(bar_pos, Vector2(bar_w, 3.0)), Color(0.0, 0.0, 0.0, 0.7))
-	draw_rect(Rect2(bar_pos, Vector2(bar_w * fraction, 3.0)), Color("4fd16a") if entry.team == Combatant.Team.PLAYER else Color("ff5a4f"))

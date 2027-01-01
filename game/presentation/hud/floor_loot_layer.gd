@@ -2,6 +2,7 @@ extends Control
 ## Clickable tags for the run-only drops lying on the arena floor, and the pick-up-all button.
 ## Presentation only: rows come from the read model and a click is a signal the composition root
 ## turns into a command. Tags keep a fixed size, so they stay clickable at every arena scale.
+## A tag is invisible: its art is painted in the sibling ArenaView, under every actor (V101-D118).
 
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
@@ -13,17 +14,41 @@ signal pick_requested(floor_id: int)
 signal pick_all_requested
 
 const TAG_SIZE: Vector2 = Vector2(52.0, 52.0)
+## Screen size of the drop art, centred on its tag.
+const ART_SIZE: float = 32.0
 ## Above the arena and the low-HP vignette, below the HUD (z 400) and every popup.
 const LAYER_Z_INDEX: int = 395
 const _GAP: float = 4.0
 ## How far a tag may be nudged, in tag steps, to stay clear of the others.
 const _RINGS: int = 8
 
+## Draws every drop in screen coordinates; the layer undoes the arena transform on this node.
+class Art extends Node2D:
+	var items: Array[Dictionary] = []
+
+	func _draw() -> void:
+		for item: Dictionary in items:
+			var centre: Vector2 = item["centre"]
+			var tint: Color = item["tint"]
+			# The rarity disc lies on the floor under the item.
+			draw_set_transform(centre + Vector2(0.0, ART_SIZE * 0.34), 0.0, Vector2(1.0, 0.42))
+			draw_circle(Vector2.ZERO, ART_SIZE * 0.55, Color(tint, 0.3))
+			draw_arc(Vector2.ZERO, ART_SIZE * 0.55, 0.0, TAU, 28, Color(tint, 0.85), 2.0, true)
+			draw_set_transform(Vector2.ZERO)
+			var art: Texture2D = item["art"]
+			var size := art.get_size() * (ART_SIZE / maxf(art.get_width(), art.get_height()))
+			draw_texture_rect(art, Rect2(centre - size * 0.5, size), false,
+				Color(1.35, 1.35, 1.35) if item["hovered"] else Color(1.0, 1.0, 1.0, 0.92))
+
+
 var show_drops := true
+var _art: Art
+var _hovered: int = -1
 var _widgets := Widgets.new()
 var _all: Button
 var _rows: Array = []
 var _tags: Dictionary = {}  # floor_id -> Button
+var _looks: Dictionary = {}  # floor_id -> Texture2D
 var _spots: Dictionary = {}  # floor_id -> top-left, kept until the arena frame changes
 var _origin := Vector2.ZERO
 var _factor: float = 1.0
@@ -37,6 +62,7 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	z_index = LAYER_Z_INDEX
 	visible = false
+	visibility_changed.connect(_paint)
 	_all = _widgets.hud_button("PICK UP ALL", "", func() -> void: pick_all_requested.emit())
 	_all.name = "PickUpAllFloorLoot"
 	_all.custom_minimum_size = Vector2(250.0, 46.0)
@@ -59,6 +85,7 @@ func update(rows: Array, shown: bool, pack_full: bool) -> int:
 		var gone: Button = _tags[id]
 		_tags.erase(id)
 		_spots.erase(id)
+		_looks.erase(id)
 		remove_child(gone)
 		gone.queue_free()
 	for row: Dictionary in rows:
@@ -72,6 +99,7 @@ func update(rows: Array, shown: bool, pack_full: bool) -> int:
 	if _all.text != caption:
 		_all.text = caption
 	_arrange()
+	_paint()
 	return pushed_out
 
 
@@ -85,6 +113,7 @@ func place(origin: Vector2, factor: float, zone: Rect2, keep_out: Array[Rect2]) 
 	_keep_out = keep_out.duplicate()
 	_spots.clear()
 	_arrange()
+	_paint()
 
 
 func _arrange() -> void:
@@ -129,6 +158,50 @@ func set_show_drops(enabled: bool) -> void:
 	show_drops = enabled
 	for tag: Button in _tags.values():
 		tag.visible = enabled
+	_paint()
+
+
+func _paint() -> void:
+	var art := _arena_art()
+	if art == null:
+		return
+	var items: Array[Dictionary] = []
+	if visible and show_drops:
+		for row: Dictionary in _rows:
+			var id := int(row["floor_id"])
+			var look: Texture2D = _looks.get(id)
+			if _spots.has(id) and look != null:
+				items.append({"floor_id": id, "centre": (_spots[id] as Vector2) + TAG_SIZE * 0.5, "art": look,
+					"tint": GearIcon.QUALITY_TINTS.get(String(row.get("quality_id", "")), GearIcon.tier_color(0)),
+					"hovered": id == _hovered})
+	art.scale = Vector2.ONE / maxf(_factor, 0.01)
+	art.position = -_origin / maxf(_factor, 0.01)
+	if art.items != items:
+		art.items = items
+		art.queue_redraw()
+
+
+## The arena beside this layer owns the floor slot the art is drawn in.
+func _arena_art() -> Art:
+	if is_instance_valid(_art):
+		return _art
+	var host := get_parent()
+	if host != null:
+		for node: Node in host.get_children():
+			if node is ArenaView:
+				_art = Art.new()
+				_art.name = "FloorLootArt"
+				(node as ArenaView).ground_item_slot().add_child(_art)
+				return _art
+	return null
+
+
+func _hover(id: int, over: bool) -> void:
+	if over:
+		_hovered = id
+	elif _hovered == id:
+		_hovered = -1
+	_paint()
 
 
 func _make_tag(row: Dictionary, id: int) -> Button:
@@ -141,22 +214,20 @@ func _make_tag(row: Dictionary, id: int) -> Button:
 	var quality := String(row.get("quality_id", ""))
 	button.tooltip_text = "%s · %s\nClick to pick up." % [ItemNames.of(String(row.get("template_id", ""))),
 		quality.capitalize()]
-	# Only the art is painted. Keep the full, non-overlapping target for pickup.
+	# The tag paints nothing; it keeps the full, non-overlapping target for pickup.
 	button.visible = show_drops
 	var clear := StyleBoxEmpty.new()
 	clear.set_content_margin_all(10.0)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(state, clear)
-	button.add_theme_color_override("icon_normal_color", Color(1, 1, 1, 0.85))
-	button.add_theme_color_override("icon_hover_color", Color(1.35, 1.35, 1.35))
-	button.icon = _art(row)
-	button.expand_icon = true
-	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_looks[id] = _art_of(row)
+	button.mouse_entered.connect(_hover.bind(id, true))
+	button.mouse_exited.connect(_hover.bind(id, false))
 	button.pressed.connect(func() -> void: pick_requested.emit(id))
 	return button
 
 
-static func _art(row: Dictionary) -> Texture2D:
+static func _art_of(row: Dictionary) -> Texture2D:
 	var template := StringName(row.get("template_id", ""))
 	var worn := Wearables.slot_of(template)
 	var art: Texture2D

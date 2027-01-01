@@ -532,3 +532,32 @@ func test_live_contact_protects_the_short_strike_from_same_frame_hurt() -> void:
 	view.advance_live_contacts(0.016)
 	assert_eq(view.live_contact_count(), 0)
 	assert_eq(player.current_pose, PlayerRig.Pose.HURT, "deferred cosmetic flinch plays after contact")
+
+
+## V101-D118: the hero bar is a fixed screen size above bodies, loot and enemy bars, and floor
+## items are drawn under the ring, the warnings and every actor.
+func test_hero_bar_is_readable_and_floor_items_lie_under_the_actors() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	var snapshot := _snapshot(1, 1, Vector2(40, 60))
+	view.render(snapshot)
+	var bar := view.get_node("PlayerHealthBar") as ArenaView.HeroBar
+	var rig := _rig(view)
+	assert_true(bar.visible)
+	assert_eq(ArenaView.HeroBar.SIZE, Vector2(64, 7))
+	assert_gt(bar.z_index, (view.enemy_layer().get_node("Bars") as Node2D).z_index)
+	assert_gt(bar.z_index, view.fx_layer().z_index)
+	assert_eq(bar.position.x, 40.0)
+	assert_lt(bar.position.y, 60.0 - rig.visual_height() + 0.5)
+	view.scale = Vector2.ONE * 0.5
+	assert_eq(bar.scale * view.scale, Vector2.ONE, "the camera never shrinks the bar")
+	snapshot.actors[0].actor = ActorSnapshot.create(ActorRef.create(1, 1), &"warrior", &"player",
+		Vector2(40, 60), 5, 20, 150.0)
+	snapshot.tick = 2
+	view.render(snapshot)
+	assert_almost_eq(bar.fraction, 0.25, 0.001)
+	var items: Node2D = view.ground_item_slot()
+	assert_true(items.show_behind_parent)
+	for over: Node in [view.get_node("PlayerGroundRing"), view.telegraph_layer(), view.enemy_layer(), rig]:
+		assert_lt(items.get_index(), over.get_index(), "drawn under " + String(over.name))
+	view.clear_presentation()
+	assert_false(bar.visible)

@@ -207,24 +207,38 @@ func test_flash_modulate_brightens_only_the_flashed_actor() -> void:
 	assert_eq(_fx.flash_modulate_for(3), Color(1, 1, 1, 1))
 
 
-func test_reward_exp_and_loot_are_independent_and_humanized() -> void:
+## V101-D118 removes the per-kill EXP label; the loot name is the only reward text left.
+func test_reward_floats_the_humanized_loot_and_no_exp() -> void:
 	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10)]))
-	assert_eq(_fx.apply_reward(FxTestRows.reward("s1", 24, "admitted", "iron_sword")), 2, "falls back to the player's last row anchor")
+	assert_eq(_fx.apply_reward(FxTestRows.reward("s1", 24, "admitted", "iron_sword")), 1, "falls back to the player's last row anchor")
 	var texts: Array[String] = []
 	for entry: Dictionary in _fx.live_effects():
 		if entry["kind"] == FxEffect.Kind.TEXT:
 			texts.append(entry["text"])
 	texts.sort()
-	assert_eq(texts, ["+24 EXP", "Iron Sword"])
-	assert_eq(_fx.apply_reward(FxTestRows.reward("s2", 0, "rejected", "ember_ring")), 1, "rejected loot shown, no EXP cue at 0")
-	assert_eq(_fx.apply_reward(FxTestRows.reward("s3", 5, "no_drop", "")), 1, "EXP alone")
+	assert_eq(texts, ["Iron Sword"])
+	assert_eq(_fx.apply_reward(FxTestRows.reward("s2", 0, "rejected", "ember_ring")), 1, "a lost item is still named")
+	assert_eq(_fx.apply_reward(FxTestRows.reward("s3", 5, "no_drop", "")), 0, "EXP alone floats nothing")
 	assert_eq(_fx.apply_reward(FxTestRows.reward("s1", 24, "admitted", "iron_sword")), 0, "duplicate reward ignored")
+
+
+## V101-D112: a drop waiting on the floor is visible there; only a lost one is written out.
+func test_only_a_lost_item_floats_a_full_pack_warning() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10)]))
+	var waiting := FxTestRows.reward("s1", 0, "rejected", "ember_ring")
+	waiting["loot_floor_id"] = 1
+	assert_eq(_fx.apply_reward(waiting), 0)
+	assert_eq(_fx.count_kind(FxEffect.Kind.TEXT), 0)
+	assert_eq(_fx.apply_reward(FxTestRows.reward("s2", 0, "rejected", "ember_ring")), 1)
+	var texts: Array = _fx.live_effects().filter(func(entry: Dictionary) -> bool: return entry["kind"] == FxEffect.Kind.TEXT)
+	assert_eq(texts.size(), 1)
+	assert_string_contains(String(texts[0]["text"]), "lost")
 
 
 func test_reward_without_any_anchor_is_omitted() -> void:
 	var fresh := FxLayer.new()
 	assert_eq(fresh.apply_reward(FxTestRows.reward("s1", 24, "admitted", "iron_sword")), 0)
-	assert_eq(fresh.apply_reward(FxTestRows.reward("s2", 3, "no_drop", ""), Vector2(10, 10)), 1, "explicit anchor works")
+	assert_eq(fresh.apply_reward(FxTestRows.reward("s2", 3, "admitted", "iron_sword"), Vector2(10, 10)), 1, "explicit anchor works")
 	fresh.free()
 
 

@@ -349,11 +349,12 @@ class GuardArc extends Node2D:
 		for i in 17:
 			points.append(Vector2.from_angle(lerpf(-half, half, float(i) / 16.0)) * radius)
 		for i in 16:
-			Batch.quad(self, points[i] * 0.76, points[i], points[i + 1], points[i + 1] * 0.76, Color(0.55, 0.8, 1.0, 0.2))
-		Batch.stroke(self, points, false, 9.0, Color(0.01, 0.02, 0.05, 0.75))
-		Batch.stroke(self, points, false, 4.5, Color(0.72, 0.9, 1.0, 0.95))
+			Batch.quad(self, points[i] * 0.76, points[i], points[i + 1], points[i + 1] * 0.76, Color(0.55, 0.8, 1.0, 0.1))
+		# V101-D118: half weight, so an enemy's guard no longer reads as the hero's own effect.
+		Batch.stroke(self, points, false, 4.5, Color(0.01, 0.02, 0.05, 0.38))
+		Batch.stroke(self, points, false, 2.25, Color(0.72, 0.9, 1.0, 0.48))
 		for end: Vector2 in [points[0], points[16]]:
-			Batch.stroke(self, PackedVector2Array([end * 0.82, end * 1.14]), false, 3.0, Color(0.72, 0.9, 1.0, 0.95))
+			Batch.stroke(self, PackedVector2Array([end * 0.82, end * 1.14]), false, 1.5, Color(0.72, 0.9, 1.0, 0.48))
 
 
 func _setup_guard() -> void:
