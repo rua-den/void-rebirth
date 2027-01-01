@@ -179,8 +179,10 @@ def apply_distribution_review(data):
   m['font_notices'].append(dict(embedded_font=f,font_sha256=font['sha256'],license=lic,notice_file=name,notice_sha256=digest((STUDIO/'licenses'/name).read_bytes())))
  return data
 
-def output(data,target,manifest):
- data=apply_distribution_review(data)
+def output(data,target,manifest,*,prepared=False):
+ # Never downgrade a versioned native/art release when rebuilding embedded data.
+ if not prepared and data['manifest']['version'] in (VERSION,REVIEW_VERSION):
+  data=apply_distribution_review(data)
  template=(HERE/'template.html').read_text()
  payload=pack_json(data).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
  text=template.replace('/*STUDIO_DATA*/{}',payload).replace('/*STUDIO_MODEL*/',(HERE/'model.js').read_text()).replace('/*STUDIO_VIEW*/',(HERE/'view.js').read_text())
