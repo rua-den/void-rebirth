@@ -4,6 +4,8 @@ Resume at the first section. Older sections are history.
 
 ## Rank II/III goal complete in `main` (2027-01-01 09:50). Start here
 
+A new session starts from `docs/maintenance/ORCHESTRATION_HANDOFF_2027-01-01.md` (current state, owner rules, how to run).
+
 All five waves of `docs/v1.0.1/RANK_II_III_PLAN.md` are merged, plus a polish pass: a warning for unspent points next to START and x1/x10/x50 point placement (V101-D104, D105).
 
 | Check | SHA | Result |

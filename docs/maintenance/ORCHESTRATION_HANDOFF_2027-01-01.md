@@ -1,99 +1,65 @@
-# Orchestration handoff, 2027-01-01 (local session)
+# Orchestration handoff, 2027-01-01 11:40 (local session)
 
-The owner asked for this handoff and will continue in a new thread. All subagents from the old thread are finished or stopped.
+The owner will continue in a new thread. All subagents, gates and scheduled jobs from the old thread are finished. This replaces the earlier handoff of the same name (it is in git history).
 
-## 1. Owner instructions (still in force)
+## 1. Owner instructions (in force)
 
-- **Commit only. Do not push.** Nothing from this session is on the remote (checked with `git ls-remote` over HTTPS; remote `main` is `ad9e1855`).
-- Playtesting on the owner's Windows machine is allowed.
+- Commit. Verify, then merge into local `main`. **Never push**: the owner pushes, and pushes only `main`, so anything that should go up must be in `main`.
 - Reply to the owner in Vietnamese. Write repository docs in English.
-- The main session is the orchestrator: delegate to subagents, then integrate.
-- **Test cost (see section 2). Apply this before starting any new development.**
+- The main session is the orchestrator: delegate to subagents, then integrate. Decide open details with the Advisor agent; do not ask the owner for them.
+- Test tiers (`docs/REVIEW_HANDOFF.md`): affected suites per edit, one full gate per large feature before `main`. A small fix reruns only what failed plus the affected suites.
+- Usage limits: at 98% of the 5-hour limit, pause and resume after the reset. At 80% of the 7-day limit, stop.
+- Playtesting on the owner's Windows machine is allowed.
+- Not authorized: release, tags, art promotion, deleting branches or worktrees.
 
-## 2. Test cost: stop rerunning the full gate for small changes
+## 2. State
 
-The owner's complaint: every lane reruns smoke and the full gate, so little time is left to build features. A two-line fix must not cost the same as a large feature. Full and smoke runs are for large features.
+- Local `main` is clean and ahead of `origin/main` (`9622ab69`, the Rank II/III planning commit), which it fully contains. **The whole Rank II/III implementation is not on the remote yet.**
+- **The goal is reached:** the game plays through Rank II (cap 150) and Rank III (cap 200), with 3 and 4 class slots, Tier IV and V gear, and weapon actives that evolve at mastery 40 and 80. Plan and delegated decisions V101-D88 to D105: `docs/v1.0.1/RANK_II_III_PLAN.md`.
+- Also merged: idle M2.1 (five-slot roster), the three M1 playtest defects, save version 9 (keeps `profile.v8.json`).
+- No new goal is set.
 
-Measured on 2026-12-31 while up to four agents ran Godot at once, so the figures are inflated:
+## 3. Verification
 
-| Run | Time |
-|---|---|
-| `check.py` with **one** suite | 532 s of steps, of which the five negative controls were 405 s |
-| `check.py` with 11 focused suites | 969 s |
-| Full manifest, stopped by a suite timeout after 79 suites | 17.8 min |
-| 13 more suites afterwards | about 7.4 min (about 40 suites still never ran) |
-| Narrow red/green runs | 1.9 to 3.4 min |
-
-Estimate, not measured: one complete local pass is about 30 minutes or more. Under the current lifecycle (developer full run, tester full run, review, and both invalidated by any new SHA), a two-line fix costs about an hour of machine time per round, and three fix rounds cost about three hours.
-
-**Policy to apply (owner direction, 2027-01-01):**
-
-1. **Every edit:** run only the affected GUT suite, directly through `addons/gut/gut_cmdln.gd` (arguments at `tools/bootstrap/check.py:278-280`) on an already imported project. No `check.py`, no negative controls, no smoke.
-2. **Before committing a slice:** affected suites and their neighbours, once.
-3. **Large feature, once, before integration into `main`:** full `check.py` including smoke. Developer and tester do not both run it.
-4. **Negative controls:** only when the runner, CI or toolchain changes.
-5. **Small fix after review:** rerun the failed tests only; the reviewer reads only the fix diff.
-6. Do not run several heavy Godot jobs at once.
-
-This conflicts with the wording in `docs/REVIEW_HANDOFF.md` (task lifecycle) and `.claude/skills/{develop,verify}/SKILL.md`. **Proposed first task (not done):** update them to the tiers above, and put the tier in each subagent assignment. Also propose a `check.py` flag that skips the negative controls (does not exist today).
-
-## 3. Lanes
-
-| Lane | Branch / SHA | State |
+| Check | SHA | Result |
 |---|---|---|
-| Idle M2.1 five-slot roster | `task/idle-m21-roster`, HEAD still `ad9e1855` | **Uncommitted, not reviewed** |
-| Compact armor preflight and pilot | `task/r01-compact-preflight` `b1db1cf4` | Waiting for owner decision |
-| VFX Bolt Burst r01 vs r02 | `task/vfx-t3-crossbow-review` `ab3c1513` | Waiting for owner decision |
-| Idle M1 Windows playtest | tested `ad9e1855` | Done, three minor defects open |
+| Full gate (140 suite runs), smoke, 7 negative controls | `18473d90` | PASS |
+| After the last review fix (shorter rank-up notice): `V101_RANK23_PLAY` 23/23, `V14` 57/57 | `1a092923` | PASS |
 
-Worktrees are in `D:/stu/repo/void-rebirth-wt/`: `dev-idle-m21-roster`, `dev-r01-compact-preflight`, `dev-vfx-t3-crossbow-review`, `check-m1-playtest-ad9e185555c1`, `review-r01-compact-preflight-55c470dbfe9d`, `handoff-2027-01-01`. Evidence is in `D:/stu/void-rebirth-evidence/2026-12-31/`. Nothing was integrated.
+Commits after `1a092923` are merges and docs only. **NOT_RUN:** rendered gate (F00-AC04), owner playtest, iGPU, 1920x1080 for the newest screens. Evidence: `D:/stu/void-rebirth-evidence/2027-01-01/`.
 
-### 3.1 Idle M2.1 (the developer was stopped before reporting)
+## 4. Open for the owner
 
-- Scope: M2.1 in `docs/superpowers/plans/2026-12-30-idle-production-plan.md`, approved 2026-12-31. No save-schema change.
-- Changes: 9 tracked files (+142/-18) under `game/` plus `tools/bootstrap/suites.json`, and untracked `tests/{unit,integration}/V101_IDLE_M21/` (15 test functions). Tracked diff backup: `D:/stu/void-rebirth-evidence/2026-12-31/idle-m21-wip.patch` (does not contain the untracked tests).
-- `V101_IDLE_M21` passed 15/15 in run `fix-1`.
-- `V101_W2_ORDINARY_REWARD_PIPELINE` failed in `full-1` and `fix-1` (Tab focus did not reach `StartRun` with the new slot buttons) and passed 11/11 in `full-2`.
-- `V101_LOOP_DIRECTOR_LIVE` hits the 120 s suite timeout on the base too, so M2.1 did not cause it on the evidence of `director-base`. Split into five parts, its 54 tests passed.
-- **NOT_RUN:** a complete full pass on the final working tree (about 40 of 132 suites never ran), Tester, Reviewer, native UI check. Which M2.1 checkboxes are covered has not been confirmed: check them against the plan before committing.
+**Waiting for a decision (branches not merged)**
 
-### 3.2 Compact armor
+- Compact armor, `task/r01-compact-preflight` `b1db1cf4`: the rendered pilot recommends not approving compact as drawn. Either one more round with a new hip and knee rule that keeps feet on the stock path (recommended), or armor at stock height. The last doc fix was not re-reviewed. Sheets: `docs/visual/reviews/main-character-r01/compact_b/pilot/` on that branch.
+- VFX Bolt Burst, `task/vfx-t3-crossbow-review` `ab3c1513`: keep r01 (recommended), or ask for an amber revision with flight frames. The branch sits on `art/tier3-skill-reserve-2026-12-31`, so merging it would also bring unapproved art.
 
-The owner chose compact (83 px) on 2026-12-31. That covers measurement and design, not runtime code.
+**Balance and feel (kept as is)**
 
-- 26.3% of poses the live game can show are out of reach for the compact shoulder with the stock wrist (most of them death).
-- The rendered pilot recommends **not** approving compact as drawn: the R04 leg rule makes ready and contact look like a deep squat and run look like kneeling.
-- In area_01 at 1920x1080 the idle figure is 80 px today and 66 px compact, not 83.
-- `55c470db` was reviewed: two claim errors in `DESIGN.md`, fixed in `b1db1cf4`, **not re-reviewed**.
-- Sheets: `docs/visual/reviews/main-character-r01/compact_b/pilot/` on that branch.
+- With gear that only just meets Gear Score G3, Warrior and Assassin die at Rift floors 15 to 18, before the floor 20 that Rank III asks for.
+- A freshly promoted Lv.80 character with no points placed dies in 5 to 8 seconds.
+- Lv.80 to 150 takes about 19.5 hours in the simulation (17 to 22 by class).
+- The Area 08 first-clear chest and merchant still give Tier III at Rank II and III.
+- Loot, XP and damage text overlap in busy combat.
+- Each new character's starters and first-salvage milestone give 25 Gold and 5 Cogs without combat.
 
-**Owner decision open:** (1) one more round with a new hip and knee rule that keeps feet on the stock path (proposal; the old orchestrator recommended this), or (2) armor at stock height.
+## 5. Running it
 
-### 3.3 VFX
+- Playtest fixtures (mockup data): `godot --headless --path . -s tests/support/make_rank_fixture.gd -- lv80_ready` (also `lv79`, `lv149`, `lv150_ready`). It refuses to overwrite an existing save, so move the real save aside first.
+- Engine: `.tools/godot/Godot_v4.8-stable_win64_console.exe`. Copy `addons/gut/` into new worktrees (as a folder, not loose files).
+- Isolate test runs with a unique `override.cfg` user-dir name and a redirected `APPDATA`. Do not run several heavy Godot jobs at once.
+- `V101_LOOP_DIRECTOR_LIVE` exceeds the 120 s suite timeout on this machine. Full gates use a split manifest (one suite per script): `D:/stu/void-rebirth-evidence/2027-01-01/rank23-polish-gate/suites_full.json`, passed with `check.py --suites`. A full gate takes about 40 to 60 minutes.
+- `V101_LOOP_WARRIOR` `test_skill_command` compares a whole character dictionary, so a new snapshot field must be added to its expected value.
+- The global hook `C:/GitHooks/commit-msg` removes `Co-Authored-By` lines, including the Bifrost one. Do not bypass hooks.
+- Usage guard: `artifacts/orchestrator/limit_guard.py` (not in git), wired in `.claude/settings.local.json`. It works in new sessions; a scheduled resume job only lives while its session is open.
+- `origin` uses SSH and this machine has no key; fetch over HTTPS.
 
-Recommendation: keep r01. r02 is weaker at contact and fade, nearly invisible on fade with Reduced Effects, amber blends into the golems' cracks, and it has no flight frames. Stills only; no independent review. **Owner decision open:** keep r01, or ask for an amber revision with flight frames. The branch sits on top of `art/tier3-skill-reserve-2026-12-31` (`99b3e16b`).
+## 6. Still open, outside the finished goal
 
-### 3.4 M1 playtest
-
-All M1 behaviours passed in a scripted run with injected input (not a human playtest). Open defects, to fix after M2.1 because they share files:
-
-1. VI dashboard button reads "về trình đơn": caption key mismatch, probably `game/presentation/hud/simulation_dashboard.gd:127` against `game/presentation/ui/shared/vietnamese.gd:185`.
-2. Dashboard "Character" shows `char_1` (`simulation_dashboard.gd:249`).
-3. Kill streak label hidden behind the Auto farm panel (cosmetic; not checked whether it predates M1).
-
-A QA save folder remains at `%APPDATA%/void-rebirth-m1-playtest-ad9e1855-r1/`; the owner can delete it.
-
-## 4. Roadmap position
-
-- W0 to W24 are on `main` (merged, which is not the same as every acceptance criterion met). W18 qualification and the W24 performance measurement are open. W25 exists only as a draft on `plan/w22-w25-roadmap`. No W26 to W29 milestones were found; "W29" and "W30" in enemy docs are combat waves.
-- Next: M2.1 finish, M2.2, M3, M4 (fold W18 and performance debt into M4).
-- Docs sync pending: `AGENTS.md` (still names `develop/v1.0.1`), `docs/maintenance/FINAL_STATUS.md`, `docs/ROADMAP.md` (M1 note sits on `docs/idle-m1-checkpoint`).
-
-## 5. Environment notes
-
-- `origin` uses SSH and this machine has no key. Fetch with `git -c url.https://github.com/.insteadOf=git@github.com: fetch --all`.
-- `gh` is not installed. Main Character CI artifacts expire **2027-01-14** (IDs in `docs/maintenance/DOT_MAIN_CHARACTER_R01_HANDOFF_2026-12-31.md` on `work/main-character-r01`); the owner can download them from the web.
-- The global hook `C:/GitHooks/commit-msg` removes every `Co-Authored-By` line, including the required `Co-Authored-By: Bifrost <bifrost@upheads.no>`. Do not bypass hooks; the owner can change the hook.
-- Engine: `.tools/godot/Godot_v4.8-stable_win64_console.exe` in the main checkout. Copy `addons/gut/` into new worktrees.
-- Isolate every Godot run with both a unique `override.cfg` user-dir name **and** a redirected `APPDATA`; `--import` can otherwise create folders under the real user directory. Some early runs on 2026-12-31 were not redirected.
-- About 29 old worktrees are dirty and were not inspected. Do not delete them without the owner's approval.
+- Roadmap: idle M2.2, M3, M4; W18 qualification and the W24 performance measurement. Confirm with the owner before starting.
+- Docs sync: `AGENTS.md` still names `develop/v1.0.1` as the working branch; `docs/maintenance/FINAL_STATUS.md` and `docs/ROADMAP.md` are behind.
+- Main Character CI artifacts expire **2027-01-14** (IDs in `docs/maintenance/DOT_MAIN_CHARACTER_R01_HANDOFF_2026-12-31.md` on `work/main-character-r01`).
+- Review nits left: duplicated evolved-field list, stale `RANK_1_SLOTS`, unused `wide` field in the next-goal toast model.
+- Old worktrees under `D:/stu/repo/void-rebirth-wt/` still hold uncommitted Godot-generated `.uid` and `.import` files (all those paths are tracked in `main`) and one tester `project.godot` rewrite. Nothing there needs committing. Four old `worktree-agent-*` branches from 2026-12-19 are not in `main`.
+- A QA save folder remains at `%APPDATA%/void-rebirth-m1-playtest-ad9e1855-r1/`; the owner can delete it.
