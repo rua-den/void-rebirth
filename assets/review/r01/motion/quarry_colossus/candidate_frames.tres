@@ -67,13 +67,8 @@ atlas = ExtResource("1_atlas")
 region = Rect2(0, 1536, 512, 512)
 filter_clip = true
 
-[sub_resource type="AtlasTexture" id="cell_idle_mid"]
-atlas = ExtResource("1_atlas")
-region = Rect2(512, 1536, 512, 512)
-filter_clip = true
-
 [resource]
-animations = [{"frames": [{"duration": 1.0, "texture": SubResource("cell_idle_a")}, {"duration": 1.0, "texture": SubResource("cell_idle_mid")}, {"duration": 1.0, "texture": SubResource("cell_idle_b")}, {"duration": 1.0, "texture": SubResource("cell_idle_mid")}], "loop": true, "name": &"idle", "speed": 1.6666666666666667},
+animations = [{"frames": [{"duration": 1.0, "texture": SubResource("cell_idle_a")}, {"duration": 1.0, "texture": SubResource("cell_idle_b")}], "loop": true, "name": &"idle", "speed": 0.8333333333333334},
 {"frames": [{"duration": 1.0, "texture": SubResource("cell_walk_a")}, {"duration": 1.0, "texture": SubResource("cell_walk_b")}, {"duration": 1.0, "texture": SubResource("cell_walk_c")}, {"duration": 1.0, "texture": SubResource("cell_walk_d")}], "loop": true, "name": &"walk", "speed": 4.0},
 {"frames": [{"duration": 1.0, "texture": SubResource("cell_attack_load")}, {"duration": 1.0, "texture": SubResource("cell_attack_contact")}, {"duration": 1.0, "texture": SubResource("cell_attack_settle")}], "loop": false, "name": &"attack", "speed": 4.285714285714286},
 {"frames": [{"duration": 1.0, "texture": SubResource("cell_idle_a")}, {"duration": 1.0, "texture": SubResource("cell_hurt")}, {"duration": 1.0, "texture": SubResource("cell_idle_a")}], "loop": false, "name": &"hurt", "speed": 11.538461538461538},

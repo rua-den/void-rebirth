@@ -43,13 +43,30 @@ func _exercise(size: Vector2i) -> void:
 	var detail := {"selected": item, "equipped": equipped, "gear_quote": quote, "salvage_quote": {"item_id": "item_3"}}
 	build["inspect"].call(detail)
 	(root.find_child("Item_item_3", true, false) as Button).pressed.emit()
+	await wait_process_frames(2)
+	# Primary decision controls and both quoted scores must not require More/hover.
+	for name: String in ["ToggleGearLock", "OpenEnhance"]:
+		var direct := root.find_child(name, true, false) as Button
+		assert_not_null(direct, name)
+		if direct != null:
+			assert_true(direct.is_visible_in_tree(), name + " visible on pin")
+	var score_value := root.find_child("ItemScoreValue", true, false) as Label
+	assert_not_null(score_value)
+	if score_value != null:
+		assert_true(score_value.is_visible_in_tree())
+		assert_string_contains(score_value.text, "39")
+		var score_area := score_value.get_parent()
+		var score_text: Array[String] = []
+		for part: Label in score_area.find_children("*", "Label", true, false):
+			if part.is_visible_in_tree():
+				score_text.append(part.text)
+		assert_string_contains(" ".join(score_text), "+19")
 	(root.find_child("MoreActions", true, false) as Button).pressed.emit()
 	await wait_process_frames(4)
 	var bounds := Rect2(Vector2.ZERO, Vector2(size))
 	var opener := root.find_child("OpenEnhance", true, false) as Button
 	var lock := root.find_child("ToggleGearLock", true, false) as Button
-	var summary := root.find_child("GearSummary", true, false) as Label
-	assert_string_contains(summary.text, "+19")
+	assert_string_contains(root.find_child("ItemScoreValue", true, false).get_parent().get_child(1).text, "+19")
 	assert_string_contains(root.find_child("PackWeaponFamilyChange", true, false).text, "Physical → Magic")
 	assert_true(bounds.encloses((build["panel"] as Control).get_global_rect()))
 	assert_true(bounds.encloses(opener.get_global_rect()))
@@ -78,8 +95,8 @@ func _exercise(size: Vector2i) -> void:
 	quote.merge({"locked": true, "score": 10, "reason": "Need 16 more cogs", "wallet_cogs": 92}, true)
 	build["inspect"].call(detail)
 	(root.find_child("MoreActions", true, false) as Button).pressed.emit()
-	assert_string_contains(summary.text, "-10")
-	assert_string_contains(summary.text, "Need 16 more cogs")
+	assert_string_contains(root.find_child("ItemScoreValue", true, false).get_parent().get_child(1).text, "-10")
+	assert_string_contains(root.find_child("GearAffordabilityReason", true, false).text, "Need 16 more cogs")
 	assert_false(root.find_child("OpenPackSalvage", true, false).visible)
 	opener.pressed.emit()
 	await wait_process_frames(2)
@@ -93,9 +110,21 @@ func _exercise(size: Vector2i) -> void:
 	(root.find_child("MoreActions", true, false) as Button).pressed.emit()
 	opener.pressed.emit()
 	await wait_process_frames(2)
-	assert_string_contains(summary.text, "Max +8")
+	assert_string_contains(root.find_child("GearAffordabilityReason", true, false).text, "Max +8")
 	assert_true(root.find_child("ConfirmEnhance", true, false).disabled)
 	assert_null(root.find_child("GearCost_gold", true, false))
 	assert_true(Pack.cancel_preview(root))
 	assert_same(viewport.gui_get_focus_owner(), opener)
 	assert_eq(_commands.size(), 2)
+	# Native W1.1 showed a positive-score gear summary painting an insufficient
+	# funds warning green. The warning must be semantically separate from gain.
+	quote.merge({"id": "item_3", "level": 2, "score": 39,
+		"reason": "Not enough gold or cogs.", "wallet_gold": 0, "wallet_cogs": 0}, true)
+	build["inspect"].call(detail)
+	var reason := root.find_child("GearAffordabilityReason", true, false) as Label
+	assert_not_null(reason)
+	if reason != null:
+		assert_true(reason.is_visible_in_tree())
+		assert_string_contains(reason.text, "Not enough gold or cogs.")
+		var color := reason.get_theme_color(&"font_color")
+		assert_gte(color.r, color.g, "A refusal may use warning/neutral color, never gain green.")

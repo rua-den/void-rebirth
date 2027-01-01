@@ -1,0 +1,2098 @@
+{
+  "schema": "void-studio/baseline-v1",
+  "version": "2027.01.02-v1.1",
+  "accepted_main": "bceec397bc58272a73fd61a4e83e4e9b4f217dcb",
+  "master": [
+    1920,
+    1080
+  ],
+  "compatibility_reference": [
+    1280,
+    720
+  ],
+  "scope": "docs-only reference; no runtime acceptance",
+  "geometry_source": "4fcf1fba723450a679251a7e783bae3783c65081",
+  "geometry_vi_status": "32 runtime Control states GUT 1/1 19 assertions; Away one historical board decomposition",
+  "geometry_en_status": "NOT_RUN valid fixture; failed old run excluded; do not fabricate",
+  "w1_1_pack_verified": {
+    "proof_build_sha": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+    "published_main_sha": "bceec397bc58272a73fd61a4e83e4e9b4f217dcb",
+    "pack_file_sha256": "66d4c54a2e2bbfa4c7a3ab9a522c88c0c5869397ea1bbb41c3876656cebe78f7",
+    "proof_status": "36 native EN/VI × resolutions screenshots; code file equality checked; older geometry ARCHIVE ONLY"
+  },
+  "state_count": 33,
+  "route_count": 33,
+  "evidence_count": 107,
+  "stable_states": 18,
+  "pending_states": 15,
+  "scene_pack_sha256": "1073995dfd723fb38ffb64759ca646f239e7276e31c3dd8350a97b90b9babe3b",
+  "review_html_sha256": "4232d738b3d8f854a7f84c61bc44f498190f189e98cd97dfea3c22acd2d9df51",
+  "states": [
+    {
+      "key": "01-base-menu/vi",
+      "locale": "vi",
+      "name": "Base Menu",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "41aa3c4ca4eead10691d215fb1fabbfada7386d2108ed34cea14d175534e2e9b",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 170
+    },
+    {
+      "key": "01a-base-tree/vi",
+      "locale": "vi",
+      "name": "Base Tree",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "62998ba60d714b5995f0a5f7b297ae066c4aa2095502e1a032388741ea1ce0eb",
+      "lane": "W3",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 317
+    },
+    {
+      "key": "02-first-advancement/vi",
+      "locale": "vi",
+      "name": "First Advancement",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "362686f445891f2914129bd89e6879bd4faf2f8dd02ec977f0526d854cc01c68",
+      "lane": "ascension",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 89
+    },
+    {
+      "key": "03-profession-selected/vi",
+      "locale": "vi",
+      "name": "Profession Selected",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "c58ed65dfd5f953a92db2efdfe25bb9090aedb5bc1a0938b7c294f87d5eb6c78",
+      "lane": "ascension",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 89
+    },
+    {
+      "key": "04-profession-confirm/vi",
+      "locale": "vi",
+      "name": "Profession Confirm",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "2e0a1ba4c6f9a1c8eb227e7ad257f49c319bf9b6656f6ea59df3d2ef824a2925",
+      "lane": "ascension",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 101
+    },
+    {
+      "key": "05-hub/vi",
+      "locale": "vi",
+      "name": "Hub",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "cadea7e539c260394315f98fb5a09bdf5cd775a5dd3315cde21d39a3f7ee2e00",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 171
+    },
+    {
+      "key": "05a-loop-settings/vi",
+      "locale": "vi",
+      "name": "Loop Settings",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "036bc6d317e4a3b087a5ca0a39e4014e08bcef4bf4f3e0643ad1b84ee6a39581",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 194
+    },
+    {
+      "key": "06-settings/vi",
+      "locale": "vi",
+      "name": "Settings · forced VI / language setting not persisted",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "e0aa26e9c8c9463c516fb7685681a646c32de4cf7ec95a55e9b4624f0ac811ba",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 224
+    },
+    {
+      "key": "07-codex-area/vi",
+      "locale": "vi",
+      "name": "Codex Area",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "579fbfe2f45aacba3337afabeccad3e42f1663fbffde61ef54aa84837b17dd77",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 193
+    },
+    {
+      "key": "07-codex-enemy/vi",
+      "locale": "vi",
+      "name": "Codex Enemy",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "b59ea50ad775d11e0722f8594eea41817ec6954edb665f6776100788bfdb1b63",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 191
+    },
+    {
+      "key": "07-codex-filter/vi",
+      "locale": "vi",
+      "name": "Codex Filter",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "5790e7087a90e0eae1268aa5727f6fe9bac0f4722df767d5acfcebb022d5d3a8",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 192
+    },
+    {
+      "key": "07-codex-gear/vi",
+      "locale": "vi",
+      "name": "Codex Gear",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "1c52bd80a29228f14ce47d2e7783613194eaf3234dff5953301d8209ac138371",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 193
+    },
+    {
+      "key": "07-codex-title/vi",
+      "locale": "vi",
+      "name": "Codex Title",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "250d90ae050de6909a8ca5b1ba562af7f57369bae9861ff76ccd72e1b38491df",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 191
+    },
+    {
+      "key": "08-bounties/vi",
+      "locale": "vi",
+      "name": "Bounties",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "4186e94de840273538dd48d24d7fa2337914b23f17027e63a96de530548eb67a",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 209
+    },
+    {
+      "key": "08-merchant/vi",
+      "locale": "vi",
+      "name": "Merchant",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "c4b7ef911b2281bca52484eeb6f75e01ed50f2a1ae6564cd217ada42d322b773",
+      "lane": "W2",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 211
+    },
+    {
+      "key": "08-milestones/vi",
+      "locale": "vi",
+      "name": "Milestones",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "2655ddea3f40972bb9577d07bf729781b49864459a890ea0fbc5def29ec65efc",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 245
+    },
+    {
+      "key": "08a-merchant-refresh/vi",
+      "locale": "vi",
+      "name": "Merchant Refresh",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "3165947fa95bbf333d991d8c4903c44ebc782c79962b0f2edcdff21f3b22305f",
+      "lane": "W2",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 188
+    },
+    {
+      "key": "09-tactics/vi",
+      "locale": "vi",
+      "name": "Tactics",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "29d05f924f7d3365d96e9bf4a84682d5809d4d3791dad6c8f0b74de33ee22bcd",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 216
+    },
+    {
+      "key": "09a-tactics-rule/vi",
+      "locale": "vi",
+      "name": "Tactics Rule",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "762ee3eb3fd4630bdb25d0941c94b78839be363853c7cc6f9ffe2f8bd18f8dcd",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 202
+    },
+    {
+      "key": "09b-tactics-reset/vi",
+      "locale": "vi",
+      "name": "Tactics Reset",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "8227a2308f9782177afcf84209332ee8424161ba6c1c014ed04913ff745ee54d",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 221
+    },
+    {
+      "key": "10-rank-up/vi",
+      "locale": "vi",
+      "name": "Rank Up",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "c2725f37288589e7e509bfeee93d576d1cdca5bd835c5f762bca98d673dfca38",
+      "lane": "ascension",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 188
+    },
+    {
+      "key": "11-pack-baseline/vi",
+      "locale": "vi",
+      "name": "Pack Baseline",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "02944071d8c724ccd32fbc56080b37499f557ecdcebb5cf7d8cf3fc0a2d45298",
+      "lane": "W1",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 271
+    },
+    {
+      "key": "12-pack-pinned-baseline/vi",
+      "locale": "vi",
+      "name": "Pack Pinned Baseline",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "b806bf3927f9458a8ebe72c21c8816c53274440c707992909a61d0b1c11a5701",
+      "lane": "W1",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 308
+    },
+    {
+      "key": "12a-pack-more-baseline/vi",
+      "locale": "vi",
+      "name": "Pack More Baseline",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "1e8ad48a1e6a02b1b6f5a7dc09a5ebcf1e4b90dc914152b73ce0fc4b317a888a",
+      "lane": "W1",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 314
+    },
+    {
+      "key": "12b-enhance-baseline/vi",
+      "locale": "vi",
+      "name": "Enhance Baseline",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "94edbfbfc1baa83ab78816256c6de06f968c2e1f72398c564bc62578c1e3848f",
+      "lane": "W1",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 332
+    },
+    {
+      "key": "13-skills-baseline/vi",
+      "locale": "vi",
+      "name": "Skills Baseline",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "c28e9757dd6e06a89eae7a859440c30d881c9bfdfedd16e77a1b844110cce38d",
+      "lane": "W3",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 350
+    },
+    {
+      "key": "14-loadout-baseline/vi",
+      "locale": "vi",
+      "name": "Loadout Baseline",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "ce3f7fd6703e054452377f7bb69dba4cb4814787cef3a4bf06a745dbc488cf6d",
+      "lane": "W3",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 354
+    },
+    {
+      "key": "15-combat-baseline/vi",
+      "locale": "vi",
+      "name": "Combat Baseline",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "e085673248f0deac6b27ddfd914f2f3a404f7422157226d70c181dd23d0065ff",
+      "lane": "W3",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 69
+    },
+    {
+      "key": "15a-combat-loop-settings/vi",
+      "locale": "vi",
+      "name": "Combat Loop Settings",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "5a458c297d0f2c0a262bb6f8e562bde86c63c7801000e85bfbca2d95f1ca0d13",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 92
+    },
+    {
+      "key": "16-combat-settings/vi",
+      "locale": "vi",
+      "name": "Combat Settings · forced VI / language setting not persisted",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "092b1a33a56c0cf579a8d68b0c762b0734773f0cd3aaa14606aea2ae2a93b189",
+      "lane": "W3",
+      "status": "ARCHIVE ONLY · changed/pending slice",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 122
+    },
+    {
+      "key": "18-simulation/vi",
+      "locale": "vi",
+      "name": "Simulation",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "0c9069c52e1a19780b100e1f078062cdb1df38a00a1c6f9e0cf802fd935a17e6",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 125
+    },
+    {
+      "key": "19-rift-hub/vi",
+      "locale": "vi",
+      "name": "Rift Hub",
+      "source_sha": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "raw_json_sha256": "fcf05956a6ba11cfac753ca2c3700ef16fa83f081b445795be049b69cf86630e",
+      "lane": "stable",
+      "status": "OBSERVED AS-IS BASELINE · source 4fcf1fba",
+      "source_method": "Godot headless layout tree; not framebuffer proof",
+      "source_controls": 173
+    },
+    {
+      "key": "00-away-rewards/vi",
+      "locale": "vi",
+      "name": "Away Rewards · historical modal only / underlying hub not captured",
+      "source_sha": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "raw_json_sha256": "2eaa9ea15353f805b7ea9d1cf5372b48eb7dc4f43a26421c520c7fdbfd886cbd",
+      "lane": "stable",
+      "status": "HISTORICAL BOARD MODAL · underlying scene omitted",
+      "source_method": "Historical board-measured modal; original exact bitmap, source-only comparison, underlying hub omitted. Not same-SHA framebuffer proof.",
+      "source_controls": 19
+    }
+  ],
+  "captures": [
+    {
+      "key": "away-summary",
+      "label": "away-summary",
+      "path": "docs/board/img/screens/away-summary.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "89b18a9d318f7996e491dabe500368f9a7bf13f8ad3fc37e5bb32b66d011d2bb",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/away-summary.webp",
+      "id": 0,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "battle-03",
+      "label": "battle-03",
+      "path": "docs/board/img/screens/battle-03.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "6ad4110144dc790659d7f234a61a4ef0d95263ca6ad3c2d2792f013055cf134b",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/battle-03.webp",
+      "id": 1,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "battle-08",
+      "label": "battle-08",
+      "path": "docs/board/img/screens/battle-08.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "7c1d065b0f7f2b6756afa7bcfde599fd7df04ba4765ceb07434ac2d9f17f841a",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/battle-08.webp",
+      "id": 2,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "battle-14",
+      "label": "battle-14",
+      "path": "docs/board/img/screens/battle-14.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "faa894712621e647967ee243c85cb542cf453638a3f6cdfa720cbcc5185310eb",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/battle-14.webp",
+      "id": 3,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "battle-22",
+      "label": "battle-22",
+      "path": "docs/board/img/screens/battle-22.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "ea7e1bf2ff80361c07c9d174629b5132234511dd19b31b2521ea028220e81176",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/battle-22.webp",
+      "id": 4,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "battle-29",
+      "label": "battle-29",
+      "path": "docs/board/img/screens/battle-29.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "93d9d7a2ca127e892becf1cc0a25ab0f9275606927a00d4c50503f8415afdbc4",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/battle-29.webp",
+      "id": 5,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "battle-pack",
+      "label": "battle-pack",
+      "path": "docs/board/img/screens/battle-pack.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "f44e55d30d662ef10b430cdb33797e0f77dce7d49140aaf92a7fbdb840117816",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/battle-pack.webp",
+      "id": 6,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "battle-start",
+      "label": "battle-start",
+      "path": "docs/board/img/screens/battle-start.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "b780ef21b24ac81e46fa7e014d3531f86ee2018300c806dad6f0b580e63db594",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/battle-start.webp",
+      "id": 7,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "boss-03",
+      "label": "boss-03",
+      "path": "docs/board/img/screens/boss-03.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "ff6816e0de5b83ce7506d48da915cf8b28d4ec83c74cfdac0261822d0a90c8a9",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/boss-03.webp",
+      "id": 8,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "boss-06",
+      "label": "boss-06",
+      "path": "docs/board/img/screens/boss-06.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "93d740ea6fac43fa5a4af3b9fdbb70c868029929c135075ae70a39005cd7fd95",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/boss-06.webp",
+      "id": 9,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "boss-09",
+      "label": "boss-09",
+      "path": "docs/board/img/screens/boss-09.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "326a52402709bb6e8b051d812f2105211fe360dbfe91e018706a4b0cdea15287",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/boss-09.webp",
+      "id": 10,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "boss-12",
+      "label": "boss-12",
+      "path": "docs/board/img/screens/boss-12.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "f10103d4f4df10f4fc5606a045fa80c76b5bf1c3d9804bcae4c7107be9295f1f",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/boss-12.webp",
+      "id": 11,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "boss-15",
+      "label": "boss-15",
+      "path": "docs/board/img/screens/boss-15.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "dbf02368db4c2f201e2f1f1f9c272cfd126f79d971927419616700ac702e0c24",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/boss-15.webp",
+      "id": 12,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "boss-start",
+      "label": "boss-start",
+      "path": "docs/board/img/screens/boss-start.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "04c07e5153b3de35d2cf3e75f0f117686c2813da88289c1d7d03f3d6207aec45",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/boss-start.webp",
+      "id": 13,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "bounties",
+      "label": "bounties",
+      "path": "docs/board/img/screens/bounties.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "a89d358196f5419410451297963995e324f1dedf17537ec2e76da333db148f4d",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/bounties.webp",
+      "id": 14,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "codex",
+      "label": "codex",
+      "path": "docs/board/img/screens/codex.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "abea7e2c0be3160093e0b42aedd6b4105005421ed4ff7e0c6a57d7762d9dc82f",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/codex.webp",
+      "id": 15,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "menu",
+      "label": "menu",
+      "path": "docs/board/img/screens/menu.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "0c05591c0d3a6dbbc16a3cd3b27fa3b936db20a3d1302cca5777119b98112f09",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/menu.webp",
+      "id": 16,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "pack-compare",
+      "label": "pack-compare",
+      "path": "docs/board/img/screens/pack-compare.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "2a4abed1b8be9368aef7502df23cd4e7904f4516a8b6fe6a6892864208ee9620",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/pack-compare.webp",
+      "id": 17,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "pack-skills",
+      "label": "pack-skills",
+      "path": "docs/board/img/screens/pack-skills.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "bca4f0ac25f602dfae9ac91f4bf411d60f420a62efd1180f1aee4a73c27ff599",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/pack-skills.webp",
+      "id": 18,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "pack",
+      "label": "pack",
+      "path": "docs/board/img/screens/pack.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "b9e557c1a473cb853000c551705566d0b3c4a3e66b26f38693d3887feff80962",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/pack.webp",
+      "id": 19,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "rank-up",
+      "label": "rank-up",
+      "path": "docs/board/img/screens/rank-up.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "b5bee0d75182c43bd017f2d930ae2532ec0748b72fccd248c8c1828742b64fd0",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/rank-up.webp",
+      "id": 20,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "settings",
+      "label": "settings",
+      "path": "docs/board/img/screens/settings.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "cf0905bdb46b087e6afdbddbb380e200b61ac711ec78509d4933d5cf9104fb3d",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/settings.webp",
+      "id": 21,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "simulation",
+      "label": "simulation",
+      "path": "docs/board/img/screens/simulation.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "864665439661c2cbaf7cf3e81b97bd0704c4e02f93edf35cc7a70cf1abb0a73d",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/simulation.webp",
+      "id": 22,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "skill-build",
+      "label": "skill-build",
+      "path": "docs/board/img/screens/skill-build.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "bca4f0ac25f602dfae9ac91f4bf411d60f420a62efd1180f1aee4a73c27ff599",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/skill-build.webp",
+      "id": 23,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "tactics",
+      "label": "tactics",
+      "path": "docs/board/img/screens/tactics.webp",
+      "version": "2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6",
+      "sha256": "a66c2e85572073c526fa2330cf772c9a52c8ee1cd37d0becfa0819bc79c24e44",
+      "source": "Board • VI • 1920 × 1080",
+      "url": "https://github.com/rua-den/void-rebirth/blob/2a3f85c0615dcf7b6c0c3315d1f10d03515f9ee6/docs/board/img/screens/tactics.webp",
+      "id": 24,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "01-pack",
+      "label": "01-pack",
+      "path": "1280x720-en/01-pack.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "0ca2cbdd3a80d7a7296f080062c39495af7233bbafd7d2df7b26302f6e0b5c36",
+      "source": "EN • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 25,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "02-pack-pinned",
+      "label": "02-pack-pinned",
+      "path": "1280x720-en/02-pack-pinned.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "e5e96497a2fafdeb25cee21a11b7145cfc2bd849fce36f4d9cf5b5c1200554f1",
+      "source": "EN • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 26,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "03-stash-pinned",
+      "label": "03-stash-pinned",
+      "path": "1280x720-en/03-stash-pinned.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "352210a21c5c9c7122cb73df5758de837d1d98a70f0dc9e41f7a5161c16c4134",
+      "source": "EN • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 27,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "04-stash",
+      "label": "04-stash",
+      "path": "1280x720-en/04-stash.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "6ab974830959d69c189500d5ac6377c2380e0ee8434b97992c1b3cdc4a20c01f",
+      "source": "EN • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 28,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "05-skills",
+      "label": "05-skills",
+      "path": "1280x720-en/05-skills.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "8866921a384eca17fe4b425f355f9485b9b930016565129fded146e709a28fbd",
+      "source": "EN • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 29,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "06-skill-loadout",
+      "label": "06-skill-loadout",
+      "path": "1280x720-en/06-skill-loadout.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "60a0d658988726df48aa3409ff85a703cd53bed64dad8977236040c9f7a1aba1",
+      "source": "EN • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 30,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "01-pack",
+      "label": "01-pack",
+      "path": "1280x720-vi/01-pack.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "81aa6ecc70cfa2d3a8078e1edcf9ece52bb306d6db8ed0fe05baa0e654ca12cf",
+      "source": "VI • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 31,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "02-pack-pinned",
+      "label": "02-pack-pinned",
+      "path": "1280x720-vi/02-pack-pinned.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "8ac15ba8a6f13e7af75b96ab187c4e0840cdf19608c919c55aff7e8f41a22dd0",
+      "source": "VI • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 32,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "03-stash-pinned",
+      "label": "03-stash-pinned",
+      "path": "1280x720-vi/03-stash-pinned.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "fb606e823d9e3acc122625ec7eff64f9d3cf878cee84b27c5e2ebb565cc39b1c",
+      "source": "VI • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 33,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "04-stash",
+      "label": "04-stash",
+      "path": "1280x720-vi/04-stash.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "233532de99107dd76d28eb5c8a265f946892b5baaeab630772571d911701443e",
+      "source": "VI • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 34,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "05-skills",
+      "label": "05-skills",
+      "path": "1280x720-vi/05-skills.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "e064c25e04706b9e06cd988abfe1d48ac9614ccf1ecab015b474884aee27106f",
+      "source": "VI • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 35,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "06-skill-loadout",
+      "label": "06-skill-loadout",
+      "path": "1280x720-vi/06-skill-loadout.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "0a99d5a2b5b6f1d2aacc1a05fbb77b0c10386d4a5261f66b5d89f4048f012b0f",
+      "source": "VI • 1280 × 720 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 36,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "01-pack",
+      "label": "01-pack",
+      "path": "1920x1080-en/01-pack.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "30b19f3bce6e923cdab92b09060654ef75709813180cd8485fb7c331fcb83c91",
+      "source": "EN • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 37,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "02-pack-pinned",
+      "label": "02-pack-pinned",
+      "path": "1920x1080-en/02-pack-pinned.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "dc10ae66c7a2e948074162a80fa8ba7ccf9d776c6205530d1d4b9e80118e7123",
+      "source": "EN • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 38,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "03-stash-pinned",
+      "label": "03-stash-pinned",
+      "path": "1920x1080-en/03-stash-pinned.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "7daeb56d5a56c5a89104a9db5b0d4545e690b640a3f4434cf40d029bfbfc42fa",
+      "source": "EN • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 39,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "04-stash",
+      "label": "04-stash",
+      "path": "1920x1080-en/04-stash.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "a7dbb1c4c45dd090d04d6c59e1ac4f583606238c806de69e621de20725a807d0",
+      "source": "EN • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 40,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "05-skills",
+      "label": "05-skills",
+      "path": "1920x1080-en/05-skills.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "28d3c50415fb62bd4111e98fcaf464ac35c99feddbe2613052754dee51d2eb9a",
+      "source": "EN • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 41,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "06-skill-loadout",
+      "label": "06-skill-loadout",
+      "path": "1920x1080-en/06-skill-loadout.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "fd20683f1eaa7336f147b0fbf90f470bd08f19427014659b9843dde7deb3f81c",
+      "source": "EN • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 42,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "01-pack",
+      "label": "01-pack",
+      "path": "1920x1080-vi/01-pack.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "686133dcf4c18c24dc982c9475ca25f654543d161b80a9e3b52cd21dca6418f5",
+      "source": "VI • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 43,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "02-pack-pinned",
+      "label": "02-pack-pinned",
+      "path": "1920x1080-vi/02-pack-pinned.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "4b7e33973cb10a87e95c080e48e523bb686652035525960a0db61385f11510a2",
+      "source": "VI • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 44,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "03-stash-pinned",
+      "label": "03-stash-pinned",
+      "path": "1920x1080-vi/03-stash-pinned.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "53775e6d53c8cce1bed0d7ee5f83b0456a635bd1f30f756f2f9ed2d8b0210313",
+      "source": "VI • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 45,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "04-stash",
+      "label": "04-stash",
+      "path": "1920x1080-vi/04-stash.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "5244bf538f30a8535730afc3613bd9c4477e357acf575eeee6dec125afce6ee6",
+      "source": "VI • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 46,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "05-skills",
+      "label": "05-skills",
+      "path": "1920x1080-vi/05-skills.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "e822e14a3a3f60eae2f2c666df5937aa9e4931c382b319ffa6b6fe7b5ce30bf7",
+      "source": "VI • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 47,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "06-skill-loadout",
+      "label": "06-skill-loadout",
+      "path": "1920x1080-vi/06-skill-loadout.png",
+      "version": "1c5c6e1f2b164010e8960866f0bcd9552737cd25",
+      "sha256": "411c650669210e356149c56d6236037ff27ba2a369cbc1bcf8dde480f85b818f",
+      "source": "VI • 1920 × 1080 • Linux native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53176190195",
+      "id": 48,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-01-pack",
+      "label": "01-pack",
+      "path": "1280x720-en/01-pack.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "8aa770d04a890509eaa6a41516e7ae6cb857c6b2c5cfffedea9e9137aa82db32",
+      "source": "EN • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 49,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-02-pack-pinned",
+      "label": "02-pack-pinned",
+      "path": "1280x720-en/02-pack-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "47c778dde7f8442169b7545513f656deeafef8eca4610387efd60e95c7771bf0",
+      "source": "EN • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 50,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-03-stash-pinned",
+      "label": "03-stash-pinned",
+      "path": "1280x720-en/03-stash-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "517f94d84ae1bfd8ef9bb047f41fe8fc871430ef8fa9258cb056299d2f23aaf7",
+      "source": "EN • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 51,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-04-stash",
+      "label": "04-stash",
+      "path": "1280x720-en/04-stash.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "a9e9babf15b6ed5bb98992794d8b25eda9e007decad8111ec4647745feaeeb6c",
+      "source": "EN • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 52,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-05-skills",
+      "label": "05-skills",
+      "path": "1280x720-en/05-skills.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "8866921a384eca17fe4b425f355f9485b9b930016565129fded146e709a28fbd",
+      "source": "EN • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 53,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-06-skill-loadout",
+      "label": "06-skill-loadout",
+      "path": "1280x720-en/06-skill-loadout.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "a9413da919346900a0a2fe0dfecc6da34ecd8e9db99ccc1fa24cd882d458b62b",
+      "source": "EN • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 54,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-06a-full-pack",
+      "label": "06a-full-pack",
+      "path": "1280x720-en/06a-full-pack.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "c813d39c43c5c8bdd2ce08faecec527e82d12d9d88e27536662991f4a7cd2cc3",
+      "source": "EN • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 55,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-06b-full-pack-long-pinned",
+      "label": "06b-full-pack-long-pinned",
+      "path": "1280x720-en/06b-full-pack-long-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "2b9eb2ad0fe0bdab60fd693e16b25ac63c9f54def0082be612ff34c9d3b5feeb",
+      "source": "EN • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 56,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-06c-full-pack-long-rolls",
+      "label": "06c-full-pack-long-rolls",
+      "path": "1280x720-en/06c-full-pack-long-rolls.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "36d5d92bbc719fd7549dee73dc6539d3720b4fb4be8315e19ea2473221a2ee55",
+      "source": "EN • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 57,
+      "locale": "EN",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-01-pack",
+      "label": "01-pack",
+      "path": "1280x720-vi/01-pack.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "372cb770b2bedd2ba9834ced366e021b334c18609a9c591ab23566256dbe5b98",
+      "source": "VI • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 58,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-02-pack-pinned",
+      "label": "02-pack-pinned",
+      "path": "1280x720-vi/02-pack-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "3eefcdd86b9c38862457d17b595f7bcb57b8dd13560703710c688014d5c87df3",
+      "source": "VI • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 59,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-03-stash-pinned",
+      "label": "03-stash-pinned",
+      "path": "1280x720-vi/03-stash-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "6d52b887e3411be6f3197ed4c4a0a85365e3799c446dd1a98992e7f33227fbcc",
+      "source": "VI • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 60,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-04-stash",
+      "label": "04-stash",
+      "path": "1280x720-vi/04-stash.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "bf10b1b0e155778541eae538db2d4b38b77cec1344c83341aacf7219f3ed8931",
+      "source": "VI • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 61,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-05-skills",
+      "label": "05-skills",
+      "path": "1280x720-vi/05-skills.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "f750887ac7adb3cc192f91ddd041f6e5851be0cf29feda57e95cde2dbcf1a246",
+      "source": "VI • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 62,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-06-skill-loadout",
+      "label": "06-skill-loadout",
+      "path": "1280x720-vi/06-skill-loadout.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "f72132c0468b6b4b2d7b9cf6dad7d29e38594704ec8dcf16f81670e96195f7cf",
+      "source": "VI • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 63,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-06a-full-pack",
+      "label": "06a-full-pack",
+      "path": "1280x720-vi/06a-full-pack.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "be3ab41d4160cec9c67ebd0502081e8812d7cfacf6de9f766125d6f15c462d5e",
+      "source": "VI • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 64,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-06b-full-pack-long-pinned",
+      "label": "06b-full-pack-long-pinned",
+      "path": "1280x720-vi/06b-full-pack-long-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "a6a9c6faa2642a63c9c0c5301b0dd18ecf2cd7f51088c948df89698dbb47e209",
+      "source": "VI • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 65,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-06c-full-pack-long-rolls",
+      "label": "06c-full-pack-long-rolls",
+      "path": "1280x720-vi/06c-full-pack-long-rolls.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "4ff06292c6df7c42320daa167d47b92bf3a23fdda561362fc57e669fa68620c1",
+      "source": "VI • 1280 × 720 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 66,
+      "locale": "VI",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "r2-01-pack",
+      "label": "01-pack",
+      "path": "1920x1080-en/01-pack.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "e0db2ccdb301ea4b7f27f7c01fab6ed03c6e5853de07a12215319b7833739f8f",
+      "source": "EN • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 67,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-02-pack-pinned",
+      "label": "02-pack-pinned",
+      "path": "1920x1080-en/02-pack-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "5399dc7a6eaef37c3e9ce04e4793f69a8f8229d33efa012adf2fc8dfb194de68",
+      "source": "EN • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 68,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-03-stash-pinned",
+      "label": "03-stash-pinned",
+      "path": "1920x1080-en/03-stash-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "b6cc2237521eb139966c2bdb70dddd366ff040ad68956ea37b5621b913a784ae",
+      "source": "EN • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 69,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-04-stash",
+      "label": "04-stash",
+      "path": "1920x1080-en/04-stash.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "4026706c77015f0d8981b5e9e36d40a48a11f6723f30b82881d694f49b1cfcac",
+      "source": "EN • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 70,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-05-skills",
+      "label": "05-skills",
+      "path": "1920x1080-en/05-skills.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "28d3c50415fb62bd4111e98fcaf464ac35c99feddbe2613052754dee51d2eb9a",
+      "source": "EN • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 71,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-06-skill-loadout",
+      "label": "06-skill-loadout",
+      "path": "1920x1080-en/06-skill-loadout.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "71fc8a5f5f527d62ed298cecb9089dde8d0fd0bef374d14e499b69aefcff2258",
+      "source": "EN • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 72,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-06a-full-pack",
+      "label": "06a-full-pack",
+      "path": "1920x1080-en/06a-full-pack.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "0da320b1be128d337e916a0bad50c4f8f92be53bf057428ef661fcf76e320b5c",
+      "source": "EN • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 73,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-06b-full-pack-long-pinned",
+      "label": "06b-full-pack-long-pinned",
+      "path": "1920x1080-en/06b-full-pack-long-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "4ba409dc0d3552ce93428627b9896446a2465972403e81685a492e458ec76d3f",
+      "source": "EN • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 74,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-06c-full-pack-long-rolls",
+      "label": "06c-full-pack-long-rolls",
+      "path": "1920x1080-en/06c-full-pack-long-rolls.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "f894b122fc1e4bea6c091a388f7d5f63583a271a9947d5105b0c85510a34e61d",
+      "source": "EN • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 75,
+      "locale": "EN",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-01-pack",
+      "label": "01-pack",
+      "path": "1920x1080-vi/01-pack.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "69df696351309e9f38565b2258c0dadd8181d6ea7b7e631569414cf309da8f70",
+      "source": "VI • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 76,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-02-pack-pinned",
+      "label": "02-pack-pinned",
+      "path": "1920x1080-vi/02-pack-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "db0d97450244de04b810aba6389b334898ff48acd2387f446c7a28293730dbf0",
+      "source": "VI • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 77,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-03-stash-pinned",
+      "label": "03-stash-pinned",
+      "path": "1920x1080-vi/03-stash-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "cb4d6326c60ff8f189fa712baddce5c4ca30861c45ab62bc49a3b5d017c1ec29",
+      "source": "VI • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 78,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-04-stash",
+      "label": "04-stash",
+      "path": "1920x1080-vi/04-stash.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "c56ea5f1b06dc96ae0094bbb0d85bdd9a3ff3e0ef1ceb3df43eeb68e9787c6d8",
+      "source": "VI • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 79,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-05-skills",
+      "label": "05-skills",
+      "path": "1920x1080-vi/05-skills.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "e822e14a3a3f60eae2f2c666df5937aa9e4931c382b319ffa6b6fe7b5ce30bf7",
+      "source": "VI • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 80,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-06-skill-loadout",
+      "label": "06-skill-loadout",
+      "path": "1920x1080-vi/06-skill-loadout.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "507d101f2a10862abe63caa72e059505183c49e0f06f95bfd3d071177e1670b1",
+      "source": "VI • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 81,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-06a-full-pack",
+      "label": "06a-full-pack",
+      "path": "1920x1080-vi/06a-full-pack.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "bd1859cd89402f5befe7814c9bcce79fae0bb3f6db8e8350177a526a36772059",
+      "source": "VI • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 82,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-06b-full-pack-long-pinned",
+      "label": "06b-full-pack-long-pinned",
+      "path": "1920x1080-vi/06b-full-pack-long-pinned.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "f9d07b06f7b664cf6bdfc0743a095d3de0246828e94f806000bd8860b24643e5",
+      "source": "VI • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 83,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "r2-06c-full-pack-long-rolls",
+      "label": "06c-full-pack-long-rolls",
+      "path": "1920x1080-vi/06c-full-pack-long-rolls.png",
+      "version": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "sha256": "f9d82466cdd8ddc0ec859eed9a019a5c85edb2d4bb672e2436268236aa658f60",
+      "source": "VI • 1920 × 1080 • R2 Pack native",
+      "url": "https://github.com/rua-den/void-rebirth/actions/runs/53180638816",
+      "id": 84,
+      "locale": "VI",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "wiki-menu-lv30-1280x720",
+      "label": "menu-lv30-1280x720",
+      "path": "docs/wiki/media/50d728b/menu-lv30-1280x720.png",
+      "version": "50d728b898d9f79318f8421ef52ce41ddd6c254f",
+      "sha256": "7227125610d7ead9606acea02b2ffba7adde7765610d8587d6485a6d9a99bf1e",
+      "source": "Wiki archive • 1280 × 720 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/50d728b/menu-lv30-1280x720.png",
+      "id": 85,
+      "locale": "unknown",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "wiki-pack-full-hud-1280x720",
+      "label": "pack-full-hud-1280x720",
+      "path": "docs/wiki/media/50d728b/pack-full-hud-1280x720.png",
+      "version": "50d728b898d9f79318f8421ef52ce41ddd6c254f",
+      "sha256": "c43e5f732360c47cd762125ae56a406eefe332d26037a4b7d0e10fe744e7cf0a",
+      "source": "Wiki archive • 1280 × 720 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/50d728b/pack-full-hud-1280x720.png",
+      "id": 86,
+      "locale": "unknown",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "wiki-pack-full-hud-1920x1080",
+      "label": "pack-full-hud-1920x1080",
+      "path": "docs/wiki/media/50d728b/pack-full-hud-1920x1080.png",
+      "version": "50d728b898d9f79318f8421ef52ce41ddd6c254f",
+      "sha256": "27d6a2d2be7cc7011f5dbb5673152d84b2b41faa05369dd3d83e0b29765dca3f",
+      "source": "Wiki archive • 1920 × 1080 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/50d728b/pack-full-hud-1920x1080.png",
+      "id": 87,
+      "locale": "unknown",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "wiki-pack-full-popup-1280x720",
+      "label": "pack-full-popup-1280x720",
+      "path": "docs/wiki/media/50d728b/pack-full-popup-1280x720.png",
+      "version": "50d728b898d9f79318f8421ef52ce41ddd6c254f",
+      "sha256": "9404044b78db1aaa8070cd3df7bb502a01eedbf0fee15b65034bbab849dadca2",
+      "source": "Wiki archive • 1280 × 720 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/50d728b/pack-full-popup-1280x720.png",
+      "id": 88,
+      "locale": "unknown",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "wiki-rank1-choice-1280x720",
+      "label": "rank1-choice-1280x720",
+      "path": "docs/wiki/media/50d728b/rank1-choice-1280x720.png",
+      "version": "50d728b898d9f79318f8421ef52ce41ddd6c254f",
+      "sha256": "ee52ae46e7234163a590c16da759b37b600703524fdce8fbc3a22c5e15ab66cd",
+      "source": "Wiki archive • 1280 × 720 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/50d728b/rank1-choice-1280x720.png",
+      "id": 89,
+      "locale": "unknown",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "wiki-rank1-choice-1920x1080",
+      "label": "rank1-choice-1920x1080",
+      "path": "docs/wiki/media/50d728b/rank1-choice-1920x1080.png",
+      "version": "50d728b898d9f79318f8421ef52ce41ddd6c254f",
+      "sha256": "46ec383760d851abda1c4cc2fe9813cad3ad0d9a6e7ee02003400fb1e06e6874",
+      "source": "Wiki archive • 1920 × 1080 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/50d728b/rank1-choice-1920x1080.png",
+      "id": 90,
+      "locale": "unknown",
+      "resolution": "1920x1080"
+    },
+    {
+      "key": "wiki-rank1-committed-1280x720",
+      "label": "rank1-committed-1280x720",
+      "path": "docs/wiki/media/50d728b/rank1-committed-1280x720.png",
+      "version": "50d728b898d9f79318f8421ef52ce41ddd6c254f",
+      "sha256": "87055a9c557fa3230944caa63de3235c214ea3bb765c8498a1aa0195999cfc24",
+      "source": "Wiki archive • 1280 × 720 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/50d728b/rank1-committed-1280x720.png",
+      "id": 91,
+      "locale": "unknown",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "wiki-rank1-confirm-1280x720",
+      "label": "rank1-confirm-1280x720",
+      "path": "docs/wiki/media/50d728b/rank1-confirm-1280x720.png",
+      "version": "50d728b898d9f79318f8421ef52ce41ddd6c254f",
+      "sha256": "b92edf4eea452bdad75e9df38f282ec7a356187bb877f902b1f066c11c7c41d5",
+      "source": "Wiki archive • 1280 × 720 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/50d728b/rank1-confirm-1280x720.png",
+      "id": 92,
+      "locale": "unknown",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "wiki-run-hud-4x-1280x720",
+      "label": "run-hud-4x-1280x720",
+      "path": "docs/wiki/media/50d728b/run-hud-4x-1280x720.png",
+      "version": "50d728b898d9f79318f8421ef52ce41ddd6c254f",
+      "sha256": "1b88c8503222263af7fa2d6ff953d48152b59a70ccc54efcf5af8bdd0f07c260",
+      "source": "Wiki archive • 1280 × 720 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/50d728b/run-hud-4x-1280x720.png",
+      "id": 93,
+      "locale": "unknown",
+      "resolution": "1280x720"
+    },
+    {
+      "key": "wiki-01-base-menu",
+      "label": "01-base-menu",
+      "path": "docs/wiki/media/f8c0954/01-base-menu.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "245606af1270814502b0eb5749511acb3ecb093c44c336f8e19ccd5eea1f3c14",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/01-base-menu.png",
+      "id": 94,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-02-pack-popup-6x5",
+      "label": "02-pack-popup-6x5",
+      "path": "docs/wiki/media/f8c0954/02-pack-popup-6x5.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "641536b48f3513bd0c81c629052c12b1683f504f6ecb32ecc6d074e738c0d641",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/02-pack-popup-6x5.png",
+      "id": 95,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-03-pack-item-compare",
+      "label": "03-pack-item-compare",
+      "path": "docs/wiki/media/f8c0954/03-pack-item-compare.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "df5a816a1420e17138e4aacc05d9be1e10783222407d14800b77ae4d815fab20",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/03-pack-item-compare.png",
+      "id": 96,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-04-pack-salvage-confirm",
+      "label": "04-pack-salvage-confirm",
+      "path": "docs/wiki/media/f8c0954/04-pack-salvage-confirm.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "dd5b01b4588ab349f1f73b02f7f3876659fc418208f1d5da3465d9dcc7dc336e",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/04-pack-salvage-confirm.png",
+      "id": 97,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-05-pack-stash-store",
+      "label": "05-pack-stash-store",
+      "path": "docs/wiki/media/f8c0954/05-pack-stash-store.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "671b3a6cd088dca6e2161e19d53588f002754bc35acaa437b02b2c87508f380d",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/05-pack-stash-store.png",
+      "id": 98,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-06-pack-after-equip",
+      "label": "06-pack-after-equip",
+      "path": "docs/wiki/media/f8c0954/06-pack-after-equip.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "b8c5425af49d419c21e6a0fbf318bd06e26064fb465cedbb89d63986eb86ddf6",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/06-pack-after-equip.png",
+      "id": 99,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-07-base-menu-equipped",
+      "label": "07-base-menu-equipped",
+      "path": "docs/wiki/media/f8c0954/07-base-menu-equipped.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "cc6baeefde22b425ab60ff4b4decabaa4e8651983392b0b9ca751f19e0d88178",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/07-base-menu-equipped.png",
+      "id": 100,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-08-battle-early",
+      "label": "08-battle-early",
+      "path": "docs/wiki/media/f8c0954/08-battle-early.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "5ca7e8e5fc37e437f2bc689650b9ff2dd16db2f6202fe01d67a6febb84c986f8",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/08-battle-early.png",
+      "id": 101,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-09-battle-skill-cooldown",
+      "label": "09-battle-skill-cooldown",
+      "path": "docs/wiki/media/f8c0954/09-battle-skill-cooldown.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "d31cab678d2b836a18f08e4aefdac86d496f1c5b6e89b5a07f92d73ed68de8c7",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/09-battle-skill-cooldown.png",
+      "id": 102,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-10-battle-wave-progress",
+      "label": "10-battle-wave-progress",
+      "path": "docs/wiki/media/f8c0954/10-battle-wave-progress.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "2a14c683733bfddd735cb4c3913a0574c9c8d26481572e74da769b1773b31979",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/10-battle-wave-progress.png",
+      "id": 103,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-11-battle-pack-weapon-swap",
+      "label": "11-battle-pack-weapon-swap",
+      "path": "docs/wiki/media/f8c0954/11-battle-pack-weapon-swap.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "5918daa5d0973f139e4dbf5336ac48c7a36ea1c22c80a084d0292be10b66c2ab",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/11-battle-pack-weapon-swap.png",
+      "id": 104,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-12-return-to-menu",
+      "label": "12-return-to-menu",
+      "path": "docs/wiki/media/f8c0954/12-return-to-menu.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "5886488ce5ec16be5cac1034def80e7815dbbd11163a9f0650a0fe0128a408aa",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/12-return-to-menu.png",
+      "id": 105,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    },
+    {
+      "key": "wiki-13-attribute-allocation",
+      "label": "13-attribute-allocation",
+      "path": "docs/wiki/media/f8c0954/13-attribute-allocation.png",
+      "version": "f8c0954a191e6e07c35595678a4aa7ef7e5470df",
+      "sha256": "214cd48f6a464df5c6e50b872d2db0e9b6d4b613af98daadc3e7c8a314af1bb5",
+      "source": "Wiki archive • 1600 × 900 • Windows native (historical)",
+      "url": "https://github.com/rua-den/void-rebirth/blob/4fcf1fba723450a679251a7e783bae3783c65081/docs/wiki/media/f8c0954/13-attribute-allocation.png",
+      "id": 106,
+      "locale": "unknown",
+      "resolution": "1600x900"
+    }
+  ],
+  "art_summary": {
+    "profiles": 33,
+    "mob": 20,
+    "miniboss": 5,
+    "boss": 8,
+    "r01": 8,
+    "painted_only": 25
+  },
+  "art_source": "bceec397bc58272a73fd61a4e83e4e9b4f217dcb",
+  "art_profile_sha256": "1193a6592e3c1d3ad26d26a3d632e950e1d2ea086dabd8a3c233890549af1bbe",
+  "art_motion_registry_sha256": "f1b55135eae7aa29f5ee006d4698ee7d90a76455e653a6f0f2384042b7f5d857",
+  "history": [
+    {
+      "version": "2027.01.02-v1",
+      "accepted_main": "bceec397bc58272a73fd61a4e83e4e9b4f217dcb",
+      "geometry_baseline": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "proof_build": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "status": "First HTML LOCAL reference baseline; retain immutable manifest, export drafts separately"
+    },
+    {
+      "version": "2027.01.02-v1.1",
+      "accepted_main": "bceec397bc58272a73fd61a4e83e4e9b4f217dcb",
+      "geometry_baseline": "4fcf1fba723450a679251a7e783bae3783c65081",
+      "proof_build": "7e8da0db27f6551d8df331ea30a480fe9f0662a6",
+      "status": "Distribution and association correction only; immutable original v1 manifest retained; source SHA and draft baseline digests unchanged"
+    }
+  ],
+  "distribution_revision": "P2 review correction: readable complete font licenses and route-scoped primary/variant/context evidence. Original game, state records, captures, art and digests unchanged.",
+  "evidence_route_mapping": {
+    "01": {
+      "primary_reference_id": 16,
+      "reference_ids": [
+        16,
+        85,
+        94,
+        100
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "02": {
+      "primary_reference_id": 16,
+      "reference_ids": [
+        16
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "03": {
+      "primary_reference_id": 16,
+      "reference_ids": [
+        16
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "04": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "05": {
+      "primary_reference_id": 90,
+      "reference_ids": [
+        90,
+        89
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "06": {
+      "primary_reference_id": 92,
+      "reference_ids": [
+        92,
+        91
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "07": {
+      "primary_reference_id": 20,
+      "reference_ids": [
+        20
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "08": {
+      "primary_reference_id": 0,
+      "reference_ids": [
+        0
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "09": {
+      "primary_reference_id": 21,
+      "reference_ids": [
+        21
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "10": {
+      "primary_reference_id": 15,
+      "reference_ids": [
+        15
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "11": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "12": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "13": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "14": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "15": {
+      "primary_reference_id": 14,
+      "reference_ids": [
+        14
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "16": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "17": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "18": {
+      "primary_reference_id": 24,
+      "reference_ids": [
+        24
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "19": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "20": {
+      "primary_reference_id": 82,
+      "reference_ids": [
+        82,
+        55,
+        64,
+        73,
+        49,
+        58,
+        67,
+        76,
+        25,
+        31,
+        37,
+        43,
+        19,
+        95
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Pack lưới/trang bị: R2 06a & 01 là Pack; ảnh wiki 30 ô chỉ là lịch sử, không chứng minh current 50 ô.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "21": {
+      "primary_reference_id": 83,
+      "reference_ids": [
+        83,
+        56,
+        65,
+        74,
+        57,
+        66,
+        75,
+        84,
+        50,
+        59,
+        68,
+        77,
+        26,
+        32,
+        38,
+        44,
+        17,
+        96
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Inspector pinned/Rolls/compare có ảnh riêng; không khẳng định mọi giao dịch hoặc W1.2/W1.3 từ ảnh R2.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "22": {
+      "primary_reference_id": 78,
+      "reference_ids": [
+        78,
+        51,
+        60,
+        69,
+        52,
+        61,
+        70,
+        79,
+        27,
+        33,
+        39,
+        45,
+        28,
+        34,
+        40,
+        46,
+        98
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh Stash thường/pinned, không khẳng định mọi điều kiện đầy kho hoặc chuyển thất bại.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "23": {
+      "primary_reference_id": 97,
+      "reference_ids": [
+        97
+      ],
+      "context_reference_ids": [
+        50,
+        59,
+        68,
+        77,
+        56,
+        65,
+        74,
+        83
+      ],
+      "evidence_note": "Ảnh chính chỉ chứng minh modal phân giải (Salvage) lịch sử. Chưa có ảnh riêng cho Enhance, khóa hoặc giao dịch bị từ chối; cây Control Enhance cũng là archive.",
+      "context_evidence_note": "R2 ảnh inspector Pack cung cấp bối cảnh giao diện vật phẩm chung, KHÔNG phải bằng chứng của Enhance, lock, Salvage, hoặc lỗi giao dịch."
+    },
+    "24": {
+      "primary_reference_id": 23,
+      "reference_ids": [
+        23,
+        53,
+        62,
+        71,
+        80,
+        29,
+        35,
+        41,
+        47
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh Skills là build đã ghi; không khẳng định Base read-only hoặc mọi Rank bằng cùng ảnh.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "25": {
+      "primary_reference_id": 48,
+      "reference_ids": [
+        48,
+        54,
+        63,
+        72,
+        81,
+        30,
+        36,
+        42
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh Skill Loadout riêng; không coi Pack hay inventory là bằng chứng cho mọi hành động reset/apply.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "26": {
+      "primary_reference_id": 7,
+      "reference_ids": [
+        7,
+        1,
+        2,
+        3,
+        4,
+        5,
+        93,
+        101,
+        102,
+        103
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh HUD combat thường và các thời điểm riêng; không gắn Pack trong trận/boss làm bằng chứng cho trạng thái HUD khác.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "27": {
+      "primary_reference_id": 13,
+      "reference_ids": [
+        13,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Chỉ ảnh boss được ghi cho nhóm này. Các timestamp không chứng minh mọi ngưỡng Enrage hoặc thay đổi thanh boss mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "28": {
+      "primary_reference_id": 6,
+      "reference_ids": [
+        6,
+        104
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Chỉ ảnh mở Pack trong trận / đổi vũ khí trong trận; không phải Pack ở sảnh, Stash, hoặc Skills. Ảnh lưu trữ không xác nhận latest W1.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "29": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "30": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "31": {
+      "primary_reference_id": 22,
+      "reference_ids": [
+        22
+      ],
+      "context_reference_ids": [],
+      "evidence_note": "Ảnh ghi nhận một phần luồng; không suy ra mọi biến thể hoặc main mới.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    },
+    "32": {
+      "primary_reference_id": 3,
+      "reference_ids": [
+        3
+      ],
+      "context_reference_ids": [
+        7,
+        1,
+        2,
+        4,
+        5
+      ],
+      "evidence_note": "Ảnh chính battle-14 chỉ là một thời điểm; không đủ chứng minh đồng thời HP thấp, cooldown, cảnh báo và loot.",
+      "context_evidence_note": "Ảnh combat thường khác chỉ là bối cảnh HUD, KHÔNG phải chứng cứ riêng của HP thấp, thông báo, cooldown hoặc nhặt đồ đồng thời."
+    },
+    "33": {
+      "primary_reference_id": null,
+      "reference_ids": [],
+      "context_reference_ids": [],
+      "evidence_note": "Chưa có ảnh riêng đã xác định cho luồng này; các ảnh khác nằm ở atlas chung.",
+      "context_evidence_note": "Các ảnh bối cảnh không phải bằng chứng riêng cho luồng."
+    }
+  },
+  "font_notices": [
+    {
+      "embedded_font": "StudioOpen",
+      "font_sha256": "aa3b0ef53db12e3d45094030cac0e69d384e44cc5978643dd4390041cad546e2",
+      "license": "Apache-2.0",
+      "notice_file": "Open-Sans.txt",
+      "notice_sha256": "57f4f13fd4fbc66d7591df0421ec3a1858b0a48b35a05f2ed21e9b465ee1fdb8"
+    },
+    {
+      "embedded_font": "StudioNoto",
+      "font_sha256": "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
+      "license": "OFL-1.1",
+      "notice_file": "Noto-Sans.txt",
+      "notice_sha256": "e7e20ca19544e0439b2dcb4ef3685869a7853e5b4ff34886f03d4a854829f4dd"
+    }
+  ]
+}

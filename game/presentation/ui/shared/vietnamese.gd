@@ -919,6 +919,23 @@ Nothing to inspect yet.|Chưa có gì để xem.
 No description recorded.|Chưa có mô tả.
 Unrecognised|Không xác định
 Item comparison|So sánh trang bị
+Stat|Chỉ số
+Delta|Chênh lệch
+Flat|Cố định
+Percentage|Phần trăm
+Trade-off|Đánh đổi
+Loses: %s|Giảm: %s
+Same stats|Chỉ số không đổi
+Family change|Đổi loại vũ khí
+Inspect only|Chỉ xem
+Not available|Không có thông tin
+Normal|Đòn thường
+Might|Sức mạnh
+Sorcery|Pháp lực
+Stamina|Thể lực
+Guard|Phòng hộ
+Ward|Kháng phép
+Starter Hp|Sinh lực khởi đầu
 Selected minus equipped · item rolls only|Chênh lệch với đồ đang dùng · Chỉ tính chỉ số của vật phẩm
 Selected %s  ·  Equipped %s|Đã chọn %s  ·  Đang dùng %s
 Same|Như nhau

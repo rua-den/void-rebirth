@@ -26,9 +26,6 @@ const CELL_WIDTH := {
 	&"quarry_colossus": 512,
 }
 const BODY_CLIPS := {&"idle": 2, &"walk": 4, &"attack": 3, &"hurt": 3, &"death": 3}
-# New poses occupy unused actor-specific cells; index 12 remains the authored
-# windup/enrage for the actors that have one.
-const IDLE_MID_CELLS := {&"grunt": 12, &"quarry_colossus": 13}
 const WINDUP_IDS := [&"spitter", &"shieldbearer", &"mire_matron", &"quarry_colossus"]
 const PROP_IDS := {
 	&"grunt": ["grunt-cleaver"],
@@ -101,7 +98,6 @@ static func _validate(id: StringName, folder: String, sprite: AnimatedSprite2D) 
 		return "invalid initial candidate pose"
 	var frames := sprite.sprite_frames
 	var expected := BODY_CLIPS.duplicate()
-	expected[&"idle"] = _expected_keys(&"idle", id).size()
 	if id in WINDUP_IDS:
 		expected[&"windup"] = 2
 	if id == &"hollow_warden":
@@ -124,7 +120,7 @@ static func _validate(id: StringName, folder: String, sprite: AnimatedSprite2D) 
 			if key.is_empty():
 				return "invalid body key for %s/%d" % [clip, i]
 			keys.append(key)
-		if keys != _expected_keys(clip, id):
+		if keys != _expected_keys(clip):
 			return "unexpected body key order for %s" % clip
 		body_keys[String(clip)] = keys
 	var driver: Script = sprite.get_script()
@@ -151,8 +147,6 @@ static func _body_key(id: StringName, region: Rect2) -> String:
 	var index := int(cell.y) * 4 + int(cell.x)
 	if index >= 0 and index < CELL_KEYS.size():
 		return CELL_KEYS[index]
-	if IDLE_MID_CELLS.has(id) and index == IDLE_MID_CELLS[id]:
-		return "idle_mid"
 	if index == CELL_KEYS.size():
 		if id == &"hollow_warden":
 			return "enrage"
@@ -161,12 +155,9 @@ static func _body_key(id: StringName, region: Rect2) -> String:
 	return ""
 
 
-static func _expected_keys(clip: StringName, id: StringName = &"") -> Array:
+static func _expected_keys(clip: StringName) -> Array:
 	match clip:
-		&"idle":
-			if IDLE_MID_CELLS.has(id):
-				return ["idle_a", "idle_mid", "idle_b", "idle_mid"]
-			return CELL_KEYS.slice(0, 2)
+		&"idle": return CELL_KEYS.slice(0, 2)
 		&"walk": return CELL_KEYS.slice(2, 6)
 		&"attack": return CELL_KEYS.slice(6, 9)
 		&"hurt": return ["idle_a", "hurt", "idle_a"]
@@ -230,7 +221,7 @@ static func _valid_number(value: Variant) -> bool:
 
 static func apply(s: AnimatedSprite2D, idle_phase: float, stride_phase: float, moving: float, attack: float, hurt: float, burst: float, death: float, windup: float, preparing: bool) -> void:
 	var clip: StringName = &"idle"
-	var frame: int = int(fposmod(idle_phase, 1.0) * float(s.sprite_frames.get_frame_count(&"idle")))
+	var frame: int = int(fposmod(idle_phase, 1.0) * 2.0)
 	if death >= 0.0:
 		clip = &"death"
 		frame = 0 if death < 0.10 else (1 if death < 0.52 else 2)

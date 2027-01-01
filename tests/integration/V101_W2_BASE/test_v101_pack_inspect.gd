@@ -3,6 +3,7 @@ extends GutTest
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const Pack = preload("res://game/presentation/screens/inventory/pack_popup.gd")
+const WeaponFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const DIR := "user://saves_v101/w2_pack_inspection_test/"
 var _main: Control
 var _quit_policy: bool
@@ -44,7 +45,7 @@ func _runtime() -> V101ProfileRuntime:
 	return runtime
 
 
-func _with_extra_wands(stash_count: int) -> V101ProfileRuntime:
+func _with_extra_wands(stash_count: int, extra_pack: int = 0) -> V101ProfileRuntime:
 	var runtime := _runtime()
 	var diag := ValidationResult.new()
 	var profile := runtime.snapshot()
@@ -54,7 +55,7 @@ func _with_extra_wands(stash_count: int) -> V101ProfileRuntime:
 		return runtime
 	var rolls := V101W1BattleContent.starter_main_rolls(&"wand")
 	rolls[0].value = 33
-	for index: int in maxi(1, stash_count):
+	for index: int in maxi(1, stash_count + extra_pack):
 		var id := StringName("item_%d" % owner.next_item_counter())
 		owner = owner.stage_admit(&"char_1", &"w1_starter_wand", &"bronze",
 			rolls, [ItemRolledValue.create(&"test_vitality", StatRegistry.MAX_HP,
@@ -298,6 +299,57 @@ func test_changes_union_keeps_order_duplicates_mixed_kinds_and_authored_zero() -
 	assert_eq(rows[4]["difference"], "Lose 3 pp Attack Speed")
 	assert_false(Pack.is_upgrade(selected, equipped))
 	assert_eq(selected, before, "Inspect data remains detached and unchanged.")
+	# Exercise the real detail renderer as well as the pure comparison projection.
+	var popup := await _mount_compare(selected, equipped)
+	var table := popup.find_child("ItemChangeRows", true, false) as Control
+	assert_not_null(table)
+	if table == null:
+		return
+	assert_true(table.is_visible_in_tree())
+	assert_eq(table.get_child_count(), rows.size())
+	if table.get_child_count() != rows.size():
+		return
+	var columns: Array[float] = []
+	var deltas := ["+2", "Same", "+4", "Same", "-3 pp"]
+	for index: int in rows.size():
+		var row: Node = table.get_child(index)
+		var cells := row.find_children("*", "Label", true, false)
+		var visible: Array[Label] = []
+		for cell: Label in cells:
+			if cell.is_visible_in_tree():
+				visible.append(cell)
+		visible.sort_custom(func(a: Label, b: Label) -> bool: return a.global_position.x < b.global_position.x)
+		assert_eq(visible.size(), 4, "Distinct visible Stat / Equipped / Selected / Delta cells")
+		if visible.size() != 4:
+			continue
+		assert_false(visible[0].text.contains("_"), "Use a display caption, not the stat key.")
+		assert_false(visible[0].text.strip_edges().is_empty())
+		assert_eq(visible[1].text, rows[index]["equipped"])
+		assert_eq(visible[2].text, rows[index]["selected"])
+		assert_string_contains(visible[3].text, deltas[index])
+		for col: int in 4:
+			var rect := visible[col].get_global_rect()
+			if index == 0:
+				columns.append(rect.position.x)
+			elif columns.size() == 4:
+				assert_almost_eq(rect.position.x, columns[col], 1.0, "Column alignment across rows")
+			if col > 0:
+				assert_gte(rect.position.x + 1.0, visible[col - 1].get_global_rect().end.x)
+				assert_lt(rect.position.y, visible[0].get_global_rect().end.y, "One aligned row")
+	(popup.find_child("PackShowRolls", true, false) as Button).pressed.emit()
+	assert_false(table.is_visible_in_tree())
+	for side: String in ["SelectedItemRolls", "EquippedItemRolls"]:
+		var rolls := popup.find_child(side, true, false) as Pack.RollColumn
+		assert_not_null(rolls, side)
+		if rolls == null:
+			continue
+		assert_true(rolls.is_visible_in_tree(), side)
+		assert_string_contains(rolls.text, "extra_attack" if side == "SelectedItemRolls" else "quick")
+		var painted := []
+		for i: int in rolls.rows.size():
+			painted.append(rolls.row_line(i))
+		assert_string_contains(" ".join(painted).to_lower(), "physical",
+			"Every independently listed roll retains a readable stat caption; no apparent unlabeled parallel comparison.")
 	equipped["slot_id"] = "boots"
 	assert_true(Pack.comparison_rows(selected, equipped).is_empty())
 
@@ -508,3 +560,415 @@ func test_long_localized_details_stay_readable_and_actions_fixed() -> void:
 	assert_eq(runtime.snapshot(), before)
 	assert_eq(runtime.revision(), revision)
 	assert_eq(_files(), bytes)
+
+## Mount the production Pack against its public detached inspect/quote presentation seam.
+func _mount_compare(selected: Dictionary, equipped: Dictionary, quote: Dictionary = {}, screen_size: Vector2i = Vector2i(1920, 1080)) -> Control:
+	var viewport := SubViewport.new()
+	viewport.size = screen_size
+	add_child_autofree(viewport)
+	var left := selected.duplicate(true)
+	var right := equipped.duplicate(true)
+	for item: Dictionary in [left, right]:
+		item.merge({"template_id": "w1_starter_sword", "tier": 1, "quality_id": "bronze"}, false)
+	var build := Pack.build({"app_state": "MENU", "inventory": [left], "equipment": {"weapon": right}},
+		true, preload("res://game/presentation/ui/shared/ui_widgets.gd").new(),
+		{"equip": func(_id: String): pass, "unequip": func(_slot: StringName): pass})
+	var popup: Control = build["root"]
+	viewport.add_child(popup)
+	popup.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	popup.size = Vector2(viewport.size)
+	build["inspect"].call({"selected": left, "equipped": right, "gear_quote": quote})
+	(popup.find_child("Item_" + String(left["item_instance_id"]), true, false) as Button).pressed.emit()
+	await wait_process_frames(3)
+	return popup
+
+
+func _visible_fact(root: Control, id: String) -> String:
+	var node := root.find_child(id, true, false) as Control
+	assert_not_null(node, id)
+	if node == null:
+		return ""
+	assert_true(node.is_visible_in_tree(), id)
+	var lines := PackedStringArray()
+	if node is Label:
+		lines.append((node as Label).text)
+	for child: Label in node.find_children("*", "Label", true, false):
+		if child.is_visible_in_tree():
+			lines.append(child.text)
+	return " ".join(lines)
+
+
+func test_positive_score_with_loss_is_tradeoff_not_upgrade() -> void:
+	var selected := {"slot_id": "weapon", "item_instance_id": "item_3", "weapon_family": "sword",
+		"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 35), _roll(StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, 3)]}
+	var equipped := {"slot_id": "weapon", "item_instance_id": "item_1", "weapon_family": "sword",
+		"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 15), _roll(StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, 8)]}
+	var quote := {"id": "item_3", "level": 0, "cap": 8, "locked": false, "reason": "", "score": 38, "equipped_score": 23}
+	assert_false(Pack.is_upgrade(selected, equipped))
+	var popup := await _mount_compare(selected, equipped, quote)
+	var score := _visible_fact(popup, "ItemScoreValue")
+	assert_string_contains(score, "38")
+	var verdict := _visible_fact(popup, "ItemVerdict").to_lower()
+	assert_string_contains(verdict, "trade")
+	assert_string_contains(verdict, "physical def")
+	assert_false(verdict.contains("upgrade"))
+
+
+func test_weapon_kit_visible_without_hover_and_family_change_is_explicit() -> void:
+	var runtime := _with_extra_wands(0)
+	await _open(runtime)
+	await _press("Item_item_1")
+	await _press("Equip_item_1")
+	var before := runtime.snapshot()
+	var rev := runtime.revision()
+	var bytes := _files()
+	await _press("Item_item_3")
+	var inspect := runtime.inspect_item(&"item_3", &"char_1", true)
+	var family := StringName(inspect["selected"]["weapon_family"])
+	assert_eq(family, &"wand")
+	assert_eq(StringName(inspect["equipped"]["weapon_family"]), &"sword")
+	var facts := WeaponFacts.for_family(family)
+	for role: String in ["normal", "active", "passive"]:
+		var visible := _visible_fact(_main, "Weapon" + role.capitalize())
+		var tip := String(facts[role]["tip"])
+		# Permit separate labels / line wrapping, but not tooltip-only facts.
+		for part: String in tip.split(" · "):
+			assert_string_contains(visible.to_lower(), part.to_lower())
+	assert_string_contains(_visible_fact(_main, "WeaponActive"), WeaponFacts.seconds_text(facts["active"]["cooldown_ticks"]))
+	var change := _visible_fact(_main, "PackWeaponFamilyChange")
+	for expected: String in ["Sword", "Wand", "Physical", "Magic"]:
+		assert_string_contains(change, expected)
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(runtime.revision(), rev)
+	assert_eq(_files(), bytes)
+
+
+func test_unsupported_weapon_active_has_no_invented_cooldown_or_effect() -> void:
+	var left := {"slot_id": "weapon", "item_instance_id": "item_3", "weapon_family": "unregistered",
+		"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 3)]}
+	var right := left.duplicate(true)
+	right["weapon_family"] = "sword"
+	right["item_instance_id"] = "item_1"
+	var popup := await _mount_compare(left, right)
+	var active := _visible_fact(popup, "WeaponActive")
+	assert_false(active.strip_edges().is_empty(), "Explicit unavailable state")
+	var fabricated := RegEx.new()
+	assert_eq(fabricated.compile("[0-9]+([.][0-9]+)?[ ]*(s\\b|%|mana|energy)"), OK)
+	var selected_fact := active.get_slice("\n", active.get_slice_count("\n") - 1)
+	assert_eq(selected_fact, "Selected: Not available")
+	assert_null(fabricated.search(selected_fact.to_lower()), "No invented duration, effect or cost for unsupported candidate")
+
+func test_cinderforged_header_keeps_words_at_32_and_both_sides_top_aligned() -> void:
+	for screen_size: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		var left := {"slot_id": "weapon", "item_instance_id": "item_3", "weapon_family": "sword",
+			"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 62)]}
+		var right := left.duplicate(true)
+		right["item_instance_id"] = "item_1"
+		var popup := await _mount_compare(left, right, {}, screen_size)
+		var view: Pack.View = popup.get_meta("pack_view")
+		var header := view.selected_header
+		header.configure("Cinderforged Sword", 0, "SELECTED", "Cinderforged Sword",
+			"Gold · Tier II", Color.WHITE, [])
+		view.equipped_header.configure("Starter Sword", 0, "EQUIPPED", "Starter Sword",
+			"Bronze · Starter", Color.WHITE, [])
+		await wait_process_frames(3)
+		assert_eq(header.title_px, 32)
+		var font := header.get_theme_font(&"font", &"Label")
+		assert_gte(header._header_room() + 1.0,
+			font.get_string_size("Cinderforged", HORIZONTAL_ALIGNMENT_LEFT, -1, header.title_px).x,
+			"Native finding: enough width for the whole word, not Cinderforge / d Sword.")
+		assert_almost_eq(header.get_global_rect().position.y,
+			view.equipped_header.get_global_rect().position.y, 1.0,
+			"Top-align captions and icons even when one name wraps.")
+		assert_gte(header.size.y + 1, header.header_height())
+
+
+func test_weapon_and_tradeoff_decision_strings_are_localized_in_vietnamese() -> void:
+	var old_locale := TranslationServer.get_locale()
+	preload("res://game/presentation/ui/shared/vietnamese.gd").apply(1)
+	var selected := {"slot_id": "weapon", "item_instance_id": "item_3", "weapon_family": "sword",
+		"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 35), _roll(StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, 3)]}
+	var equipped := {"slot_id": "weapon", "item_instance_id": "item_1", "weapon_family": "sword",
+		"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 15), _roll(StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, 8)]}
+	for screen_size: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		var popup := await _mount_compare(selected, equipped, {}, screen_size)
+		var verdict := _visible_fact(popup, "ItemVerdict")
+		assert_string_contains(verdict, "Đánh đổi")
+		assert_string_contains(verdict, "Giảm")
+		assert_string_contains(verdict.to_lower(), "thủ vật lý")
+		for pair: Array in [["WeaponNormal", "Đòn thường"], ["WeaponActive", "Chủ động"], ["WeaponPassive", "Bị động"]]:
+			var role := _visible_fact(popup, pair[0])
+			assert_string_contains(role, pair[1])
+			assert_false(role.contains("Selected:"))
+		var active := _visible_fact(popup, "WeaponActive")
+		assert_string_contains(active, "hồi chiêu")
+		for pair: Array in [["ColumnStat", "Chỉ số"], ["ColumnEquipped", "Đang mặc"], ["ColumnSelected", "Đã chọn"], ["ColumnDelta", "Chênh lệch"]]:
+			var label := popup.find_child(pair[0], true, false) as Label
+			assert_not_null(label)
+			if label != null:
+				assert_eq(label.tr(label.text), pair[1])
+	TranslationServer.set_locale(old_locale)
+
+
+func test_weapon_to_armor_in_same_popup_clears_all_weapon_facts() -> void:
+	# Real admitted armor in the isolated typed profile, not a mocked detail dictionary.
+	var armor := V101ItemTemplate.new()
+	armor.template_id = &"w12_fixture_chest"
+	armor.slot_id = &"chest"
+	armor.class_eligibility = [&"base"]
+	armor.allowed_quality_ids = [&"silver"]
+	armor.affix_pool_id = &"w12_fixture_armor"
+	armor.main_roll_rules = [ItemRollRule.create(&"silver", &"", StatRegistry.PHYSICAL_DEF,
+		StatRegistry.FLAT, 8, 8)]
+	armor.affix_rules = [ItemRollRule.create(&"silver", &"fixture_hp", StatRegistry.MAX_HP,
+		StatRegistry.FLAT, 4, 4), ItemRollRule.create(&"silver", &"fixture_def", StatRegistry.MAGIC_DEF,
+		StatRegistry.FLAT, 2, 2)]
+	_catalog[armor.template_id] = armor
+	_store = ProfileSaveStore.create_v101(_catalog, ValidationResult.new(), DIR)
+	var runtime := _runtime()
+	var diag := ValidationResult.new()
+	var profile := runtime.snapshot()
+	var owner := V101ItemWireCodec.decode(profile, _catalog, diag)
+	assert_not_null(owner, diag.summary())
+	if owner == null:
+		return
+	var armor_id := StringName("item_%d" % owner.next_item_counter())
+	var main: Array[ItemRolledValue] = [ItemRolledValue.create(&"", StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, 8)]
+	var affixes: Array[ItemRolledValue] = [ItemRolledValue.create(&"fixture_hp", StatRegistry.MAX_HP, StatRegistry.FLAT, 4),
+		ItemRolledValue.create(&"fixture_def", StatRegistry.MAGIC_DEF, StatRegistry.FLAT, 2)]
+	owner = owner.stage_admit(&"char_1", armor.template_id, &"silver", main, affixes, diag)
+	assert_not_null(owner, diag.summary())
+	if owner == null:
+		return
+	profile.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
+	profile["characters"]["char_1"].merge(V101ItemWireCodec.encode_location(owner, &"char_1"), true)
+	assert_true(_store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	runtime = _runtime()
+	await _open(runtime)
+	await _press("Item_item_1")
+	await _press("Equip_item_1")
+	var before := runtime.snapshot()
+	var revision := runtime.revision()
+	var hashes := _files()
+	await _press("Item_item_2")
+	var popup := _main.find_child("PackPopup", true, false) as Control
+	assert_not_null(popup)
+	if popup == null:
+		return
+	var passive := popup.find_child("PackWeaponPassive", true, false) as Label
+	var kit := popup.find_child("WeaponKitRows", true, false) as Control
+	assert_not_null(passive)
+	assert_not_null(kit)
+	if passive == null or kit == null:
+		return
+	assert_true(passive.is_visible_in_tree())
+	assert_string_contains(passive.text, "Equipped family · Sword")
+	assert_true(kit.is_visible_in_tree())
+	await _press("Item_" + String(armor_id))
+	assert_same(_main.find_child("PackPopup", true, false), popup, "Selection updates the same live inspector.")
+	assert_eq(Pack.selection(popup)["selected"]["item_instance_id"], String(armor_id))
+	assert_eq(Pack.selection(popup)["selected"]["slot_id"], "chest")
+	assert_false(kit.is_visible_in_tree(), "Armor has no weapon kit.")
+	assert_false(passive.is_visible_in_tree(), "Weapon family hint must not survive armor selection.")
+	assert_eq(passive.text, "", "No previous weapon identity remains on armor.")
+	await _press("Item_item_2")
+	assert_true(kit.is_visible_in_tree(), "Weapon facts return on selecting a weapon again.")
+	assert_true(passive.is_visible_in_tree())
+	assert_string_contains(passive.text, "Equipped family · Sword")
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(runtime.revision(), revision)
+	assert_eq(_files(), hashes)
+
+
+func test_removed_negative_legal_affix_is_not_a_strict_upgrade_or_same_stats() -> void:
+	var rule := ItemRollRule.create(&"bronze", &"fixture_penalty", StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, -2, -2)
+	var roll := ItemRolledValue.create(&"fixture_penalty", StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, -2)
+	assert_true(rule.validate(&"fixture_penalty", "affix").is_valid())
+	assert_true(rule.matches(&"bronze", roll))
+	var selected := {"slot_id": "weapon", "item_instance_id": "item_3", "weapon_family": "sword",
+		"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 20)]}
+	var equipped := selected.duplicate(true)
+	equipped["item_instance_id"] = "item_1"
+	equipped["affixes"] = [_roll(StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, -2, "fixture_penalty")]
+	var rows := Pack.comparison_rows(selected, equipped)
+	assert_eq(rows.size(), 2)
+	assert_eq(rows[1]["delta"], 2)
+	assert_false(Pack.is_upgrade(selected, equipped), "Canonical dominance only credits selected authored keys.")
+	var popup := await _mount_compare(selected, equipped)
+	var verdict := _visible_fact(popup, "ItemVerdict").to_lower()
+	assert_false(verdict.contains("upgrade"))
+	assert_false(verdict.contains("same stats"), "Removed penalty is a real change, not identical statistics.")
+	assert_false(verdict.strip_edges().is_empty())
+
+
+func test_first_weapon_inspection_does_not_invent_a_previous_family() -> void:
+	var runtime := _runtime()
+	await _open(runtime)
+	var before := runtime.snapshot()
+	var hashes := _files()
+	var revision := runtime.revision()
+	await _press("Item_item_1")
+	var popup := _main.find_child("PackPopup", true, false) as Control
+	assert_not_null(popup)
+	if popup == null:
+		return
+	assert_true(Pack.selection(popup)["equipped"].is_empty())
+	var family := popup.find_child("PackWeaponFamilyChange", true, false) as Label
+	assert_not_null(family)
+	if family != null:
+		assert_false(family.is_visible_in_tree(), "First equip does not change a prior weapon family.")
+		assert_eq(family.text, "")
+	assert_string_contains(_visible_fact(popup, "WeaponNormal"), "Sword normal attack")
+	assert_string_contains(_visible_fact(popup, "WeaponActive"), "Selected:")
+	assert_false(_visible_fact(popup, "WeaponActive").contains("Equipped:"))
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(runtime.revision(), revision)
+	assert_eq(_files(), hashes)
+
+
+func test_authored_t1_affix_roll_paints_localized_name_once_and_retains_exact_id() -> void:
+	var diagnostics := ValidationResult.new()
+	var ring: V101ItemTemplate
+	for item: V101ItemTemplate in V101W2WearableContent.compile(diagnostics):
+		if item.slot_id == &"ring":
+			ring = item
+	assert_true(diagnostics.is_valid(), diagnostics.summary())
+	assert_not_null(ring)
+	if ring == null:
+		return
+	_catalog[ring.template_id] = ring
+	_store = ProfileSaveStore.create_v101(_catalog, diagnostics, DIR)
+	var runtime := _runtime()
+	var profile := runtime.snapshot()
+	var owner := V101ItemWireCodec.decode(profile, _catalog, diagnostics)
+	assert_not_null(owner, diagnostics.summary())
+	if owner == null:
+		return
+	var worn_id := StringName("item_%d" % owner.next_item_counter())
+	var mains: Array[ItemRolledValue] = [ItemRolledValue.create(&"", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 4),
+		ItemRolledValue.create(&"", StatRegistry.MAGIC_ATK, StatRegistry.FLAT, 4)]
+	var affixes: Array[ItemRolledValue] = [ItemRolledValue.create(&"might", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 2)]
+	owner = owner.stage_admit(&"char_1", ring.template_id, &"silver", mains, affixes, diagnostics)
+	assert_not_null(owner, diagnostics.summary())
+	if owner == null:
+		return
+	var id := StringName("item_%d" % owner.next_item_counter())
+	owner = owner.stage_admit(&"char_1", ring.template_id, &"silver", mains, affixes, diagnostics)
+	assert_not_null(owner, diagnostics.summary())
+	if owner == null:
+		return
+	profile.merge(V101ItemWireCodec.encode_item_fields(owner, diagnostics), true)
+	profile["characters"]["char_1"].merge(V101ItemWireCodec.encode_location(owner, &"char_1"), true)
+	assert_true(_store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	runtime = _runtime()
+	await _open(runtime)
+	await _press("Item_" + String(worn_id))
+	await _press("Equip_" + String(worn_id))
+	await _press("Item_item_1")
+	await _press("Equip_item_1")
+	var before := runtime.snapshot()
+	var bytes := _files()
+	var rev := runtime.revision()
+	await _press("Item_" + String(id))
+	await _press("PackShowRolls")
+	var popup := _main.find_child("PackPopup", true, false) as Control
+	var roll_column := popup.find_child("SelectedItemRolls", true, false) as Pack.RollColumn
+	assert_not_null(roll_column)
+	if roll_column == null:
+		return
+	assert_true(roll_column.is_visible_in_tree(), "Actual selected Rolls list is painted.")
+	assert_true(Pack.selection(popup)["selected"]["affixes"][0]["affix_id"] == "might")
+	var old_locale := TranslationServer.get_locale()
+	for locale: int in [0, 1]:
+		preload("res://game/presentation/ui/shared/vietnamese.gd").apply(locale)
+		await wait_process_frames(2)
+		var painted := roll_column.row_line(2)
+		assert_string_contains(painted, "Might" if locale == 0 else "Sức mạnh")
+		assert_string_contains(painted, "Physical Atk" if locale == 0 else "Công vật lý")
+		assert_string_contains(painted, "+2")
+		assert_false(painted.contains(" · might"), "Raw ID is not a second painted identity.")
+		assert_eq(painted.count("Might" if locale == 0 else "Sức mạnh"), 1)
+		assert_string_contains(roll_column.tooltip_text, "might")
+	TranslationServer.set_locale(old_locale)
+	await _press("Item_item_2")
+	await _press("PackShowRolls")
+	popup = _main.find_child("PackPopup", true, false) as Control
+	roll_column = popup.find_child("EquippedItemRolls", true, false) as Pack.RollColumn
+	assert_not_null(roll_column)
+	if roll_column != null:
+		assert_true(roll_column.is_visible_in_tree())
+		for locale: int in [0, 1]:
+			preload("res://game/presentation/ui/shared/vietnamese.gd").apply(locale)
+			await wait_process_frames(2)
+			var starter := roll_column.row_line(1)
+			assert_string_contains(starter, "Starter Hp" if locale == 0 else "Sinh lực khởi đầu")
+			assert_string_contains(starter, "+4")
+			assert_false(starter.contains("starter_hp"))
+			assert_string_contains(roll_column.tooltip_text, "starter_hp")
+	TranslationServer.set_locale(old_locale)
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(runtime.revision(), rev)
+	assert_eq(_files(), bytes)
+
+func test_transfer_keeps_exact_selected_identity_and_refusal() -> void:
+	var runtime := _with_extra_wands(24)
+	await _open(runtime)
+	for slot: StringName in V101ItemTemplate.SLOT_ORDER:
+		var cell := _main.find_child("Slot_%s" % slot, true, false) as Button
+		assert_not_null(cell, "Existing equipped slot: %s" % slot)
+	var game: MvpGame = _main.get("_game")
+	var before := runtime.snapshot()
+	var hashes := _files()
+	var revision := runtime.revision()
+	await _press("Item_item_2")
+	var store := _main.find_child("Deposit_item_2", true, false) as Button
+	assert_not_null(store)
+	if store == null:
+		return
+	assert_true(store.disabled)
+	assert_string_contains(store.tooltip_text.to_lower(), "stash is full")
+	assert_false(game.transfer_stash(&"item_2", true, revision).accepted)
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(runtime.revision(), revision)
+	assert_eq(_files(), hashes)
+	await _push_key(KEY_ESCAPE)
+	await _press("StashTab")
+	await _press("StashItem_item_3")
+	await _press("Withdraw_item_3")
+	await wait_process_frames(3)
+	var popup := _main.find_child("PackPopup", true, false) as Control
+	assert_eq(Pack.focus_anchor(popup).get("active_tab"), "pack")
+	assert_eq(Pack.focus_anchor(popup).get("pinned_id"), "item_3")
+	assert_eq(runtime.snapshot().item_instances.item_3, before.item_instances.item_3)
+	assert_true(runtime.inventory_ids().has(&"item_3"))
+	assert_false(runtime.stash_ids().has(&"item_3"))
+	var after_transfer := _files()
+	await _push_key(KEY_ESCAPE)
+	assert_same(get_viewport().gui_get_focus_owner(), _main.find_child("Item_item_3", true, false))
+	await _push_key(KEY_ESCAPE)
+	assert_same(get_viewport().gui_get_focus_owner(), _main.find_child("MenuInventory", true, false))
+	assert_eq(_files(), after_transfer, "Back is read-only on both levels.")
+
+
+func test_full_pack_take_refusal_preserves_exact_instance_revision_and_bytes() -> void:
+	var runtime := _with_extra_wands(1, 48)
+	await _open(runtime)
+	assert_eq(runtime.inventory_ids().size(), 50)
+	assert_eq(runtime.stash_ids(), [&"item_3"])
+	var hashes := _files()
+	var snapshot := runtime.snapshot()
+	var revision := runtime.revision()
+	await _press("StashTab")
+	await _press("StashItem_item_3")
+	var take := _main.find_child("Withdraw_item_3", true, false) as Button
+	assert_not_null(take)
+	if take == null:
+		return
+	assert_true(take.disabled)
+	assert_string_contains(take.tooltip_text.to_lower(), "pack")
+	assert_string_contains(take.tooltip_text.to_lower(), "full")
+	var game: MvpGame = _main.get("_game")
+	assert_false(game.transfer_stash(&"item_3", false, revision).accepted)
+	assert_eq(runtime.snapshot(), snapshot)
+	assert_eq(runtime.revision(), revision)
+	assert_eq(_files(), hashes)

@@ -4,6 +4,9 @@ extends Control
 
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Pack = preload("res://game/presentation/screens/inventory/pack_popup.gd")
+const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
+const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const Theme_ = preload("res://assets/ui/theme/void_theme.tres")
 const LAYER_NAME: String = "BountyLayer"
 
@@ -445,18 +448,38 @@ func _render_merchant(model: Dictionary, board: Dictionary) -> void:
 		if not offer.has("price"):
 			text.add_child(_widgets.styled_label(offer.reason, &"MutedLabel"))
 			continue
+		if slot != 2:
+			# The name "gloves" can be a weapon family or wearable slot.
+			# Resolve registered wearable identity by template, not the ambiguous display name.
+			# Reuse Pack's exact template/tier/quality icon and its honest missing-art fallback.
+			var slot_hint := Wearables.slot_of(StringName(offer.template_id))
+			if slot_hint == &"":
+				slot_hint = &"weapon"
+			var look := Pack.View._typed_look({"template_id": offer.template_id,
+				"quality_id": offer.quality, "tier": offer.tier}, String(slot_hint))
+			var icon := GearIcon.create(look, 56.0)
+			icon.name = "ItemIcon"
+			icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(icon)
+			row.move_child(icon, 0)
 		var title := "Bounty reroll token  ·  %d / 3" % shop.tokens
 		var detail := "Your next reroll uses one token in place of gold."
 		if slot != 2:
-			title = "%s  ·  %s  ·  Tier %d" % [Widgets.humanize(offer.name), offer.quality.capitalize(), offer.tier]
+			title = ItemNames.of(offer.template_id)
 			var stats: PackedStringArray = []
 			for roll: Dictionary in offer.main + offer.affixes:
 				stats.append("%s%s %s" % ["Affix  " if roll.has("affix_id") else "",
 					Pack.View._stat_name(roll.stat_id), Pack.View._stat_amount(roll.stat_id, roll.kind, roll.value)])
 			detail = "     ".join(stats)
 		var heading := _widgets.styled_label(title, &"HeadingLabel")
-		heading.add_theme_font_size_override("font_size", 22)
+		heading.add_theme_font_size_override("font_size", VoidTokens.FONT_ITEM_NAME if slot != 2 else 22)
+		heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.add_child(heading)
+		if slot != 2:
+			var facts := _widgets.styled_label("Tier %d · %s" % [offer.tier, offer.quality.capitalize()], &"BodyLabel")
+			facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			facts.add_theme_font_size_override("font_size", VoidTokens.FONT_UI_BODY)
+			text.add_child(facts)
 		var values := _widgets.styled_label(detail, &"BodyLabel")
 		values.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.add_child(values)

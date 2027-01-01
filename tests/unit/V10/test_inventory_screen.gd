@@ -565,6 +565,10 @@ func test_tab_moves_between_new_navigation_zones_and_arrows_walk_the_grid() -> v
 	first.grab_focus()
 	first.pressed.emit()
 	first.gui_input.emit(_tab())
+	var scroll := root.find_child("ItemComparisonScroll", true, false) as Control
+	# The new actual weapon-kit body is scrollable; it is reachable before the action.
+	if get_viewport().gui_get_focus_owner() == scroll:
+		scroll.gui_input.emit(_tab())
 	assert_eq(get_viewport().gui_get_focus_owner(), root.find_child("Equip_item_1", true, false),
 		"Tab reaches the deliberate item's primary action after Enter pins its card.")
 	# Arrow navigation walks all ten columns with the real GridContainer column count.
@@ -781,12 +785,13 @@ func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void
 	assert_true(changes.is_visible_in_tree())
 	assert_eq(changes.get_child_count(), 1)
 	var loss_row := changes.get_child(0) as Control
-	var loss := loss_row.get_child(0) as HBoxContainer
+	var loss := loss_row as HBoxContainer
 	assert_same((loss.get_child(0) as TextureRect).texture, Widgets.icon("stat_physical_atk"))
 	assert_eq((loss.get_node("StatTitle") as Label).text, "Physical attack")
 	assert_eq((loss.get_node("StatDelta") as Label).text, "-9")
 	assert_string_contains(loss.tooltip_text, "Physical Atk -9")
-	assert_eq((loss_row.get_child(1).get_node("StatTransition") as Label).text, "+30 → +21",
+	assert_eq((loss.get_node("StatEquipped") as Label).text, "+30")
+	assert_eq((loss.get_node("StatSelected") as Label).text, "+21",
 		"Changes runs from the worn value to the candidate value.")
 	(root.find_child("PackShowRolls", true, false) as Button).pressed.emit()
 	var selected := root.find_child("SelectedItemRolls", true, false) as Label
@@ -799,12 +804,13 @@ func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void
 	equipped["main_rolls"][0]["value"] = 10
 	built["inspect"].call(_detail("item_3", equipped))
 	var gain_row := changes.get_child(0) as Control
-	var gain := gain_row.get_child(0) as HBoxContainer
+	var gain := gain_row as HBoxContainer
 	assert_same((gain.get_child(0) as TextureRect).texture, Widgets.icon("stat_physical_atk"))
 	assert_eq((gain.get_node("StatTitle") as Label).text, "Physical attack")
 	assert_eq((gain.get_node("StatDelta") as Label).text, "+11")
 	assert_string_contains(gain.tooltip_text, "Physical Atk +11")
-	assert_eq((gain_row.get_child(1).get_node("StatTransition") as Label).text, "+10 → +21")
+	assert_eq((gain.get_node("StatEquipped") as Label).text, "+10")
+	assert_eq((gain.get_node("StatSelected") as Label).text, "+21")
 	built["inspect"].call({})
 	assert_true(root.find_child("ItemPrompt", true, false).visible)
 	assert_false(root.find_child("ItemComparison", true, false).visible)
@@ -821,8 +827,10 @@ func test_empty_slot_changes_compare_candidate_rolls_against_zero() -> void:
 	var changes := root.find_child("ItemChangeRows", true, false) as Control
 	assert_true(modes.is_visible_in_tree())
 	assert_eq(changes.get_child_count(), 2)
-	assert_eq((changes.get_child(0).get_child(1).get_node("StatTransition") as Label).text, "0 → +21")
-	assert_eq((changes.get_child(1).get_child(1).get_node("StatTransition") as Label).text, "0 → +5",
+	assert_eq((changes.get_child(0).get_node("StatEquipped") as Label).text, "0")
+	assert_eq((changes.get_child(0).get_node("StatSelected") as Label).text, "+21")
+	assert_eq((changes.get_child(1).get_node("StatEquipped") as Label).text, "0")
+	assert_eq((changes.get_child(1).get_node("StatSelected") as Label).text, "+5",
 		"An affix absent from the empty slot compares against zero.")
 
 
@@ -1056,13 +1064,15 @@ func test_short_comparison_keeps_both_roll_values_visible_at_720() -> void:
 	await wait_process_frames(3)
 	var scroll := root.find_child("ItemComparisonScroll", true, false) as ScrollContainer
 	var row := (root.find_child("ItemChangeRows", true, false) as Control).get_child(0) as Control
-	var values := row.get_child(1) as Control
+	var values := row.get_node("StatEquipped") as Control
 	assert_true(root.get_viewport_rect().encloses((root.find_child("ItemCard", true, false) as Control).get_global_rect()))
 	assert_gte(scroll.size.y, 144.0, "The comparison leaves room for short roll values on the first screen.")
 	assert_lte(values.get_global_rect().end.y, scroll.get_global_rect().end.y,
 		"Selected and equipped values are visible without scrolling for a one-row comparison.")
-	assert_eq((values.get_child(0) as Label).text, "+20 → +39",
+	assert_eq((values as Label).text, "+20")
+	assert_eq((row.get_node("StatSelected") as Label).text, "+39",
 		"The first stat remains visible as worn → candidate without scrolling.")
+	assert_lte((row.get_node("StatSelected") as Control).get_global_rect().end.y, scroll.get_global_rect().end.y)
 
 
 func test_item_card_flips_and_clamps_near_viewport_edges() -> void:
@@ -1420,3 +1430,157 @@ func test_click_plan_does_not_toggle_exact_visible_pinned_action() -> void:
 	assert_eq(plan.click_plan(host, "Equip_item_2"), ["Item_item_2", "Equip_item_2"])
 	view.activate_item("item_2")
 	assert_false(view.card_pinned, "Real repeated cell activation still toggles the inspector closed.")
+
+
+func test_upgrade_and_lock_states_not_color_only() -> void:
+	var previous := TranslationServer.get_locale()
+	for locale: int in [0, 1]:
+		preload("res://game/presentation/ui/shared/vietnamese.gd").apply(locale)
+		var model := _typed_model(50)
+		var worn: Dictionary = _detail("item_92").selected
+		worn.main_rolls[0].value = 20
+		model.equipment = {"weapon": worn}
+		var better := _detail("item_50", worn)
+		better.selected.locked = true
+		var tie := _detail("item_48", worn)
+		tie.selected.main_rolls[0].value = 20
+		var off_family := _detail("item_49", worn)
+		var fixture := {"item_50": better, "item_48": tie, "item_49": off_family}
+		var built := PackPopup.build(model, true, Widgets.new(), {
+			"equip": func(_id: String): pass, "unequip": func(_slot: StringName): pass,
+			"compare_rows": func(_ids: Array) -> Dictionary: return fixture
+		}, "item_50")
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(1920, 1080)
+		add_child_autofree(viewport)
+		var root := built.root as Control
+		viewport.add_child(root)
+		var view: PackPopup.View = root.get_meta("pack_view")
+		await wait_process_frames(3)
+		view.activate_item("item_50")
+		await wait_process_frames(4)
+		for id: String in fixture:
+			var item := view.cells[id] as PackPopup.CellButton
+			var cue := item.get_node_or_null("Upgrade_" + id) as Control
+			assert_eq(cue != null and cue.is_visible_in_tree(),
+				PackPopup.is_upgrade(fixture[id].selected, worn), id)
+		var cell := view.cells["item_50"] as PackPopup.CellButton
+		var unlocked := view.cells["item_48"] as PackPopup.CellButton
+		var spoken := cell.accessibility_name + " " + cell.accessibility_description
+		assert_string_contains(spoken, cell.tr("Locked"), "Protective lock is announced on the cell itself.")
+		assert_false((unlocked.accessibility_name + " " + unlocked.accessibility_description).contains(cell.tr("Locked")))
+		assert_true(spoken.contains(cell.tr("Upgrade: no stat lower than equipped.")) or
+			spoken.contains(cell.tr("Upgrade: no stat lower than equipped")), "Localized strict upgrade cue.")
+		assert_string_contains(spoken, cell.tr("New item."))
+		var lock := cell.get_node_or_null("Lock_item_50") as TextureRect
+		assert_not_null(lock)
+		if lock != null:
+			assert_true(lock.is_visible_in_tree())
+			assert_same(lock.texture, Widgets.icon("lock"))
+			assert_eq(lock.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_null(unlocked.get_node_or_null("Lock_item_48"))
+		assert_eq(cell.slot_index, 49)
+		var above := view.cells["item_40"] as PackPopup.CellButton
+		var badge := cell.get_node("NewLoot_item_50") as Label
+		assert_false(badge.get_global_rect().intersects(above.icon_node.get_global_rect()),
+			"Real last row: the badge may overhang the gutter, never another item's art.")
+		assert_false(badge.get_global_rect().intersects(cell.icon_node.get_global_rect()))
+		assert_gte(cell.icon_node.size.x, 40.0)
+	TranslationServer.set_locale(previous)
+
+
+func test_pack_stat_chips_paint_localized_names_with_real_values() -> void:
+	var strip := PackPopup.StatStrip.new()
+	add_child_autofree(strip)
+	strip.show_stats({"max_hp": 217, "physical_atk": 54, "magic_atk": 17, "physical_def": 26, "magic_def": 13})
+	var previous := TranslationServer.get_locale()
+	for locale: int in [0, 1]:
+		preload("res://game/presentation/ui/shared/vietnamese.gd").apply(locale)
+		# Exercise the paint input, not a tooltip or a second accessibility-only copy.
+		assert_true(strip.has_method("chip_caption"), "One custom-painted strip exposes its actual chip captions.")
+		if strip.has_method("chip_caption"):
+			for index: int in PackPopup.STAT_MARKS.size():
+				assert_eq(strip.call("chip_caption", index), strip.tr(PackPopup.STAT_MARKS[index][1]))
+		assert_eq(strip.values, [["max_hp", 217], ["physical_atk", 54], ["magic_atk", 17],
+			["physical_def", 26], ["magic_def", 13]])
+	TranslationServer.set_locale(previous)
+
+
+func test_intermediate_docked_new_marker_keeps_both_rows_art_clear() -> void:
+	var old_locale := TranslationServer.get_locale()
+	for locale: int in [0, 1]:
+		preload("res://game/presentation/ui/shared/vietnamese.gd").apply(locale)
+		for dims: Vector2i in [Vector2i(1840, 1035), Vector2i(1824, 1026)]:
+			var model := _typed_model(50)
+			var worn: Dictionary = _detail("item_92").selected
+			worn.main_rolls[0].value = 20
+			model.equipment = {"weapon": worn}
+			var better := _detail("item_50", worn)
+			better.selected.locked = true
+			var built := PackPopup.build(model, true, Widgets.new(), {
+				"equip": func(_id: String): pass, "unequip": func(_slot: StringName): pass,
+				"compare_rows": func(_ids: Array) -> Dictionary: return {"item_50": better}
+			}, "item_50")
+			var viewport := SubViewport.new()
+			viewport.size = dims
+			add_child_autofree(viewport)
+			viewport.add_child(built.root)
+			var view: PackPopup.View = built.root.get_meta("pack_view")
+			await wait_process_frames(3)
+			view.activate_item("item_50")
+			await wait_process_frames(4)
+			var cell := view.cells["item_50"] as PackPopup.CellButton
+			assert_eq(cell.slot_index, 49)
+			assert_gte(cell.icon_node.size.x, 40.0)
+			var above := view.cells["item_40"] as PackPopup.CellButton
+			var badge := cell.get_node_or_null("NewLoot_item_50") as Control
+			var compact := cell.get_node_or_null("NewLootCompact_item_50") as Control
+			var visible_marker: Control = badge if badge != null and badge.is_visible_in_tree() else compact
+			assert_not_null(visible_marker)
+			if visible_marker != null:
+				assert_true(visible_marker.is_visible_in_tree())
+				assert_false(visible_marker.get_global_rect().intersects(above.icon_node.get_global_rect()), str(dims))
+				assert_false(visible_marker.get_global_rect().intersects(cell.icon_node.get_global_rect()), str(dims))
+				assert_eq(visible_marker.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+				if visible_marker == compact:
+					assert_string_contains(compact.accessibility_name, compact.tr("New item."))
+					assert_gte(compact.size.x, 10.0)
+					assert_gte(compact.size.y, 10.0)
+			assert_string_contains(cell.accessibility_description, cell.tr("New item."))
+	TranslationServer.set_locale(old_locale)
+
+
+func test_stat_chips_use_token_sizes_and_unclipped_paint_geometry() -> void:
+	var old_locale := TranslationServer.get_locale()
+	for locale: int in [0, 1]:
+		preload("res://game/presentation/ui/shared/vietnamese.gd").apply(locale)
+		for dims: Vector2i in [Vector2i(1920, 1080), Vector2i(1840, 1035), Vector2i(1824, 1026), Vector2i(1280, 720)]:
+			var model := _typed_model(2)
+			model.stats = {"max_hp": 1850, "physical_atk": 420, "magic_atk": 375, "physical_def": 113, "magic_def": 90}
+			var built := await _in_viewport(dims, model, [])
+			var strip := built.root.find_child("StatRow", true, false) as PackPopup.StatStrip
+			assert_true(strip.has_method("chip_layout"), "The real draw-path geometry must expose its fixed token-role sizes.")
+			if not strip.has_method("chip_layout"):
+				continue
+			var rects: Array[Rect2] = []
+			for index: int in PackPopup.STAT_MARKS.size():
+				var geometry: Dictionary = strip.call("chip_layout", index)
+				assert_eq(geometry["value_px"], VoidTokens.FONT_STAT_VALUE)
+				assert_gte(int(geometry["caption_px"]), VoidTokens.FONT_UI_CAPTION)
+				var chip: Rect2 = geometry["chip_rect"]
+				var glyph: Rect2 = geometry["glyph_rect"]
+				var caption: Rect2 = geometry["caption_rect"]
+				var value: Rect2 = geometry["value_rect"]
+				assert_eq(glyph.size, Vector2(28, 28))
+				assert_true(Rect2(Vector2.ZERO, strip.size).grow(0.1).encloses(chip), str(dims))
+				for part: Rect2 in [glyph, caption, value]:
+					assert_true(chip.grow(0.1).encloses(part), str(dims))
+				assert_false(glyph.intersects(caption))
+				assert_false(glyph.intersects(value))
+				assert_false(caption.intersects(value))
+				for prior: Rect2 in rects:
+					assert_false(prior.intersects(chip))
+				rects.append(chip)
+				assert_eq(strip.call("_get_tooltip", chip.get_center()),
+					"%s  ·  %d" % [Widgets.STAT_TITLES.get(strip.values[index][0], strip.values[index][0]), strip.values[index][1]])
+	TranslationServer.set_locale(old_locale)

@@ -218,3 +218,163 @@ func test_paid_rotation_at_seven_moves_next_free_stock_to_seventeen_across_areas
 	assert_eq(_shop(game).serial, 3)
 	assert_eq(_shop(game).remaining, 10)
 	assert_eq(_gold(game), 950)
+
+
+func _painted_offer(row: Node) -> String:
+	var lines := PackedStringArray()
+	for node: Node in row.find_children("*", "Control", true, false):
+		if node is Label and node.is_visible_in_tree():
+			lines.append(node.tr(node.text))
+		elif node is Button and node.is_visible_in_tree():
+			lines.append(node.tr(node.text))
+	return "\n".join(lines)
+
+
+func test_merchant_offer_uses_item_roles_and_exact_quote() -> void:
+	if not _guard():
+		return
+	var game := _boot(30, func(row: Dictionary) -> void:
+		_both_cleared(row)
+		row.wallet.gold = "55")
+	var opener := Button.new()
+	add_child_autofree(opener)
+	var layer := Screen.open(opener, game, Widgets.new())
+	await wait_process_frames(4)
+	layer.find_child("Tab_merchant", true, false).pressed.emit()
+	await wait_process_frames(4)
+	var stock := _shop(game)
+	var revision := game._v101.revision()
+	var bytes := _stored_texts()
+	assert_eq(stock.offers.size(), 4)
+	var locale := TranslationServer.get_locale()
+	for choice: int in [0, 1]:
+		preload("res://game/presentation/ui/shared/vietnamese.gd").apply(choice)
+		await wait_process_frames(2)
+		for slot: int in [0, 1, 3]:
+			var offer: Dictionary = stock.offers[slot]
+			var card := layer.find_child("Stock_%d" % slot, true, false)
+			assert_not_null(card)
+			if card == null or not offer.has("template_id"):
+				fail_test("Missing catalog offer in stable real stock: %d" % slot)
+				continue
+			var painted := _painted_offer(card).to_lower()
+			var has_name_role := false
+			for heading: Node in card.find_children("*", "Label", true, false):
+				if (heading as Label).is_visible_in_tree() and (heading as Label).get_theme_font_size("font_size") >= VoidTokens.FONT_ITEM_NAME:
+					has_name_role = true
+			assert_true(has_name_role, "Merchandise identity uses the shared 32 logical px item-name role.")
+			var item_name := preload("res://game/presentation/ui/shared/item_names.gd").of(offer.template_id)
+			assert_string_contains(painted, card.tr(item_name).to_lower(), "Exact Pack identity, not broad slot or family.")
+			assert_string_contains(painted, card.tr(String(offer.quality).capitalize()).to_lower())
+			assert_string_contains(painted, ("tier %d" if choice == 0 else "bậc %d") % offer.tier)
+			assert_string_contains(painted, ("%d gold" if choice == 0 else "%d vàng") % offer.price)
+			for roll: Dictionary in offer.main + offer.affixes:
+				var stat_name := Screen.Pack.View._stat_name(roll.stat_id)
+				var amount := Screen.Pack.View._stat_amount(roll.stat_id, roll.kind, roll.value)
+				assert_string_contains(painted, card.tr(stat_name).to_lower())
+				assert_string_contains(painted, amount.to_lower())
+			var buy := card.find_child("Buy_%d" % slot, true, false) as Button
+			assert_not_null(buy)
+			if buy != null:
+				assert_gte(buy.size.y, float(VoidTokens.UI_ACTION_MIN_HEIGHT))
+				assert_eq(buy.disabled, not String(offer.reason).is_empty())
+				if buy.disabled:
+					assert_string_contains(painted, ("need %d gold" if choice == 0 else "cần %d vàng") % (int(offer.price) - 55))
+	TranslationServer.set_locale(locale)
+	var refresh := layer.find_child("Refresh", true, false) as Button
+	assert_false(refresh.disabled)
+	refresh.pressed.emit()
+	await wait_process_frames(3)
+	var cancel := layer.find_child("CancelRefresh", true, false) as Button
+	assert_same(get_viewport().gui_get_focus_owner(), cancel)
+	cancel.pressed.emit()
+	await wait_process_frames(3)
+	assert_same(get_viewport().gui_get_focus_owner(), layer.find_child("Refresh", true, false))
+	assert_eq(_shop(game), stock)
+	assert_eq(game._v101.revision(), revision)
+	assert_eq(_gold(game), 55)
+	assert_eq(_stored_texts(), bytes)
+	layer.find_child("CloseBounties", true, false).pressed.emit()
+	await wait_process_frames(3)
+	assert_same(get_viewport().gui_get_focus_owner(), opener)
+
+
+func test_merchant_icons_match_exact_pack_art_at_both_viewports() -> void:
+	if not _guard():
+		return
+	var game := _boot(30, _rich)
+	# Select a stable real rotation containing the ambiguous weapon family "gloves".
+	# The service generates valid saved stock itself; no UI-only item or roll is forged.
+	var candidate := game._v101.snapshot()
+	var row: Dictionary = candidate.characters.char_1
+	var catalog := game._v101._catalog
+	var found := false
+	for seed: int in range(1, 65):
+		row.run_seed = seed
+		row.economy.merchant = V101ProfileRuntime.Merchant.initial()
+		V101ProfileRuntime.Merchant.ensure(row, &"char_1", catalog)
+		for offer: Dictionary in row.economy.merchant.offers:
+			var template: V101ItemTemplate = catalog.get(StringName(offer.get("template_id", "")))
+			if template != null and template.slot_id == &"weapon" and template.weapon_family_id == &"gloves":
+				found = true
+		if found:
+			break
+	assert_true(found, "Real stock includes gloves weapon, not wearable gloves.")
+	if not found:
+		return
+	assert_true(game.profile_store.save_snapshot(SaveSnapshot.create(candidate)).succeeded())
+	game = _reopen(game)
+	var original_locale := TranslationServer.get_locale()
+	var icon_script = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+	for dims: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		var viewport := SubViewport.new()
+		viewport.size = dims
+		add_child_autofree(viewport)
+		var opener := Button.new()
+		viewport.add_child(opener)
+		var layer := Screen.open(opener, game, Widgets.new())
+		await wait_process_frames(4)
+		layer.find_child("Tab_merchant", true, false).pressed.emit()
+		await wait_process_frames(4)
+		var stock := _shop(game)
+		var before := game._v101.snapshot()
+		var bytes := _stored_texts()
+		var revision := game._v101.revision()
+		for choice: int in [0, 1]:
+			preload("res://game/presentation/ui/shared/vietnamese.gd").apply(choice)
+			await wait_process_frames(2)
+			for slot: int in [0, 1, 3]:
+				var offer: Dictionary = stock.offers[slot]
+				var card := layer.find_child("Stock_%d" % slot, true, false) as Control
+				var icon := card.find_child("ItemIcon", true, false) as Control
+				assert_not_null(icon, "Real offer has an exact item icon.")
+				if icon == null:
+					continue
+				var template: V101ItemTemplate = game._v101._catalog[StringName(offer.template_id)]
+				var look := Screen.Pack.View._typed_look({"template_id": offer.template_id,
+					"tier": offer.tier, "quality_id": offer.quality}, String(template.slot_id))
+				var expected: Control = icon_script.create(look, 48.0)
+				assert_true(icon.is_visible_in_tree())
+				assert_eq(icon.get("entry").template_id, look.template_id)
+				assert_eq(icon.get("entry").slot, look.slot)
+				assert_eq(icon.get("entry").tier, look.tier)
+				assert_eq(icon.get("entry").quality, look.quality)
+				assert_same(icon.call("registered_icon_texture"), expected.call("registered_icon_texture"))
+				assert_eq(icon.call("placeholder_text"), expected.call("placeholder_text"))
+				assert_eq(icon.call("plate_edge"), expected.call("plate_edge"))
+				expected.free()
+				assert_gte(icon.size.x, 40.0)
+				assert_gte(icon.size.y, 40.0)
+				assert_true(card.get_global_rect().encloses(icon.get_global_rect()))
+				var buy := card.find_child("Buy_%d" % slot, true, false) as Button
+				assert_gte(buy.size.y, float(VoidTokens.UI_ACTION_MIN_HEIGHT))
+				assert_true(card.get_global_rect().encloses(buy.get_global_rect()))
+				assert_false(icon.get_global_rect().intersects(buy.get_global_rect()))
+		assert_null(layer.find_child("Stock_2", true, false).find_child("ItemIcon", true, false),
+			"Token is not equipment.")
+		assert_eq(game._v101.snapshot(), before)
+		assert_eq(game._v101.revision(), revision)
+		assert_eq(_stored_texts(), bytes)
+		layer.find_child("CloseBounties", true, false).pressed.emit()
+		await wait_process_frames(3)
+	TranslationServer.set_locale(original_locale)
