@@ -88,7 +88,7 @@ static func create(id: StringName) -> AnimatedSprite2D:
 
 static func _fail(id: StringName, reason: String) -> void:
 	_failed[id] = true
-	push_warning("R01 enemy motion for %s uses stock: %s" % [id, reason])
+	push_warning("R01 enemy motion for %s is unavailable: %s" % [id, reason])
 
 
 static func _validate(id: StringName, folder: String, sprite: AnimatedSprite2D) -> String:

@@ -160,7 +160,7 @@ function appearances(id){
 }
 function monster(id){
   const e=D.enemies[id],ap=appearances(id);
-  const forms=[['stock','Stock (vector)'],['clarity','Rõ nét (đang mặc định)'],['r01','R01 animated']].map(([k,l])=>
+  const forms=[['stock','Bản vector cũ (chỉ QA)'],['clarity',e.forms.includes('r01')?(e.role==='boss'?'Dạng 1 (trên 50% máu)':'Dạng 1 (đợt 1–10)'):'Đang dùng'],['r01',e.role==='boss'?'Dạng 2 (từ 50% máu)':'Dạng 2 (từ đợt 11)']].map(([k,l])=>
     e.forms.includes(k)?`<div class="form ${k==='clarity'?'live':''}"><img loading="lazy" src="img/enemies/${id}_${k}.png"><small>${l}</small></div>`
     :`<div class="form none"><small>chưa có ${l}</small></div>`).join('');
   const where=ap.length?ap.map(p=>`A${p.area.order} đợt ${p.first}${p.last>p.first?'–'+p.last:''} ×${p.min===p.max?p.max:p.min+'–'+p.max}`).join(' · ')
