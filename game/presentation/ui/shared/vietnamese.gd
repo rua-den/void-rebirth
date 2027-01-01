@@ -118,6 +118,7 @@ Open Pack and equip a Sword or Wand.|Mở túi và trang bị kiếm hoặc đũ
 Tier I|Bậc I
 Tier II|Bậc II
 Tier III|Bậc III
+Tier III +|Bậc III +
 Tier IV|Bậc IV
 Tier V|Bậc V
 Tier II +|Từ bậc II
