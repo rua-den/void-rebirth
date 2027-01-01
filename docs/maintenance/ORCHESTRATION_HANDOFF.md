@@ -2,7 +2,29 @@
 
 Resume at the first section. Older sections are history.
 
-## Wave 4 merged: Tier IV and V gear (2027-01-01 08:20). Start here
+## Rank II/III goal complete in `main` (2027-01-01 09:50). Start here
+
+All five waves of `docs/v1.0.1/RANK_II_III_PLAN.md` are merged, plus a polish pass: a warning for unspent points next to START and x1/x10/x50 point placement (V101-D104, D105).
+
+| Check | SHA | Result |
+|---|---|---|
+| Full gate (140 suite runs, `V101_LOOP_DIRECTOR_LIVE` split per script), smoke, negative controls | `18473d90` | PASS |
+| After the one review must-fix (shorter rank-up notice): `V101_RANK23_PLAY` 23/23, `V14` 57/57 | `1a092923` | PASS |
+
+NOT_RUN: rendered gate (F00-AC04), owner playtest, iGPU, 1920x1080 for the polish screens.
+
+**Known and left for the owner**
+
+- With gear that only just meets G3, Warrior and Assassin die before Rift floor 20 (wave 5 results in the plan).
+- The Area 08 first-clear chest and merchant still give Tier III at Rank II and III.
+- Loot, XP and damage text overlap in busy combat.
+- Each new character's starters and first-salvage milestone give 25 Gold and 5 Cogs without combat.
+- Unpromoted work waiting for a decision: `task/r01-compact-preflight`, `task/vfx-t3-crossbow-review`.
+
+**Not in this goal, still open on the roadmap:** idle M2.2, M3, M4; W18 qualification and the W24 performance measurement.
+
+
+## Wave 4 merged: Tier IV and V gear (2027-01-01 08:20)
 
 In `main`: Rank II earns and equips Tier IV, Rank III Tier V (V101-D100). Full gate at `ba6b1a02` (the merged tree): 140 suite runs, smoke and negative controls PASS; Reviewer at `f6b0c70f` no must-fix. NOT_RUN: rendered gate, rendered art check of Tier IV/V, owner playtest, iGPU.
 
