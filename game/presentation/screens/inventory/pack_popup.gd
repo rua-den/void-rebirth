@@ -638,14 +638,39 @@ class RollColumn extends Label:
 			title_px, -1, ROW_BREAKS).y
 		var meta_height := font.get_multiline_string_size(tr(subtitle), HORIZONTAL_ALIGNMENT_LEFT, room,
 			sub_px, -1, ROW_BREAKS).y if not subtitle.is_empty() else 0.0
-		return _caption_height() + maxf(icon_edge, name_height + meta_height + 4.0) + 8.0
+		return _caption_height() + maxf(_header_icon_extent(),
+			_header_text_top() + name_height + meta_height + 4.0) + 8.0
 
 	func _caption_height() -> float:
 		var font := get_theme_font(&"font", &"Label")
 		return ceilf(font.get_height(caption_px)) + 4.0
 
+	func _header_longest_word() -> float:
+		var font := get_theme_font(&"font", &"Label")
+		var longest := 0.0
+		for word: String in tr(title).split(" ", false):
+			longest = maxf(longest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, title_px).x)
+		return ceilf(longest) + 8.0
+
+	## Keep the 32px authored name readable: an adjacent icon may yield its
+	## decorative padding, but never falls below the existing 40px art minimum.
+	## A truly longer word uses a full-width title below the icon.
+	func _header_icon_extent() -> float:
+		if not header_only or size.x <= 60.0:
+			return icon_edge
+		var adjacent := floorf(size.x - _header_longest_word() - 10.0)
+		return clampf(adjacent, 40.0, maxf(40.0, icon_edge))
+
+	func _header_stacked() -> bool:
+		return header_only and size.x > 60.0 and size.x - _header_icon_extent() - 10.0 < _header_longest_word()
+
+	func _header_text_top() -> float:
+		return _header_icon_extent() + 4.0 if _header_stacked() else 0.0
+
 	func _header_room() -> float:
-		return maxf(45.0, size.x - icon_edge - 10.0) if size.x > 60.0 else 150.0
+		if size.x <= 60.0:
+			return 150.0
+		return maxf(45.0, size.x if _header_stacked() else size.x - _header_icon_extent() - 10.0)
 
 	func configure(text_value: String, header_lines: int, new_caption: String, new_title: String,
 			new_subtitle: String, color: Color, new_rows: Array) -> void:
@@ -675,10 +700,6 @@ class RollColumn extends Label:
 		add_theme_constant_override(&"line_spacing", roundi(12.0 * new_scale))
 		_skin.content_margin_left = row_icon + MARK_WIDTH + 12.0
 		_skin.content_margin_top = header_height()
-		if icon_node != null:
-			icon_node.custom_minimum_size = Vector2(icon_edge, icon_edge)
-			icon_node.set_deferred("size", Vector2(icon_edge, icon_edge))  # The cached minimum updates lazily.
-			icon_node.position = Vector2(0.0, _caption_height())
 		_fit_height()
 
 	func _notification(what: int) -> void:
@@ -686,6 +707,13 @@ class RollColumn extends Label:
 			_fit_height()
 
 	func _fit_height() -> void:
+		if icon_node != null:
+			var extent := _header_icon_extent()
+			var target := Vector2(extent, extent)
+			if icon_node.custom_minimum_size != target:
+				icon_node.custom_minimum_size = target
+				icon_node.set_deferred("size", target)
+			icon_node.position = Vector2(0.0, _caption_height())
 		custom_minimum_size.y = header_height() if rows.is_empty() else row_rect(rows.size() - 1).end.y + 4.0
 		queue_redraw()
 
@@ -705,19 +733,21 @@ class RollColumn extends Label:
 	func _draw_header(font: Font) -> void:
 		var caption_top := _caption_height()
 		draw_string(font, Vector2(0.0, font.get_ascent(caption_px)), tr(caption), HORIZONTAL_ALIGNMENT_LEFT, -1, caption_px, VoidTokens.INK_MUTED)
-		var text_x := icon_edge + 10.0
+		var text_x := 0.0 if _header_stacked() else _header_icon_extent() + 10.0
+		var text_top := caption_top + _header_text_top()
 		var room := _header_room()
 		var name_height := font.get_multiline_string_size(tr(title), HORIZONTAL_ALIGNMENT_LEFT, room,
 			title_px, -1, ROW_BREAKS).y
-		draw_multiline_string(font, Vector2(text_x, caption_top + font.get_ascent(title_px)), tr(title),
+		draw_multiline_string(font, Vector2(text_x, text_top + font.get_ascent(title_px)), tr(title),
 			HORIZONTAL_ALIGNMENT_LEFT, room, title_px, -1, title_color, ROW_BREAKS)
 		if not subtitle.is_empty():
-			draw_multiline_string(font, Vector2(text_x, caption_top + 4.0 + name_height + font.get_ascent(sub_px)),
+			draw_multiline_string(font, Vector2(text_x, text_top + 4.0 + name_height + font.get_ascent(sub_px)),
 				tr(subtitle), HORIZONTAL_ALIGNMENT_LEFT, room, sub_px, -1, VoidTokens.INK_MUTED, ROW_BREAKS)
 		if not empty_slot.is_empty():
-			var plate := Rect2(0.0, caption_top, icon_edge, icon_edge)
+			var extent := _header_icon_extent()
+			var plate := Rect2(0.0, caption_top, extent, extent)
 			draw_style_box(GearIcon.plate_box(GearIcon.PLATE_GHOST_EDGE), plate)
-			draw_texture_rect(Look.icon("slot_" + empty_slot), plate.grow(-icon_edge * 0.22), false, Color(1.0, 1.0, 1.0, 0.28))
+			draw_texture_rect(Look.icon("slot_" + empty_slot), plate.grow(-extent * 0.22), false, Color(1.0, 1.0, 1.0, 0.28))
 	## The text of roll row `index`, one logical line after the header lines.
 	func row_line(index: int) -> String:
 		var lines := text.split("\n")
@@ -1269,6 +1299,11 @@ class View extends RefCounted:
 		compare_content.add_child(score_box)
 		score_value = _detail_label("", VoidTokens.FONT_ITEM_SCORE)
 		score_value.name = "ItemScoreValue"
+		# A number is one metric, never a paragraph. Reserve its measured width
+		# before the flexible text summary takes the remaining space.
+		score_value.autowrap_mode = TextServer.AUTOWRAP_OFF
+		score_value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		score_box.add_theme_constant_override("separation", 12)
 		score_box.add_child(score_value)
 		score_delta = _detail_label("")
 		score_delta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1335,6 +1370,9 @@ class View extends RefCounted:
 			gear_summary.text = "+%d / +%d   ·   %s" % [gear_quote["level"], gear_quote["cap"], state]
 			gear_summary.add_theme_color_override("font_color", VoidTokens.INK)
 			score_value.text = str(gear_quote["score"])
+			var score_font := score_value.get_theme_font("font")
+			score_value.custom_minimum_size.x = ceilf(score_font.get_string_size(score_value.text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, VoidTokens.FONT_ITEM_SCORE).x) + 2.0
 			score_value.accessibility_name = popup.tr("Score") + " " + score_value.text
 			score_delta.text = popup.tr("Score") + "\n" + popup.tr("Equipped score") + " " + str(gear_quote["equipped_score"]) + "  (" + ("%+d" % delta) + ")"
 			score_delta.add_theme_color_override("font_color", VoidTokens.INK)

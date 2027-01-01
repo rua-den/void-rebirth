@@ -372,7 +372,13 @@
       "scripts": [
         "tests/integration/V101_W2_BASE/test_v101_pack_recovery.gd",
         "tests/integration/V101_W2_BASE/test_v101_pack_inspect.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_W2_BASE/test_v101_pack_inspect.gd": [
+          "test_score_metric_never_wraps_or_overlaps_summary_in_real_comparison",
+          "test_tradeoff_first_row_fits_and_loss_remains_reachable_at_both_sizes"
+        ]
+      }
     },
     {
       "id": "V101_W2_LOOT_QUALITY",

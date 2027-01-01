@@ -384,6 +384,24 @@ func _full_pack_frames(seeded: Dictionary) -> void:
 	print("W11_FULL_PACK_BACK id=", id, " focus=MenuInventory read_only=true layout_sha256=", layout_hash)
 
 func _shot(stage: String) -> void:
+	if stage in ["02-pack-pinned", "03-stash-pinned", "06b-full-pack-long-pinned", "06c-full-pack-long-rolls",
+			"07-weapon-tradeoff", "08-weapon-family", "09-rolls-long", "10-locked-worn", "11-stash-full"]:
+		var view: PACK.View = _control("PackPopup").get_meta("pack_view")
+		var score := view.score_value
+		assert_true(score.is_visible_in_tree())
+		assert_eq(score.get_line_count(), 1)
+		var required := score.get_theme_font("font").get_string_size(score.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			score.get_theme_font_size("font_size")).x
+		assert_eq(score.get_theme_font_size("font_size"), VoidTokens.FONT_ITEM_SCORE)
+		assert_gte(score.size.x + 0.5, required)
+		assert_false(score.get_global_rect().intersects(view.score_delta.get_global_rect()))
+		for header: PACK.RollColumn in [view.selected_header, view.equipped_header]:
+			for word: String in String(header.tr(header.title)).split(" ", false):
+				assert_gte(header._header_room() + 0.5,
+					header.get_theme_font("font", "Label").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, header.title_px).x)
+		print("W12_SCORE_GEOMETRY ", JSON.stringify({"stage": stage, "lines": score.get_line_count(),
+			"width": score.size.x, "required": required, "font": score.get_theme_font_size("font_size"),
+			"nonoverlap": not score.get_global_rect().intersects(view.score_delta.get_global_rect())}))
 	# A headless logic preflight produces zero PNGs, never visual certification.
 	if OS.get_environment("VOID_W215_LOGIC_ONLY") == "1":
 		print("W215_LOGIC_ONLY ", stage)
@@ -591,7 +609,36 @@ func _decision_frames(cases: Dictionary) -> void:
 	assert_string_contains(_painted(_control("ItemScoreValue")), str(quote.score))
 	assert_true(view.changes.is_visible_in_tree())
 	receipt["trade"] = {"score": quote.score, "worn_score": quote.equipped_score, "rows": rows}
+	var first := view.changes.get_child(0) as Control
+	var loss_index := 0
+	for i: int in rows.size():
+		if int(rows[i].delta) < 0:
+			loss_index = i
+			break
+	var loss := view.changes.get_child(loss_index) as Control
+	var compare := view.compare_scroll
+	assert_true(compare.get_global_rect().grow(1.0).encloses(first.get_global_rect()), "Full first row visible on actual design canvas")
+	var scroll_start := compare.scroll_vertical
+	var point := _view.get_stretch_transform() * compare.get_global_rect().get_center()
+	for attempt: int in 12:
+		if compare.get_global_rect().grow(1.0).encloses(loss.get_global_rect()):
+			break
+		var wheel := InputEventMouseButton.new()
+		wheel.position = point
+		wheel.global_position = point
+		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel.pressed = true
+		_view.push_input(wheel)
+		await _settle(1)
+		var release := wheel.duplicate() as InputEventMouseButton
+		release.pressed = false
+		_view.push_input(release)
+		await _settle(2)
+	assert_true(compare.get_global_rect().grow(1.0).encloses(loss.get_global_rect()), "Actual loss row is entirely visible before the screenshot")
+	print("W12_LOSS_GEOMETRY ", JSON.stringify({"first_initial": true, "loss_visible": true,
+		"scroll_from": scroll_start, "scroll_to": compare.scroll_vertical}))
 	await _shot("07-weapon-tradeoff")
+	await get_tree().create_timer(0.45).timeout
 	await _click("MoreActions")
 	await _click("OpenEnhance")
 	assert_string_contains(_painted(_control("GearCost_gold")), str(quote.gold))
