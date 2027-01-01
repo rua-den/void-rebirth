@@ -1236,7 +1236,9 @@
       "id": "V101_RANK_SKILLS",
       "scripts": [
         "tests/unit/V101_RANK_SKILLS/test_auto_reserve.gd",
-        "tests/integration/V101_RANK_SKILLS/test_auto_reserve_host.gd"
+        "tests/integration/V101_RANK_SKILLS/test_auto_reserve_host.gd",
+        "tests/unit/V101_RANK_SKILLS/test_compiler_keys.gd",
+        "tests/integration/V101_RANK_SKILLS/test_class_area_mechanics.gd"
       ],
       "required_cases": {
         "tests/unit/V101_RANK_SKILLS/test_auto_reserve.gd": [
@@ -1254,6 +1256,22 @@
           "test_unselected_foe_cannot_start_or_age_the_existing_line_wait",
           "test_passive_only_reservation_reaches_80_and_100_at_the_existing_tick_boundary",
           "test_live_weapon_swap_rechecks_the_recompiled_action_and_normal_attacks_continue"
+        ],
+        "tests/unit/V101_RANK_SKILLS/test_compiler_keys.gd": [
+          "test_offsets_repeat_one_facing_shape_and_reject_over_eight_or_bad_types",
+          "test_final_statuses_apply_once_and_reject_single_hit_or_duplicate",
+          "test_chain_coefficients_count_and_synergy_are_exact",
+          "test_blink_and_traverse_validate_legal_placement",
+          "test_auto_reserve_preserves_default_and_compiles_at_all_ranks",
+          "test_malformed_optional_keys_reject_without_exception"
+        ],
+        "tests/integration/V101_RANK_SKILLS/test_class_area_mechanics.gd": [
+          "test_repeated_shape_hits_union_once_and_rotates",
+          "test_chain_visits_unique_foes_and_stops_when_none",
+          "test_final_status_occurs_only_on_last_impact",
+          "test_blink_is_bounded_and_behind",
+          "test_line_traverse_stops_at_boundary_and_hits_once",
+          "test_data_only_variant_compiles_and_casts"
         ]
       }
     }
