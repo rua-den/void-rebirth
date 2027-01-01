@@ -115,6 +115,8 @@ var _rig: EnemyRig
 var _anim: EnemyAnimator
 var _overlay: Overlay
 var _height: float = 0.0
+## The standing body in feet-origin local space, measured when the body art is set.
+var _body_box := Rect2()
 var _prev_pos: Vector2 = Vector2.ZERO
 var _cur_pos: Vector2 = Vector2.ZERO
 var _has_pos: bool = false
@@ -279,6 +281,7 @@ func _refresh_body() -> void:
 	if _r01_motion != null:
 		_head_top = maxf(_head_top, R01Motion.LIVING_HEAD_TOP[profile_id])
 	_height = box.size.y
+	_body_box = Rect2(box.position.x, -_head_top, box.size.x, box.end.y + _head_top)
 	queue_redraw()
 
 
@@ -567,6 +570,11 @@ func hp_bar_local_anchor() -> Vector2:
 
 func bar_width() -> float:
 	return _rig.bar_width
+
+
+## Where the standing body is drawn, in the layer's space (effects and animation reach excluded).
+func body_rect() -> Rect2:
+	return Rect2(position + _body_box.position, _body_box.size)
 
 
 ## Silhouette of the idle pose in feet-origin local space (shadow and effects excluded).

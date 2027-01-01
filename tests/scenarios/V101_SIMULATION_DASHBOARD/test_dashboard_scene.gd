@@ -5,6 +5,7 @@ extends "res://tests/integration/V101_LOOP_DIRECTOR/loop_rig.gd"
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const DaggerCue = preload("res://game/presentation/characters/live/dagger_contact_cue.gd")
 const WeaponLooks = preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
+const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 
 class RouteMain extends "res://game/presentation/mvp/mvp_main.gd":
 	var full_reads := 0
@@ -943,3 +944,23 @@ func test_simulation_dashboard_cards_and_controls_fit_en_vi_720_and_1080() -> vo
 	language.apply(0)
 	assert_true(await _pointer_press("SimulationReturnNormal"))
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+
+
+func test_auto_run_has_its_own_icon_and_the_wave_phase_names_its_number() -> void:
+	if not _guard():
+		return
+	var game := await _start_product()
+	var opener := _button("OpenLoopSettings")
+	assert_not_null(opener)
+	if opener == null:
+		return
+	assert_eq(opener.icon, IconRegistry.texture("auto_run"))
+	assert_eq(opener.icon.resource_path, "res://assets/ui/icons/icon_auto_run.svg")
+	assert_ne(opener.icon, IconRegistry.texture("retry"), "not the replay arrow")
+	await _press("EnterSimulation")
+	var model := game.get_simulation_dashboard_model()
+	assert_eq(model.run_phase, "WAVE")
+	var status := _main.find_child("SimulationRunStatus", true, false) as Label
+	var phase := status.get_parent().get_child(2) as Label
+	assert_eq(phase.text, "WAVE %02d / %02d" % [model.wave, model.wave_total])
+	assert_gt(int(model.wave), 0)

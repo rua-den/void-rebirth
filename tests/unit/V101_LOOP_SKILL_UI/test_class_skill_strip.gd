@@ -4,6 +4,8 @@ extends GutTest
 const Strip = preload("res://game/presentation/hud/class_skill_strip.gd")
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
+const TacticsScreen = preload("res://game/presentation/screens/tactics/tactics_screen.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 
 
 func _rage(amount: int) -> Dictionary:
@@ -191,3 +193,18 @@ func test_rank_two_and_three_show_every_class_slot() -> void:
 		assert_false(strip.visible)
 		strip.show_ranked(_rage(3500), slots, count)
 		assert_true(strip.tiles[count - 1].visible)
+
+
+## M4: a class slot the rank has opened shows the HUD's "+" square while empty; the lock stays for
+## a slot the rank has not opened.
+func test_tactics_shows_an_open_class_slot_empty_and_a_locked_one_with_the_lock() -> void:
+	for case: Array in [["rank_1", ["warrior_war_cry"], 1, 0], ["rank_1", [], 2, 0], ["base", [], 0, 2]]:
+		var screen: CanvasLayer = add_child_autofree(TacticsScreen.new())
+		screen.setup({"rank_id": case[0], "weapon_family": "sword", "tactics": {"profession": "warrior",
+			"draft": {"auto": true, "preference": "balanced", "custom_rules": []}, "counts": {},
+			"slots": case[1]}}, Widgets.new(), Callable())
+		var empty := screen.find_children("*", "Control", true, false).filter(
+			func(node: Node) -> bool: return node is Strip.Tile and node.view.state == Strip.EMPTY)
+		var locks := screen.find_children("*", "TextureRect", true, false).filter(
+			func(node: Node) -> bool: return (node as TextureRect).texture == Widgets.icon("lock"))
+		assert_eq([empty.size(), locks.size()], [case[2], case[3]], str(case))
