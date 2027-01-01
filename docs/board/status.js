@@ -5,11 +5,15 @@ window.BOARD_STATUS = {
   issues: [
     {id: "vfx-stuck", status: "doing", title: "Hiệu ứng skill dính lại trên màn hình",
      detail: "Bạn báo sau khi chơi Rank I. Log không có lỗi script và không ghi vòng đời hiệu ứng, nên một agent đang tái hiện và sửa."},
-    {id: "r01-toggle-dead", status: "fix", title: "Nút 'Animated enemies (R01)' không có tác dụng",
-     detail: "Khi 'High-detail enemies' bật (mặc định) thì art rõ nét đè lên R01. Save của bạn đang bật cả hai. Sẽ bỏ nút và cho R01 thành dạng thứ hai xuất hiện theo đợt."},
-    {id: "hud-clutter", status: "plan", title: "HUD và màn hình nhìn rối",
-     detail: "Đang chờ review UI/UX và chốt plan với Advisor."},
-    {id: "skill-tree", status: "plan", title: "Skill tree khó đọc",
-     detail: "Đang chờ review UI/UX và chốt plan với Advisor."}
+    {id: "r01-two-forms", status: "doing", title: "Quái 2 dạng, bỏ nút bật R01 (V101-D106 đến D110)",
+     detail: "Quái thường dùng dạng R01 từ đợt 11. Boss Hollow Warden, Mire Matron, Quarry Colossus đổi dạng khi còn 50% máu. Bỏ 2 nút trong Cài đặt."},
+    {id: "ui-u1", status: "plan", title: "U1 · Skill build dễ đọc (V101-D117)",
+     detail: "4 trạng thái rõ ràng, hiện đủ điều kiện mở, bỏ đường nối giả, gắn skill 1 lần bấm. Chờ bạn comment plan."},
+    {id: "ui-u2", status: "plan", title: "U2 · Arena dễ đọc (V101-D118)",
+     detail: "Đồ rơi nằm dưới nhân vật, bớt chữ nổi, thanh máu rõ hơn. Chờ bạn comment plan."},
+    {id: "ui-u3", status: "plan", title: "U3 · Gọn HUD (V101-D119)",
+     detail: "Khoảng 17 khung còn 5, Túi đầy chỉ báo một chỗ. Chờ bạn comment plan."},
+    {id: "ui-later", status: "fix", title: "Bug nhỏ thấy trong ảnh (để sau)",
+     detail: "Codex ghi trùm khu 1 'chưa khám phá' dù menu ghi đã hạ. Màn Mô phỏng có chữ ĐỢT không kèm số. Ô kỹ năng trống hiện icon ổ khoá trong Chiến thuật."}
   ]
 };
