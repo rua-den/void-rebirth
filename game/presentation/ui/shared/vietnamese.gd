@@ -1439,9 +1439,9 @@ Learn: %d SP|Học: %d điểm
 Rank up: %d SP|Tăng mức: %d điểm
 Learn (%d SP)|Học (%d điểm)
 Rank up (%d SP)|Tăng mức (%d điểm)
-Already in Slot %d|Đã gán vào ô %d
+Already in Slot %d|Đã gắn vào ô %d
 Only active skills use a slot|Chỉ gán được kỹ năng chủ động
-Fill Slot 1 first|Gán chiêu vào ô 1 trước
+Fill Slot 1 first|Gắn chiêu vào ô 1 trước
 Cannot be slotted|Không thể gán vào ô
 Needs Lv.%d|Cần cấp %d
 Needs %d SP spent in this branch|Cần dùng %d điểm trong nhánh này
@@ -1499,7 +1499,7 @@ Recover %s max HP after damage below %s HP, once per 30s|Hồi %s máu tối đa
 Blink behind a target within %d. +%s to the first hit of your next normal within %s.|Dịch ra sau mục tiêu trong tầm %d. Cộng %s cho đòn đầu của lần đánh thường kế tiếp trong %s.
 Mark one target within %d.|Đánh dấu một mục tiêu trong tầm %d.
 %s physical ATK to up to %d distinct targets, %d range per leg|Gây sát thương bằng %s công vật lý lên tối đa %d mục tiêu khác nhau, mỗi lần lướt xa %d
-Move Speed (all ranks)|tốc độ di chuyển ở mọi bậc
+Move Speed (all ranks)|tốc độ di chuyển ở mọi mức
 lunge, %d contact range|lao tới, tầm tiếp xúc %d
 cast range %d|tầm thi triển %d
 up to %d target|tối đa %d mục tiêu
@@ -1529,7 +1529,7 @@ Slow -%s move speed for %s|Giảm %s tốc độ di chuyển trong %s
 Burn for %s (%s Magic ATK every %s)|Thiêu đốt trong %s (gây sát thương bằng %s công phép mỗi %s)
 Chi|Khí
 Menu › Skill Build|Trình đơn › Bộ kỹ năng
-Equip Slot %d in Menu › Skill Build|Gán chiêu vào ô %d trong Trình đơn › Bộ kỹ năng
+Equip Slot %d in Menu › Skill Build|Gắn chiêu vào ô %d trong Trình đơn › Bộ kỹ năng
 Not enough %s|Không đủ %s
 Auto-cast · Slot %d · %s|Tự dùng · Ô %d · %s
 Ready in %ss|Sẵn sàng sau %s giây
@@ -1673,7 +1673,7 @@ Recover|Hồi
 Second strike deals|Đòn thứ hai gây
 Slow|Làm chậm
 Traverse up to|Lướt qua tối đa
-all ranks|mọi bậc
+all ranks|mọi mức
 around you|quanh bạn
 attack speed per consecutive normal within|tốc độ đánh mỗi đòn thường liên tiếp trong
 cone during Frenzy|khi Cuồng thú có hiệu lực

@@ -1098,5 +1098,6 @@ func test_the_new_skill_words_are_vietnamese() -> void:
 			["Equip slot 2", "Gắn ô 2"], ["In slot 1", "Ở ô 1"], ["3 points", "3 điểm"],
 			["0/3 points", "0/3 điểm"], ["Requires Whirl", "Cần học Lốc kiếm"], ["Lv.40", "Cấp 40"],
 			["0/10 points\nRequires Whirl", "0/10 điểm\nCần học Lốc kiếm"], ["Needs 1 SP", "Cần 1 điểm"],
-			["Replaces War Cry", "Thay Chiến hống"], ["Can learn", "Học được"], ["Requires", "Yêu cầu"]]:
+			["Replaces War Cry", "Thay Chiến hống"],
+			["all ranks", "mọi mức"], ["Move Speed (all ranks)", "tốc độ di chuyển ở mọi mức"], ["Can learn", "Học được"], ["Requires", "Yêu cầu"]]:
 		assert_eq(String(translation.get_message(row[0])), row[1], row[0])
