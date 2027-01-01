@@ -181,10 +181,10 @@ func test_candidate_validation_rejects_missing_clips_or_mismatched_grips() -> vo
 		fail_test("expected the authored grunt candidate")
 		return
 	var folder := Motion.ROOT.path_join("grunt")
-	var clips := {}
-	for clip: String in sprite.sprite_frames.get_animation_names():
-		clips[clip] = Motion._expected_keys(clip)
 	var gear: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("gear.json")))
+	# Snapshot the actual valid input before mutating only the offered grip map.
+	# Exact independent phase/rect/key order is checked by the smooth registration suite.
+	var clips: Dictionary = gear["clip_to_keys"].duplicate(true)
 	assert_false(Motion._validated_gear(&"grunt", gear, clips).is_empty())
 	var bad := gear.duplicate(true)
 	bad["clip_to_keys"]["walk"][0] = "wrong_key"

@@ -239,8 +239,18 @@
         "tests/scenarios/V04/test_preview_smoke.gd",
         "tests/unit/V04/test_enemy_scenes.gd",
         "tests/unit/V04/test_enemy_lod.gd",
-        "tests/unit/V04/test_r01_motion_skin.gd"
-      ]
+        "tests/unit/V04/test_r01_motion_skin.gd",
+        "tests/unit/V04/test_r01_smooth_registration.gd"
+      ],
+      "required_cases": {
+        "tests/unit/V04/test_r01_smooth_registration.gd": [
+          "test_exact_reviewed_pages_preserve_old_binary_and_registered_frame_rects",
+          "test_every_reviewed_phase_boundary_uses_exact_cell_and_prop_with_no_equal_index_resampling",
+          "test_cue_priority_retains_exact_old_attack_windup_hurt_and_terminal_cells",
+          "test_validator_rejects_wrong_page_wrong_region_repeated_cell_and_wrong_phase_weights",
+          "test_validator_rejects_nonzero_margin_on_registered_cell"
+        ]
+      }
     },
     {
       "id": "V05",
