@@ -293,9 +293,12 @@ class StatStrip extends Control:
 	func _get_tooltip(at_position: Vector2) -> String:
 		if values.is_empty() or size.x <= 0:
 			return ""
-		var index := clampi(floori(at_position.x * values.size() / size.x), 0, values.size() - 1)
-		var entry: Array = values[index]
-		return "%s  ·  %d" % [Widgets.STAT_TITLES.get(entry[0], entry[0]), entry[1]]
+		for index: int in values.size():
+			var geometry := chip_layout(index)
+			if (geometry["chip_rect"] as Rect2).grow(3.0).has_point(at_position):
+				var entry: Array = values[index]
+				return "%s  ·  %d" % [Widgets.STAT_TITLES.get(entry[0], entry[0]), entry[1]]
+		return ""
 
 	func show_stats(stats: Dictionary) -> void:
 		values = []
@@ -305,29 +308,83 @@ class StatStrip extends Control:
 			tip.append("%s %d" % [mark[1], int(stats.get(mark[0], 0))])
 		tooltip_text = "  ·  ".join(tip)
 		accessibility_name = tooltip_text
+		_update_chip_height()
 		queue_redraw()
+
+	func chip_caption(index: int) -> String:
+		return tr(STAT_MARKS[index][1])
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED or what == NOTIFICATION_TRANSLATION_CHANGED:
+			_update_chip_height()
+			queue_redraw()
+
+	## Shared paint/hit-test geometry. Keep the caption and value at their actual token roles.
+	func _metrics() -> Dictionary:
+		var font := get_theme_font(&"font", &"Label")
+		var caption_h := ceilf(font.get_height(VoidTokens.FONT_UI_CAPTION))
+		var value_h := ceilf(font.get_height(VoidTokens.FONT_STAT_VALUE))
+		var widest_caption := 0.0
+		var widest_value := 0.0
+		for index: int in values.size():
+			widest_caption = maxf(widest_caption, ceilf(font.get_string_size(chip_caption(index), HORIZONTAL_ALIGNMENT_LEFT, -1, VoidTokens.FONT_UI_CAPTION).x))
+			widest_value = maxf(widest_value, ceilf(font.get_string_size(str(values[index][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, VoidTokens.FONT_STAT_VALUE).x))
+		var min_width := maxf(28.0, maxf(widest_caption, widest_value)) + 8.0
+		var columns := clampi(floori((size.x + 6.0) / (min_width + 6.0)), 1, maxi(1, values.size()))
+		var width := (size.x - 6.0 * (columns - 1)) / columns
+		var side_by_side := width >= 28.0 + widest_caption + 12.0
+		var header_h := maxf(28.0, caption_h) if side_by_side else 28.0 + 2.0 + caption_h
+		var height := 8.0 + header_h + 2.0 + value_h
+		return {"columns": columns, "width": width, "height": height, "caption_h": caption_h,
+			"value_h": value_h, "side_by_side": side_by_side, "header_h": header_h}
+
+	func _update_chip_height() -> void:
+		if values.is_empty() or size.x <= 0.0:
+			return
+		var metrics := _metrics()
+		var rows := ceili(float(values.size()) / float(metrics["columns"]))
+		custom_minimum_size.y = rows * float(metrics["height"]) + (rows - 1) * 6.0
+
+	@warning_ignore("integer_division")
+	func chip_layout(index: int) -> Dictionary:
+		var metrics := _metrics()
+		var columns: int = metrics["columns"]
+		var width: float = metrics["width"]
+		var height: float = metrics["height"]
+		var origin := Vector2((index % columns) * (width + 6.0), (index / columns) * (height + 6.0))
+		var font := get_theme_font(&"font", &"Label")
+		var caption_w := ceilf(font.get_string_size(chip_caption(index), HORIZONTAL_ALIGNMENT_LEFT, -1, VoidTokens.FONT_UI_CAPTION).x)
+		var value_w := ceilf(font.get_string_size(str(values[index][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, VoidTokens.FONT_STAT_VALUE).x)
+		var caption_h: float = metrics["caption_h"]
+		var value_h: float = metrics["value_h"]
+		var glyph_origin := Vector2((width - 28.0) * 0.5, 4.0)
+		var caption_origin := Vector2((width - caption_w) * 0.5, 34.0)
+		if metrics["side_by_side"]:
+			var left := (width - (28.0 + 4.0 + caption_w)) * 0.5
+			glyph_origin = Vector2(left, 4.0)
+			caption_origin = Vector2(left + 32.0, 4.0 + (float(metrics["header_h"]) - caption_h) * 0.5)
+		var value_origin := Vector2((width - value_w) * 0.5, 6.0 + float(metrics["header_h"]))
+		return {"chip_rect": Rect2(origin, Vector2(width, height)),
+			"glyph_rect": Rect2(origin + glyph_origin, Vector2(28.0, 28.0)),
+			"caption_rect": Rect2(origin + caption_origin, Vector2(caption_w, caption_h)),
+			"value_rect": Rect2(origin + value_origin, Vector2(value_w, value_h)),
+			"caption_px": VoidTokens.FONT_UI_CAPTION, "value_px": VoidTokens.FONT_STAT_VALUE}
 
 	func _draw() -> void:
 		if values.is_empty():
 			return
 		var font := get_theme_font(&"font", &"Label")
-		var gap := 6.0
-		var width := (size.x - gap * (values.size() - 1)) / values.size()
 		var chip := Look.frame(VoidTokens.PANEL_RAISED, VoidTokens.PANEL_EDGE, 1)
 		for index: int in values.size():
-			var origin := Vector2(index * (width + gap), 0.0)
-			draw_style_box(chip, Rect2(origin, Vector2(width, size.y)))
-			var glyph := Look.icon(STAT_ICONS[values[index][0]])
-			var extent := 30.0
-			draw_texture_rect(glyph, Rect2(origin + Vector2(10.0, (size.y - extent) * 0.5), Vector2(extent, extent)), false)
-			var text := str(values[index][1])
-			var font_size := 24
-			var room := width - extent - 26.0
-			while font_size > 14 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room:
-				font_size -= 1
-			var baseline := (size.y + font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
-			draw_string(font, origin + Vector2(10.0 + extent + 8.0, baseline), text,
-				HORIZONTAL_ALIGNMENT_LEFT, room, font_size, VoidTokens.INK)
+			var geometry := chip_layout(index)
+			draw_style_box(chip, geometry["chip_rect"])
+			draw_texture_rect(Look.icon(STAT_ICONS[values[index][0]]), geometry["glyph_rect"], false)
+			for role: String in ["caption", "value"]:
+				var rect: Rect2 = geometry[role + "_rect"]
+				var px: int = geometry[role + "_px"]
+				var text := chip_caption(index) if role == "caption" else str(values[index][1])
+				draw_string(font, rect.position + Vector2(0.0, font.get_ascent(px)), text,
+					HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, VoidTokens.INK)
 
 
 ## Small green arrow in a cell's top-left corner (see is_upgrade).
@@ -358,6 +415,24 @@ class UpgradeCue extends Control:
 		draw_colored_polygon(arrow, GOOD)
 		arrow.append(arrow[0])
 		draw_polyline(arrow, Color("07090d"), 1.5)
+
+
+## A four-point glint is a distinct NEW silhouette when the ribbon cannot fit.
+class NewLootCompact extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hide()
+
+	func _draw() -> void:
+		var edge := size.x
+		var center := size * 0.5
+		var points := PackedVector2Array([Vector2(edge * 0.5, 0), center + Vector2(edge * 0.14, -edge * 0.14),
+			Vector2(edge, edge * 0.5), center + Vector2(edge * 0.14, edge * 0.14),
+			Vector2(edge * 0.5, edge), center + Vector2(-edge * 0.14, edge * 0.14),
+			Vector2(0, edge * 0.5), center + Vector2(-edge * 0.14, -edge * 0.14)])
+		draw_colored_polygon(points, VoidTokens.GOLD_BRIGHT)
+		points.append(points[0])
+		draw_polyline(points, Color("07090d"), 1.0, true)
 
 
 ## One grid cell: a flat Button without own drawing. Its frame lives in the grid's SlotBackdrop;
@@ -467,11 +542,36 @@ class CellButton extends Button:
 		for child: Node in get_children():
 			if child is UpgradeCue:
 				child.fit_gutter(side, small)
+			elif child is TextureRect and String(child.name).begins_with("Lock_"):
+				child.position = Vector2(extent - 16.0, extent - 16.0)
+				child.size = Vector2(16.0, 16.0)
 			elif child is Label and String(child.name).begins_with("NewLoot_"):
 				# Preserve the existing top-corner overhang rather than obscure the icon.
+				child.label_settings = Look.settings("new_compact" if small else "new", 12 if small else 15, VoidTokens.GOLD_BRIGHT)
 				var height: float = child.get_combined_minimum_size().y
-				child.offset_top = minf(-12.0, side - height) if small else -12.0
+				child.offset_top = side - height if small else -12.0
 				child.offset_bottom = child.offset_top + height if small else -12.0
+				_fit_new_badge.call_deferred(child)
+
+	func _fit_new_badge(badge: Label) -> void:
+		if not is_instance_valid(badge) or icon_node == null:
+			return
+		var compact := get_node_or_null("NewLootCompact_" + String(get_meta("item_id", ""))) as NewLootCompact
+		var side := icon_node.position.y
+		var gap := float(backdrop.gap if backdrop != null else 5)
+		var available := 2.0 * side + gap
+		var ribbon_fits := size.x >= 64.0 or badge.get_combined_minimum_size().y <= available
+		badge.visible = ribbon_fits
+		if compact != null:
+			compact.visible = not ribbon_fits
+			if not ribbon_fits:
+				var edge := minf(12.0, available)
+				compact.size = Vector2.ONE * edge
+				compact.position = Vector2(size.x - edge - 1.0, side - edge)
+				compact.queue_redraw()
+		if ribbon_fits and size.x < 64.0:
+			badge.size = badge.get_combined_minimum_size()
+			badge.position = Vector2(size.x + 8.0 - badge.size.x, side - badge.size.y)
 
 
 class PackScroll extends ScrollContainer:
@@ -566,7 +666,7 @@ class RollColumn extends Label:
 	## Sizes follow the viewport (`new_scale` 0.67..1), never per frame.
 	func fit(new_scale: float) -> void:
 		scale_factor = new_scale
-		icon_edge = roundf(72.0 * new_scale)
+		icon_edge = roundf(62.0 * new_scale)
 		title_px = VoidTokens.FONT_ITEM_NAME
 		sub_px = VoidTokens.FONT_UI_CAPTION
 		row_px = maxi(VoidTokens.FONT_UI_BODY, roundi(22.0 * new_scale))
@@ -624,8 +724,11 @@ class RollColumn extends Label:
 		if lines_skipped + index >= lines.size():
 			return ""
 		var line := String(lines[lines_skipped + index])
-		if Widgets.STAT_TITLES.has(String(rows[index]["stat"])):
-			return tr(line.get_slice(": ", 1).get_slice(" · ", 0))
+		# The durable identity remains in text/tooltip/accessibility and row metadata,
+		# but the painted row shows the localized affix name exactly once.
+		var affix := String(rows[index].get("affix_id", "")) if index < rows.size() else ""
+		if not affix.is_empty():
+			line = line.trim_suffix(" · " + affix)
 		return tr(line)
 
 	## Where roll row `index` is painted: inside the text margins, wrapped as far as it needs and
@@ -718,6 +821,16 @@ class View extends RefCounted:
 	var compare_caption: Label
 	var family_hint: Label
 	var passive_hint: Label
+	var compare_content: VBoxContainer
+	var weapon_kit: VBoxContainer
+	var weapon_roles: Dictionary = {}
+	var mastery_model: Dictionary = {}
+	var change_columns: HBoxContainer
+	var score_box: HBoxContainer
+	var score_value: Label
+	var score_delta: Label
+	var verdict: Label
+	var affordability: Label
 	var action_hint: Label
 	var action_row: HBoxContainer
 	var more_button: Button
@@ -1148,8 +1261,48 @@ class View extends RefCounted:
 		source.accept_event()
 		return true
 
+	## Created only for the first requested detail; fixed per inspector, never per cell.
+	func _ensure_decision_nodes() -> void:
+		if score_box != null:
+			return
+		score_box = HBoxContainer.new()
+		compare_content.add_child(score_box)
+		score_value = _detail_label("", VoidTokens.FONT_ITEM_SCORE)
+		score_value.name = "ItemScoreValue"
+		score_box.add_child(score_value)
+		score_delta = _detail_label("")
+		score_delta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		score_box.add_child(score_delta)
+		verdict = _detail_label("")
+		verdict.name = "ItemVerdict"
+		compare_content.add_child(verdict)
+		affordability = _detail_label("")
+		affordability.name = "GearAffordabilityReason"
+		affordability.add_theme_color_override("font_color", BAD)
+		compare_content.add_child(affordability)
+		change_columns = HBoxContainer.new()
+		change_columns.add_theme_constant_override("separation", 8)
+		var stat_spacer := Control.new()
+		stat_spacer.custom_minimum_size.x = 28.0
+		change_columns.add_child(stat_spacer)
+		for heading: String in ["Stat", "Equipped", "Selected", "Delta"]:
+			change_columns.add_child(_table_cell(heading, "Column" + heading, heading == "Stat", true))
+		compare_content.add_child(change_columns)
+		for node: Control in [score_box, verdict, affordability, change_columns]:
+			compare_content.move_child(node, changes.get_index())
+		weapon_kit = VBoxContainer.new()
+		weapon_kit.name = "WeaponKitRows"
+		compare_content.add_child(weapon_kit)
+		for role: String in ["normal", "active", "passive"]:
+			var label := _detail_label("")
+			label.name = "Weapon" + role.capitalize()
+			weapon_roles[role] = label
+			weapon_kit.add_child(label)
+
 	## Detached read-only detail from the composition root; empty clears the selection.
 	func present(detail: Dictionary) -> void:
+		if not detail.is_empty():
+			_ensure_decision_nodes()
 		gear_quote = detail.get("gear_quote", {}).duplicate(true)
 		if salvage_button != null:
 			salvage_quote = detail.get("salvage_quote", {})
@@ -1169,6 +1322,9 @@ class View extends RefCounted:
 		source_button.visible = actions.has("open_codex") and detail.has("selected")
 		gear_row.visible = preview.visible or source_button.visible
 		gear_summary.visible = not gear_quote.is_empty()
+		if score_box != null:
+			score_box.visible = not gear_quote.is_empty()
+			affordability.hide()
 		if gear_quote.is_empty() and detail.get("salvage_quote", {}).get("locked", false):
 			gear_summary.visible = true
 			gear_summary.text = "Locked · Protected from salvage"
@@ -1176,14 +1332,18 @@ class View extends RefCounted:
 		if not gear_quote.is_empty():
 			var delta := int(gear_quote["score"]) - int(gear_quote["equipped_score"])
 			var state := "Locked" if gear_quote["locked"] else "Unlocked"
-			gear_summary.text = "+%d / +%d   ·   %s   ·   Score %d (%+d)" % [
-				gear_quote["level"], gear_quote["cap"], state, gear_quote["score"], delta]
-			gear_summary.add_theme_color_override("font_color", GOOD if delta > 0 else (BAD if delta < 0 else VoidTokens.INK))
+			gear_summary.text = "+%d / +%d   ·   %s" % [gear_quote["level"], gear_quote["cap"], state]
+			gear_summary.add_theme_color_override("font_color", VoidTokens.INK)
+			score_value.text = str(gear_quote["score"])
+			score_value.accessibility_name = popup.tr("Score") + " " + score_value.text
+			score_delta.text = popup.tr("Score") + "\n" + popup.tr("Equipped score") + " " + str(gear_quote["equipped_score"]) + "  (" + ("%+d" % delta) + ")"
+			score_delta.add_theme_color_override("font_color", VoidTokens.INK)
 			protect.text = "UNLOCK" if gear_quote["locked"] else "LOCK"
 			preview.tooltip_text = gear_quote["reason"]
 			preview.text = "ENHANCE…" if preview.tooltip_text.is_empty() else "DETAILS…"
-			if gear_row.visible and not preview.tooltip_text.is_empty():
-				gear_summary.text += "\n" + preview.tooltip_text
+			if not preview.tooltip_text.is_empty():
+				affordability.text = preview.tooltip_text
+				affordability.show()
 		prompt_caption.text = popup.tr("Select an item")
 		prompt.visible = detail.is_empty()
 		columns.visible = not detail.is_empty()
@@ -1205,6 +1365,8 @@ class View extends RefCounted:
 		var slot := String(left.get("slot_id", ""))
 		var same: bool = id == right.get("item_instance_id", "")
 		var comparable := not same and not mismatched
+		if not comparable or right.is_empty():
+			score_delta.text = popup.tr("Score")
 		View._show_column(selected_header, "SELECTED", left)
 		View._show_column(selected_rolls, "SELECTED", left)
 		if same:
@@ -1218,12 +1380,15 @@ class View extends RefCounted:
 			View._show_column(equipped_rolls, "EQUIPPED", right, slot, mismatched)
 		var next_rows := comparison_rows(left, right)
 		_show_changes(next_rows)
+		_show_verdict(left, right, next_rows, same, mismatched)
 		Widgets.set_disabled(changes_button, not comparable)
 		comparison_modes.visible = comparable
 		var incoming_family := StringName(left.get("weapon_family", ""))
 		var worn_family := StringName(right.get("weapon_family", ""))
 		family_hint.text = ""
-		if comparable and slot == "weapon" and incoming_family != worn_family:
+		if comparable and slot == "weapon" and incoming_family != worn_family \
+				and V101ItemTemplate.supports_weapon_family(worn_family) \
+				and V101ItemTemplate.supports_weapon_family(incoming_family):
 			family_hint.text = "%s → %s · Weapon skills change" % [
 				SkillFacts.family_name(worn_family), SkillFacts.family_name(incoming_family)]
 			var before := String(SkillFacts.for_family(worn_family)["normal"].get("channel", ""))
@@ -1231,7 +1396,7 @@ class View extends RefCounted:
 			if before != after and not before.is_empty() and not after.is_empty():
 				family_hint.text += "\nDamage · %s → %s" % [before.capitalize(), after.capitalize()]
 		family_hint.visible = not family_hint.text.is_empty()
-		_show_passive(incoming_family, worn_family if slot == "weapon" else &"")
+		_show_passive(incoming_family if slot == "weapon" else &"", worn_family if slot == "weapon" else &"")
 		_set_changes(comparable)
 		current_selection = {"selected": left, "equipped": right,
 			"origin": "pack" if packed.has(id) else ("stash" if stashed.has(id) else "equipped"),
@@ -1248,76 +1413,106 @@ class View extends RefCounted:
 		if show_changes and changes_button.disabled:
 			return
 		changes.visible = show_changes
+		if change_columns != null:
+			change_columns.visible = show_changes
 		rolls.visible = not show_changes
 		compare_caption.visible = show_changes
 		changes_button.set_pressed_no_signal(show_changes)
 		rolls_button.set_pressed_no_signal(not show_changes)
 		compare_scroll.scroll_vertical = 0
 
+	func _show_verdict(left: Dictionary, right: Dictionary, rows: Array[Dictionary], same: bool, mismatched: bool) -> void:
+		var losses := PackedStringArray()
+		for entry: Dictionary in rows:
+			if int(entry["delta"]) < 0:
+				losses.append(popup.tr(String(entry["name"])))
+		verdict.text = "Inspect only"
+		if same:
+			verdict.text = "ALREADY EQUIPPED"
+		elif not mismatched:
+			if right.is_empty():
+				verdict.text = "Empty slot"
+			elif left.get("weapon_family", "") != right.get("weapon_family", ""):
+				verdict.text = "Family change"
+			elif not losses.is_empty():
+				verdict.text = "Trade-off"
+			elif is_upgrade(left, right):
+				verdict.text = "Upgrade"
+			elif rows.any(func(entry: Dictionary) -> bool: return int(entry["delta"]) != 0):
+				verdict.text = "Trade-off"
+			else:
+				verdict.text = "Same stats"
+		if not losses.is_empty():
+			verdict.text = popup.tr(verdict.text) + " · " + (popup.tr("Loses: %s") % ", ".join(losses))
+		verdict.add_theme_color_override("font_color", BAD if not losses.is_empty() else VoidTokens.INK)
+
 	func _show_changes(rows: Array[Dictionary]) -> void:
 		for child: Node in changes.get_children():
 			changes.remove_child(child)
 			child.queue_free()
 		for entry: Dictionary in rows:
-			var row := VBoxContainer.new()
-			row.add_theme_constant_override("separation", 2)
-			var line := HBoxContainer.new()
-			line.add_theme_constant_override("separation", 8)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			row.custom_minimum_size.y = 52.0
 			var stat := String(entry["stat_id"])
-			# Keep the descriptive name and the signed change separate. A
-			# combined "Gain … Attack Speed" cannot be translated reliably.
 			var title := String(Widgets.STAT_TITLES.get(stat, entry["name"]))
 			if stat == StatRegistry.ATTACK_SPEED:
 				title = "Attack speed"
+			var ratio: bool = entry["kind"] == StatRegistry.PERCENT_BPS
 			var delta_text := _stat_amount(entry["stat_id"], entry["kind"], entry["delta"], true) if entry["delta"] != 0 else "Same"
-			var summary := String(entry["difference"]) if Widgets.STAT_TITLES.has(stat) else "%s · %s" % [title, delta_text]
-			var detail := "%s\nEquipped %s → Selected %s" % [summary, entry["equipped"], entry["selected"]]
-			line.tooltip_text = detail
-			line.accessibility_name = popup.tr(detail)
-			if Widgets.STAT_TITLES.has(stat):
-				line.add_child(Look.glyph(STAT_ICONS[stat], 24.0))
-			var stat_title := _detail_label(title)
-			stat_title.name = "StatTitle"
-			stat_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			stat_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			line.add_child(stat_title)
-			var difference := _detail_label(delta_text)
-			difference.name = "StatDelta"
-			difference.autowrap_mode = TextServer.AUTOWRAP_OFF
-			difference.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			difference.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			difference.add_theme_color_override(&"font_color", GOOD if entry["delta"] > 0 else (
+			row.tooltip_text = String(entry["difference"])
+			row.accessibility_name = popup.tr(title) + " · " + popup.tr(String(entry["difference"]))
+			var mixed: bool = rows.any(func(other: Dictionary) -> bool:
+				return other["stat_id"] == entry["stat_id"] and other["kind"] != entry["kind"])
+			var title_text := popup.tr(title) + (" · " + popup.tr("Percentage") if ratio else (
+				" · " + popup.tr("Flat") if mixed else ""))
+			var title_cell := _table_cell(title_text, "StatTitle", true)
+			row.add_child(Look.glyph(String(STAT_ICONS.get(stat, "generic")), 28.0))
+			row.add_child(title_cell)
+			row.add_child(_table_cell(String(entry["equipped"]), "StatEquipped"))
+			row.add_child(_table_cell(String(entry["selected"]), "StatSelected"))
+			var delta := _table_cell(delta_text, "StatDelta")
+			delta.add_theme_color_override("font_color", GOOD if entry["delta"] > 0 else (
 				BAD if entry["delta"] < 0 else VoidTokens.INK_MUTED))
-			line.add_child(difference)
-			row.add_child(line)
-			var values := _compare_pair()
-			var transition := _detail_label("%s → %s" % [entry["equipped"], entry["selected"]])
-			transition.name = "StatTransition"
-			transition.accessibility_name = "%s · %s · %s → %s" % [popup.tr(title),
-				popup.tr("Equipped"), popup.tr(entry["equipped"]), popup.tr(entry["selected"])]
-			transition.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			values.add_child(transition)
-			row.add_child(values)
+			delta.add_theme_font_size_override("font_size", VoidTokens.FONT_STAT_DELTA)
+			row.add_child(delta)
 			changes.add_child(row)
 
+	static func _table_cell(value: String, id: String, first: bool = false, heading: bool = false) -> Label:
+		var label := _detail_label(value, VoidTokens.FONT_UI_CAPTION if heading else (
+			VoidTokens.FONT_UI_BODY if first else VoidTokens.FONT_STAT_VALUE))
+		label.name = id
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL if first else Control.SIZE_FILL
+		label.custom_minimum_size.x = 110.0 if first else 100.0
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if first else HORIZONTAL_ALIGNMENT_RIGHT
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return label
+
 	func _show_passive(incoming: StringName, worn: StringName) -> void:
+		weapon_kit.visible = incoming != &""
+		if incoming == &"":
+			passive_hint.text = ""
+			passive_hint.hide()
+			return
 		var lines := PackedStringArray()
-		var details := PackedStringArray()
-		for family: StringName in [worn, incoming]:
-			if family == &"" or (family == incoming and family == worn and not lines.is_empty()):
-				continue
-			var passive: Dictionary = SkillFacts.for_family(family)["passive"]
-			if not String(passive["number"]).is_empty():
-				var facts := String(passive["tip"]).get_slice(" · ", 1)
-				var designation := "Equipped family · " if family == worn else ""
-				var title := "Passive · %s%s" % [designation, SkillFacts.family_name(family)]
-				lines.append(title)
-				details.append(title + " · " + facts)
-		passive_hint.mouse_filter = Control.MOUSE_FILTER_PASS
-		passive_hint.tooltip_text = "\n".join(details)
-		passive_hint.accessibility_name = passive_hint.tooltip_text
+		if worn != &"":
+			lines.append("Equipped family · " + SkillFacts.family_name(worn))
 		passive_hint.text = "\n".join(lines)
 		passive_hint.visible = not lines.is_empty()
+		for role: String in ["normal", "active", "passive"]:
+			var parts := PackedStringArray()
+			for family: StringName in [worn, incoming] if worn != &"" and worn != incoming else [incoming]:
+				var facts: Dictionary = SkillFacts.for_family(family, SkillFacts.mastery_level(mastery_model, family))[role]
+				var tip := String(facts["tip"]) if not String(facts["number"]).is_empty() else "Not available"
+				if role == "normal" and facts.has("channel"):
+					tip += " · " + String(facts["channel"]).capitalize()
+				var designation := "Selected" if family == incoming else "Equipped"
+				parts.append(popup.tr(designation) + ": " + popup.tr(tip))
+			var label: Label = weapon_roles[role]
+			label.text = popup.tr(role.capitalize()) + "\n" + "\n".join(parts)
+			label.accessibility_name = label.text
+
 
 	## Only an inspected Pack or Stash wearable can replace one slot on the
 	## private portrait. The action buttons and equipped slots remain committed.
@@ -1362,7 +1557,8 @@ class View extends RefCounted:
 			var button := child as Control
 			if button.name == "MovePackItem" or String(button.name).begins_with("Deposit_") or String(button.name).begins_with("Withdraw_"):
 				button.visible = more_open
-		gear_row.visible = more_open and (not gear_quote.is_empty() or source_button.visible)
+		source_button.visible = more_open and actions.has("open_codex") and not current_selection.is_empty()
+		gear_row.visible = preview.visible or protect.visible or source_button.visible
 		more_button.text = popup.tr("Less") if more_open else popup.tr("More")
 		_update_inspector()
 
@@ -1397,8 +1593,9 @@ class View extends RefCounted:
 			button.visible = not is_secondary
 			secondary = secondary or is_secondary
 		if gear_row != null:
-			gear_row.visible = false
-		more_button.visible = secondary or (gear_quote.size() > 0 and can_act) or source_button.visible
+			source_button.visible = false
+			gear_row.visible = preview.visible or protect.visible
+		more_button.visible = secondary or actions.has("open_codex")
 		more_button.text = popup.tr("More")
 		action_box.visible = action_box.get_child_count() > 0
 		action_row.visible = action_box.visible or (salvage_button != null and salvage_button.visible)
@@ -1831,7 +2028,7 @@ class View extends RefCounted:
 		for group: String in ["main_rolls", "affixes"]:
 			for roll: Dictionary in row.get(group, []):
 				entries.append({"stat": StringName(roll["stat_id"]), "kind": StringName(roll["kind"]),
-					"value": int(roll["value"])})
+					"value": int(roll["value"]), "affix_id": StringName(roll.get("affix_id", ""))})
 		return entries
 
 	static func _stat_totals(row: Dictionary) -> Dictionary:
@@ -1927,6 +2124,25 @@ class View extends RefCounted:
 		return ("+" if signed_value and amount > 0 else "") + value
 
 
+	## Canonical strict dominance shared by public PackPopup.is_upgrade and the visible verdict.
+	static func is_upgrade(row: Dictionary, equipped: Dictionary) -> bool:
+		if (equipped.is_empty() or row.get("slot_id") != equipped.get("slot_id")
+				or row.get("weapon_family", "") != equipped.get("weapon_family", "")
+				or row.get("item_instance_id") == equipped.get("item_instance_id")):
+			return false
+		var mine := _stat_totals(row)
+		var worn := _stat_totals(equipped)
+		var better := false
+		for key: String in worn:
+			if int(mine.get(key, 0)) < int(worn[key]):
+				return false
+		for key: String in mine:
+			if int(mine[key]) < int(worn.get(key, 0)):
+				return false
+			if int(mine[key]) > int(worn.get(key, 0)):
+				better = true
+		return better
+
 	## A detached, ordered union: selected main rolls, selected affixes, then worn-only keys.
 	static func comparison_rows(selected: Dictionary, equipped: Dictionary) -> Array[Dictionary]:
 		var rows: Array[Dictionary] = []
@@ -1969,22 +2185,7 @@ static func comparison_rows(selected: Dictionary, equipped: Dictionary) -> Array
 ## equipped item is matched or beaten and at least one total is higher. No stat
 ## weighting is invented.
 static func is_upgrade(row: Dictionary, equipped: Dictionary) -> bool:
-	if (equipped.is_empty() or row.get("slot_id") != equipped.get("slot_id")
-			or row.get("weapon_family", "") != equipped.get("weapon_family", "")
-			or row.get("item_instance_id") == equipped.get("item_instance_id")):
-		return false
-	var mine := View._stat_totals(row)
-	var worn := View._stat_totals(equipped)
-	var better := false
-	for key: String in worn:
-		if int(mine.get(key, 0)) < int(worn[key]):
-			return false
-	for key: String in mine:
-		if int(mine[key]) < int(worn.get(key, 0)):
-			return false
-		if int(mine[key]) > int(worn.get(key, 0)):
-			better = true
-	return better
+	return View.is_upgrade(row, equipped)
 
 
 ## Same Layout math, exposed for the composition root and tests.
@@ -2025,6 +2226,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	view.pack_full = full
 	view.lock_hint = lock_hint
 	view.equipment = equipment
+	view.mastery_model = model
 	view.character = String(model.get("selected_character_id", ""))
 	var equipped_ids := {}
 	for slot: String in equipment:
@@ -2585,7 +2787,7 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 	cell.add_child(icon)
 	cell.icon_node = icon
 	if is_new:
-		cell.accessibility_description = "New item."
+		cell.accessibility_description = view.popup.tr("New item.")
 		var tag := Label.new()
 		tag.name = "NewLoot_%s" % id
 		tag.text = "NEW"
@@ -2602,14 +2804,22 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 		tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		tag.grow_vertical = Control.GROW_DIRECTION_END
 		cell.add_child(tag)
+		var compact := NewLootCompact.new()
+		compact.name = "NewLootCompact_" + id
+		compact.accessibility_name = view.popup.tr("New item.")
+		cell.add_child(compact)
 	# Pack rows carry no rolls; ask the read-only detail once per cell at build time.
 	var detail: Dictionary = view.compared.get(id, {})
+	if bool(detail.get("selected", entry).get("locked", false)):
+		cell.add_child(_lock_marker(id))
+		cell.tooltip_text += " · " + view.popup.tr("Locked")
+		cell.accessibility_description += " " + view.popup.tr("Locked")
 	if is_upgrade(detail.get("selected", {}), detail.get("equipped", {})):
 		var cue := UpgradeCue.new()
 		cue.name = "Upgrade_%s" % id
 		cell.add_child(cue)
-		cell.tooltip_text += " · Upgrade: no stat lower than equipped"
-		cell.accessibility_description += " Upgrade: no stat lower than equipped."
+		cell.tooltip_text += " · " + view.popup.tr("Upgrade: no stat lower than equipped")
+		cell.accessibility_description += " " + view.popup.tr("Upgrade: no stat lower than equipped.")
 	cell.place(CELL_DEFAULT)
 	cell.focus_entered.connect(view.focus_item.bind(id))
 	cell.mouse_entered.connect(view.hover_item.bind(id))
@@ -2617,6 +2827,16 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 	cell.pressed.connect(view.activate_item.bind(id))
 	cell.gui_input.connect(view.zone_input.bind(cell))
 	return cell
+
+
+static func _lock_marker(id: String) -> TextureRect:
+	var marker := TextureRect.new()
+	marker.name = "Lock_" + id
+	marker.texture = Widgets.icon("lock")
+	marker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return marker
 
 
 static func _new_ribbon() -> StyleBoxTexture:
@@ -2746,6 +2966,14 @@ static func _slot_button(view: View, slot: String, equipped: Dictionary) -> Butt
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 		icon.set_offset(side, 8.0 if side == SIDE_TOP or side == SIDE_LEFT else -8.0)
+	if filled and bool(view.compared.get(id, {}).get("selected", equipped).get("locked", false)):
+		var locked := _lock_marker(id)
+		button.add_child(locked)
+		locked.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		locked.offset_left = -20.0
+		locked.offset_top = -20.0
+		locked.offset_right = -4.0
+		locked.offset_bottom = -4.0
 	if Wearables.WORN_SLOTS.has(StringName(slot)):
 		var marker := PreviewMarker.new()
 		marker.name = "PreviewMarker"
@@ -2893,6 +3121,8 @@ static func _build_comparison(view: View, widgets: Widgets) -> void:
 	view.columns.add_child(header_margin)
 	view.selected_header = _roll_column("SelectedItemHeader", headers, true)
 	view.equipped_header = _roll_column("EquippedItemHeader", headers, true)
+	for header: Control in [view.selected_header, view.equipped_header]:
+		header.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	view.compare_caption = View._detail_label("Selected minus equipped · item rolls only", VoidTokens.FONT_UI_CAPTION)
 	view.compare_caption.name = "ItemChangesCaption"
 	view.columns.add_child(view.compare_caption)
@@ -2921,6 +3151,7 @@ static func _build_comparison(view: View, widgets: Widgets) -> void:
 	content.add_theme_constant_override("separation", 8)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+	view.compare_content = content
 	view.gear_summary = View._detail_label("")
 	view.gear_summary.name = "GearSummary"
 	content.add_child(view.gear_summary)
