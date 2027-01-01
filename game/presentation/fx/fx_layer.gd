@@ -88,6 +88,9 @@ const _TIER: Dictionary = {
 
 ## Floating numbers show formula damage for legacy, or applied damage for typed. False hides all.
 var show_numbers: bool = true
+## Height above the player's feet that its health bar reaches; 0 when there is none. The bar
+## draws over numbers, so a number on the player starts above it.
+var player_bar_top: float = 0.0
 
 var _pool: Array[FxEffect] = []
 var _glow: Node2D = Node2D.new()
@@ -1106,6 +1109,8 @@ func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, s
 	# Health bars draw over everything here, so a number starts just above its target's bar.
 	var lift: float = clampf(float(_heights.get(target_id, 0.0)) * (1.0 - CHEST_FRACTION) + 18.0, 26.0, 120.0)
 	var base: Vector2 = at + Vector2(0.0, -lift)
+	if target_id == _player_id and player_bar_top > 0.0:
+		base.y = at.y - _lift(target_id, int(row.get("generation", 0))).y - player_bar_top - 4.0
 	var number: FxEffect = _spawn(FxEffect.Kind.NUMBER, base)
 	if number != null:
 		number.text = str(int(raw))

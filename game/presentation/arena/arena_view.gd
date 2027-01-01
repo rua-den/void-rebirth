@@ -267,6 +267,8 @@ func _place_player_markers() -> void:
 	var at := _presented_position(_player_snapshot)
 	var height := maxf(70.0 * _PLAYER_RIG_SCALE, _player_rig.visual_height())
 	_hero_bar.position = at + Vector2(0.0, -height - _BAR_GAP)
+	# The bar and its edge, in arena units, so incoming numbers can start above them.
+	_fx_layer.player_bar_top = height + _BAR_GAP + (HeroBar.SIZE.y + 3.0) / maxf(scale.x, 0.01)
 	var actor := _player_snapshot.actor
 	var fraction: float = 0.0 if actor.max_hp <= 0 else clampf(float(actor.hp) / float(actor.max_hp), 0.0, 1.0)
 	if not is_equal_approx(fraction, _hero_bar.fraction):

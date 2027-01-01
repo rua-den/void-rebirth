@@ -555,6 +555,15 @@ func test_hero_bar_is_readable_and_floor_items_lie_under_the_actors() -> void:
 	snapshot.tick = 2
 	view.render(snapshot)
 	assert_almost_eq(bar.fraction, 0.25, 0.001)
+	var top := 60.0 - view.fx_layer().player_bar_top
+	assert_lt(top, bar.position.y - ArenaView.HeroBar.SIZE.y, "the clearance covers the whole bar")
+	view.fx_layer().apply_events([{"type": SimEvent.ATTACK_HIT, "generation": 1, "attempt_id": 1,
+		"character_id": "player", "event_id": 7, "tick": 2, "actor_id": 2, "target_id": 1, "formula_damage": 9,
+		"actor_position": Vector2(90, 60), "target_position": Vector2(40, 60)}] as Array[Dictionary])
+	var numbers: Array = view.fx_layer().live_effects().filter(func(row: Dictionary) -> bool: return row["text"] == "9")
+	assert_eq(numbers.size(), 1)
+	if numbers.size() == 1:
+		assert_lt((numbers[0]["pos"] as Vector2).y, top, "a number on the hero starts above its bar")
 	var items: Node2D = view.ground_item_slot()
 	assert_true(items.show_behind_parent)
 	for over: Node in [view.get_node("PlayerGroundRing"), view.telegraph_layer(), view.enemy_layer(), rig]:
