@@ -1,10 +1,10 @@
 # Rank II and Rank III class skills (V101-D123 to D133)
 
-Status: **proposal**, written 2027-01-01 against local `main` `6c767956`. Nothing in sections 2 to 8 exists today. The decisions were made by an agent under the owner's instruction to continue without asking; the owner has not reviewed them and can override any of them. Every number is temporary tuning.
+Original proposal written 2027-01-01 against local `main` `6c767956`. **Current status (2027-01-02 ICT, S0): approved mechanics and numerical freeze; not implemented.** Owner approved the direction, existing EXP curve and gates, 1-SP advance at each promotion, Full HD master and phased execution. The [S0–S7 implementation plan](../superpowers/plans/2027-01-01-ascension-skill-identity.md) and [S0 numerical freeze](../superpowers/plans/2027-01-01-ascension-numeric-review.md) supersede conflicting details below, with **OK_TO_PILOT** after independent review and baseline tests. All authored ability numbers remain temporary tuning; new-skill runtime efficacy and balance remain unmeasured.
 
-This document replaces the "no new skill IDs" choice of [V101-D98](RANK_II_III_PLAN.md).
+The 30 stable IDs and EN/VI names in section 4 are retained. The original prose proposal is historical input; use the reviewed S0 JSONL as the authoritative provisional typed inputs (including exact timing, targets, modifiers and aliases) rather than inferring missing numbers from section 4. This document replaces the "no new skill IDs" choice of [V101-D98](RANK_II_III_PLAN.md).
 
-## 1. What exists today
+## 1. What existed at the original proposal baseline
 
 ### 1.1 Catalog and tree
 
@@ -97,6 +97,8 @@ Each key also needs a rejection test for a malformed row (R04), and one data-onl
 
 ## 4. Skill table (proposal, all numbers temporary tuning)
 
+The original table below defines the stable IDs and localized names. For execution, the [S0 frozen typed rows](../superpowers/plans/2027-01-01-ascension-numeric-review.md#frozen-typed-rows-t-not-live-data) and recorded interpretation/rulings take precedence over the historical prose proposal's missing or ambiguous numeric fields. No new runtime behavior is claimed here.
+
 Reading the table: coefficient `14000 +1500` means 140% at rank 1 and +15 percentage points per rank (10000 = 100%; physical attack, or magic attack for the wizard). "cd" is cooldown in seconds (60 ticks each). "t" is ticks. "Hit" is the tick of each impact. Cost is in resource points out of 100. Branch synergy x1.15 applies as today. Every id is `<class>_<skill>`.
 
 Icons are existing files in `assets/ui/skills/` and VFX are existing look keys in `skill_fx_table.gd`, both reused through an alias (proposal, section 7, S5). No new art.
@@ -162,32 +164,40 @@ All 15 Rank III rows would also carry `auto_reserve` (3.1). Apart from that one 
 
 ### 5.1 Economy
 
-The half-rate band would run to level 200 instead of 150: `clamp(level-30,0,50) + floor(clamp(level-80,0,120)/2) + cleared areas 04-08`. In code this is one bound changing from `RANK_2_CAP` to `RANK_3_CAP`.
+The approved v10 entitlement extends the half-rate band to level 200 and advances exactly one scheduled SP for a promotion: Base earns 0; promoted earn `clamp(level-30,0,50) + floor(clamp(level-80,0,120)/2) + B + A`, where B is distinct durable Area 04–08 first clears (0–5), and A is 1 only for Rank II Lv.80–81 or Rank III Lv.150–151, 0 otherwise. The advance catches up at Lv.82/152. Promotion applies the entitlement at the actual resulting level after banked EXP release, with no separate counter or double-credit. This is not a lasting extra SP, automatic equip, respec or book.
 
-| Level (all 5 bonus clears) | Earned today | Proposed | Share of the new 144 SP tree |
-|---|---|---|---|
-| 80 | 55 | 55 | 38% |
-| 150 | 90 | 90 | 63% |
-| 175 | 90 | 102 | 71% |
-| 200 | 90 | 115 | 80% |
+| Rank / level (all 5 bonus clears) | Historical v9 earned | Approved v10 |
+|---|---:|---:|
+| I 80 | 55 | 55 |
+| II 80 / 81 | 55 | 56 |
+| II 82 / 83 | 56 | 56 |
+| II 84 | 57 | 57 |
+| II 150 | 90 | 90 |
+| III 150 / 151 | 90 | 91 |
+| III 152 / 153 | 90 | 91 |
+| III 154 | 90 | 92 |
+| III 175 | 90 | 102 |
+| III 200 | 90 | 115 |
 
-A branch would cost 48 SP, so a level-200 character maxes two branches and has 19 SP for the third. Values at levels up to 150 do not change. Costs, rank costs, books and respec price do not change. A character who has spent everything at promotion gets the next point two levels later, or uses respec.
+A branch costs 48 SP, so the 144-SP tree permits a level-200 character with all five bonus clears to max two branches and invest 19 SP in the third. Rank I remains unchanged. A fully spent legal branch build can immediately learn an eligible new active at promotion with the advanced scheduled point; individual branch investment gates still apply. Costs, rank costs, books and respec price do not change.
 
 ### 5.2 Save consequences
 
 - `SAVE_VERSION` would go 9 to 10. A build without the new ids rejects a learned new skill (section 1.5), so the version bump makes an old build refuse the file as unsupported instead of reporting a broken row.
-- A v9 row above level 150 has `skill_points` computed with the old formula. The codec would validate v9 rows with the old band (a ledger parameter, default new) and then recompute `skill_points` in the upgrade step. Rows at 150 or below are identical under both.
+- Validate every accepted v9 row under the old entitlement and old catalog/gates before recomputing unspent points from the approved v10 entitlement minus lawful spent points. Rows need adjustment not only above 150, but also in the II 80–81 and III 150–151 advance bands. Reject invalid old IDs, learned gates or point counts instead of repairing them; preserve gear, learned ranks, loadout, books, EXP and other fields. The first v10 write must keep the exact prior v9 bytes once; loading alone does not rewrite the file and future versions remain unsupported.
 - No new row field. The rank gate is derived from `rank_id`.
 - The store would keep one `profile.v9.json` copy, as V101-D101 does for v8. The item codec's accepted version list gains 10.
 - Downgrading after a v10 write is not supported.
 
-## 6. Decisions (proposed)
+## 6. Decisions (approved design, subject to S0 and measured provisional tuning)
+
+S0 settles the 30 rows, promotion-point and rank decisions for the pilot, not balance or release. The [approved spec](../superpowers/specs/2027-01-01-ascension-skill-identity-design.md) and [numeric review](../superpowers/plans/2027-01-01-ascension-numeric-review.md) bind these decisions.
 
 ### V101-D123 Thirty new class actives
 Two actives per branch, as in section 4. Supersedes V101-D98 only where it adds no skill ids. Extends D50: a full class tree would cost 144 SP, not 90. D99 weapon evolution is unchanged.
 
 ### V101-D124 Unlock gates
-Row 5 needs Rank II, level 80 and 14 branch SP; row 6 needs Rank III, level 150 and 18 branch SP. The rank check is a new node field compared with `RankRules.allows`. As today, gates apply to learning, not to ranking up.
+Row 5 needs Rank II, level 80 and 14 prior branch SP; row 6 needs Rank III, level 150 and 18 prior branch SP; learning row 5 is not mandatory. The rank check is a new node field compared with `RankRules.allows`. As today, gates apply to learning, not to ranking up.
 
 ### V101-D125 Ultimates are ranked actives
 No book, no capstone, no capstone for the new actives, and no "one ultimate only" slot rule: cost and cooldown limit them.
@@ -199,7 +209,7 @@ Section 3.1. It extends V101-D63 and D97; slot order stays the priority.
 Section 3.2. No new delivery, status, hit resolution or per-skill engine (R01-R05).
 
 ### V101-D128 Skill points to level 200 (T)
-Section 5.1. Supersedes the "none above 150" part of V101-D96.
+Section 5.1. Supersedes the "none above 150" part of V101-D96 and advances one scheduled SP at each promotion, with derivation and catch-up as above.
 
 ### V101-D129 Save version 10
 Section 5.2.
@@ -216,7 +226,9 @@ Section 4 is a first pass. It is retuned after the measurement in S7, without ch
 ### V101-D133 One integration into `main`
 Waves merge into a local feature branch. `main` receives the feature once, after the Full gate, so the owner never plays a half-built tree.
 
-## 7. Implementation waves (proposal)
+## 7. Original implementation waves (historical proposal)
+
+**Do not execute this old ordering.** The approved [S0–S7 plan](../superpowers/plans/2027-01-01-ascension-skill-identity.md) replaces the original sequencing and test lists below: S0 must sign off first, S3a/S3b are serialized, S4a is the complete private Warrior/sword pilot plus contrasting Mana fixture, S4b expands the remaining 28 only after pilot acceptance, S5/S6 coordinate UI lane ownership, and S7 is the combined gate. The owner selected Linux-only execution; physical Windows/iGPU is outside this phase and NOT_RUN. Real native Linux framebuffer proof remains required; the owner separately approved temporary proof-only PR CI, never to merge. The original proposal below is retained for history.
 
 Branch `task/rank23-skills` from local `main`; record the base SHA. One writer per file. Only the Integrator edits `tools/bootstrap/suites.json`, adding suite `V101_RANK_SKILLS` (does not exist today) when the first test lands. Tiers are those of `docs/REVIEW_HANDOFF.md:88-93`: Edit while working, Slice before each wave commit, Full once at the final SHA. Never run two heavy Godot jobs at once. Each wave gets independent review.
 

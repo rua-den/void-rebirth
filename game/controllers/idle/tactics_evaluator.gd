@@ -49,10 +49,19 @@ static func evaluate(draft: Dictionary, snap: Dictionary) -> Dictionary:
 		else:
 			_block(out, slot + " " + target.blocks[slot])
 	out.fallback = true
+	var reserve := ""
+	var reservable: Array = target.get("reserve_slots", [])
 	for slot: String in Rules.SLOTS:
-		if slot not in out.held and target.blocks.get(slot) == "":
+		if slot in out.held:
+			continue
+		if target.blocks.get(slot) == "":
+			if reserve != "" and slot != "weapon":
+				out["reserve_slot"] = reserve  # Only report a slot that really held a later cast.
+				continue
 			out.cast = slot
 			break
+		if reserve == "" and slot != "weapon" and slot in reservable:
+			reserve = slot
 	return out
 
 

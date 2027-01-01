@@ -100,6 +100,18 @@ Decided by the orchestrator with an Advisor under the owner's delegation of that
 
 V101-D88 to D102 (2027-01-01, Rank II and III): [Rank II and III plan](RANK_II_III_PLAN.md). D88 supersedes D33 for Rank II/III gameplay.
 
+### Ascension decision reconciliation (2027-01-02 ICT)
+
+For this owner-approved phase, [Ascension & Skill Identity design](../superpowers/specs/2027-01-01-ascension-skill-identity-design.md), [S0–S7 implementation plan](../superpowers/plans/2027-01-01-ascension-skill-identity.md) and [S0 reviewed numeric freeze](../superpowers/plans/2027-01-01-ascension-numeric-review.md) are authoritative. S0 verdict **OK_TO_PILOT** on the pinned `cc09a813888c99a503cc60e45c40e0d169b4d2bd` runtime baseline; execution is not yet verified.
+
+- D89–D95 and D99/D103 remain unchanged: existing XP/AP curve, Rank II/III gates (Area08 / Rift20, G2=172/G3=275, 3/10 durable Herald clears), weapon evolution and transaction/refund rules. Rank II/III pacing windows are investigation targets; no XP, gate, gear supply, merchant or first-clear chest retune authorized.
+- D96 is amended only for the new v10 entitlement: extend the half-rate band to Lv.200 and advance one scheduled SP for II Lv.80/81 and III Lv.150/151, catching up at 82/152 without extra saved fields or points. Rank I unchanged. With five bonus clears, I80=55, II80/81/82=56, II150=90, III150/151/152=91, III200=115. D96's historical v9 calculation remains the validation rule for old saves.
+- D98's original no-new-ID rule is superseded only by D123–D125: exactly 30 stable new class-active IDs, two per family; row5 II/Lv80/14 prior branch SP, row6 III/Lv150/18 prior branch SP, row5 not mandatory. 95 nodes/90 non-core, 144 SP/class with 115 max earned; existing IDs and weapon actives/passives remain.
+- [D123–D133](RANK_II_III_SKILLS.md#6-decisions-approved-design-subject-to-s0-and-measured-provisional-tuning) are the approved mechanics as reconciled above; all 30 numerical rows are frozen provisional inputs for the private pilot, not verified balance. Adopt D126 reserve only in eligible resource-only fallback, D127 shared typed mechanics, D129 validate old v9 first and retain exact prior bytes once on successful durable v10 write, no new art or unrelated rules. Require private pilot then complete catalog and independent full-gate verification before main publication.
+- Full HD 1920×1080 is the master, 1280×720 compatibility; EN/VI and real native Linux framebuffers. Physical Windows/iGPU outside current phase. UI companion [design](../superpowers/specs/2027-01-01-void-uiux-design-system-design.md) and [plan](../superpowers/plans/2027-01-01-void-uiux-design-system.md) are approved only within their evidence-led scope. No partial skill tree or unverified UI, no release/tag/art promotion.
+
+The following historical open-tuning list remains general context; the exact choices just recorded are no longer open within this scope.
+
 V101-D80 to D87: [W3 wave 5 plan](W3_WAVE5_PLAN.md). V101-D70 to D79: [W3 wave 4 plan](W3_WAVE4_PLAN.md). V101-D55 to D69: [W3 wave 3 plan](W3_WAVE3_PLAN.md). V101-D45 to D54 cover the W3 start (waves 1-2). Exact values, oracles and slice ownership: [W3 plan](W3_PLAN.md).
 
 ## Locked roster

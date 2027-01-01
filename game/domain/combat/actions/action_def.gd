@@ -51,6 +51,8 @@ var cooldown_group: StringName = &""
 var cooldown_ticks: int = 0
 var resource_id: StringName = &""
 var resource_cost: int = 0
+## When only resource is missing, automatic fallback skips *later class slots*, not the weapon.
+var auto_reserve: bool = false
 var projectile_speed_units_s: float = 0.0
 var projectile_hit_radius: float = 0.0
 ## One release can pierce a bounded number of distinct bodies along the same ray.
@@ -153,6 +155,8 @@ func validate() -> ValidationResult:
 		result.add(ValidationResult.CODE_EMPTY_ID, source, "identity", "Action and cooldown group required.")
 	if category != NORMAL and category != WEAPON_ACTIVE and category != CLASS_ACTIVE:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "category", "Unknown action category.")
+	if auto_reserve and (category != CLASS_ACTIVE or resource_cost <= 0):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "auto_reserve", "Only a paid class active may reserve.")
 	if category == CLASS_ACTIVE:
 		if resource_id == &"" or resource_cost <= 0 or resource_cost > StatRegistry.MAX_VALUE:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "resource", "Class active requires bounded resource cost.")
@@ -469,6 +473,7 @@ func duplicate_def() -> ActionDef:
 	copy.cooldown_ticks = cooldown_ticks
 	copy.resource_id = resource_id
 	copy.resource_cost = resource_cost
+	copy.auto_reserve = auto_reserve
 	copy.projectile_speed_units_s = projectile_speed_units_s
 	copy.projectile_hit_radius = projectile_hit_radius
 	copy.projectile_collision = projectile_collision

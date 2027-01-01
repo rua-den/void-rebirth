@@ -4,7 +4,15 @@ Written 2027-01-01 against `main` `69aa495f`. Static reading only: no Godot run,
 
 Authority: the owner's goal of 2027-01-01 (playable through Rank II and III, every weapon has skills), with open details delegated. It supersedes [V101-D33](DECISIONS.md) for Rank II/III gameplay only. Release, art promotion, new areas, new classes and monetization stay out. All numbers below that no locked decision gives are **temporary tuning**, marked (T).
 
-## 1. What `main` does today
+## Ascension S0 reconciliation (2027-01-02 ICT)
+
+The original progression work described below was implemented before `cc09a813888c99a503cc60e45c40e0d169b4d2bd`; section 1 and the original waves are historical, not the current implementation plan. That base already supports Rank II/III, tiers IV/V, 3/4 class slots and mastery evolution. The missing 30 rank-specific class actives, six-row tree, derived skill-point advance and v10 migration are the separately approved **Ascension & Skill Identity** phase, not yet implemented. Follow the [approved design](../superpowers/specs/2027-01-01-ascension-skill-identity-design.md), [S0–S7 plan](../superpowers/plans/2027-01-01-ascension-skill-identity.md) and [reviewed numeric freeze](../superpowers/plans/2027-01-01-ascension-numeric-review.md) for current execution. S0 verdict: **OK_TO_PILOT**, not balance qualification or a release.
+
+Keep the existing EXP curve, AP entitlement, D91/D92 gates and D99 weapon mastery evolution. The four XP bands are 12,470 / 181,475 / 482,160 / 344,400; AP at their caps 145 / 495 / 1,195 / 1,695. G2=172, G3=275, durable Herald clear counts 3/10 and Rift floor 20 stay unchanged; eligibility does not guarantee viability at minimum Bronze. D90's earlier retune suggestion is not authorized in this phase. The historical Wave 5 short fixtures below support a computed ~19.5-hour Rank II farm-only estimate; actual Rank III pacing and earned-gear availability are unmeasured. Owner review windows are +18–22h II and +12–15h III, not guarantees. Tier IV/V Area 08 and Rift Silver rank-aware supply remains unchanged; first-clear chest and merchant stay Tier III. Any gear, gate or economy retune needs a separate decision.
+
+D96 and D98's original wording below remains the v9/history contract. D123–D133 as reconciled by S0 supersede only the identified parts: the half-rate SP band extends to 200 and the next scheduled SP is advanced at each promotion, derived from rank and level; precisely 30 new IDs add rows 5 and 6. The old 65 nodes and existing weapon facts remain intact.
+
+## 1. What `main` did at the original planning baseline
 
 Short paths: `runtime` = `game/application/composition/v101_profile_runtime.gd`, `item_template` = `game/content/items/v101_item_template.gd`.
 
@@ -73,6 +81,8 @@ One function and one save for II and III, extending `v101_first_advancement.gd`.
 ### V101-D96 Skill points (extends D50)
 `earned = clamp(L-30, 0, 50) + floor(clamp(L-80, 0, 70) / 2) + cleared areas 04-08`. Unchanged up to Lv.80. At Lv.150 with all five areas it is 90, the full tree (T). No points above 150.
 
+**Ascension amendment (D128; active design, v10 not yet live):** Base earns 0; promoted entitlement is `clamp(L-30,0,50)+floor(clamp(L-80,0,120)/2)+B+A`, B = distinct durable first clears Areas 04–08, A = 1 only at Rank II Lv.80/81 or Rank III Lv.150/151, otherwise 0. Catch-up at 82/152; promotion releases banked levels through the same derivation, no extra persisted token or double-credit. With B=5, I80=55, II80/81/82=56, II150=90, III150/151/152=91, III175=102, III200=115. Validate v9 against its own old entitlement and IDs before v10 conversion. Preserve the exact prior v9 bytes once on the first successful v10 write. See the numeric freeze.
+
 ### V101-D97 Slots 3 and 4
 The saved loadout is an ordered list up to the rank's slot count. Auto-cast tries slots in order, then the weapon active, one action per tick (extends D63). Tactics slots add `class_3` and `class_4` (`tactics_rules.gd:6`); presets are unchanged.
 
@@ -96,6 +106,8 @@ No new skill ids. Each family already has a normal attack, a weapon active, a we
 | dagger | shadowstep | backstab | mark_for_death | death_mark |
 | curved_sword | crescent_flurry | duelists_pace | blade_dance | endless_dance |
 | dual_blades | fan_of_knives | reapers_edge | death_lotus | lotus_bloom |
+
+**Ascension amendment (D123–D125):** the original “no new skill ids” rule is superseded for exactly the 30 approved class-active IDs in [the skill proposal §4](RANK_II_III_SKILLS.md#4-skill-table-proposal-all-numbers-temporary-tuning), with typed provisional values in the [numeric freeze](../superpowers/plans/2027-01-01-ascension-numeric-review.md#frozen-typed-rows-t-not-live-data). Row 5: Rank II+, Lv.80+, 14 prior branch SP. Row 6: Rank III+, Lv.150+, 18 prior branch SP (row 5 need not be learned). Both have five ranks, costs 1/1/2/2/3 SP, no new book/capstone. Final catalog target = 95 nodes, 90 non-core, 144 SP/class. Retain all earlier IDs, family synergy and D99; no partial tree on main.
 
 ### V101-D99 Weapon active evolution (D19) (T)
 By mastery of the equipped family, on all 15 actives through one typed upgrade row: at mastery 40, all damage coefficients x1.15; at mastery 80, x1.30 and cooldown x0.85 (integers, floored). It covers direct, supplemental, chain and zone coefficients, is fixed when the action is accepted, and adds no damage path. No rank gate; mastery cap stays 80.

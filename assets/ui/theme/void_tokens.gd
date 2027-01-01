@@ -58,6 +58,18 @@ const FONT_BODY: int = 18
 const FONT_SMALL: int = 15
 const FONT_MIN: int = 14                 ## smallest permitted label at 1080p; scale at 720p
 
+# --- Scoped decision typography (adopt only on audited screens) ------------------------------
+const FONT_UI_HEADING: int = 28
+const FONT_UI_BODY: int = 20
+const FONT_UI_CAPTION: int = 18
+const FONT_ITEM_NAME: int = 32
+const FONT_ITEM_SCORE: int = 44
+const FONT_STAT_VALUE: int = 28
+const FONT_STAT_DELTA: int = 26
+const FONT_UI_ACTION: int = 22
+const UI_ACTION_HEIGHT: int = 56
+const UI_ACTION_MIN_HEIGHT: int = 48
+
 # --- Spacing and shape -----------------------------------------------------------------------
 const SPACE_XS: int = 6
 const SPACE_S: int = 12
