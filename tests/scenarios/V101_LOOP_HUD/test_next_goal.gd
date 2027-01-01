@@ -383,6 +383,29 @@ func _milestone(label: String, gold: int = 20, title: String = "") -> Dictionary
 		"reward": {"gold": gold, "cogs": 0, "sp": 0, "title": title}}
 
 
+## Every milestone title fits its toast in both languages: nothing is cut at the chip edge.
+func test_every_milestone_title_fits_its_toast() -> void:
+	var translations := load("res://game/presentation/ui/shared/vietnamese.gd")
+	var toast: Control = load("res://game/presentation/hud/loop_toast.gd").new()
+	toast.theme = load("res://assets/ui/theme/void_theme.tres")
+	add_child_autofree(toast)
+	var clipped: Array = []
+	for language: int in [0, 1]:
+		translations.apply(language)
+		for row: Dictionary in MilestoneCatalog.rows():
+			toast.reset()
+			toast.push({"type": "milestone_unlocked", "id": row.id, "label": row.label,
+				"reward": {"gold": row.gold, "cogs": row.cogs, "sp": 0, "title": ""}}, 0)
+			await wait_process_frames(2)
+			var label := toast.slot_node("title").find_children("*", "Label", true, false)[0] as Label
+			var width := label.get_theme_font("font").get_string_size(String(TranslationServer.translate(label.text)),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+			if width > label.size.x:
+				clipped.append("%s %d > %d" % [TranslationServer.translate(label.text), width, label.size.x])
+	translations.apply(0)
+	assert_eq(clipped, [])
+
+
 func test_toast_takes_only_claims_and_milestones() -> void:
 	var toast := ToastModel.new()
 	assert_false(toast.push({"type": "enemy_reward"}, 0))

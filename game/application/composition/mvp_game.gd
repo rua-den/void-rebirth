@@ -1312,23 +1312,30 @@ func _v101_menu_loadout(operation: StringName, id: StringName, expected_revision
 	return _accept()
 
 
-func allocate_base_attribute(attribute: StringName, character: StringName, revision: int) -> Dictionary:
-	return _run_lifecycle_command(func(): return _allocate_base_attribute(attribute, character, revision))
+func allocate_base_attribute(attribute: StringName, character: StringName, revision: int,
+		step: int = 1) -> Dictionary:
+	return _run_lifecycle_command(func(): return _allocate_base_attribute(attribute, character, revision, step))
 
 
-func _allocate_base_attribute(attribute: StringName, character: StringName, revision: int) -> Dictionary:
+func _allocate_base_attribute(attribute: StringName, character: StringName, revision: int,
+		step: int) -> Dictionary:
 	const COMMAND := &"allocate_base_attribute"
 	if _v101 == null or _v101_store_conflict or not _initialized:
 		return _reject(COMMAND, &"not_available")
 	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
 		return _reject(COMMAND, &"confirmation_pending")
 	var diag := ValidationResult.new()
-	if not _v101.menu_allocate_attribute(attribute, character, revision, app_state == AppState.MENU, diag):
+	var before := int(_v101.selected_row().get("unspent_attribute_points", 0))
+	if not _v101.menu_allocate_attribute(attribute, character, revision, app_state == AppState.MENU, diag, step):
 		return _v101_rejection(COMMAND, diag)
 	save_notice = ""
-	last_message = "Attribute point allocated"
+	last_message = attribute_message(before - int(_v101.selected_row()["unspent_attribute_points"]))
 	_publish_state()
 	return _accept()
+
+
+static func attribute_message(placed: int) -> String:
+	return "Attribute point allocated" if placed == 1 else "%d attribute points allocated" % placed
 
 
 ## Skill commands (menu only): &"learn" and &"rank_up" (slot -1), &"set_slot" and

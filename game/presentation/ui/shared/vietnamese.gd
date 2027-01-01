@@ -676,8 +676,6 @@ Reach Lv.%d  (%d level)|Đạt cấp %d  (còn %d cấp)
 %d mastery XP to go|Còn thiếu %d KN tinh thông
 %d XP to go|Còn thiếu %d KN
 %d CHESTS WAITING|CÓ %d RƯƠNG CHỜ MỞ
-%d POINT TO SPEND|CÒN %d ĐIỂM
-%d POINTS TO SPEND|CÒN %d ĐIỂM
 Pack full  ·  %d item lost|Túi đầy  ·  Mất %d món
 Pack full  ·  %d items lost|Túi đầy  ·  Mất %d món
 Pack full  ·  %d on the floor|Túi đầy  ·  %d món trên sân
@@ -1213,6 +1211,9 @@ Cannot start yet. See the status message below.|Chưa thể bắt đầu. Xem th
 Area 03 boss|Trùm khu vực 03
 Unspent attribute points|Điểm thuộc tính chưa dùng
 Spend one point on %s|Cộng một điểm vào %s
+Spend up to %d points on %s|Cộng tối đa %d điểm vào %s
+Points per press|Số điểm mỗi lần bấm
+%d attribute points allocated|Đã cộng %d điểm thuộc tính
 %s: empty|%s: trống
 %s MASTERY|TINH THÔNG %s
 Lv %d|Cấp %d
@@ -1847,7 +1848,9 @@ The promotion is permanent.|Không thể hoàn tác việc thăng bậc.
 Waiting for the save. Try again shortly.|Đang chờ lưu. Hãy thử lại sau giây lát.
 Meet every requirement to promote.|Đạt đủ mọi yêu cầu để thăng bậc.
 Cannot promote yet. Check the requirements.|Chưa thể thăng bậc. Hãy xem lại yêu cầu.
-Promoted to %s. %d attribute points refunded.|Đã lên %s. Hoàn lại %d điểm thuộc tính.
+Promoted to %s. %d points refunded. Place them before you start.|Đã lên %s. Hoàn %d điểm. Hãy cộng điểm trước khi bắt đầu.
+%d unspent attribute points. Place them before you start.|Còn %d điểm thuộc tính chưa dùng. Hãy cộng điểm trước khi bắt đầu.
+%d unspent attribute point. Place it before you start.|Còn %d điểm thuộc tính chưa dùng. Hãy cộng điểm trước khi bắt đầu.
 Could not save. Nothing changed.|Không lưu được. Không có gì thay đổi.
 Auto-cast order: slot 1, slot 2, slot 3, weapon skill.|Thứ tự tự thi triển: ô 1, ô 2, ô 3, kỹ năng vũ khí.
 Auto-cast order: slot 1, slot 2, slot 3, slot 4, weapon skill.|Thứ tự tự thi triển: ô 1, ô 2, ô 3, ô 4, kỹ năng vũ khí.

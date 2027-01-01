@@ -112,6 +112,12 @@ Admits `rank_2`, `rank_3`, levels to 200 and tiers 4-5. No new character field. 
 ### V101-D102 Testing at high level
 No in-game cheat or launch flag. A generator in `tests/` writes throwaway user-data saves (Lv.79, Lv.80 ready, Lv.149, Lv.150 ready) through the real codec, for tests and owner playtest.
 
+### V101-D104 Unspent points warning (T)
+Delegated decision (2027-01-01), from the wave 5 measurement: a Rank II or III character with unspent attribute points sees the count and a prompt to place them next to START, and the rank-up success notice says the same. It does not block START and places nothing by itself. Base and Rank I are unchanged.
+
+### V101-D105 Bulk attribute placement (T)
+Delegated decision (2027-01-01): a promoted character has hundreds of points to place again. The menu has a step selector x1 / x10 / x50 beside the attribute buttons, default x1, not saved. One press places min(step, unspent) points in one save through the same allocation command; a failed save changes nothing. Refunds, entitlements and caps are unchanged. To fit the second attribute row, the "N points to spend" chip is removed for every rank; the header count still shows it.
+
 ## 3. Waves
 
 **M2.1 (`task/idle-m21-roster`, `bddd3133`)** changes `mvp_game.gd`, `v101_profile_bootstrap.gd`, `runtime`, `v101_w2_playtest_policy.gd`, `mvp_main.gd`, `class_picker.gd`, `menu_screen.gd`, `vietnamese.gd` and `suites.json`. Finish and merge it first. Slices marked **WAIT** must not start before that; **NOW** slices do not touch those files. The Integrator alone edits `suites.json`.

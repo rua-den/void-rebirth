@@ -53,7 +53,8 @@ func _runtime() -> V101ProfileRuntime:
 	return runtime
 
 
-func _write(kind: StringName) -> void:
+## `edit` changes the fixture's character row before the one save.
+func _write(kind: StringName, edit := Callable()) -> void:
 	var runtime := _runtime()
 	var game := MvpGame.new(null, AreaCatalog.live(), null, Callable(), runtime)
 	_games.append(game)
@@ -61,7 +62,14 @@ func _write(kind: StringName) -> void:
 	runtime.offline.utc_now = func(): return 1900000000
 	assert_true(game.initialize().has_profile())
 	var diag := ValidationResult.new()
-	assert_true(Fixture.write(game, kind, diag), diag.summary())
+	if not edit.is_valid():
+		assert_true(Fixture.write(game, kind, diag), diag.summary())
+		return
+	var data := Fixture.profile(game, kind, diag)
+	edit.call(data["characters"][String(Fixture.HERO)])
+	var store := ProfileSaveStore.create_v101(game.profile_store._v101_catalog, diag,
+		game.profile_store.save_directory, game.profile_store._v101_skill_catalog)
+	assert_true(store.save_snapshot(SaveSnapshot.create(data)).succeeded(), diag.summary())
 
 
 func _mount() -> void:
@@ -187,6 +195,95 @@ func test_promote_from_the_menu_and_read_the_new_rank_in_both_languages() -> voi
 	assert_eq(_vi("Requirement_rift_floor"), "Tầng khe nứt hư không 0 / 20  ·  Thiếu")
 
 
+## V101-D104: the warning follows a promotion, tracks each placed point and never blocks START.
+func test_unspent_points_are_warned_after_promotion_and_not_before() -> void:
+	if not _guard():
+		return
+	_write(&"lv80_ready")
+	await _mount()
+	assert_null(_node("RankUnspentWarning"), "Rank I")
+	if not await _press("OpenRankUp") or not await _press("ConfirmRankUp"):
+		return
+	assert_eq((_node("RankUnspentWarning") as Label).text,
+		"505 unspent attribute points. Place them before you start.")
+	assert_eq(String(_main.get("_feedback")), "Promoted to Rank II. 495 points refunded. " \
+		+ "Place them before you start.")
+	assert_false((_node("StartRun") as Button).disabled, "the warning does not block START")
+	Translations.apply(1)
+	assert_eq(_vi("RankUnspentWarning"),
+		"Còn 505 điểm thuộc tính chưa dùng. Hãy cộng điểm trước khi bắt đầu.")
+	assert_eq(String(TranslationServer.translate(String(_main.get("_feedback")))),
+		"Đã lên Bậc II. Hoàn 495 điểm. Hãy cộng điểm trước khi bắt đầu.")
+	Translations.apply(0)
+	if not await _press("Allocate_str"):
+		return
+	assert_eq((_node("RankUnspentWarning") as Label).text,
+		"504 unspent attribute points. Place them before you start.")
+
+
+func test_the_warning_is_gone_once_the_last_point_is_placed() -> void:
+	if not _guard():
+		return
+	_write(&"lv80_ready", func(row: Dictionary) -> void:
+		row["rank_id"] = "rank_2"
+		row["earned_attribute_points"] = AttributeAllocation.earned_for(80, &"rank_2")
+		row["unspent_attribute_points"] = 1
+		row["attribute_allocations"][&"str"] -= 1)
+	await _mount()
+	assert_eq((_node("RankUnspentWarning") as Label).text,
+		"1 unspent attribute point. Place it before you start.")
+	Translations.apply(1)
+	assert_eq(_vi("RankUnspentWarning"),
+		"Còn 1 điểm thuộc tính chưa dùng. Hãy cộng điểm trước khi bắt đầu.")
+	Translations.apply(0)
+	if not await _press("Allocate_str"):
+		return
+	assert_null(_node("RankUnspentWarning"))
+	assert_true((_node("AttributeStep_10") as Button).disabled, "nothing left to place")
+
+
+## V101-D105: the selector starts at x1 and one press places that many points in one save.
+func test_the_step_selector_places_one_ten_or_fifty_per_press() -> void:
+	if not _guard():
+		return
+	_write(&"lv80_ready")
+	await _mount()
+	if not await _press("OpenRankUp") or not await _press("ConfirmRankUp"):
+		return
+	var game: MvpGame = _main.get("_game")
+	var scroll := (_node("CharacterScroll") as Control).get_global_rect()
+	for node_name: String in ["AttributeStep_50", "Allocate_vit", "Allocate_int"]:
+		assert_lte(_node(node_name).get_global_rect().end.y, scroll.end.y + 0.5, node_name + " without scrolling")
+	var expected := 505
+	for press: Array in [[0, 1], [10, 10], [50, 50]]:
+		if int(press[0]) > 0 and not await _press("AttributeStep_%d" % press[0]):
+			return
+		var revision := game._v101.revision()
+		if not await _press("Allocate_str"):
+			return
+		expected -= int(press[1])
+		assert_eq(int(game._v101.selected_row()["unspent_attribute_points"]), expected)
+		assert_eq(game._v101.revision(), revision + 1, "one save")
+	assert_eq(int(game._v101.selected_row()["attribute_allocations"]["str"]), 61)
+	assert_false((_node("AttributeStep_50") as Button).disabled, "points are left")
+	assert_eq(String(_main.get("_feedback")), "50 attribute points allocated")
+	Translations.apply(1)
+	assert_eq(String(TranslationServer.translate(String(_main.get("_feedback")))), "Đã cộng 50 điểm thuộc tính")
+	assert_eq(String(TranslationServer.translate((_node("Allocate_str") as Button).tooltip_text)),
+		"Cộng tối đa 50 điểm vào Sức mạnh")
+	assert_eq(String(TranslationServer.translate((_node("AttributeStep_10") as Button).tooltip_text)),
+		"Số điểm mỗi lần bấm")
+
+
+func test_base_and_rank_one_are_not_warned() -> void:
+	var menu := load("res://game/presentation/screens/menu/menu_screen.gd")
+	for rank: String in ["", "base", "rank_1"]:
+		assert_eq(menu.unspent_warning({"rank_id": rank, "unspent_attribute_points": 5}), "", rank)
+	for rank: String in ["rank_2", "rank_3"]:
+		assert_ne(menu.unspent_warning({"rank_id": rank, "unspent_attribute_points": 5}), "", rank)
+		assert_eq(menu.unspent_warning({"rank_id": rank, "unspent_attribute_points": 0}), "", rank)
+
+
 func test_rank_labels_translate_for_every_rank() -> void:
 	Translations.apply(1)
 	var picker := load("res://game/presentation/screens/classes/class_picker.gd")
@@ -195,7 +292,7 @@ func test_rank_labels_translate_for_every_rank() -> void:
 	for text: String in ["Promote to Rank III", "PROMOTE TO RANK II", "PROMOTE TO RANK III", "The promotion is permanent.",
 			"Waiting for the save. Try again shortly.", "Could not save. Nothing changed.",
 			"Cannot promote yet. Check the requirements.", "2 missing",
-			"Promoted to Rank II. 495 attribute points refunded.",
+			"Promoted to Rank II. 495 points refunded. Place them before you start.",
 			"Class, gear and skills are kept. Banked EXP buys at most 5 levels.",
 			"Each Herald of the Void clear counts as one Class Fragment."]:
 		assert_ne(String(TranslationServer.translate(text)), text, text)

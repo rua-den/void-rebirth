@@ -9,6 +9,8 @@ const AGI: StringName = &"agi"
 const VIT: StringName = &"vit"
 const INT: StringName = &"int"
 const IDS: Array[StringName] = [STR, AGI, VIT, INT]
+## V101-D105: how many points one menu press may ask for.
+const STEPS: Array[int] = [1, 10, 50]
 ## Aliases of RankRules (V101-D89), the only source of these numbers.
 const BASE: StringName = RankRules.BASE
 const RANK_1: StringName = RankRules.RANK_1
