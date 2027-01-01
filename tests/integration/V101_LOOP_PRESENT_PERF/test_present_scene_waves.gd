@@ -35,6 +35,27 @@ func _kill_all(host: Object, player: Variant) -> void:
 			body.apply_damage(DamageRequest.create_v101(player, a.actor.actor, StatBlock.create(1, body.hp() * 20 + 5000, 0), DamageRequest.PHYSICAL, StatRegistry.BPS))
 
 
+func _subtree(node: Node) -> int:
+	var total := 1
+	for child: Node in node.get_children(true):
+		total += _subtree(child)
+	return total
+
+
+## Nodes that should stay flat from wave to wave: all of them except what the battle owns right now,
+## one body per tracked enemy (live, awaiting its death row, or falling) and one tag per floor drop.
+## A body or tag the owner dropped without freeing is no longer tracked, so it counts as a leak.
+func _fixed_nodes(enemies: EnemyLayer, loot: Node) -> int:
+	var owned: Array = (enemies.get("_views") as Dictionary).values()
+	owned.append_array((enemies.get("_limbo") as Dictionary).values())
+	owned.append_array(enemies.get("_dying") as Array)
+	owned.append_array((loot.get("_tags") as Dictionary).values())
+	var total := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	for node: Node in owned:
+		total -= _subtree(node)
+	return total
+
+
 func test_waves_do_not_leak_nodes_and_stay_within_fx_cap() -> void:
 	var view := SubViewport.new()
 	view.size = Vector2i(1280, 720)
@@ -68,6 +89,10 @@ func test_waves_do_not_leak_nodes_and_stay_within_fx_cap() -> void:
 	var peak_live := 0
 	var worst_us := 0
 	var per_wave := {}
+	var loot := main.find_child("FloorLootLayer", true, false)
+	assert_not_null(loot)
+	var peak_dying := 0
+	var peak_tags := 0
 	var prints_before := PlaytestTrace.print_calls()
 	for i in STEPS:
 		if i == STEPS / 3 or i == STEPS * 2 / 3:
@@ -79,18 +104,25 @@ func test_waves_do_not_leak_nodes_and_stay_within_fx_cap() -> void:
 		worst_us = maxi(worst_us, Time.get_ticks_usec() - t)
 		await get_tree().process_frame
 		peak_live = maxi(peak_live, fx.live_count())
+		peak_dying = maxi(peak_dying, (arena.enemy_layer().get("_dying") as Array).size())
+		peak_tags = maxi(peak_tags, (loot.get("_tags") as Dictionary).size())
 		var wv: int = game.director.run.wave
 		if not per_wave.has(wv):
-			per_wave[wv] = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-	print("PRESENT_PERF per_wave_nodes=", per_wave)
+			per_wave[wv] = _fixed_nodes(arena.enemy_layer(), loot)
+	print("PRESENT_PERF per_wave_fixed_nodes=", per_wave)
 	settled_nodes = int(per_wave.get(wave_start + 4, -1))
-	var end_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var end_nodes := _fixed_nodes(arena.enemy_layer(), loot)
 	assert_gt(game.director.run.wave, wave_start + 5, "several waves were presented")
 	assert_lte(end_nodes, settled_nodes + 4, "node count plateaus after the enemy/UI pools fill (no per-wave leak)")
+	var alive: int = host.snapshot().actors.filter(
+		func(a: CombatantSnapshot) -> bool: return a.team == Combatant.Team.ENEMY).size()
+	assert_lte(arena.enemy_layer().live_count(), alive, "no body outlives its enemy")
+	assert_lte(peak_dying, EnemyLayer.MAX_DYING, "falling bodies stay within their cap")
+	assert_lte(peak_tags, FloorLoot.CAPACITY, "floor tags stay within the floor cap")
 	assert_lte(peak_live, fx.effective_capacity(), "live FX never exceed the data-driven pool cap")
 	assert_eq(fx.pool_capacity(), FxLayer.POOL_SIZE)
 	var prints := PlaytestTrace.print_calls() - prints_before
 	assert_lte(prints, STEPS * 2 + 8, "at most about one trace print per frame (plus frame-less flushes)")
-	print("PRESENT_PERF waves=%d nodes %d->%d peak_fx=%d worst_step_us=%d trace_prints=%d" % [game.director.run.wave - wave_start, settled_nodes, end_nodes, peak_live, worst_us, prints])
+	print("PRESENT_PERF waves=%d fixed_nodes %d->%d peak_dying=%d peak_tags=%d peak_fx=%d worst_step_us=%d trace_prints=%d" % [game.director.run.wave - wave_start, settled_nodes, end_nodes, peak_dying, peak_tags, peak_live, worst_us, prints])
 	runtime.bound_store().wait_async()
 	view.free()
