@@ -113,3 +113,4 @@ func _shot(stage: String) -> void:
 	assert_false(im.is_invisible())
 	assert_eq(im.save_png(dir.path_join(stage + ".png")), OK)
 	print("W215_FRAMEBUFFER ", stage, " ", im.get_size(), " ", TranslationServer.get_locale())
+# Temporary Linux framebuffer CI baseline; production tree and assertions unchanged.
