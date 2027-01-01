@@ -1228,7 +1228,8 @@
       "id": "V101_RANK23_PLAY",
       "scripts": [
         "tests/integration/V101_RANK23_PLAY/test_rank23_menu.gd",
-        "tests/integration/V101_RANK23_PLAY/test_rank23_play.gd"
+        "tests/integration/V101_RANK23_PLAY/test_rank23_play.gd",
+        "tests/integration/V101_RANK23_PLAY/test_rank23_tier_four.gd"
       ]
     }
   ]

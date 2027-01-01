@@ -462,7 +462,7 @@ const EFFECTS: Dictionary = {
 
 static func _campaign_gear_key(id: StringName) -> String:
 	if not V101RustEquipmentContent.display_name(id).is_empty():
-		return String(id).trim_prefix("w2_rust_t%d_" % _campaign_tier(id))
+		return String(V101RustEquipmentContent.key_of(id))
 	if not V101CinderEquipmentContent.display_name(id).is_empty():
 		return String(id).trim_prefix("w2_cinder_t2_")
 	if not V101AbbeyEquipmentContent.display_name(id).is_empty():
@@ -471,7 +471,18 @@ static func _campaign_gear_key(id: StringName) -> String:
 
 
 static func _campaign_tier(id: StringName) -> int:
-	return 3 if String(id).begins_with("w2_rust_t3_") else 2
+	var tier := V101RustEquipmentContent.tier_of(id)
+	return tier if tier > 0 else 2
+
+
+## Tier IV and V wear Tier III's art but stay their own tier, so tier-exact bindings hold
+## (V101-D100).
+static func _at_tier(row: Dictionary, tier: int) -> Dictionary:
+	if row.is_empty() or tier <= V101TierTwoEquipmentContent.TIER_THREE:
+		return row
+	var out := row.duplicate()
+	out["tier"] = tier
+	return out
 
 
 static func weapon(id: StringName) -> Dictionary:
@@ -479,7 +490,8 @@ static func weapon(id: StringName) -> Dictionary:
 	if not key.is_empty():
 		var family := StringName(key)
 		if V101ItemTemplate.supports_weapon_family(family):
-			return WEAPONS.get(weapon_id(family, _campaign_tier(id)), {})
+			var tier := _campaign_tier(id)
+			return _at_tier(WEAPONS.get(weapon_id(family, V101TierTwoEquipmentContent.art_tier(tier)), {}), tier)
 	return WEAPONS.get(id, {})
 
 
@@ -487,7 +499,9 @@ static func wearable(id: StringName) -> Dictionary:
 	var key := _campaign_gear_key(id)
 	if not key.is_empty():
 		if key != "gloves":
-			return WEARABLES.get(StringName("w2_wear_t%d_%s" % [_campaign_tier(id), key.trim_prefix("wear_")]), {})
+			var tier := _campaign_tier(id)
+			return _at_tier(WEARABLES.get(StringName("w2_wear_t%d_%s" % [
+				V101TierTwoEquipmentContent.art_tier(tier), key.trim_prefix("wear_")]), {}), tier)
 	return WEARABLES.get(id, {})
 
 

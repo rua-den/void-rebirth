@@ -91,7 +91,9 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	if state == &"selected":
 		widgets.mark_selected(card)
 	var frontier := id in ["area_07", "area_08"]
-	var show_tier_requirement := (id == "area_06" or frontier) and state == &"selected"
+	# Area 08 follows the rank (V101-D100); the Tier III requirement no longer applies above III.
+	var frontier_tier := V101W2EquipmentRewards.drop_tier(StringName(id), 3, StringName(model.get("rank_id", "")))
+	var show_tier_requirement := (id == "area_06" or frontier) and state == &"selected" and frontier_tier == 3
 	var facts_height := FACTS_HEIGHT * (2.0 if show_tier_requirement else 1.0)
 	Widgets.card_margins(card, -1.0, art_bottom + 12.0, FACTS_RESERVE + facts_height - FACTS_HEIGHT)
 	# State at a glance without reading: check (selected), play (playable), lock badge (closed).
@@ -178,7 +180,7 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	var family := StringName(model.get("weapon_family", &"sword"))
 	var targets := favored_drop_names(StringName(id), family)
 	if not targets.is_empty():
-		var tier := "Tier III" if frontier else "Tier 2"
+		var tier: String = "Tier %s" % ["III", "IV", "V"][frontier_tier - 3] if frontier else "Tier 2"
 		card.tooltip_text = "%s · %s favored" % [tier, targets.replace(" / ", " and ")]
 		if id == "area_06":
 			card.tooltip_text = "Waves 1–9: %s. Wave 10 onward (including Farm): %s. Equip Tier III at %s." % [
@@ -186,7 +188,7 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 		if state == &"locked":
 			card.tooltip_text = String(area["lock_reason"]) + "\n" + card.tooltip_text
 		if state == &"selected":
-			var tier_label := "T3" if frontier else "T2"
+			var tier_label := "T%d" % frontier_tier if frontier else "T2"
 			var target := widgets.styled_label(tier_label + "  ·  " + targets, &"MutedLabel")
 			if id == "area_06":
 				target.text = "T2  ·  " + targets + "\nT3  ·  " + favored_drop_names(StringName(id),family,3) + "  (W10+)"

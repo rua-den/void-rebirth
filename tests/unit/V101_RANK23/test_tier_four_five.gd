@@ -2,6 +2,7 @@ extends GutTest
 ## V101-D100: Tier IV and V gear, Area 08 / Rift Silver tier by rank, and unchanged Tier III.
 
 const Rift = preload("res://game/application/composition/v101_rift.gd")
+const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 
 ## Rift Silver of a Rank I character, captured at base 98455309 before Tier IV existed.
 const RANK_I_SILVER: Dictionary = {
@@ -158,3 +159,39 @@ func test_tier_four_and_five_cost_what_tier_three_costs() -> void:
 			main, affixes, diag, false, 1, V101ItemInstance.cumulative_cogs(tier, 1)))
 	assert_eq(V101ItemInstance.price(6, 1), Vector2i.ZERO)
 	assert_true(diag.is_valid())
+
+
+func test_every_tier_four_and_five_piece_wears_tier_three_art() -> void:
+	var diag := ValidationResult.new()
+	var stock := _stock(diag)
+	for tier: int in [4, 5]:
+		for item: V101ItemTemplate in V101RustEquipmentContent.compile(stock, diag, tier):
+			var id := item.template_id
+			var below := V101RustEquipmentContent.template_id(item.weapon_family_id if item.slot_id == &"weapon"
+				else item.slot_id, item.slot_id != &"weapon", 3)
+			var art := V101TierArt.weapon(id) if item.slot_id == &"weapon" else V101TierArt.wearable(id)
+			var third := V101TierArt.weapon(below) if item.slot_id == &"weapon" else V101TierArt.wearable(below)
+			assert_false(third.is_empty(), String(below))
+			assert_false(art.is_empty(), String(id))
+			if art.is_empty() or third.is_empty():
+				continue
+			assert_eq([art["tier"], third["tier"], art["stem"]], [tier, 3, third["stem"]], String(id))
+			assert_not_null(V101TierArt.icon(art), String(id))
+			assert_eq(ItemNames.of(String(id)), ItemNames.of(String(below)), String(id))
+	assert_true(diag.is_valid())
+
+
+## The runtime's producer: Rank I keeps the very Tier III pool, higher ranks get their own.
+func test_the_conquest_pilot_binds_area_eight_by_rank() -> void:
+	var diag := ValidationResult.new()
+	var catalog: Dictionary = V101W2PlaytestPolicy.create_reward_kit(diag, true).catalog(diag)
+	var pilot := V101ConquestRewards.create_w2_equipment_pilot(catalog,
+		V101W2TrialRewardContent.family_weights(), diag, V101W2WearableContent.slot_weights(), true)
+	assert_true(diag.is_valid(), diag.summary())
+	var eight := AreaCatalog.shared().find(&"area_08")
+	var seven := AreaCatalog.shared().find(&"area_07")
+	assert_same(pilot.equipment_for(eight, 1, &"rank_1"), pilot.equipment_for(eight, 1))
+	assert_same(pilot.equipment_for(seven, 1, &"rank_3"), pilot.equipment_for(seven, 1))
+	for pair: Array in [[&"rank_2", 4], [&"rank_3", 5]]:
+		var offer := pilot.equipment_for(eight, 1, pair[0]).offer_of_quality(&"bronze", "pilot", &"warrior")
+		assert_eq(V101RustEquipmentContent.tier_of(offer.template_id), pair[1])

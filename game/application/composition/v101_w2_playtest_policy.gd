@@ -156,7 +156,8 @@ static func create_reward_kit(diag: ValidationResult, include_frontier: bool = f
 		var stock := admitted.duplicate()
 		for frontier: Array in [V101CinderEquipmentContent.compile(stock, diag),
 			V101AbbeyEquipmentContent.compile(stock, diag), V101RustEquipmentContent.compile(stock, diag, 2),
-			V101RustEquipmentContent.compile(stock, diag, 3)]:
+			V101RustEquipmentContent.compile(stock, diag, 3), V101RustEquipmentContent.compile(stock, diag, 4),
+			V101RustEquipmentContent.compile(stock, diag, 5)]:
 			if frontier.size() != stock.size() + V101ItemTemplate.RANK_I_WEAPON_FAMILIES.size():
 				return null
 			for template: V101ItemTemplate in frontier:
