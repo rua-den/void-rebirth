@@ -1,6 +1,19 @@
 # VOID REBIRTH — development roadmap after V1 Foundation
 
-## Current direction — 30 December 2026, after W21.5
+## Current checkpoint — Idle M1, 30 December 2026
+
+Idle M0 and M1 reached `main` through [PR #55](https://github.com/rua-den/void-rebirth/pull/55) at [`46c16f707efaee9426837aa589d02f95c82e8b78`](https://github.com/rua-den/void-rebirth/commit/46c16f707efaee9426837aa589d02f95c82e8b78). The reviewed tree is `ff87a3c74d0637fc0fa1fe59cc7627a1e8a4ab46`. The [candidate bootstrap](https://github.com/rua-den/void-rebirth/actions/runs/52777992851) passed 2,962 cases and 205,910 assertions. The [post-merge bootstrap](https://github.com/rua-den/void-rebirth/actions/runs/52779846632) passed all four shards. The [dashboard evidence](https://github.com/rua-den/void-rebirth/actions/runs/52777992849) captured 44 Godot frames across EN and VI at 720p and 1080p and completed the software-renderer benchmark.
+
+| Lane | State and next gate |
+|---|---|
+| Idle M1 | Integrated. The dashboard defers Stag restoration until current hazards fit the reduced-effects capacity. Death fallback collects eligible existing floor loot before departure. The optional full-Pack hold requires a durable wave save before Resume. |
+| M1 Windows owner playtest | NOT_RUN on this revision. Run the [M1 owner test](superpowers/plans/2026-12-30-idle-production-plan.md#m13--death-triggered-travel-and-full-pack-safety) at the pinned merge above. Record rendered bootstrap and actual F5 separately. |
+| Colossus Goal art | Visual HOLD. The concept drifted from the source silhouette and scaffold. See the [review receipt](https://github.com/rua-den/void-rebirth/blob/40b2ea994fb95c6b88abe055f29ff271570a6db4/docs/superpowers/plans/2026-12-30-void-hybrid-a03-goal-board-retry-receipt.md). |
+| Idle M2–M4 | Separate implementation approval required. M2.1 covers the five-slot roster and selected character isolation. M2.2 covers explicit Gold and Cogs stash transactions and save compatibility. See the [owner plan](superpowers/plans/2026-12-30-idle-production-plan.md). |
+
+For the Windows owner playtest, use the pinned Godot 4.8 Standard engine and an isolated QA save. In a separate checkout, set a unique `config/custom_user_dir_name` under `[application]` in a local `override.cfg` before launching `project.godot` with F5. Confirm the save location before copying QA data. In a cleared Area, check Dashboard and Normal at a non-default speed, death fallback, full-Pack hold and Resume, then cold reopen after saving. Record the commit, renderer and driver, screenshots or log, and outcome per route. Physical Windows, iGPU, controller and mobile checks and the literal four-hour soak remain NOT_RUN.
+
+## Historical planning checkpoint — 30 December 2026, after W21.5
 
 **Documentation review approved; implementation and release not approved.** W21.5 reached [main `d1efb11b`](https://github.com/rua-den/void-rebirth/commit/d1efb11b7027ab0c2419923d62dd0195958ae069) through [PR #52](https://github.com/rua-den/void-rebirth/pull/52); all nine PR jobs and [four post-merge bootstrap shards](https://github.com/rua-den/void-rebirth/actions/runs/52720977549) passed. Preserve the compact Pack, Skill Loadout, weapon fixes and the 33 high-detail enemy profiles with persistent opt-outs.
 
@@ -22,7 +35,7 @@ The owner chose at 16:42 ICT to **deepen the art direction first, then tackle ga
 
 The previous [W22–W25 planning-only brainstorm](https://github.com/rua-den/void-rebirth/blob/9a0281191a7fe6e63b92f066b2ec1684c3713deb/docs/v1.0.1/roadmap/W22_W25_PROPOSAL.md) stays archived on its separate branch, **superseded as an implementation schedule** by the owner-locked Idle plan plus the art-first priority above. Its suggestions on story/encounter authoring, art and endgame are ideas only; none override the locked game decisions, authorize new content or define additional milestone work.
 
-**Next approval:** owner reviews the art direction and pilot design before execution. Idle code, new asset promotion, new runtime features and public release remain HOLD. Physical Windows/iGPU/controller/human playtest evidence is still NOT_RUN.
+**Gate at that checkpoint:** owner review of the art direction and pilot design. See the current checkpoint above for subsequent M1 integration and remaining gates.
 
 ---
 
